@@ -85,16 +85,21 @@ test("a source added to a note becomes an article node", async ({ page }) => {
  * sends: ISO-8859-2, said only by the `<meta http-equiv>`, behind a
  * `Content-Type` with no charset. `getPageMeta` read every page as UTF-8 and stored this
  * title with U+FFFD for each Polish letter
- * (https://koryta.pl/admin/opinie#fb-3qIISyfU0iXo0Sus5bgJ). */
+ * (https://koryta.pl/admin/opinie#fb-3qIISyfU0iXo0Sus5bgJ).
+ *
+ * The first ld+json block has no date, as on a page that leads with an
+ * Organization; the date is in a `<meta>`. */
 const ISO_8859_2_PAGE = Buffer.from(
   "<html><head>\n" +
     '<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-2" />\n' +
+    '<script type="application/ld+json">{"@type":"Organization"}</script>\n' +
+    '<meta property="article:published_time" content="2014-12-02T10:00:00Z" />\n' +
     "<title>\xa6winouj\xb6cie - iswinoujscie.pl &raquo; Dariusz Bielski dzi\xeakuje wszystkim wyborcom, kt\xf3rzy oddali na niego sw\xf3j g\xb3os</title>\n" +
     "</head><body></body></html>",
   "latin1",
 );
 
-test("a source on a page in ISO-8859-2 keeps its Polish letters", async ({
+test("a source on a page in ISO-8859-2 keeps its Polish letters and its date", async ({
   page,
 }) => {
   test.setTimeout(180_000);
@@ -120,8 +125,12 @@ test("a source on a page in ISO-8859-2 keeps its Polish letters", async ({
         .where("sourceURL", "==", url)
         .get();
       expect(articles.size).toBe(1);
-      expect(articles.docs[0]!.data().name).toBe(
+      const article = articles.docs[0]!.data();
+      expect(article.name).toBe(
         "Świnoujście - iswinoujscie.pl » Dariusz Bielski dziękuje wszystkim wyborcom, którzy oddali na niego swój głos",
+      );
+      expect(article.publishedDate.toDate().toISOString()).toBe(
+        "2014-12-02T10:00:00.000Z",
       );
     }).toPass({ timeout: 60_000 });
   } finally {

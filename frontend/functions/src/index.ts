@@ -71,7 +71,7 @@ export const getPageMeta = functions.https.onCall<incomingUrl>(
           `Read ${url} as ${page.encoding}, which it does not declare`,
         );
       }
-      const title = page.title;
+      const { title, publishedDate } = page;
 
       let meta: { ldJson?: string } | undefined = undefined;
       const ldJsonScript = page.ldJson;
@@ -87,10 +87,18 @@ export const getPageMeta = functions.https.onCall<incomingUrl>(
       if (!title) {
         // Jeśli tytuł jest pusty, ale strona została pobrana
         functions.logger.warn(`No title found for URL: ${url}`);
-        return { title: "", ...(meta ? { meta } : {}) };
+        return {
+          title: "",
+          ...(meta ? { meta } : {}),
+          ...(publishedDate ? { publishedDate } : {}),
+        };
       }
 
-      return { title: title, ...(meta ? { meta } : {}) };
+      return {
+        title: title,
+        ...(meta ? { meta } : {}),
+        ...(publishedDate ? { publishedDate } : {}),
+      };
     } catch (error: unknown) {
       functions.logger.error(
         `Error fetching page title for URL: ${url}`,

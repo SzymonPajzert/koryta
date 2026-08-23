@@ -1031,9 +1031,11 @@ def test_every_article_has_a_publication_date(articles, within_budget):
     `ensureArticleNode` wrote `publishedDate: parseArticleDate(...)`, which is
     `undefined` whenever the scraped meta carried no date, and `undefined` is
     dropped on the way to Firestore rather than stored as a blank. `getPageMeta`
-    reads only the *first* ld+json block on the page and no
+    read only the *first* ld+json block on the page and no
     `article:published_time` meta tag at all, so on the outlets that lead with
-    an Organization block that was every article they published.
+    an Organization block that was every article they published. It now reads
+    the page with `frontend/shared/pageDate.ts`, which is every ld+json block,
+    the `article:published_time` meta family and `<time datetime>`.
     """
     # 66 of the 830 articles on the export of 2026-10-25T03:00Z, the same 66 as
     # on 2026-10-24, all of them published. There were 185 on 2026-08-20, before
