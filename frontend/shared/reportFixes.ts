@@ -30,6 +30,11 @@ export type ReportFix = {
 export const REPORT_FIXES: ReportFix[] = [
   {
     change:
+      "Na pasku nad grafem „Opisy na liniach” ma zawsze ten sam napis, a pole wyboru przy nim mówi, czy opisy są włączone. Kliknięcie nie zmienia już szerokości przycisku, więc przyciski nie przeskakują do drugiego rzędu, a na telefonie „2 kroki” mieści się w pasku.",
+    fixes: ["60beJLEWtp6lNuWyz15L"],
+  },
+  {
+    change:
       "Na /aktywnosc wszystkie wersje strony z jednego dnia są jednym blokiem „Nowa wersja strony”, w miejscu ostatniej z nich, z godzinami od pierwszej do ostatniej.",
     fixes: ["oTw8eIwPSbcerxavRcTI"],
     link: "/aktywnosc",
