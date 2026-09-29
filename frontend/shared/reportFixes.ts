@@ -30,6 +30,15 @@ export type ReportFix = {
 export const REPORT_FIXES: ReportFix[] = [
   {
     change:
+      "„Co nowego” na stronie głównej zaczyna się od ośmiu rzędów kafelków - 16 na komputerze, 8 na telefonie - więc stopka jest blisko. „Pokaż więcej” dokłada po osiem rzędów.",
+    fixes: [
+      "DodgLGSXSPlZjVnyeteO",
+      "3PCLXqLV0Kk177sHP6i9",
+      "aWb3jMKRKD3sK7VDVwwe",
+    ],
+  },
+  {
+    change:
       "Na pasku nad grafem „Opisy na liniach” ma zawsze ten sam napis, a pole wyboru przy nim mówi, czy opisy są włączone. Kliknięcie nie zmienia już szerokości przycisku, więc przyciski nie przeskakują do drugiego rzędu, a na telefonie „2 kroki” mieści się w pasku.",
     fixes: ["60beJLEWtp6lNuWyz15L"],
   },
