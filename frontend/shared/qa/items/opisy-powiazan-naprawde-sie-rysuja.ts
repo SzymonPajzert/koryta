@@ -12,9 +12,9 @@ export default {
     "prostu nic w niej nie rysuje.",
   steps: [
     "Otwórz stronę osoby z grafem, np. /osoba/boguslaw-nadolnik-aiEctjVbbp5CngABStah.",
-    "Kliknij „Opisy powiązań”.",
+    "Zaznacz „Opisy na liniach”.",
     "Nad liniami mają pojawić się podpisy, np. „Zatrudniony” albo „Startował w wyborach”.",
-    "Kliknij „Ukryj opisy” - podpisy znikają, a graf się nie przeładowuje.",
+    "Odznacz „Opisy na liniach” - podpisy znikają, a graf się nie przeładowuje.",
   ],
   link: "/osoba/boguslaw-nadolnik-aiEctjVbbp5CngABStah",
   area: "public",
