@@ -30,6 +30,11 @@ export type ReportFix = {
 export const REPORT_FIXES: ReportFix[] = [
   {
     change:
+      "Tytuł artykułu dodanego z linku do strony w ISO-8859-2 lub windows-1250 ma polskie litery zamiast „�”. Tytuły zapisane wcześniej, także na tej stronie, poprawią się po wdrożeniu getPageMeta i migracji refetch-garbled-article-titles.",
+    fixes: ["3qIISyfU0iXo0Sus5bgJ"],
+  },
+  {
+    change:
       "„Co nowego” na stronie głównej zaczyna się od ośmiu rzędów kafelków - 16 na komputerze, 8 na telefonie - więc stopka jest blisko. „Pokaż więcej” dokłada po osiem rzędów.",
     fixes: [
       "DodgLGSXSPlZjVnyeteO",
