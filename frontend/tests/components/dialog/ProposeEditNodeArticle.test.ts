@@ -135,7 +135,7 @@ describe("DialogProposeEditNode on an article", () => {
       name: 'Żona znanego polityka PiS rozwścieczyła partię. "Niestety, ale wszyscy zauważyli"',
       sourceURL: article().sourceURL,
     });
-    expect(wrapper.emitted("submitted")).toEqual([["rev-1", false]]);
+    expect(wrapper.emitted("submitted")).toEqual([["rev-1", false, false]]);
   });
 
   it("asks for a title, not a name, when it is left empty", async () => {
