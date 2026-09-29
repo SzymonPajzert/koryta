@@ -12,8 +12,8 @@ export default {
     "przechodzeniu między stronami.",
   steps: [
     "Wejdź na stronę osoby z grafem i sprawdź, że linie są bez podpisów.",
-    "Kliknij „Opisy powiązań” na pasku nad grafem - przy liniach mają pojawić się napisy typu „pracuje” czy „kandydował”.",
-    "Przejdź na stronę innej osoby: podpisy mają zostać włączone, a przycisk ma mówić „Ukryj opisy”.",
+    "Zaznacz „Opisy na liniach” na pasku nad grafem - przy liniach mają pojawić się napisy typu „pracuje” czy „kandydował”.",
+    "Przejdź na stronę innej osoby: podpisy mają zostać włączone, a pole przy „Opisy na liniach” zaznaczone.",
   ],
   area: "public",
 } satisfies QaItem;

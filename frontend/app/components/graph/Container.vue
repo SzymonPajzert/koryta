@@ -84,17 +84,26 @@
         <!-- Off by default: at two hops there are more labels than there is
              room for them, and the legend to the left already names every line
              style on the canvas. This is for the reader who wants a particular
-             line spelled out - an employment's job title, say. -->
+             line spelled out - an employment's job title, say.
+
+             One label either way, so a click never changes the button's width
+             and moves the controls to the other row of the bar; the box says
+             which way it is set, as on „Ukryj moje zmiany” at /aktywnosc.
+             Ticked, it is ink-sage: `primary` is too pale to read on white. -->
         <v-btn
           class="text-none"
           data-testid="graph-edge-labels-toggle"
           size="small"
           variant="text"
           density="comfortable"
-          :prepend-icon="mdiTagTextOutline"
-          :color="edgeLabels ? 'primary' : undefined"
-          :aria-pressed="edgeLabels"
-          :text="edgeLabels ? 'Ukryj opisy' : 'Opisy powiązań'"
+          role="checkbox"
+          :aria-checked="edgeLabels"
+          :prepend-icon="
+            edgeLabels ? mdiCheckboxMarked : mdiCheckboxBlankOutline
+          "
+          :color="edgeLabels ? 'ink-sage' : undefined"
+          title="Pokaż przy każdej linii, co to za powiązanie"
+          text="Opisy na liniach"
           @click="edgeLabels = !edgeLabels"
         />
         <!-- Only a neighbourhood has a reach to choose. A topic's or an
@@ -166,9 +175,10 @@
 import { ref } from "vue";
 import {
   mdiArrowRight,
+  mdiCheckboxBlankOutline,
+  mdiCheckboxMarked,
   mdiFitToScreenOutline,
   mdiPlusCircleOutline,
-  mdiTagTextOutline,
 } from "@mdi/js";
 import { useGraph } from "~/composables/graph";
 import { entityGlyph } from "~/utils/entityIcon";
@@ -396,8 +406,11 @@ const selectedHref = computed(() => {
   flex: 0 0 auto;
 }
 
+/* Wraps on a phone: in one line the three controls need about 340px, more than
+   the bar has there. */
 .graph-panel__controls {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   gap: 6px;
 }
