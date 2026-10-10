@@ -1,7 +1,12 @@
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import {
+  getFirestore,
+  Timestamp,
+  type Firestore,
+} from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { getUser } from "~~/server/utils/auth";
 import { requireDocumentId } from "~~/server/utils/documentId";
+import { isRetiredPage, lookupCompanyByKrs } from "~~/server/utils/companies";
 import {
   baseNodeFields,
   createRevisionTransaction,
@@ -13,6 +18,7 @@ import {
 } from "~~/server/utils/revisions";
 import { BLOG_EDITOR_ONLY } from "~~/shared/blog";
 import { asArray, isBlogPostNode, revisionIsPending } from "~~/shared/model";
+import { generateEntityUrl } from "~~/shared/slugs";
 import { withRegisterFactsFrom } from "~~/shared/companyCategories";
 import {
   editSchemas,
@@ -239,6 +245,19 @@ export default defineEventHandler(async (event): Promise<RevisionCreated> => {
     }
   }
 
+  // One page per company: a new page holds its number at once, pending or not,
+  // so the uploads can land on it. Asked only when the number is new to this
+  // page, so that either of two pages sharing one can be edited until they are
+  // merged. One stored with a space is new once trimmed: no lookup found it.
+  if (
+    proposableType(baseFields) === "place" &&
+    typeof dataFields.krsNumber === "string" &&
+    dataFields.krsNumber !== "" &&
+    dataFields.krsNumber !== baseFields.krsNumber
+  ) {
+    await refuseTakenKrs(db, dataFields.krsNumber, nodeRef.id);
+  }
+
   // User-submitted fields override the base node fields. Sanitized here rather
   // than on the way into the document, because the two guards below compare it
   // against what is stored, and stored data has already been through this.
@@ -408,6 +427,29 @@ export default defineEventHandler(async (event): Promise<RevisionCreated> => {
     applied: false,
   };
 });
+
+/** Turns the proposal down when another page in use has this KRS number, and
+ * names it: the one the next upload would write to (`lookupCompanyByKrs`), its
+ * address in `data` for the dialog to link to. A page that was only removed
+ * does not hold its number against a new one, and is never named. */
+async function refuseTakenKrs(
+  db: Firestore,
+  krsNumber: string,
+  nodeId: string,
+): Promise<void> {
+  const holder = await lookupCompanyByKrs(db, krsNumber);
+  if (!holder || holder.id === nodeId) return;
+  const data = holder.data() ?? {};
+  if (isRetiredPage(data)) return;
+
+  const name = typeof data.name === "string" ? data.name : holder.id;
+  const url = generateEntityUrl("place", holder.id, name);
+  throw createError({
+    statusCode: 409,
+    message: `Ten numer KRS ma już strona „${name}”.`,
+    data: { node_id: holder.id, name, url },
+  });
+}
 
 /** The kind of node a proposal is for, out of the kinds anyone may propose.
  *

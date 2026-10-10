@@ -265,7 +265,16 @@
               rows="5"
             />
           </v-form>
-          <v-alert v-if="error" type="error" class="mt-2">{{ error }}</v-alert>
+          <v-alert v-if="error" type="error" class="mt-2">
+            {{ error }}
+            <NuxtLink
+              v-if="errorPage"
+              :to="errorPage"
+              class="d-block mt-2 text-white"
+              @click="dialog = false"
+              >Otwórz tę stronę</NuxtLink
+            >
+          </v-alert>
         </v-card-text>
         <v-card-actions>
           <v-spacer />
@@ -361,6 +370,9 @@ const dialog = ref(false);
 const loginDialog = ref(false);
 const loading = ref(false);
 const error = ref<string | null>(null);
+/** The address of the page an error is about, when the server names one: the
+ * company that already has the KRS number typed here. */
+const errorPage = ref<string | null>(null);
 const user = useCurrentUser();
 const router = useRouter();
 const route = useRoute();
@@ -505,6 +517,8 @@ let prefilled = formState();
 
 watch(dialog, (val) => {
   if (!val) return;
+  error.value = null;
+  errorPage.value = null;
   // Prefill from the edited entity, or from `initialName` when proposing a new one
   const entity = props.entity ?? {};
   editData.name = entity.name || props.initialName || "";
@@ -576,6 +590,7 @@ async function submit() {
 
   loading.value = true;
   error.value = null;
+  errorPage.value = null;
 
   try {
     let body: Record<string, unknown> = {
@@ -706,9 +721,12 @@ async function submit() {
     // FetchError's own `message` wraps it in the method and the url - so a
     // reader who proposed a change that changes nothing was being told
     // `[POST] "/api/revisions/create": 400 ...` rather than why.
-    const message = (e as { data?: { message?: string } } | null)?.data
-      ?.message;
-    error.value = message || (e instanceof Error ? e.message : "Wystąpił błąd");
+    const answer = (
+      e as { data?: { message?: string; data?: { url?: string } } } | null
+    )?.data;
+    error.value =
+      answer?.message || (e instanceof Error ? e.message : "Wystąpił błąd");
+    errorPage.value = answer?.data?.url ?? null;
   } finally {
     loading.value = false;
   }
