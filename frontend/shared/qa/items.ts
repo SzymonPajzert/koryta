@@ -141,6 +141,7 @@ export { default as notatki_krotki_wstep_reszta_pod_i } from "./items/notatki-kr
 export { default as notatki_o_osobach_dla_zalogowanych } from "./items/notatki-o-osobach-dla-zalogowanych";
 export { default as notatki_spolki_na_calej_szerokosci } from "./items/notatki-spolki-na-calej-szerokosci";
 export { default as notatki_ten_sam_kafel } from "./items/notatki-ten-sam-kafel";
+export { default as numer_krs_ma_juz_inna_strona } from "./items/numer-krs-ma-juz-inna-strona";
 export { default as ocena_faktow_na_stronie_osoby } from "./items/ocena-faktow-na-stronie-osoby";
 export { default as oceny_modeli_co_noc } from "./items/oceny-modeli-co-noc";
 export { default as ocr_zgodny_ze_strona_bez_czytelnikow } from "./items/ocr-zgodny-ze-strona-bez-czytelnikow";
