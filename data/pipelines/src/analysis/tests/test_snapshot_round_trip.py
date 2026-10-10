@@ -408,3 +408,31 @@ def test_the_marker_of_a_persons_answer_on_pay_is_exported(tmp_path, marker, exp
 )
 def test_no_approved_revision_is_news_only_on_a_live_page(tmp_path, page, expected):
     assert company_changes(dict(COMPANY, **page), {}, tmp_path) == expected
+
+
+@pytest.mark.parametrize(
+    ("duplicate", "expected"),
+    [
+        pytest.param({"deleted": True}, "place-1", id="removed"),
+        pytest.param(
+            {"deleted": True, "merged_into": "place-1"}, "place-1", id="merged away"
+        ),
+        pytest.param({}, "place-0", id="two live pages, the first"),
+    ],
+)
+def test_a_retired_company_page_is_passed_over_as_the_ingest_does(
+    tmp_path, duplicate, expected
+):
+    """`lookupCompanyByKrs` steps over a retired page that sorts first. Cut from
+    the export, its `deleted` would leave every job at the company reading as
+    one to file on that page, news every night."""
+    retired = dict(COMPANY, id="place-0", name="Duplikat", **duplicate)
+    edges = through_the_export([STORED_JOB, OTHER_EDGE], KorytaEdges, tmp_path)
+    nodes = through_the_export([PERSON, retired, COMPANY], KorytaNodes, tmp_path)
+
+    snapshot = SiteSnapshot(nodes, edges)
+
+    assert snapshot.companies[COMPANY["krsNumber"]] == expected
+    if expected == "place-1":
+        job = {"krs": COMPANY["krsNumber"], "role": "Zarząd", "start": "2025-02-13"}
+        assert snapshot.changes(payload(companies=[job])) == []

@@ -648,6 +648,8 @@ NODE_FIELDS = [
     "revision_id",
     # What makes a page live: `pageIsPublic` in `frontend/shared/model.ts`.
     "published",
+    # And, with `merged_into`, what the lookup by KRS number steps over
+    # (`is_retired` in `analysis.payloads.site`).
     "deleted",
     # The page a duplicate was merged into. A tombstone keeps its name and
     # birth date, so the ingest's name-and-date lookup follows it to the page
