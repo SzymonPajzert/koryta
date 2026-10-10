@@ -18,7 +18,11 @@ import { recordAudit } from "./audit";
 // also loaded by scripts/migrate/merge-duplicate-people.ts under plain tsx,
 // where there is no auto-import and a missing one is a ReferenceError at
 // runtime that typecheck cannot see.
-import { registerEntry } from "../../shared/identifiers";
+import {
+  isValidKrs,
+  normalizeKrs,
+  registerEntry,
+} from "../../shared/identifiers";
 import { sortParties } from "../../shared/misc";
 import { asArray, isBlogPostNode } from "../../shared/model";
 import { isPipelineUid } from "../../shared/stats";
@@ -80,6 +84,9 @@ export type MergePlan = {
   /** What the duplicate knows and the survivor does not, to be written onto the
    * survivor rather than left on the tombstone. See `carriedFields`. */
   carried: Record<string, unknown>;
+  /** Whether the duplicate holds a KRS number, which the merge takes off it
+   * (`applyNodeMerge`). */
+  drops_krs?: boolean;
 };
 
 /** How far `merged_into` is followed before the data is called broken.
@@ -261,6 +268,14 @@ export function carriedFields(
     if (key === "wikipediaSource" && survivor.wikipedia) continue;
     if (held === undefined || held === null || held === "")
       carried[key] = value;
+  }
+
+  // As the register prints it: no lookup finds a number stored with a space,
+  // and the merge takes the other page's off it.
+  const krs = survivor.krsNumber || duplicate.krsNumber;
+  if (typeof krs === "string" && isValidKrs(krs)) {
+    const printed = normalizeKrs(krs);
+    if (printed !== survivor.krsNumber) carried.krsNumber = printed;
   }
 
   return carried;
@@ -471,6 +486,7 @@ export async function planNodeMerge(
     survivorId,
   );
 
+  const duplicateKrs = duplicateDoc?.data()?.krsNumber;
   return {
     duplicate_id: duplicateId,
     survivor_id: survivorId,
@@ -483,6 +499,9 @@ export async function planNodeMerge(
       duplicateDoc?.data() ?? {},
       survivorDoc?.data() ?? {},
     ),
+    ...(typeof duplicateKrs === "string" && duplicateKrs
+      ? { drops_krs: true }
+      : {}),
   };
 }
 
@@ -534,6 +553,18 @@ export function mergeRefusal(
       `Strony mają różne wpisy w rejestr.io: ${duplicateEntry} (duplikat) i ` +
       `${survivorEntry}. Jeden wpis to jedna osoba. Jeśli któryś link jest ` +
       `błędny, najpierw go popraw.`
+    );
+  }
+
+  // One KRS number is one company. The duplicate's would be left on no page,
+  // and the next upload of it would make the company a fresh one.
+  const duplicateKrs = normalizeKrs(String(duplicateData.krsNumber ?? ""));
+  const survivorKrs = normalizeKrs(String(survivorData.krsNumber ?? ""));
+  if (duplicateKrs && survivorKrs && duplicateKrs !== survivorKrs) {
+    return (
+      `Strony mają różne numery KRS: ${duplicateKrs} (duplikat) i ` +
+      `${survivorKrs}. Jeden numer to jedna firma. Jeśli któryś jest błędny, ` +
+      `najpierw go popraw.`
     );
   }
   return undefined;
@@ -669,6 +700,9 @@ export function applyNodeMerge(
   // site on the next read without anything else learning a new rule. It leaves
   // every list, queue and count at once too, as /api/stats/computeNodes
   // writes a page merged away: without the two stats they filter on.
+  //
+  // A company's KRS number goes with them: whatever reads one looks a company
+  // up by it, and the survivor has it already or is given it (`carriedFields`).
   const duplicateRef = db.collection("nodes").doc(plan.duplicate_id);
   batch.update(duplicateRef, {
     deleted: true,
@@ -677,6 +711,7 @@ export function applyNodeMerge(
     published: false,
     "stats.isApproved": FieldValue.delete(),
     "stats.queueTier": FieldValue.delete(),
+    ...(plan.drops_krs ? { krsNumber: FieldValue.delete() } : {}),
   });
 
   recordAudit(

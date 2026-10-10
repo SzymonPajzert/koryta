@@ -620,6 +620,33 @@ describe("mergeRefusal", () => {
       "Wpisów bloga nie scala się.",
     );
   });
+
+  it("refuses to fold one company in the register into another", async () => {
+    const refusal = mergeRefusal(
+      { duplicate_id: "a", survivor_id: "b" },
+      nodeSnap({ type: "place", krsNumber: "0000081135" }),
+      nodeSnap({ type: "place", krsNumber: "0000013874" }),
+    );
+
+    expect(refusal).toBe(
+      "Strony mają różne numery KRS: 0000081135 (duplikat) i 0000013874. " +
+        "Jeden numer to jedna firma. Jeśli któryś jest błędny, najpierw go popraw.",
+    );
+  });
+
+  it.each([
+    ["holding the same number", "0000081135"],
+    ["holding it with a space in front", " 0000081135"],
+    ["with no number yet", undefined],
+  ])("allows two pages of one company, one %s", async (_, krsNumber) => {
+    expect(
+      mergeRefusal(
+        { duplicate_id: "a", survivor_id: "b" },
+        nodeSnap({ type: "place", krsNumber }),
+        nodeSnap({ type: "place", krsNumber: "0000081135" }),
+      ),
+    ).toBeUndefined();
+  });
 });
 
 describe("applyNodeMerge", () => {
@@ -782,6 +809,27 @@ describe("applyNodeMerge", () => {
     });
   });
 
+  it("takes a company's KRS number off the tombstone", async () => {
+    applyNodeMerge(
+      db,
+      batch,
+      { uid: "admin-uid" },
+      { ...plan, edges: [], drops_krs: true },
+      "Duplikat strony „Therma”",
+      new Map(),
+    );
+
+    expect(wrote("nodes/dup")).toEqual({
+      deleted: true,
+      delete_reason: "Duplikat strony „Therma”",
+      merged_into: "surv",
+      published: false,
+      "stats.isApproved": "<delete>",
+      "stats.queueTier": "<delete>",
+      krsNumber: "<delete>",
+    });
+  });
+
   it("files the merge naming both pages and every relation it touched", async () => {
     // This entry is what an undo would need: nothing else records which
     // relations were on which page before the merge.
@@ -911,6 +959,25 @@ describe("carriedFields", () => {
         { content: "z ocalałej", wikipedia: "https://example.test/keep" },
       ),
     ).toEqual({});
+  });
+
+  it.each([
+    ["the page that stays", { krsNumber: " 0000081135" }, "0000081135"],
+    ["the page that goes", {}, " 0000081135"],
+  ])(
+    "writes a KRS number %s stores with a space as the register prints it",
+    (_, survivor, krsNumber) => {
+      // With the other page's number gone, the next upload would find neither.
+      expect(carriedFields({ krsNumber }, survivor)).toEqual({
+        krsNumber: "0000081135",
+      });
+    },
+  );
+
+  it("leaves a number that is none, or stored as the register prints it", () => {
+    const printed = { krsNumber: "0000081135" };
+    expect(carriedFields(printed, printed)).toEqual({});
+    expect(carriedFields({}, { krsNumber: "brak" })).toEqual({});
   });
 
   describe("a Wikipedia link a person set or took off", () => {
