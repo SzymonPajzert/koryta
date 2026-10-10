@@ -863,6 +863,85 @@ describe("applyNodeMerge", () => {
 
     expect(updates.map((call) => call[0])).toEqual(["nodes/dup"]);
   });
+
+  /** A merge with nothing but fields to carry, onto the survivor given. */
+  function carryOnto(
+    duplicate: Record<string, unknown>,
+    survivor: Record<string, unknown>,
+  ) {
+    applyNodeMerge(
+      db,
+      batch,
+      { uid: "admin-uid" },
+      { ...plan, edges: [], carried: carriedFields(duplicate, survivor) },
+      "Powód",
+      new Map(),
+      survivor,
+    );
+  }
+
+  it("files the stated list in the survivor's history exactly as it lands on the page", async () => {
+    carryOnto(
+      { type: "person", parties: ["PSL"], partiesSource: "manual" },
+      {
+        type: "person",
+        name: "Jan Kowalski",
+        parties: ["PSL", "Polska 2050"],
+        published: true,
+        stats: { isApproved: true },
+      },
+    );
+
+    const revision = writtenTo("revisions/");
+    expect(revision).toMatchObject({
+      node_id: "surv",
+      collection: "nodes",
+      status: "approved",
+      data: { parties: ["PSL"], partiesSource: "manual" },
+    });
+    expect(wrote("nodes/surv")).toMatchObject({
+      parties: ["PSL"],
+      partiesSource: "manual",
+      published: true,
+    });
+  });
+
+  it("writes nothing onto a survivor whose stated list was all that differed", async () => {
+    // So a survivor still waiting for review stays in that queue.
+    carryOnto(
+      { type: "person", parties: ["SLD"] },
+      {
+        type: "person",
+        name: "Jan Adam Kowalski",
+        parties: ["Nowa Lewica"],
+        partiesSource: "manual",
+        published: false,
+      },
+    );
+
+    expect(wrote("nodes/surv")).toBeUndefined();
+    expect(writtenTo("revisions/")).toBeUndefined();
+  });
+
+  it("carries a stated list onto a draft without publishing it", async () => {
+    carryOnto(
+      { type: "person", parties: ["PiS"], partiesSource: "manual" },
+      { type: "person", name: "Anna Nowak", parties: [], published: false },
+    );
+
+    expect(writtenTo("revisions/")).toMatchObject({
+      status: "approved",
+      data: { parties: ["PiS"], partiesSource: "manual" },
+    });
+    expect(wrote("nodes/surv")).toMatchObject({
+      parties: ["PiS"],
+      partiesSource: "manual",
+      published: false,
+      revision_id: expect.objectContaining({
+        path: expect.stringMatching(/^revisions\//),
+      }),
+    });
+  });
 });
 
 describe("carriedFields", () => {
@@ -939,6 +1018,137 @@ describe("carriedFields", () => {
     ).toEqual({ parties: ["PiS", "Inne"] });
   });
 
+  it("leaves a party list a person stated on the survivor exactly as it is", () => {
+    expect(
+      carriedFields(
+        { parties: ["SLD"], connectedParties: ["PSL"], type: "person" },
+        { parties: ["Nowa Lewica"], partiesSource: "manual", type: "person" },
+      ),
+    ).toEqual({});
+  });
+
+  it("keeps the survivor's stated list over the duplicate's, when both were stated", () => {
+    expect(
+      carriedFields(
+        { parties: ["PSL", "Polska 2050"], partiesSource: "manual" },
+        { parties: ["PSL"], partiesSource: "manual" },
+      ),
+    ).toEqual({});
+  });
+
+  it("carries a list a person stated on the duplicate over one the pipeline wrote, pinned", () => {
+    // In the order they gave, „Inne” first included.
+    expect(
+      carriedFields(
+        { parties: ["Inne", "PSL"], partiesSource: "manual" },
+        { parties: ["PSL", "Polska 2050"] },
+      ),
+    ).toEqual({ parties: ["Inne", "PSL"], partiesSource: "manual" });
+  });
+
+  it("pins a stated „no party” over the pipeline's list", () => {
+    expect(
+      carriedFields(
+        { parties: [], partiesSource: "manual" },
+        { parties: ["SLD"] },
+      ),
+    ).toEqual({ parties: [], partiesSource: "manual" });
+  });
+
+  it("only pins a survivor that already lists what the duplicate's person stated", () => {
+    expect(
+      carriedFields(
+        { parties: ["PSL"], partiesSource: "manual" },
+        { parties: ["PSL"] },
+      ),
+    ).toEqual({ partiesSource: "manual" });
+  });
+
+  it("spells out the list it pins on a survivor that stores none", () => {
+    expect(carriedFields({ parties: [], partiesSource: "manual" }, {})).toEqual(
+      { parties: [], partiesSource: "manual" },
+    );
+    expect(
+      carriedFields(
+        { parties: ["PiS"], partiesSource: "manual" },
+        { parties: { 0: "PiS" } },
+      ),
+    ).toEqual({ parties: ["PiS"], partiesSource: "manual" });
+  });
+
+  it("never carries the marker on its own, which would pin a list nobody stated", () => {
+    expect(
+      carriedFields(
+        { parties: ["SLD"], partiesSource: "pipeline" },
+        { parties: ["Nowa Lewica"] },
+      ),
+    ).toEqual({ parties: ["Nowa Lewica", "SLD"] });
+  });
+
+  it("carries the main party and the pale tags with the list they were stated beside", () => {
+    expect(
+      carriedFields(
+        {
+          parties: ["PSL"],
+          connectedParties: ["PiS"],
+          confirmedParties: ["PSL"],
+          mainParty: "PSL",
+          partiesSource: "manual",
+        },
+        {
+          parties: ["PSL", "Polska 2050"],
+          connectedParties: ["PO"],
+          mainParty: "Polska 2050",
+        },
+      ),
+    ).toEqual({
+      parties: ["PSL"],
+      connectedParties: ["PiS"],
+      confirmedParties: ["PSL"],
+      mainParty: "PSL",
+      partiesSource: "manual",
+    });
+  });
+
+  it("clears a main party the stated list no longer holds", () => {
+    expect(
+      carriedFields(
+        { parties: ["PSL"], partiesSource: "manual" },
+        { parties: ["PSL", "Polska 2050"], mainParty: "Polska 2050" },
+      ),
+    ).toEqual({ parties: ["PSL"], mainParty: "", partiesSource: "manual" });
+  });
+
+  it("keeps the survivor's main party beside a stated list that names none", () => {
+    expect(
+      carriedFields(
+        { parties: ["PO", "PSL"], partiesSource: "manual" },
+        { parties: ["PO", "PSL", "Polska 2050"], mainParty: "PSL" },
+      ),
+    ).toEqual({ parties: ["PO", "PSL"], partiesSource: "manual" });
+  });
+
+  it.each([
+    ["fills one in where nobody chose, as the ingest does", "PiS", "PiS"],
+    ["leaves out one the stated list does not hold", "PO", undefined],
+  ])("on a survivor with a stated list, %s", (_, offered, stored) => {
+    expect(
+      carriedFields(
+        { parties: ["PSL", "PiS", "PO"], mainParty: offered },
+        { parties: ["PSL", "PiS"], partiesSource: "manual" },
+      ),
+    ).toEqual(stored ? { mainParty: stored } : {});
+  });
+
+  it("makes up no main party where neither page stores one", () => {
+    expect(carriedFields({ parties: ["PiS"] }, { parties: ["PO"] })).toEqual({
+      parties: ["PO", "PiS"].sort(),
+    });
+    expect(
+      carriedFields({ parties: ["PO"], mainParty: "PO" }, { parties: ["PO"] }),
+    ).toEqual({});
+  });
+
   it("fills in a field the survivor has nothing for", () => {
     expect(
       carriedFields(
@@ -973,6 +1183,21 @@ describe("carriedFields", () => {
       });
     },
   );
+
+  it("keeps the parties waiting for their runs where the entry they came by goes along", () => {
+    const rejestrIo = "https://rejestr.io/osoby/123";
+    const marked = {
+      parties: ["PO"],
+      partiesSource: "candidacies",
+      rejestrIo,
+    };
+    expect(carriedFields(marked, { parties: ["PO"] })).toEqual({
+      rejestrIo,
+      partiesSource: "candidacies",
+    });
+    const stated = { parties: ["PO"], partiesSource: "manual" };
+    expect(carriedFields(marked, stated)).toEqual({ rejestrIo });
+  });
 
   it("leaves a number that is none, or stored as the register prints it", () => {
     const printed = { krsNumber: "0000081135" };

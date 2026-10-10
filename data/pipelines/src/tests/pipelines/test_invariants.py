@@ -2998,10 +2998,10 @@ def test_a_party_list_a_person_pinned_is_changed_only_by_a_person(
     So after an applied revision that pins the list, no applied revision may
     state a different one unless a person wrote it. A robot is an automatic
     revision, a `migration:` one, or one written within 10 s of a merge into
-    the page: `carriedFields` in server/utils/merge.ts still unions the
-    tombstone's parties into the survivor, pinned or not, and files that under
-    the admin who merged. The window is open on both sides, as that revision is
-    stamped just before the merge's audit entry, in the same request.
+    the page, which files under the admin who merged what `carriedFields` in
+    server/utils/merge.ts carries: never onto a pinned list. The window is
+    open on both sides, as that revision is stamped just before the merge's
+    audit entry, in the same request.
 
     A page's history is replayed as the drop check replays it (`replay`), from
     the revision that created the page, so a draft a person made with a pinned

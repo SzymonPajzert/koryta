@@ -12,7 +12,11 @@ import {
   meetsEnrichFloor,
   type EdgeLike,
 } from "./edges";
-import { createRevisionTransaction, withoutInternalFields } from "./revisions";
+import {
+  createRevisionTransaction,
+  sameStoredValue,
+  withoutInternalFields,
+} from "./revisions";
 import { recordAudit } from "./audit";
 // Imported explicitly rather than left to Nuxt's auto-import: this module is
 // also loaded by scripts/migrate/merge-duplicate-people.ts under plain tsx,
@@ -23,6 +27,7 @@ import {
   normalizeKrs,
   registerEntry,
 } from "../../shared/identifiers";
+import { mainPartyToLearn } from "../../shared/mainParty";
 import { sortParties } from "../../shared/misc";
 import { asArray, isBlogPostNode } from "../../shared/model";
 import { isPipelineUid } from "../../shared/stats";
@@ -208,11 +213,10 @@ export function votesToMove(
  * the newer one is where the recent upload put the parties. Carrying them makes
  * the question moot rather than answering it better.
  *
- * `parties` is a set union, for the reason `updatedPerson` gives: two runs can
- * each find a different half of somebody's career and neither is a correction
- * of the other; so is `connectedParties`. Everything else is filled in only
- * where the survivor has nothing, so the surviving page never has a value
- * overwritten - a merge is not the place to overrule a reviewer.
+ * The party fields go by a rule of their own (`carriedParties`). Everything
+ * else is filled in only where the survivor has nothing, so the surviving page
+ * never has a value overwritten - a merge is not the place to overrule a
+ * reviewer.
  *
  * `name` is deliberately not carried. Which page survives *is* the decision
  * about what it is called, and renaming it here would quietly undo the choice
@@ -225,43 +229,10 @@ export function carriedFields(
   duplicate: Record<string, unknown>,
   survivor: Record<string, unknown>,
 ): Record<string, unknown> {
-  const carried: Record<string, unknown> = {};
-
-  const parties = sortParties(
-    new Set([
-      ...asArray<string>(survivor.parties as string[]),
-      ...asArray<string>(duplicate.parties as string[]),
-    ]),
-  );
-  if (parties.length > asArray<string>(survivor.parties as string[]).length) {
-    carried.parties = parties;
-  }
-
-  // A union too, less what the survivor now holds directly.
-  const survivorConnected = asArray<string>(
-    survivor.connectedParties as string[],
-  );
-  const connected = [
-    ...new Set([
-      ...survivorConnected,
-      ...asArray<string>(duplicate.connectedParties as string[]),
-    ]),
-  ].filter((party) => !parties.includes(party));
-  if (
-    connected.length !== survivorConnected.length ||
-    connected.some((party) => !survivorConnected.includes(party))
-  ) {
-    carried.connectedParties = connected;
-  }
+  const carried = carriedParties(duplicate, survivor);
 
   for (const [key, value] of Object.entries(withoutInternalFields(duplicate))) {
-    if (
-      key === "parties" ||
-      key === "connectedParties" ||
-      key === "name" ||
-      key === "type"
-    )
-      continue;
+    if (PARTY_FIELDS.has(key) || key === "name" || key === "type") continue;
     if (value === undefined || value === null || value === "") continue;
     const held = survivor[key];
     if (key === "wikipedia" && survivor.wikipediaSource === "manual") continue;
@@ -278,6 +249,91 @@ export function carriedFields(
     if (printed !== survivor.krsNumber) carried.krsNumber = printed;
   }
 
+  return carried;
+}
+
+const PARTY_FIELDS = new Set([
+  "parties",
+  "connectedParties",
+  "confirmedParties",
+  "mainParty",
+  "partiesSource",
+]);
+
+/** The party fields a merge writes onto the survivor.
+ *
+ * They are one answer, and a person's word on any of them pins them all
+ * (`partiesSource`):
+ * - pinned on the survivor, they stay as they are;
+ * - pinned on the duplicate alone, they replace the survivor's, and stay
+ *   pinned: a person's word outranks the pipeline's, as in the ingest;
+ * - pinned on neither, each list is a union, for the reason `updatedPerson`
+ *   gives: two runs can each find a different half of somebody's career.
+ *
+ * The main party is the one stored beside the lists that are kept, then the
+ * other page's, while the person still holds it. One neither page stores is
+ * never made up, and one the lists no longer hold is cleared.
+ */
+function carriedParties(
+  duplicate: Record<string, unknown>,
+  survivor: Record<string, unknown>,
+): Record<string, unknown> {
+  const carried: Record<string, unknown> = {};
+  const listOf = (page: Record<string, unknown>, field: string) =>
+    asArray<string>(page[field] as string[] | undefined);
+  const pinned = survivor.partiesSource === "manual";
+  const replaced = !pinned && duplicate.partiesSource === "manual";
+
+  let parties = listOf(survivor, "parties");
+  let connected = listOf(survivor, "connectedParties");
+  if (replaced) {
+    parties = listOf(duplicate, "parties");
+    connected = listOf(duplicate, "connectedParties");
+    const confirmed = listOf(duplicate, "confirmedParties");
+    // Spelled out where the survivor stores none, or a numbered-key map: an
+    // empty list is an answer too, and a pin needs the list it pins.
+    if (!sameStoredValue(survivor.parties, parties)) carried.parties = parties;
+    if (!sameStoredValue(listOf(survivor, "connectedParties"), connected)) {
+      carried.connectedParties = connected;
+    }
+    if (!sameStoredValue(listOf(survivor, "confirmedParties"), confirmed)) {
+      carried.confirmedParties = confirmed;
+    }
+    carried.partiesSource = "manual";
+  } else if (!pinned) {
+    const held = parties;
+    parties = sortParties(new Set([...held, ...listOf(duplicate, "parties")]));
+    if (parties.length > held.length) carried.parties = parties;
+    // Less what the survivor now holds directly.
+    const tied = connected;
+    connected = [
+      ...new Set([...tied, ...listOf(duplicate, "connectedParties")]),
+    ].filter((party) => !parties.includes(party));
+    if (!sameStoredValue(tied, connected)) carried.connectedParties = connected;
+    // With the entry the later nights find the page by.
+    if (
+      duplicate.partiesSource === "candidacies" &&
+      survivor.partiesSource !== "candidacies"
+    ) {
+      carried.partiesSource = "candidacies";
+    }
+  }
+
+  const stored = survivor.mainParty;
+  const main = (replaced ? [duplicate, survivor] : [survivor, duplicate])
+    .map((page) => page.mainParty)
+    .find(
+      (party): party is string =>
+        typeof party === "string" && [...parties, ...connected].includes(party),
+    );
+  if (main === undefined) {
+    if (stored) carried.mainParty = "";
+  } else if (
+    main !== stored &&
+    (stored || mainPartyToLearn({ parties, connectedParties: connected }, main))
+  ) {
+    carried.mainParty = main;
+  }
   return carried;
 }
 
