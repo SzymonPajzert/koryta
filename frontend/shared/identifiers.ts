@@ -87,6 +87,23 @@ export function normalizeRegon(raw: string): string {
   return digitsOf(raw, false);
 }
 
+/** A KRS number as typed, in the ten zero-padded digits the register prints:
+ * the form the uploads write and look a company up by. Stored as typed, "81135"
+ * or " 0000081135" is a page no lookup reaches. The number has no check digit,
+ * so anything that is not up to ten digits comes back as it is, for
+ * `isValidKrs` to turn down. */
+export function normalizeKrs(raw: string): string {
+  const digits = digitsOf(raw, false).replace(/^KRS:?/, "");
+  return /^\d{1,10}$/.test(digits) ? digits.padStart(10, "0") : digits;
+}
+
+/** Whether a KRS number, as typed, names an entry: up to ten digits, not all
+ * of them nought. */
+export function isValidKrs(raw: string): boolean {
+  const digits = normalizeKrs(raw);
+  return /^\d{10}$/.test(digits) && digits !== "0000000000";
+}
+
 /** The weighted-sum check both registers use, modulo 11.
  *
  * REGON reads a remainder of 10 as a check digit of 0; NIP has no such digit,

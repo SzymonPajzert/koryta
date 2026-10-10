@@ -633,6 +633,46 @@ describe("api/revisions/create, place edits", () => {
     });
   });
 
+  it.each(["KRS 81135", " 0000081135", "\t0000081135"])(
+    "stores the KRS number %j in the ten digits the register prints",
+    async (krsNumber) => {
+      // The form both ingests look a company up by.
+      vi.mocked(baseNodeFields).mockResolvedValueOnce({
+        type: "place",
+        name: "Therma",
+      });
+      mockReadBody.mockResolvedValue({
+        node_id: "therma",
+        name: "Therma",
+        krsNumber,
+      });
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await handler({} as any);
+
+      expect(writtenRevision().data).toMatchObject({ krsNumber: "0000081135" });
+    },
+  );
+
+  it("rejects a KRS number that is not one", async () => {
+    vi.mocked(baseNodeFields).mockResolvedValueOnce({
+      type: "place",
+      name: "Therma",
+    });
+    mockReadBody.mockResolvedValue({
+      node_id: "therma",
+      name: "Therma",
+      krsNumber: "brak",
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await expect(handler({} as any)).rejects.toMatchObject({
+      statusCode: 400,
+      message: "Numer KRS jest niepoprawny",
+    });
+    expect(mockCommit).not.toHaveBeenCalled();
+  });
+
   it("rejects an identifier whose check digit does not match", async () => {
     // Both registers checksum their numbers, so a typo is caught here rather
     // than stored as a plausible number that resolves to nobody.

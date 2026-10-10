@@ -162,6 +162,7 @@
                 label="Numer KRS"
                 hint="Numer w Krajowym Rejestrze Sądowym, jeśli podmiot jest w nim wpisany"
                 persistent-hint
+                :rules="[identifierRule(isValidKrs, 'KRS')]"
                 class="mb-2"
               />
               <v-text-field
@@ -297,7 +298,7 @@ import {
   statedPartyFields,
 } from "~~/shared/partyTags";
 import { companyCategories, isSector } from "~~/shared/companyCategories";
-import { isValidNip, isValidRegon } from "~~/shared/identifiers";
+import { isValidKrs, isValidNip, isValidRegon } from "~~/shared/identifiers";
 import type { RevisionCreated } from "~~/server/api/revisions/create.post";
 
 const props = defineProps<{
@@ -472,8 +473,8 @@ watch(mainOptions, (options) => {
 const urlRule = (value: string) =>
   !value || URL.canParse(value) || "Podaj pełny adres, razem z https://";
 
-/** Says so before the request rather than after it, since both numbers carry a
- * check digit and the server rejects a wrong one anyway. */
+/** Says so before the request rather than after it, since the server rejects
+ * a wrong number anyway. */
 const identifierRule =
   (isValid: (value: string) => boolean, register: string) => (value: string) =>
     !value || isValid(value) || `Numer ${register} jest niepoprawny`;
