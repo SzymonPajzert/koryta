@@ -29,6 +29,7 @@ import {
 } from "~~/server/utils/edges";
 import { approveWaitingEdge } from "~~/server/utils/edgePublication";
 import { resolveMergedNode } from "~~/server/utils/merge";
+import { lookupCompanyByKrs } from "~~/server/utils/companies";
 import { electionPositions } from "~~/shared/misc";
 import { partiesAfterImport } from "~~/shared/partyFloor";
 import type {
@@ -850,6 +851,11 @@ async function moveMisfiledCandidacy(
  *
  * Whether each company is live goes into `ctx.companyPublished` on the way:
  * the lookup reads the document anyway, so knowing it costs nothing more.
+ *
+ * By `lookupCompanyByKrs`, the one the company ingest uses, so a job is filed
+ * under the page the register's own upload writes to: the live page rather
+ * than a removed one beside it, and through a merge to the page that replaced
+ * it.
  */
 async function lookupCompanyIDs(
   ctx: Context,
@@ -857,7 +863,7 @@ async function lookupCompanyIDs(
 ): Promise<(string | undefined)[]> {
   return await Promise.all(
     employments.map(async (employment) => {
-      const node = await lookupNodeDoc(ctx, "krsNumber", employment.krs);
+      const node = await lookupCompanyByKrs(ctx.db, employment.krs);
       if (!node) return undefined;
       ctx.companyPublished.set(node.id, pageIsPublic(node.data() ?? {}));
       return node.id;
