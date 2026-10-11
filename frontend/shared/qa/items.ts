@@ -251,6 +251,7 @@ export { default as publikacja_strony_bez_powiazan_mowi_o_tym } from "./items/pu
 export { default as publikacja_z_kolejki_liczy_sie } from "./items/publikacja-z-kolejki-liczy-sie";
 export { default as publikacja_zatwierdza_najnowsza_rewizje } from "./items/publikacja-zatwierdza-najnowsza-rewizje";
 export { default as publish_relation_from_the_row } from "./items/publish-relation-from-the-row";
+export { default as pusta_lista_partii_nie_jest_odpowiedzia } from "./items/pusta-lista-partii-nie-jest-odpowiedzia";
 export { default as qa_changelog } from "./items/qa-changelog";
 export { default as qa_link_in_admin_panel } from "./items/qa-link-in-admin-panel";
 export { default as qa_w_kolejnosci_wdrozen } from "./items/qa-w-kolejnosci-wdrozen";

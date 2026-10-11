@@ -167,17 +167,14 @@ export default defineEventHandler(async (event): Promise<RevisionCreated> => {
     // A person's parties, on the same terms. `ingest/person` unions what it
     // was handed into what is stored, so without this a removal is undone by
     // the next run - SLD came back onto a published page 59 minutes after a
-    // reviewer took it off. `undefined` rather than truthiness again: an empty
-    // array is somebody saying "no party", and it has to pin the field as
-    // firmly as a list does. The main, the connected and the confirmed
-    // parties are one answer with it, so any of them pins them all.
-    if (
-      dataFields.parties !== undefined ||
-      dataFields.mainParty !== undefined ||
-      dataFields.connectedParties !== undefined ||
-      dataFields.confirmedParties !== undefined
-    ) {
-      dataFields.partiesSource = "manual";
+    // reviewer took it off. An emptied list is somebody saying "no party", and
+    // it has to pin the field as firmly as a list does. The main, the
+    // connected and the confirmed parties are one answer with it, so a word on
+    // any of them pins them all (`statesParties`).
+    if (PARTY_FIELDS.some((field) => dataFields[field] !== undefined)) {
+      if (statesParties(dataFields, baseFields)) {
+        dataFields.partiesSource = "manual";
+      }
 
       // A party held directly is not also a connected one, and the main party
       // is one of the two lists.
@@ -449,6 +446,34 @@ async function refuseTakenKrs(
     message: `Ten numer KRS ma już strona „${name}”.`,
     data: { node_id: holder.id, name, url },
   });
+}
+
+const PARTY_FIELDS = [
+  "parties",
+  "mainParty",
+  "connectedParties",
+  "confirmedParties",
+] as const;
+
+/** Whether a proposal is a person's word on somebody's parties, which is what
+ * earns them `partiesSource: "manual"`: a field of theirs names a party, or no
+ * longer names the ones it did. An empty list over an empty one is what the
+ * form sends untouched, and marked it would keep PKW's parties off the page
+ * for good (decision on 2026-10-11). A list restated as it was is still
+ * marked: that is how a reviewer confirms what the pipeline guessed. */
+function statesParties(
+  proposed: Record<string, unknown>,
+  stored: Record<string, unknown>,
+): boolean {
+  const names = (value: unknown) =>
+    typeof value === "string"
+      ? value !== ""
+      : asArray(value as string[] | undefined).length > 0;
+  return PARTY_FIELDS.some(
+    (field) =>
+      proposed[field] !== undefined &&
+      (names(proposed[field]) || names(stored[field])),
+  );
 }
 
 /** The kind of node a proposal is for, out of the kinds anyone may propose.

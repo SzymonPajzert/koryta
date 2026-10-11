@@ -98,7 +98,9 @@ export function partyFieldsFor(
  * something to say, now or before.
  *
  * Not only those that change: a proposal is laid over the live page, so one
- * made while another still waits has to say again what that one did. */
+ * made while another still waits has to say again what that one did. The list
+ * itself always goes out, empty or not; `/api/revisions/create` tells an
+ * answer from a field nobody touched. */
 export function statedPartyFields(
   person: TaggedPerson | null | undefined,
   fields: ReturnType<typeof partyFieldsFor>,

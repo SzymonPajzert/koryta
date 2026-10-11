@@ -457,6 +457,93 @@ describe("api/revisions/create, place edits", () => {
     expect(writtenRevision().data).not.toHaveProperty("partiesSource");
   });
 
+  describe("an empty party list, which the form sends whatever was done with it", () => {
+    /** The revision left by an edit of a page that stores `stored`. */
+    async function edited(
+      stored: Record<string, unknown>,
+      sent: Record<string, unknown>,
+    ) {
+      vi.mocked(baseNodeFields).mockResolvedValueOnce({
+        type: "person",
+        name: "Jan Testowy",
+        ...stored,
+      });
+      mockReadBody.mockResolvedValue({
+        node_id: "testowy",
+        name: "Jan Testowy",
+        ...sent,
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await handler({} as any);
+      return writtenRevision().data;
+    }
+
+    it.each([
+      ["an empty list", { parties: [] }],
+      ["no list at all", {}],
+      ["an empty list and an empty main party", { parties: [], mainParty: "" }],
+    ])("is no answer on a page with %s", async (_, stored) => {
+      expect(
+        await edited(stored, { parties: [], birthDate: "1971-03-02" }),
+      ).not.toHaveProperty("partiesSource");
+    });
+
+    it("changes nothing on its own, so the save is turned down", async () => {
+      await expect(
+        edited({ parties: [] }, { parties: [] }),
+      ).rejects.toMatchObject({
+        statusCode: 400,
+        message: "Ta propozycja niczego nie zmienia - wpis już to zawiera.",
+      });
+      expect(mockCommit).not.toHaveBeenCalled();
+    });
+
+    it("keeps the mark on a list somebody emptied before", async () => {
+      expect(
+        await edited(
+          { parties: [], partiesSource: "manual" },
+          { parties: [], birthDate: "1980-01-01" },
+        ),
+      ).toMatchObject({ parties: [], partiesSource: "manual" });
+    });
+
+    it("is an answer over a list stored the old way, as a map", async () => {
+      expect(
+        await edited({ parties: { "0": "SLD" } }, { parties: [] }),
+      ).toMatchObject({ parties: [], partiesSource: "manual" });
+    });
+
+    it("goes with a pale tag somebody makes, which is an answer", async () => {
+      expect(
+        await edited(
+          { parties: [] },
+          { parties: [], connectedParties: ["PSL"] },
+        ),
+      ).toMatchObject({ connectedParties: ["PSL"], partiesSource: "manual" });
+    });
+  });
+
+  it("still pins a party list a person restates", async () => {
+    vi.mocked(baseNodeFields).mockResolvedValueOnce({
+      type: "person",
+      name: "Jan Testowy",
+      parties: ["PSL"],
+    });
+    mockReadBody.mockResolvedValue({
+      node_id: "testowy",
+      name: "Jan Testowy",
+      parties: ["PSL"],
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await handler({} as any);
+
+    expect(writtenRevision().data).toMatchObject({
+      parties: ["PSL"],
+      partiesSource: "manual",
+    });
+  });
+
   describe("a Wikipedia link", () => {
     const WIKI = "https://pl.wikipedia.org/wiki/";
 
@@ -924,6 +1011,39 @@ describe("api/revisions/create, proposing a new entry", () => {
       published: false,
       stats: { isApproved: false, nodeGroupSize: 0 },
     });
+  });
+
+  it("does not pin the empty party list a new person is created with", async () => {
+    // What the form sends for a person nobody picked a party for.
+    mockReadBody.mockResolvedValue({
+      type: "person",
+      name: "Jan Testowy",
+      parties: [],
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await handler({} as any);
+
+    expect(writtenRevision().data).toMatchObject({ parties: [] });
+    expect(writtenRevision().data).not.toHaveProperty("partiesSource");
+    expect(writtenNode()).not.toHaveProperty("partiesSource");
+  });
+
+  it("pins the parties a new person is created with", async () => {
+    mockReadBody.mockResolvedValue({
+      type: "person",
+      name: "Jan Testowy",
+      parties: ["PSL"],
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await handler({} as any);
+
+    expect(writtenRevision().data).toMatchObject({
+      parties: ["PSL"],
+      partiesSource: "manual",
+    });
+    expect(writtenNode()).toMatchObject({ partiesSource: "manual" });
   });
 
   it("creates an article with the address it lives at", async () => {

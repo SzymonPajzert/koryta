@@ -418,8 +418,9 @@ export interface Person extends Omit<Node, "type"> {
    * set union, which can only widen - so a reviewer who removed a party had it
    * back within the hour, and there was no way to say "not this one". This is
    * the same escape hatch `isPublicSource` and `categoriesSource` are for
-   * companies, and it is set by `/api/revisions/create` whenever a person
-   * proposal states `parties`, `mainParty` or `connectedParties` at all.
+   * companies, and it is set by `/api/revisions/create` when a person proposal
+   * names a party in any of these fields, or takes off the ones there. Empty
+   * fields over empty ones are what the form sends untouched, and no answer.
    *
    * It pins `mainParty` too, except that the import may fill one in on a
    * pinned page that has none: no person has chosen it there yet.
