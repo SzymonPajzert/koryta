@@ -2917,7 +2917,9 @@ def test_a_later_revision_never_drops_a_field(revisions, within_budget):
         it dropped that said anything else still counts.
         lewica-committees-by-year.ts took off a `party` only where it was the
         Nowa Lewica read into a 2010 run of „Koalicyjny Komitet Wyborczy
-        Lewica” (decision on 2026-11-18).
+        Lewica” (decision on 2026-11-18). unstamp-default-empty-parties.ts took
+        off a `partiesSource` only where it marked an empty list (decision on
+        2026-10-11), so a mark it dropped off a list with a party still counts.
         """
         user = revision.get("update_user")
         if user == "migration:clear-crawl-stamp-job-ends":
@@ -2932,6 +2934,10 @@ def test_a_later_revision_never_drops_a_field(revisions, within_budget):
                 and data.get("party") == "Nowa Lewica"
                 and committee == "koalicyjny komitet wyborczy lewica"
                 and str(data.get("start_date") or "").startswith("2010")
+            )
+        if user == "migration:unstamp-default-empty-parties":
+            return field == "partiesSource" and not party_list(
+                page["data"].get("parties")
             )
         return False
 
