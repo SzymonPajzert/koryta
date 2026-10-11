@@ -2941,6 +2941,17 @@ def test_a_later_revision_never_drops_a_field(revisions, within_budget):
             )
         return False
 
+    # unstamp-default-empty-parties.ts also takes the mark out of the pending
+    # revisions of the pages it unmarks, an import's of a draft among them. One
+    # filed after the page's marked revision and before the run then lacks what
+    # the page it is held against had, though the page lost it too. It still
+    # does once rejected.
+    unstamped_at: dict[str, str] = {}
+    for document_id, history in by_document.items():
+        for revision in history:
+            if revision.get("update_user") == "migration:unstamp-default-empty-parties":
+                unstamped_at[document_id] = applied_at(revision)
+
     dropped = []
     for document_id, history in by_document.items():
         page = None
@@ -2948,6 +2959,10 @@ def test_a_later_revision_never_drops_a_field(revisions, within_budget):
             if page is not None:
                 waited = page.get("status") in ("pending", "rejected")
                 unknown = stamped_later if waited else set()
+                if revision.get("status") in ("pending", "rejected") and filed_at(
+                    revision
+                ) < unstamped_at.get(document_id, ""):
+                    unknown = unknown | {"partiesSource"}
                 lost = {
                     field
                     for field, value in page["data"].items()
