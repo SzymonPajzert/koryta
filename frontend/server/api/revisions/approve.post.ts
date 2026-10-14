@@ -3,6 +3,7 @@ import type { DocumentReference, Firestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { requireAdmin } from "~~/server/utils/auth";
 import { afterHandPublication } from "~~/server/utils/declarationDecisions";
+import { documentId } from "~~/server/utils/documentId";
 import {
   applyRevision,
   relationEnds,
@@ -17,7 +18,7 @@ import { isBlogPostNode, type Edge, type Revision } from "~~/shared/model";
 import { z } from "zod";
 
 const bodyValidator = z.object({
-  revision_id: z.string(),
+  revision_id: documentId,
   /** Publish the target in the same step. Left out, approving changes what the
    * page says without changing who can see it. */
   publish: z.boolean().optional(),

@@ -2,6 +2,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { setResponseHeader } from "h3";
 import { getUser } from "~~/server/utils/auth";
+import { requireDocumentId } from "~~/server/utils/documentId";
 import { refuseRemovedPage } from "~~/server/utils/removedPages";
 import {
   approvedRevisionId,
@@ -22,6 +23,7 @@ export default defineEventHandler(async (event) => {
       message: "Missing nodeId query parameter",
     });
   }
+  requireDocumentId(nodeId, "nodeId");
 
   const db = getFirestore(getApp(), "koryta-pl");
   await refuseRemovedPage(db, nodeId, user);

@@ -2,6 +2,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import type { DocumentReference } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { requireAdmin } from "~~/server/utils/auth";
+import { documentId } from "~~/server/utils/documentId";
 import { recordAudit } from "~~/server/utils/audit";
 import { afterHandPublication } from "~~/server/utils/declarationDecisions";
 import { cascadeUnpublishEdges } from "~~/server/utils/edgePublication";
@@ -17,7 +18,7 @@ import { isBlogPostNode, type Revision } from "~~/shared/model";
 import { z } from "zod";
 
 const bodyValidator = z.object({
-  node_id: z.string(),
+  node_id: documentId,
   published: z.boolean(),
 });
 

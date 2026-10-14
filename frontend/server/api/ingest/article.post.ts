@@ -1,6 +1,7 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { getUser } from "~~/server/utils/auth";
+import { documentId } from "~~/server/utils/documentId";
 import { ensureArticleNode } from "~~/server/utils/articles";
 import { addArticleMentions } from "~~/server/utils/articleEdges";
 import { isNonArticleUrl } from "~~/shared/articleUrl";
@@ -33,7 +34,7 @@ const articleRequestSchema = z.object({
    * that is not a person or a company - see `addArticleMentions` - and where
    * the url is of no press article.
    */
-  mentions: z.array(z.string().min(1)).optional(),
+  mentions: z.array(documentId).optional(),
 });
 
 export default defineEventHandler(async (event) => {

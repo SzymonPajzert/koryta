@@ -5,6 +5,7 @@ import {
 } from "firebase-admin/firestore";
 import { defineEventHandler, getValidatedQuery, setResponseHeader } from "h3";
 import { getUser } from "~~/server/utils/auth";
+import { documentId } from "~~/server/utils/documentId";
 import { refuseRemovedPage } from "~~/server/utils/removedPages";
 import { describeRevisions } from "~~/server/utils/revisionQueue";
 import {
@@ -15,7 +16,7 @@ import {
 } from "~~/shared/model";
 import type { Proposal } from "~~/shared/proposals";
 
-const queryValidator = z.object({ nodeId: z.string().min(1) });
+const queryValidator = z.object({ nodeId: documentId });
 
 export type NodeRevisionHistory = {
   /** Newest first. */

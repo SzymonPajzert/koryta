@@ -1,13 +1,14 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { requireAdmin } from "~~/server/utils/auth";
+import { documentId } from "~~/server/utils/documentId";
 import { removeEdgeInBatch } from "~~/server/utils/edgeRemoval";
 import { fileRemovalParties } from "~~/server/utils/pageParties";
 import type { Edge } from "~~/shared/model";
 import { z } from "zod";
 
 const bodyValidator = z.object({
-  edge_id: z.string().min(1),
+  edge_id: documentId,
   reason: z.string().trim().min(1, "Powód usunięcia jest wymagany"),
 });
 
