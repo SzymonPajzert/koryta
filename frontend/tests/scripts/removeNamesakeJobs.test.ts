@@ -101,6 +101,42 @@ describe("planSchema's moves", () => {
   });
 });
 
+describe("planSchema's birth dates", () => {
+  const page = { page: "p", expect_link: null };
+
+  it("takes a date with the one the review saw", () => {
+    expect(() =>
+      planSchema.parse({
+        pages: [
+          {
+            ...page,
+            expect_birth_date: "1901-01-01",
+            set_birth_date: "1902-02-02",
+          },
+        ],
+      }),
+    ).not.toThrow();
+  });
+
+  it("refuses a date without the one the review saw", () => {
+    // Without it a second run could not tell a date typed in by hand since
+    // from the namesake's it was written to replace.
+    expect(() =>
+      planSchema.parse({ pages: [{ ...page, set_birth_date: "1902-02-02" }] }),
+    ).toThrow();
+  });
+
+  it("refuses a date not written the way pages store one", () => {
+    expect(() =>
+      planSchema.parse({
+        pages: [
+          { ...page, expect_birth_date: null, set_birth_date: "02.02.1902" },
+        ],
+      }),
+    ).toThrow();
+  });
+});
+
 describe("newPerson", () => {
   it("is the person a split makes: name, link and date, no parties", () => {
     // The night fills in the rest from the entry's own row once the export
@@ -193,6 +229,78 @@ describe("checkPage", () => {
       checkPage({ ...person(link("11111111")), deleted: true }, step()).ok,
     ).toBe(false);
     expect(checkPage(undefined, step()).ok).toBe(false);
+  });
+});
+
+describe("checkPage's birth dates", () => {
+  // A night gave the page 11111111's date while it still linked 11111111;
+  // the page is 22222222's, born 1902-02-02.
+  const dated = (birthDate: string, rejestrIo = link("11111111")) => ({
+    ...person(rejestrIo),
+    birthDate,
+  });
+  const fix = step({
+    set_link: link("22222222"),
+    expect_birth_date: "1901-01-01",
+    set_birth_date: "1902-02-02",
+  });
+
+  it("writes the entry's date with its link", () => {
+    expect(checkPage(dated("1901-01-01"), fix)).toEqual({
+      ok: true,
+      linkToWrite: link("22222222"),
+      birthDateToWrite: "1902-02-02",
+    });
+  });
+
+  it("writes a date on a page whose link stays", () => {
+    // The link is right, the date is the namesake's.
+    expect(
+      checkPage(
+        dated("1903-03-03"),
+        step({ expect_birth_date: "1903-03-03", set_birth_date: "1904-04-04" }),
+      ),
+    ).toEqual({
+      ok: true,
+      linkToWrite: undefined,
+      birthDateToWrite: "1904-04-04",
+    });
+  });
+
+  it("dates a page the review found undated", () => {
+    expect(
+      checkPage(
+        person(link("11111111")),
+        step({ expect_birth_date: null, set_birth_date: "1902-02-02" }),
+      ),
+    ).toEqual({
+      ok: true,
+      linkToWrite: undefined,
+      birthDateToWrite: "1902-02-02",
+    });
+  });
+
+  it("does not write a date the page already stores", () => {
+    // A second run, or the date typed in by hand in between.
+    expect(checkPage(dated("1902-02-02", link("22222222")), fix)).toEqual({
+      ok: true,
+      linkToWrite: undefined,
+      birthDateToWrite: undefined,
+    });
+  });
+
+  it("refuses a page whose date changed since the review", () => {
+    // Somebody typed another date since: theirs to reconcile, not this list's.
+    const verdict = checkPage(dated("1970-01-01"), fix);
+    expect(verdict.ok).toBe(false);
+  });
+
+  it("leaves the date alone where the plan names none", () => {
+    expect(checkPage(dated("1901-01-01"), step())).toEqual({
+      ok: true,
+      linkToWrite: undefined,
+      birthDateToWrite: undefined,
+    });
   });
 });
 
