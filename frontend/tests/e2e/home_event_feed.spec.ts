@@ -190,21 +190,33 @@ test.describe("Home - kanał wydarzeń", () => {
   }) => {
     const feed = page.getByTestId("home-event-feed");
     await expect(feed).toBeVisible({ timeout: 30_000 });
-    const cards = feed.locator(".employment-card, .milestone-card");
+    const cards = feed.locator(".event-feed__grid > *");
     const shown = cards.filter({ visible: true });
+    /** The rows the shown cards stand in, by the height of their top edge. */
+    const rows = () =>
+      shown.evaluateAll(
+        (els) =>
+          new Set(els.map((el) => Math.round(el.getBoundingClientRect().top)))
+            .size,
+      );
 
-    // Two columns: sixteen cards, although the first request brought twenty.
-    await expect(cards).toHaveCount(16);
-    await expect(shown).toHaveCount(16);
+    // Two columns: eight rows, although the first request brought twenty
+    // people. Sixteen cards, less one for each blog post, which is a row on
+    // its own: a build holds as many posts as it holds.
+    await expect.poll(rows).toBe(8);
+    const posts = await feed.locator(".event-feed__wide").count();
+    const sent = 16 - posts;
+    await expect(cards).toHaveCount(sent);
+    await expect(shown).toHaveCount(sent);
 
-    // One column. The same sixteen are in the document - the server has no
+    // One column. The same cards are in the document - the server has no
     // width to ask, so every reader is sent the same page - and css shows
     // eight of them.
     await page.setViewportSize({ width: 393, height: 650 });
-    await expect(cards).toHaveCount(16);
+    await expect(cards).toHaveCount(sent);
     await expect(shown).toHaveCount(8);
 
-    // Its first „Pokaż więcej” shows the other eight. Only once the page has
+    // Its first „Pokaż więcej” shows the others. Only once the page has
     // hydrated: before that the button is markup nothing listens to.
     await page.waitForFunction(
       () =>
@@ -215,8 +227,8 @@ test.describe("Home - kanał wydarzeń", () => {
         )?.__vue_app__,
     );
     await page.getByRole("button", { name: "Pokaż więcej" }).click();
-    await expect(shown).toHaveCount(16);
-    await expect(cards).toHaveCount(16);
+    await expect(shown).toHaveCount(sent);
+    await expect(cards).toHaveCount(sent);
   });
 
   test("a card leads to the person, not the institution", async ({ page }) => {

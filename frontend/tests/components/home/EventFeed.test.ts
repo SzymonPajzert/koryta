@@ -10,6 +10,7 @@ import type {
   ServiceMilestone,
   ServiceMilestones,
 } from "../../../server/api/edges/serviceMilestones.get";
+import type { BlogPostSummary } from "../../../shared/blog";
 
 /** The pages the endpoint will hand out, keyed by the cursor that asks for
  * them. `null` is the first page, which carries no cursor. */
@@ -25,6 +26,16 @@ let milestones: ServiceMilestone[] = [];
 
 /** Set by the one test about the endpoint being down. */
 let milestonesFail = false;
+
+/** What /api/blog will answer with, and whether it is down. Empty by default,
+ * for the same reason the milestones are. */
+let posts: BlogPostSummary[] = [];
+let postsFail = false;
+
+registerEndpoint("/api/blog", (): BlogPostSummary[] => {
+  if (postsFail) throw new Error("the blog is down");
+  return posts;
+});
 
 registerEndpoint("/api/edges/serviceMilestones", (): ServiceMilestones => {
   if (milestonesFail) throw new Error("milestones are down");
@@ -86,6 +97,19 @@ function milestone(
   };
 }
 
+function post(slug: string, date: string): BlogPostSummary {
+  return {
+    slug,
+    path: `/blog/${slug}`,
+    title: `Wpis ${slug}`,
+    description: "Co wynika z danych.",
+    date,
+    authors: ["Zespół Koryta.pl"],
+    draft: false,
+    readingMinutes: 4,
+  };
+}
+
 /** Mounts and waits for the first page.
  *
  * The component does not await its own fetch - Nuxt settles `useAsyncData`
@@ -106,11 +130,13 @@ async function mountFeed() {
 }
 
 /** The feed as the reader sees it: every card in the grid, in order, named by
- * its testid. Both card kinds are in one list on purpose - the order across
+ * its testid. Every card kind is in one list on purpose - the order across
  * them is the thing under test. */
 function cardIds(wrapper: Awaited<ReturnType<typeof mountSuspended>>) {
   return wrapper
-    .findAll(".employment-card, .milestone-card")
+    .findAll(
+      '[data-testid^="recent-employment-"], [data-testid^="service-milestone-"], [data-testid^="blog-post-card-"]',
+    )
     .map((card) => card.attributes("data-testid"));
 }
 
@@ -137,6 +163,8 @@ describe("HomeEventFeed", () => {
     pages = {};
     milestones = [];
     milestonesFail = false;
+    posts = [];
+    postsFail = false;
     // One Nuxt app serves the whole file, so the first page the previous test
     // fetched is still in the payload and the next mount would re-serve it
     // without asking for anything.
@@ -403,6 +431,49 @@ describe("HomeEventFeed", () => {
       expect(ids).not.toContain("service-milestone-late");
     });
 
+    it("counts a post as the row it takes, so the page is still eight rows", async () => {
+      pages.first = twenty();
+      posts = [post("nowy", "2026-08-21"), post("w-srodku", "2026-08-15")];
+
+      const wrapper = await mountFeed();
+
+      // Two rows for the posts and twelve cards in the other six.
+      const ids = cardIds(wrapper);
+      expect(ids).toHaveLength(14);
+      expect(ids[0]).toBe("blog-post-card-nowy");
+      expect(ids).toContain("blog-post-card-w-srodku");
+      expect(ids.at(-1)).toBe("recent-employment-e11");
+      // A phone's one column is a row a card, a post's among them.
+      expect(folded(wrapper)).toEqual(ids.slice(8));
+    });
+
+    it("folds a post away on a phone with the rest of the second half", async () => {
+      pages.first = twenty();
+      posts = [post("nizej", "2026-08-12")];
+
+      const wrapper = await mountFeed();
+
+      expect(folded(wrapper)).toContain("blog-post-card-nizej");
+    });
+
+    it("goes straight to a phone's next rows where the posts left nothing folded", async () => {
+      onAPhone();
+      pages.first = twenty();
+      // Eight rows of posts: the desktop's whole first page, and the phone's.
+      posts = Array.from({ length: 8 }, (_, i) =>
+        post(`p${i}`, `2026-09-0${9 - i}`),
+      );
+
+      const wrapper = await mountFeed();
+      expect(cardIds(wrapper)).toHaveLength(8);
+      expect(folded(wrapper)).toEqual([]);
+
+      expect(await scrollToEnd(wrapper)).toBe("ok");
+      expect(cardIds(wrapper)).toHaveLength(16);
+      expect(cardIds(wrapper).at(-1)).toBe("recent-employment-e07");
+      expect(asked).toEqual([null]);
+    });
+
     it("sends every screen the same sixteen, and folds the second half away for one column", async () => {
       // The server has no viewport to ask, so a count that depended on one
       // would make the page jump as it hydrated. The fold is css, under
@@ -485,6 +556,62 @@ describe("HomeEventFeed", () => {
     // The employments are the spine; the anniversaries are garnish and must
     // not be able to take the section down with them.
     milestonesFail = true;
+    pages.first = { employments: [employment("a")], nextCursor: null };
+
+    const wrapper = await mountFeed();
+
+    expect(cardIds(wrapper)).toEqual(["recent-employment-a"]);
+  });
+
+  it("puts a blog post among the cards by its date, across both columns", async () => {
+    pages.first = {
+      employments: [
+        employment("a", "2026-09-08"),
+        employment("b", "2026-09-06"),
+        employment("c", "2026-09-02"),
+      ],
+      nextCursor: null,
+    };
+    posts = [post("analiza", "2026-09-05")];
+
+    const wrapper = await mountFeed();
+
+    expect(cardIds(wrapper)).toEqual([
+      "recent-employment-a",
+      "recent-employment-b",
+      "blog-post-card-analiza",
+      "recent-employment-c",
+    ]);
+    expect(
+      wrapper.find('[data-testid="blog-post-card-analiza"]').classes(),
+    ).toContain("event-feed__wide");
+  });
+
+  it("starts a post on a row of its own rather than beside a single card", async () => {
+    // By date the post comes right after `a`, which would leave the other half
+    // of `a`'s row empty on a desktop.
+    pages.first = {
+      employments: [
+        employment("a", "2026-09-08"),
+        employment("b", "2026-09-06"),
+        employment("c", "2026-09-02"),
+      ],
+      nextCursor: null,
+    };
+    posts = [post("analiza", "2026-09-07")];
+
+    const wrapper = await mountFeed();
+
+    expect(cardIds(wrapper)).toEqual([
+      "recent-employment-a",
+      "recent-employment-b",
+      "blog-post-card-analiza",
+      "recent-employment-c",
+    ]);
+  });
+
+  it("is still a feed of jobs when the blog cannot be read", async () => {
+    postsFail = true;
     pages.first = { employments: [employment("a")], nextCursor: null };
 
     const wrapper = await mountFeed();
