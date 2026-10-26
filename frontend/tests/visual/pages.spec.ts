@@ -1,25 +1,11 @@
 import { test, expect } from "./test";
 import type { Page } from "@playwright/test";
 import { WITH_CHROME } from "./chrome";
-import { freezeClock, NOW } from "./clock";
+import { freezeClock } from "./clock";
+import { feedPosts, noMilestones } from "./fixtures/homeFeed";
 import { openInApp } from "./openInApp";
 import { expectFitsThePhone } from "./phoneWidth";
 import { pageTag } from "./pageTags";
-import { warsawDate } from "../../shared/dates";
-import type { ServiceMilestones } from "../../server/api/edges/serviceMilestones.get";
-
-/** What /api/edges/serviceMilestones answers the home feed over the seed on
- * ./clock.ts's day: no staż card. The server counts from its own today, and
- * the seed's open posts come round every January and April. */
-const SEED_MILESTONES: ServiceMilestones = {
-  milestones: [],
-  scope: "recent",
-  total: 0,
-  upcoming: 0,
-  past: 0,
-  nextOffset: null,
-  today: warsawDate(NOW),
-};
 
 /** `file` is the page under app/pages that the path renders, for the test's
  * `@page:` tag (see ./pageTags.ts); only not-found goes without, since what it
@@ -32,8 +18,9 @@ const SEED_MILESTONES: ServiceMilestones = {
  * path the way a link inside the site would, under the frozen clock, for a
  * page that prints dates counted from today. `answers` are fixtures, by url
  * pattern, for what such a page fetches from an endpoint that counts from the
- * server's today. `chrome` keeps the app bar, the footer and the „Zgłoś”
- * button in the shot, which every other test runs without (see ./chrome.ts). */
+ * server's today, or lists what the build holds. `chrome` keeps the app bar,
+ * the footer and the „Zgłoś” button in the shot, which every other test runs
+ * without (see ./chrome.ts). */
 const pages: {
   name: string;
   path: string;
@@ -55,13 +42,17 @@ const pages: {
     path: "/?widok=mapa",
     file: "index",
     chrome: true,
-    // In the app, so the feed's staż cards are SEED_MILESTONES rather than
-    // what the server counts from its today.
+    // In the app, so the feed's staż cards are `noMilestones` rather than
+    // what the server counts from its today, and its blog posts are not the
+    // build's.
     inApp: true,
-    answers: { "**/api/edges/serviceMilestones**": SEED_MILESTONES },
+    answers: {
+      "**/api/edges/serviceMilestones**": noMilestones,
+      "**/api/blog": feedPosts,
+    },
     // Fetched once the page is open: the feed, and the call to action's
     // figures.
-    settled: ["Osoba Testowa", "Sprawdziliśmy już"],
+    settled: ["Osoba Testowa", feedPosts[0]!.title, "Sprawdziliśmy już"],
   },
   { name: "login", path: "/login", file: "login" },
   { name: "zrodla", path: "/zrodla", file: "zrodla" },

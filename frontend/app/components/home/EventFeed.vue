@@ -1,7 +1,7 @@
 <template>
   <HomeHeading
     title="Co nowego"
-    subtitle="Ostatnie stanowiska i okrągłe staże, od najświeższego. Kliknij kafelek, żeby zobaczyć stronę tej osoby."
+    subtitle="Ostatnie stanowiska, okrągłe staże i wpisy na blogu, od najświeższego."
   />
 
   <!-- Always a button, never an intersect sentinel. An auto-loading feed makes
@@ -35,9 +35,17 @@
           :class="{ 'event-feed__card--folded': folded && index >= ROWS }"
         />
         <CardServiceMilestone
-          v-else
+          v-else-if="item.kind === 'milestone'"
           :milestone="item.milestone"
           festive
+          :class="{ 'event-feed__card--folded': folded && index >= ROWS }"
+        />
+        <!-- Across both columns: a post is the one card here that is not
+             about a single person, and the one with a picture. -->
+        <CardBlogPost
+          v-else
+          :post="item.post"
+          class="event-feed__wide"
           :class="{ 'event-feed__card--folded': folded && index >= ROWS }"
         />
       </template>
@@ -65,7 +73,11 @@
 
 <script lang="ts" setup>
 import { authFetch } from "~/composables/auth";
-import { interleaveByDate } from "~~/shared/eventFeed";
+import {
+  interleaveByDate,
+  packWideCards,
+  placesFilled,
+} from "~~/shared/eventFeed";
 import type { DatedEvent } from "~~/shared/eventFeed";
 import type {
   RecentEmployment,
@@ -75,6 +87,7 @@ import type {
   ServiceMilestone,
   ServiceMilestones,
 } from "~~/server/api/edges/serviceMilestones.get";
+import type { BlogPostSummary } from "~~/shared/blog";
 
 /** Everything the feed can draw.
  *
@@ -89,6 +102,7 @@ type FeedItem = DatedEvent &
   (
     | { kind: "employment"; employment: RecentEmployment }
     | { kind: "milestone"; milestone: ServiceMilestone }
+    | { kind: "post"; post: BlogPostSummary }
   );
 
 /** How many employments one request asks for. More than the first page
@@ -102,10 +116,11 @@ const PAGE_SIZE = 20;
  * because the length of the page is what keeps the footer in reach. */
 const ROWS = 8;
 
-/** Cards on the first page: `ROWS` rows of the desktop's two columns. The
- * server renders this many for every reader - it has no viewport to ask, and a
- * count that depended on one would make the page jump as it hydrated - and a
- * narrow screen folds the half it has no rows for out of sight. */
+/** Places on the first page: `ROWS` rows of the desktop's two columns, where a
+ * card about a person takes one place and a post, across both columns, two.
+ * The server renders this many for every reader - it has no viewport to ask,
+ * and a count that depended on one would make the page jump as it hydrated -
+ * and a narrow screen folds the half it has no rows for out of sight. */
 const FIRST_PAGE = ROWS * 2;
 
 /** The width the grid below drops to one column at: under Vuetify's `md`, as
@@ -115,11 +130,13 @@ const ONE_COLUMN = "(max-width: 959.98px)";
 
 const EMPLOYMENTS_ENDPOINT = "/api/edges/recentEmployments";
 const MILESTONES_ENDPOINT = "/api/edges/serviceMilestones";
+const POSTS_ENDPOINT = "/api/blog";
 
 /** The `useAsyncData` keys the first page is stored under, and so what the
  * server hands the browser in the payload. */
 const EMPLOYMENTS_KEY = "home-recent-employments";
 const MILESTONES_KEY = "home-service-milestones";
+const POSTS_KEY = "home-blog-posts";
 
 /** Every milestone in one request, because there are never many: the endpoint
  * computes a window a month either side of today and „recent” is the half of
@@ -179,6 +196,15 @@ const { data: milestoneData } = authFetch<ServiceMilestones>(
   },
 );
 
+// The blog's posts, the second guest, and garnish in the same way: a blog that
+// cannot be read leaves the feed as it was. All of them at once, as /blog
+// lists them - there are a handful, and only the ones the employments have
+// reached are drawn. In a local build that includes the drafts, which is how
+// a post is seen on the home page before it goes out.
+const { data: postData } = useFetch<BlogPostSummary[]>(POSTS_ENDPOINT, {
+  key: POSTS_KEY,
+});
+
 /** The pages after the first. The first stays in `data` so that a refetch -
  * which is what signing in triggers, `authFetch` adding `latest` to the query
  * - replaces it instead of being appended to what is already on screen. */
@@ -224,21 +250,48 @@ const milestoneEvents = computed<FeedItem[]>(() =>
   })),
 );
 
-const items = computed(() =>
-  interleaveByDate(employmentEvents.value, milestoneEvents.value, {
-    // No cursor left means the employments have run out, which is when the
-    // milestones older than the last of them are finally safe to draw.
-    //
-    // `pending` has to be excluded or the feed says "exhausted" before it has
-    // asked anything: `cursor` starts null and only gets its value when the
-    // first page lands. Whichever response arrives first would then be drawn
-    // alone for a frame, and on a client-side navigation into the home page
-    // that frame is a screen of nothing but anniversaries.
-    spineExhausted: cursor.value === null && status.value !== "pending",
-  }),
+/** Keyed on the slug, which is the post's url and so unique among posts. */
+const postEvents = computed<FeedItem[]>(() =>
+  (postData.value ?? []).map((post) => ({
+    kind: "post",
+    key: `post:${post.slug}`,
+    date: post.date,
+    post,
+  })),
 );
 
-/** How many cards of the merged feed are in the grid. The same number on the
+const merged = computed(() =>
+  interleaveByDate(
+    employmentEvents.value,
+    [...milestoneEvents.value, ...postEvents.value],
+    {
+      // No cursor left means the employments have run out, which is when the
+      // milestones and posts older than the last of them are finally safe to
+      // draw.
+      //
+      // `pending` has to be excluded or the feed says "exhausted" before it has
+      // asked anything: `cursor` starts null and only gets its value when the
+      // first page lands. Whichever response arrives first would then be drawn
+      // alone for a frame, and on a client-side navigation into the home page
+      // that frame is a screen of nothing but anniversaries.
+      spineExhausted: cursor.value === null && status.value !== "pending",
+    },
+  ),
+);
+
+const isWide = (item: FeedItem) => item.kind === "post";
+
+/** The merged feed with every post moved to the start of a row, which is where
+ * a card two columns wide can go (`packWideCards`). */
+const items = computed(() => packWideCards(merged.value, isWide));
+
+/** The grid's places filled up to and including each of `items`. */
+const filled = computed(() => placesFilled(items.value, isWide));
+
+/** Places all the cards in hand would fill. */
+const placesInHand = () => filled.value.at(-1) ?? 0;
+
+/** How many places of the grid the merged feed fills. The same number on the
  * server and in the browser until somebody clicks, so hydration finds the
  * document it would have drawn itself.
  *
@@ -251,18 +304,19 @@ const shown = ref(FIRST_PAGE);
 /** Whether a narrow screen still holds back the second half of the first page.
  *
  * Folded with css (`event-feed__card--folded`) rather than rendered short: a
- * phone gets the same sixteen cards in its document as a desktop and shows the
- * first `ROWS`, so the page it hydrates is the page it was sent, and nothing
- * shifts when the script arrives. The first „Pokaż więcej” unfolds them, on
- * any screen - on a wide one they were never hidden. */
+ * phone gets the same cards in its document as a desktop and shows the first
+ * `ROWS`, so the page it hydrates is the page it was sent, and nothing shifts
+ * when the script arrives. The first „Pokaż więcej” unfolds them, on any
+ * screen - on a wide one they were never hidden. */
 const folded = ref(true);
 
-const shownItems = computed(() => items.value.slice(0, shown.value));
+const shownItems = computed(() =>
+  items.value.filter((_, index) => filled.value[index]! <= shown.value),
+);
 
 /** Nothing left to show or to ask for. The cursor alone is not enough, because
  * cards can be in hand without being shown yet. */
-const exhausted = () =>
-  cursor.value === null && shown.value >= items.value.length;
+const exhausted = () => cursor.value === null && shown.value >= placesInHand();
 
 type LoadOptions = { done: (status: "ok" | "empty" | "error") => void };
 
@@ -291,18 +345,18 @@ async function loadMore({ done }: LoadOptions) {
   const oneColumn = window.matchMedia(ONE_COLUMN).matches;
 
   // A phone's first click shows the half of the first page it folded away.
-  // Those are its next eight rows and already here - growing the cut as well
-  // would put sixteen more under a reader who asked for the next few.
+  // Those are its next rows and already here - growing the cut as well would
+  // put sixteen more under a reader who asked for the next few.
   if (folded.value) {
     folded.value = false;
-    if (oneColumn && items.value.length > ROWS) {
+    if (oneColumn && shownItems.value.length > ROWS) {
       done(exhausted() ? "empty" : "ok");
       return;
     }
   }
 
   shown.value += ROWS * (oneColumn ? 1 : 2);
-  if (items.value.length >= shown.value || !cursor.value) {
+  if (placesInHand() >= shown.value || !cursor.value) {
     done(exhausted() ? "empty" : "ok");
     return;
   }
@@ -353,12 +407,17 @@ async function loadMore({ done }: LoadOptions) {
   }
 }
 
+.event-feed__wide {
+  grid-column: 1 / -1;
+}
+
 /* One column: the first page's second half waits for „Pokaż więcej”, so a
    phone opens on as many rows as a desktop does. Hidden here rather than left
    out of the render, for the reason the columns above are a media query. The
-   width is `ONE_COLUMN` in the script. */
+   width is `ONE_COLUMN` in the script. The grid is in the selector to outrank
+   the `display` a post's card sets on itself. */
 @media (max-width: 959.98px) {
-  .event-feed__card--folded {
+  .event-feed__grid > .event-feed__card--folded {
     display: none;
   }
 }
