@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { interleaveByDate } from "../../shared/eventFeed";
+import {
+  interleaveByDate,
+  packWideCards,
+  placesFilled,
+} from "../../shared/eventFeed";
 
 type Item = { key: string; date: string };
 
@@ -136,5 +140,79 @@ describe("interleaveByDate", () => {
     interleaveByDate([], guests, { spineExhausted: true });
 
     expect(keys(guests)).toEqual(["g-old", "g-new"]);
+  });
+});
+
+describe("packWideCards", () => {
+  /** A post is wide; everything else takes one column. */
+  const pack = (feed: string[], columns = 2) =>
+    packWideCards(feed, (key) => key.startsWith("post"), columns);
+
+  it("leaves a wide card that already starts a row where it is", () => {
+    expect(pack(["a", "b", "post", "c"])).toEqual(["a", "b", "post", "c"]);
+  });
+
+  it("moves a wide card that would leave a hole past the card that fills it", () => {
+    // `post` comes after one card, in the middle of a row: drawn there it
+    // would leave the right half of that row empty.
+    expect(pack(["a", "post", "b", "c"])).toEqual(["a", "b", "post", "c"]);
+  });
+
+  it("puts a wide card first when it is first", () => {
+    expect(pack(["post", "a", "b"])).toEqual(["post", "a", "b"]);
+  });
+
+  it("keeps two wide cards in a row in their order", () => {
+    expect(pack(["a", "post1", "post2", "b", "c"])).toEqual([
+      "a",
+      "b",
+      "post1",
+      "post2",
+      "c",
+    ]);
+  });
+
+  it("counts a row afresh after every wide card", () => {
+    expect(pack(["a", "b", "post1", "c", "post2", "d"])).toEqual([
+      "a",
+      "b",
+      "post1",
+      "c",
+      "d",
+      "post2",
+    ]);
+  });
+
+  it("ends on a wide card when nothing is left to finish the row", () => {
+    expect(pack(["a", "b", "c", "post"])).toEqual(["a", "b", "c", "post"]);
+  });
+
+  it("changes nothing in one column", () => {
+    expect(pack(["a", "post", "b"], 1)).toEqual(["a", "post", "b"]);
+  });
+
+  it("keeps the cards above a wide one where they are as the feed grows", () => {
+    // The next page only ever adds below, so nothing on screen moves.
+    const first = pack(["a", "post", "b"]);
+    const grown = pack(["a", "post", "b", "c", "d"]);
+
+    expect(grown.slice(0, first.length)).toEqual(first);
+  });
+});
+
+describe("placesFilled", () => {
+  const filled = (feed: string[], columns = 2) =>
+    placesFilled(feed, (key) => key.startsWith("post"), columns);
+
+  it("counts a wide card as the whole of its row", () => {
+    expect(filled(["a", "b", "post", "c"])).toEqual([1, 2, 4, 5]);
+  });
+
+  it("counts the place a wide card leaves empty at the end of the feed", () => {
+    expect(filled(["a", "post"])).toEqual([1, 4]);
+  });
+
+  it("is the number of cards in one column", () => {
+    expect(filled(["a", "post", "b"], 1)).toEqual([1, 2, 3]);
   });
 });
