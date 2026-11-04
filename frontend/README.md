@@ -9,6 +9,7 @@ To start, run:
 ```bash
 # set up
 npm install
+npm ci --prefix functions
 
 # It initiates the emulators, seeds the data and creates an endpoint.
 npm run dev:local
