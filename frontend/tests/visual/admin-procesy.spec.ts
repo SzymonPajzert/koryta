@@ -14,7 +14,13 @@ import { expectFitsThePhone } from "./phoneWidth";
  * jobs are read off production buckets, so the overview is answered from
  * ./fixtures/opsJobs.ts. The page is rendered in the browser only (`ssr:
  * false` on /admin/**), which is what lets a route handler answer it, and it
- * counts every age against the frozen clock. */
+ * counts every age against the frozen clock.
+ *
+ * Its baseline is CI's own render, and `test:visual:update` skips it: the task
+ * links are `<code>`, drawn in whatever monospace the machine has, and each
+ * line is up to a pixel off elsewhere. After a change to the page, take
+ * `procesy-actual.png` from the `playwright-visual-report` of the `visual` job
+ * that failed on it, one per project, and look at it before committing. */
 
 const PROCESY = { tag: pageTag("admin/procesy") };
 
