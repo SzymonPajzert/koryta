@@ -12,6 +12,7 @@ This guide explains how to set up the local development environment for the Kory
 1.  Install dependencies:
     ```bash
     npm install
+    npm ci --prefix functions
     ```
 
 ## Local Development
