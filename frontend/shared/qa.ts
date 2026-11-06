@@ -59,6 +59,17 @@ export const qaAreaConfig: Record<QaArea, { title: string; color: string }> = {
  * before the list could be read at all. */
 export const QA_ITEMS: QaItem[] = [
   {
+    id: "info-bubble-opens-on-a-tap",
+    title: "Dymek (i) otwiera się na telefonie",
+    description:
+      "Na telefonie stuknięcie w (i) otwierało dymek i od razu go zamykało, więc tego, co w nim schowane, nie dało się przeczytać. Teraz dymek zostaje otwarty.",
+    steps: [
+      "Na telefonie wejdź na /pomoc i stuknij (i) przy „Możesz sprawdzać osoby” - dymek ma zostać otwarty, a kolejne stuknięcie, w (i) albo obok, ma go zamknąć.",
+    ],
+    link: "/pomoc",
+    area: "public",
+  },
+  {
     id: "wyszukiwarka-bez-formy-prawnej",
     title: "Wyszukiwarka pomija „S.A.” i „sp. z o.o.”",
     description:

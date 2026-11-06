@@ -1,5 +1,11 @@
 <template>
-  <v-tooltip location="bottom start" max-width="360" open-on-click>
+  <v-tooltip
+    location="bottom start"
+    max-width="360"
+    open-on-focus
+    :open-on-hover="canHover"
+    :open-on-click="!canHover"
+  >
     <template #activator="{ props: infoProps }">
       <v-icon
         v-bind="infoProps"
@@ -18,6 +24,7 @@
 
 <script lang="ts" setup>
 import { mdiInformationOutline } from "@mdi/js";
+import { useMediaQuery } from "@vueuse/core";
 
 /** The „(i)” beside a heading, and the half of an explanation a reader may read
  * rather than has to.
@@ -29,9 +36,11 @@ import { mdiInformationOutline } from "@mdi/js";
  * sections; a second hand-written copy is exactly the drift `app.vue` warns
  * about, so it moved here and `PageSection` now renders this.
  *
- * Opens on click as well as on hover, like `chip/RevisionStatus.vue`, because a
- * phone never hovers - and focusable and labelled, or the sentence would exist
- * only for a reader with a mouse.
+ * Opens on a tap where nothing hovers, on hover where something does, and never
+ * both: a tap fires the browser's stand-in mouseenter and then its click, so
+ * with both on, the hover opened the bubble and the click shut it 7 ms later, on
+ * every (i) of the site. Focusable and labelled as well, or the sentence would
+ * exist only for a reader with a pointer.
  *
  * The contract that comes with it: nothing a reader needs in order to use the
  * thing the heading names goes in here.
@@ -40,6 +49,8 @@ defineProps<{
   /** What the bubble explains, for the accessible name: „Co to jest: …”. */
   label: string;
 }>();
+
+const canHover = useMediaQuery("(hover: hover)");
 </script>
 
 <style scoped>
