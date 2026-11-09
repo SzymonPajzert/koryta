@@ -355,6 +355,7 @@ export { default as zatrudnienie_zapisane_dwa_razy } from "./items/zatrudnienie-
 export { default as zespol_qa_i_problemy } from "./items/zespol-qa-i-problemy";
 export { default as zlecenie_czeka_na_kopie_bazy } from "./items/zlecenie-czeka-na-kopie-bazy";
 export { default as zmiany_na_stanowisku_po_wczytaniu } from "./items/zmiany-na-stanowisku-po-wczytaniu";
+export { default as zrodla_bez_tytulu_nie_nazywaja_sie_adresem } from "./items/zrodla-bez-tytulu-nie-nazywaja-sie-adresem";
 export { default as zrodla_wykaz_skarbu_panstwa } from "./items/zrodla-wykaz-skarbu-panstwa";
 export { default as zrodla_zaczynaja_sie_od_listy } from "./items/zrodla-zaczynaja-sie-od-listy";
 export { default as zrodlo_w_notatce_oznacza_osobe } from "./items/zrodlo-w-notatce-oznacza-osobe";
