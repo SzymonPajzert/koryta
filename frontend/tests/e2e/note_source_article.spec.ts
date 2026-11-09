@@ -12,8 +12,9 @@ process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
  *
  * The first test's url cannot be fetched - `.invalid` never resolves - which
  * is on purpose: a page that will not give up its title is exactly the case
- * where the source must still be kept, under its own address. The second
- * serves its page from the test, to see what title it is stored under.
+ * where the source must still be kept, titled after the company the note is
+ * on and the site it is from. The second serves its page from the test, to
+ * see what title it is stored under.
  */
 const COMPANY_KRS = "0000357114";
 const COMPANY_VIEW = `/eksploruj/tabela?krs=${COMPANY_KRS}`;
@@ -66,8 +67,10 @@ test("a source added to a note becomes an article node", async ({ page }) => {
       .get();
     expect(articles.size).toBe(1);
     expect(articles.docs[0]!.data().type).toBe("article");
-    // No title to be had, so the article goes in under its address.
-    expect(articles.docs[0]!.data().name).toBe(url);
+    // No title to be had, so the server composes one.
+    expect(articles.docs[0]!.data().name).toBe(
+      "Orlen: strona z example.invalid",
+    );
     articleId = articles.docs[0]!.id;
   }).toPass({ timeout: 60_000 });
 
