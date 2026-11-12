@@ -602,8 +602,9 @@ NODE_FIELDS = [
     "type",
     "name",
     "parties",
-    # Says a person stated `parties`, which `updatedPerson` then leaves alone:
-    # read for whether it is "manual", never compared, on the same terms as the
+    # Says a person stated `parties` ("manual") or that they come with the
+    # approved candidacies ("candidacies"), and `updatedPerson` then leaves them
+    # alone: read for those two values, never compared, on the same terms as the
     # two company markers below.
     "partiesSource",
     # What `main_party_of` reads to tell whether a payload's main party would

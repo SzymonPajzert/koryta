@@ -2308,8 +2308,9 @@ def test_a_spell_of_employment_is_on_one_page(
     The register link does not settle it either way. Most of these pair a
     linked page with an unlinked one from the 2026-03-26 upload, made before
     the register reached the person. A payload with a link that finds no page
-    by it falls back to the exact name (`lookupByName`), so a given name the
-    older page writes and the payload does not makes a second page; seven
+    by it falls back to the exact name (`lookupByName`), so a given name only
+    the older page writes made a second page, until the ingest took such a page
+    by a job it holds (`lookupByNameAndJob`); seven
     pairs carry exactly the same name, which that does not explain. Some pair
     two entries, where one of the pages holds a namesake's job. Counted is a
     pair of pages, however many spells the two share, and only a spell with a

@@ -242,16 +242,23 @@ BY_PAGE_ID = "korytaId"
 BY_REGISTER = "rejestrIo"
 BY_NAME_AND_DATE = "name and birth date"
 BY_NAME = "name"
+#: Past the exact name: an agreeing name on a page that already holds one of
+#: the payload's jobs (`lookupByNameAndJob`).
+BY_NAME_AND_JOB = "name and a job the page holds"
+#: The `partiesSource` such a page gets: its parties come with the candidacies
+#: a reviewer approves, never from the payload (`updatedPerson`).
+BY_CANDIDACIES = "candidacies"
 NOT_ON_SITE = "not on koryta.pl"
 #: The answers the ingest refuses with a 409 rather than guess between.
 HELD_SEVERAL = "held: several pages of that name and birth date"
 HELD_UNDATED = "held: a page of that name stores no birth date"
+HELD_JOB = "held: several pages of an agreeing name hold one of its jobs"
 #: And the two it refuses outright: the page the payload names is somebody
 #: born on another day (`refuseAnotherBirthDate`), or the page it reaches
 #: links another register entry than its own (`refuseAnotherEntry`).
 HELD_BORN = "held: the page the payload names stores another birth date"
 HELD_ENTRY = "held: the page the payload reaches links another register entry"
-HELD = (HELD_SEVERAL, HELD_UNDATED, HELD_BORN, HELD_ENTRY)
+HELD = (HELD_SEVERAL, HELD_UNDATED, HELD_JOB, HELD_BORN, HELD_ENTRY)
 #: What identifies a person, as against a name alone.
 IDENTIFIED = (BY_PAGE_ID, BY_REGISTER, BY_NAME_AND_DATE)
 
@@ -813,7 +820,9 @@ class SiteSnapshot:
         and the date together (`_by_name_and_date`). The name alone only as a
         fallback for a payload with neither, and only onto somebody the site
         has no register link for, because a page carrying a *different* link
-        is a different human however the two are spelled.
+        is a different human however the two are spelled. Past the exact
+        name, a page of an agreeing name that holds one of the payload's jobs
+        (`_by_name_and_job`).
 
         Every branch follows a merge to the page that survived it, as the
         ingest does (`resolveMergedNode`, `lookupNodeDoc`): a tombstone keeps
@@ -887,20 +896,91 @@ class SiteSnapshot:
         Another entry is another number (`links_another_entry`), not another
         string: a page storing its link the way a browser writes it, with the
         person's name after the number, is missed by the register lookup and
-        found here by its own entry's payload."""
+        found here by its own entry's payload.
+
+        Failing both, or where the page they find is somebody else's, the page
+        of an agreeing name that holds one of the payload's jobs
+        (`_by_name_and_job`)."""
         register = field(payload, "rejestrIo")
         name = str(payload.get("name"))
         by_name = self._found(self.people_by_name.get(name))
         if by_name is None:
             by_name = self._found(self.people_by_name.get(spaced_surname(name)))
         if by_name is None:
-            return Resolution(None, NOT_ON_SITE)
+            return self._by_name_and_job(payload)
         stored = day_of(field(by_name, "birthDate"))
         if born is not None and stored is not None and stored != born:
-            return Resolution(None, NOT_ON_SITE)
+            return self._by_name_and_job(payload)
         if links_another_entry(field(by_name, "rejestrIo"), register):
-            return Resolution(None, NOT_ON_SITE)
+            return self._by_name_and_job(payload)
         return Resolution(by_name, BY_NAME)
+
+    def _by_name_and_job(self, payload: typing.Mapping[str, typing.Any]) -> Resolution:
+        """`lookupByNameAndJob`, which says why: the one page of an agreeing
+        name (`names_agree`), linking no register entry and storing no birth
+        date, that holds one of the payload's jobs - an employment not removed,
+        at the same company, in the same role, from the same day
+        (`edge_identity`). Held where two pages do.
+
+        Found among the pages of the folded surname, as `_by_name_and_date`
+        finds the undated namesakes, and so wider than the ingest's search
+        index where the two differ.
+        """
+        name = payload.get("name")
+        jobs: list[tuple[str, typing.Mapping[str, typing.Any]]] = []
+        for company in _rows(payload.get("companies")):
+            krs = company.get("krs")
+            company_id = self.companies.get(str(krs)) if krs else None
+            if company_id is not None and field(company, "start") is not None:
+                jobs.append((company_id, company))
+        if not jobs:
+            return Resolution(None, NOT_ON_SITE)
+
+        pages: dict[str, dict] = {}
+        for node in self.people_by_surname.get(surname_key(name), ()):
+            if not names_agree(node.get("name"), name):
+                continue
+            page = self._survivor(node)
+            # True off a fresh frame and 1.0 off one read back from disk.
+            if page is None or page.get("deleted") == 1:
+                continue
+            if register_entry(field(page, "rejestrIo")) is not None:
+                continue
+            if field(page, "birthDate") is not None:
+                continue
+            pages[str(page.get("id"))] = page
+
+        holding = [
+            page
+            for page_id, page in pages.items()
+            if any(
+                self._holds_job(page_id, company_id, company)
+                for company_id, company in jobs
+            )
+        ]
+        if len(holding) > 1:
+            return Resolution(None, HELD_JOB)
+        if holding:
+            return Resolution(holding[0], BY_NAME_AND_JOB)
+        return Resolution(None, NOT_ON_SITE)
+
+    def _holds_job(
+        self, page_id: str, company_id: str, company: typing.Mapping[str, typing.Any]
+    ) -> bool:
+        """Whether the page holds the payload's row as a job not removed, by the
+        identity `_employment_changes` places a row by."""
+        row: Edge = {
+            "type": "employed",
+            "name": company.get("role"),
+            "source": page_id,
+            "target": company_id,
+            "start_date": company.get("start"),
+        }
+        identity = edge_identity(row)
+        return any(
+            stored.get("deleted") != 1 and edge_identity(stored) == identity
+            for stored in self.edges.get((page_id, company_id, "employed"), ())
+        )
 
     def _by_name_and_date(
         self, payload: typing.Mapping[str, typing.Any], born: str
@@ -995,13 +1075,14 @@ class SiteSnapshot:
         anybody noticed, since neither the crawl nor the export says when a
         fact first arrived.
         """
-        stored = self.person_for(payload)
+        found = self.resolve(payload)
+        stored = found.page
         if stored is None:
             return [(NEW_PERSON, None)]
 
         person_id = str(stored["id"])
         changes: list[Change] = []
-        if self._person_learns(stored, payload):
+        if self._person_learns(stored, payload, found.how):
             changes.append((PERSON_FIELDS, None))
 
         matcher = _EdgeMatcher(self)
@@ -1029,7 +1110,7 @@ class SiteSnapshot:
         return missing
 
     def _person_learns(
-        self, stored: dict, payload: typing.Mapping[str, typing.Any]
+        self, stored: dict, payload: typing.Mapping[str, typing.Any], how: str
     ) -> bool:
         """Whether the node itself would gain a revision. See `updatedPerson`.
 
@@ -1043,12 +1124,16 @@ class SiteSnapshot:
         data = {k: v for k, v in stored.items() if k not in INTERNAL_FIELDS}
 
         learned: dict[str, typing.Any] = {}
+        source = data.get("partiesSource")
+        if how == BY_NAME_AND_JOB and source != "manual":
+            source = learned["partiesSource"] = BY_CANDIDACIES
         # A list a person stated carries `partiesSource: "manual"`, and the
         # ingest then leaves `parties` alone - so a payload naming another
         # party writes nothing. A candidate of a coalition committee can arrive
         # naming both of its parties, and counted here each pinned person would
-        # be sent again and again for nothing.
-        if data.get("partiesSource") != "manual":
+        # be sent again and again for nothing. So would a page whose parties
+        # wait for its candidacies.
+        if source not in ("manual", BY_CANDIDACIES):
             stored_parties = _as_list(data.get("parties"))
             parties = sorted(
                 set(stored_parties) | set(_as_list(payload.get("parties"))),
@@ -1064,8 +1149,8 @@ class SiteSnapshot:
         # the page's parties its lists alone do not settle on, never over one
         # a person chose.
         offered = field(payload, "mainParty")
-        chosen = data.get("partiesSource") == "manual" and field(data, "mainParty")
-        if offered and not chosen:
+        chosen = source == "manual" and field(data, "mainParty")
+        if offered and not chosen and source != BY_CANDIDACIES:
             if main_party_to_learn({**data, **learned}, offered):
                 learned["mainParty"] = offered
         for key in ("content", "wikipedia", "rejestrIo"):
