@@ -89,6 +89,7 @@ export { default as instytucja_ma_wlasna_strone } from "./items/instytucja-ma-wl
 export { default as jeden_start_do_sejmu } from "./items/jeden-start-do-sejmu";
 export { default as jeden_start_w_samorzadzie } from "./items/jeden-start-w-samorzadzie";
 export { default as jedna_nazwa_w_tytule_obrazek_podgladu } from "./items/jedna-nazwa-w-tytule-obrazek-podgladu";
+export { default as kampania_wychodzi_partiami } from "./items/kampania-wychodzi-partiami";
 export { default as kandydatura_bez_regionu_nie_blokuje_osoby } from "./items/kandydatura-bez-regionu-nie-blokuje-osoby";
 export { default as kandydatura_nazywa_urzad } from "./items/kandydatura-nazywa-urzad";
 export { default as karta_firmy_prowadzi_na_strone_spolki } from "./items/karta-firmy-prowadzi-na-strone-spolki";
