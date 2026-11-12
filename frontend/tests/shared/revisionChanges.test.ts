@@ -313,6 +313,10 @@ describe("erasedFields", () => {
   const lines = (stored: Record<string, unknown>) =>
     erasedFields(stored, {}).map(({ label, from }) => `${label}: ${from}`);
 
+  it("leaves out a mark the import sets itself", () => {
+    expect(lines({ partiesSource: "candidacies" })).toEqual([]);
+  });
+
   it("names a pin that keeps the importers off a hand-set value", () => {
     const pins = [
       "partiesSource",

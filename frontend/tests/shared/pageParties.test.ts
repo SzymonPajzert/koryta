@@ -19,6 +19,16 @@ describe("partiesAfterApproval", () => {
     ).toEqual(["PO", "PSL"]);
   });
 
+  it("adds it where the import leaves the parties to the candidacies", () => {
+    expect(
+      partiesAfterApproval(
+        { parties: ["PO"], partiesSource: "candidacies" },
+        [run({ party: "SLD" })],
+        false,
+      ),
+    ).toEqual(["PO", "SLD"]);
+  });
+
   it("adds the parties a candidate declared or was backed by", () => {
     expect(
       partiesAfterApproval(

@@ -3370,6 +3370,343 @@ describe("api/ingest/person, somebody only an odpis names: the name and the birt
   });
 });
 
+describe("api/ingest/person, a page with a middle name that holds one of the payload's jobs", () => {
+  /** Every collection the request reads, by id, answered by filtering - the
+   * name index too, as `generateChunksLower` writes it (`filteringQuery`). */
+  let store: Record<string, Record<string, Record<string, unknown>>> = {};
+
+  function fakeCollection(collection: string) {
+    return {
+      where: (field: string, op: string, value: unknown) =>
+        filteringQuery(() => store[collection] ?? {}, [[field, op, value]]),
+      doc: (id?: string) => ({
+        id: id ?? `new-${collection}-id`,
+        parent: { id: collection },
+        get: async () => ({
+          id: id ?? `new-${collection}-id`,
+          exists: id !== undefined && store[collection]?.[id] !== undefined,
+          data: () => (id === undefined ? undefined : store[collection]?.[id]),
+        }),
+      }),
+    };
+  }
+
+  /** A register entry's payload with two jobs: the seat the page shows, and
+   * one it does not have. */
+  function payload(overrides: Record<string, unknown> = {}) {
+    mockReadBody.mockResolvedValue({
+      name: "Wit Żarkonicz",
+      rejestrIo: "https://rejestr.io/osoby/123",
+      birthDate: "1950-02-03",
+      parties: ["PO"],
+      elections: [],
+      reportUnplacedEmployments: true,
+      companies: [
+        {
+          krs: "0000011111",
+          role: "Rada Nadzorcza",
+          start: "2010-03-03",
+          end: "2012-06-25",
+        },
+        {
+          krs: "0000022222",
+          role: "Rada Nadzorcza",
+          start: "2001-03-26",
+          end: "2002-06-14",
+        },
+      ],
+      ...overrides,
+    });
+  }
+
+  /** A page made before the register reached its person: published, with the
+   * middle name, and no register link or birth date. */
+  function page(fields: Record<string, unknown> = {}) {
+    return {
+      type: "person",
+      name: "Wit Jan Żarkonicz",
+      parties: ["PO"],
+      published: true,
+      ...fields,
+    };
+  }
+
+  /** The seat as a page shows it. */
+  function powerSeat(source: string, fields: Record<string, unknown> = {}) {
+    return {
+      type: "employed",
+      name: "Rada Nadzorcza",
+      source,
+      target: "power",
+      start_date: "2010-03-03",
+      end_date: "2012-06-25",
+      published: true,
+      ...fields,
+    };
+  }
+
+  /** The ids of the nodes a person revision was written to. */
+  function personRevisionTargets() {
+    return vi
+      .mocked(createRevisionTransaction)
+      .mock.calls.map(([, , , ref]) => (ref as unknown as { id: string }).id)
+      .filter((id) => !id.startsWith("edge_"));
+  }
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGetUser.mockResolvedValue({
+      uid: "pipeline-people-import",
+      datascience: true,
+    });
+    store = {
+      nodes: {
+        wit: page(),
+        power: {
+          type: "place",
+          name: "ENERGIA TESTOWA",
+          krsNumber: "0000011111",
+          published: true,
+        },
+        mine: {
+          type: "place",
+          name: "KOPALNIA TESTOWA",
+          krsNumber: "0000022222",
+          published: true,
+        },
+      },
+      edges: { "wit-power": powerSeat("wit") },
+      revisions: {},
+    };
+    mockCollection.mockImplementation((name: string) => fakeCollection(name));
+    mockBatch.mockReturnValue({
+      commit: mockCommit,
+      set: vi.fn(),
+      update: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    mockCollection.mockReset();
+    mockCollection.mockReturnValue({ where: mockWhere, doc: mockDoc });
+    mockBatch.mockReturnValue({ commit: mockCommit, set: vi.fn() });
+  });
+
+  it("lands on the published page that already shows one of its jobs", async () => {
+    // No page has the entry, the date or the exact name, so the night made a
+    // draft beside this one.
+    payload();
+
+    const result = await handler({} as any);
+
+    expect(result).toMatchObject({ personId: "wit", person: "updated" });
+    expect(personRevisionTargets()).toEqual(["wit"]);
+    // The page takes the entry and the date, and keeps its fuller name.
+    expect(createRevisionTransaction).toHaveBeenCalledWith(
+      mockDb,
+      expect.anything(),
+      expect.anything(),
+      expect.objectContaining({ id: "wit" }),
+      expect.objectContaining({
+        name: "Wit Jan Żarkonicz",
+        rejestrIo: "https://rejestr.io/osoby/123",
+        birthDate: "1950-02-03",
+      }),
+      expect.anything(),
+    );
+  });
+
+  it("lands there for a payload without a birth date too", async () => {
+    payload({ birthDate: undefined });
+
+    const result = await handler({} as any);
+
+    expect(result.personId).toBe("wit");
+  });
+
+  it("puts the jobs it adds on the page live, as a shown job vouches for an adopted link", async () => {
+    // `verifiedEmployments`, unchanged: the page is live, adopts the entry in
+    // this request, and the payload restates the seat it shows.
+    payload();
+
+    await handler({} as any);
+
+    const added = vi
+      .mocked(createRevisionTransaction)
+      .mock.calls.find(([, , , ref]) =>
+        (ref as unknown as { id: string }).id.startsWith(
+          "edge_wit_mine_employed",
+        ),
+      );
+    expect(added?.[5]).toMatchObject({ approve: true, published: true });
+  });
+
+  describe("a party PKW has under the name", () => {
+    /** SLD off a run that may be a namesake's, his newest. */
+    const parties = { parties: ["PO", "SLD"], mainParty: "SLD" };
+
+    /** What the request writes as the person's data. */
+    function written() {
+      return vi
+        .mocked(createRevisionTransaction)
+        .mock.calls.find(
+          ([, , , ref]) => (ref as unknown as { id: string }).id === "wit",
+        )?.[4];
+    }
+
+    it("stays off the page until a run naming it is approved", async () => {
+      payload(parties);
+
+      await handler({} as any);
+
+      expect(written()).toMatchObject({
+        rejestrIo: "https://rejestr.io/osoby/123",
+        parties: ["PO"],
+        partiesSource: "candidacies",
+      });
+      expect(written()).not.toHaveProperty("mainParty");
+    });
+
+    it("does not say which of the page's own two comes first", async () => {
+      store.nodes!.wit = page({ parties: ["PO", "PSL"] });
+      payload({ parties: ["PO", "PSL"], mainParty: "PSL" });
+
+      await handler({} as any);
+
+      expect(written()).toMatchObject({ parties: ["PO", "PSL"] });
+      expect(written()).not.toHaveProperty("mainParty");
+    });
+
+    it("stays off it on the later nights, which find it by the entry", async () => {
+      store.nodes!.wit = page({
+        rejestrIo: "https://rejestr.io/osoby/123",
+        birthDate: "1950-02-03",
+        partiesSource: "candidacies",
+      });
+      payload(parties);
+
+      const result = await handler({} as any);
+
+      expect(result).toMatchObject({ personId: "wit", person: "unchanged" });
+    });
+
+    it("leaves a list a person set marked as theirs", async () => {
+      store.nodes!.wit = page({ partiesSource: "manual" });
+      payload(parties);
+
+      await handler({} as any);
+
+      expect(written()).toMatchObject({
+        parties: ["PO"],
+        partiesSource: "manual",
+      });
+    });
+  });
+
+  it("takes a page past a page of its exact name that links another entry", async () => {
+    // A page of the exact name linking a namesake's entry is somebody else's,
+    // and the payload goes on to the page that holds its job.
+    store.nodes!.namesake = page({
+      name: "Wit Żarkonicz",
+      rejestrIo: "https://rejestr.io/osoby/777",
+      published: false,
+    });
+    payload();
+
+    const result = await handler({} as any);
+
+    expect(result.personId).toBe("wit");
+  });
+
+  it("takes the page of its exact name first, as before", async () => {
+    store.nodes!.exact = page({ name: "Wit Żarkonicz", published: false });
+    payload();
+
+    const result = await handler({} as any);
+
+    expect(result.personId).toBe("exact");
+  });
+
+  it("follows a merged page to the page it was merged into", async () => {
+    store.nodes!.wit = page({ merged_into: "survivor" });
+    store.nodes!.survivor = page();
+    store.edges = { "survivor-power": powerSeat("survivor") };
+    payload();
+
+    const result = await handler({} as any);
+
+    expect(result.personId).toBe("survivor");
+  });
+
+  it("holds the payload back where two such pages show its jobs", async () => {
+    // Which of the two the entry is, is a reviewer's question.
+    store.nodes!.other = page({ name: "Wit Józef Żarkonicz" });
+    store.edges!["other-power"] = powerSeat("other");
+    payload();
+
+    await expect(handler({} as any)).rejects.toMatchObject({
+      statusCode: 409,
+      message: expect.stringContaining("wit, other"),
+    });
+    expect(createRevisionTransaction).not.toHaveBeenCalled();
+  });
+
+  describe("gives the payload a page of its own", () => {
+    it.each([
+      ["a job begun on another day", { start_date: "2010-03-04" }],
+      ["another role at the company", { name: "Zarząd" }],
+      ["a job a reviewer removed", { deleted: true }],
+    ])("beside a page whose only match is %s", async (_, seat) => {
+      store.edges = { "wit-power": powerSeat("wit", seat) };
+      payload();
+
+      const result = await handler({} as any);
+
+      expect(result).toMatchObject({
+        personId: "new-nodes-id",
+        person: "created",
+      });
+      expect(personRevisionTargets()).toEqual(["new-nodes-id"]);
+    });
+
+    it.each([
+      ["links a register entry", { rejestrIo: "https://rejestr.io/osoby/777" }],
+      ["stores another birth date", { birthDate: "1960-01-01" }],
+      ["stores a year of birth", { birthDate: "1950" }],
+      ["was removed", { deleted: true }],
+    ])("beside a page that %s", async (_, fields) => {
+      store.nodes!.wit = page(fields);
+      payload();
+
+      const result = await handler({} as any);
+
+      expect(result.person).toBe("created");
+      expect(personRevisionTargets()).toEqual(["new-nodes-id"]);
+    });
+
+    it("beside a page with another middle name than the payload's", async () => {
+      payload({ name: "Wit Adam Żarkonicz" });
+
+      const result = await handler({} as any);
+
+      expect(result.person).toBe("created");
+    });
+
+    it("for a job with no start, which names no day to share", async () => {
+      store.edges = {
+        "wit-power": powerSeat("wit", { start_date: undefined }),
+      };
+      payload({
+        companies: [{ krs: "0000011111", role: "Rada Nadzorcza" }],
+      });
+
+      const result = await handler({} as any);
+
+      expect(result.person).toBe("created");
+    });
+  });
+});
+
 describe("api/ingest/person, jobs from the register entry a published page links", () => {
   /** Every collection the request reads, keyed by id. Answered by filtering,
    * like the suite above, because what matters here is which stored edges and
