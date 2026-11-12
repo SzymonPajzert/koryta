@@ -312,6 +312,8 @@ export function erasedFields(
   const erased: RevisionChange[] = [];
   for (const [field, value] of Object.entries(stored)) {
     if (unstatedStamps.has(field)) continue;
+    // Any other mark than a person's is the import's to set again.
+    if (field in pinLabels && value !== "manual") continue;
     const from = heldValue(value);
     if (from === null || heldValue(next[field]) !== null) continue;
     const label = pinLabels[field] ?? revisionFieldLabel(field);

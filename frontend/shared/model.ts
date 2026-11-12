@@ -427,8 +427,12 @@ export interface Person extends Omit<Node, "type"> {
    * Absent means the pipelines wrote it. Lists a person stated before this
    * marker existed were stamped after the fact by
    * `scripts/migrate/archive/backfill-parties-source.ts`, which also put back
-   * the ones an upload had already widened. */
-  partiesSource?: "manual";
+   * the ones an upload had already widened.
+   *
+   * "candidacies" on a page the import found by a name and one job
+   * (`lookupByNameAndJob`): it adds no party there, as PKW's runs under that
+   * name may be a namesake's, and an approved candidacy brings its own. */
+  partiesSource?: "manual" | "candidacies";
   birthDate?: string;
   /** Education, as a line of prose rather than a code: the useful answer is
    * sometimes a degree ("magister inżynierii środowiska") and sometimes a

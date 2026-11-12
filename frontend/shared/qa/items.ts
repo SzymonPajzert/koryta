@@ -91,6 +91,7 @@ export { default as home_intro_and_no_cta_on_phone } from "./items/home-intro-an
 export { default as home_recent_employments } from "./items/home-recent-employments";
 export { default as home_timeline_panel } from "./items/home-timeline-panel";
 export { default as imiennik_wszystkie_lata_w_jego_miejscu } from "./items/imiennik-wszystkie-lata-w-jego-miejscu";
+export { default as import_dopisuje_do_strony_z_drugim_imieniem } from "./items/import-dopisuje-do-strony-z-drugim-imieniem";
 export { default as import_nie_podmienia_wpisu_rejestru } from "./items/import-nie-podmienia-wpisu-rejestru";
 export { default as import_nie_zmienia_linku_do_wikipedii } from "./items/import-nie-zmienia-linku-do-wikipedii";
 export { default as import_osob_bez_brakujacej_firmy } from "./items/import-osob-bez-brakujacej-firmy";

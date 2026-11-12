@@ -115,7 +115,7 @@ export default defineEventHandler(async (event) => {
     // The document, not just its id: the update below needs the visibility
     // stored on it, and this query has already read it - asking again would be
     // a second read of every person in the payload.
-    const personDoc = await lookupPersonDoc(ctx, body);
+    const personDoc = await lookupPersonDoc(ctx, body, companyIDs);
     let personId: string | undefined = personDoc?.id;
     if (!personId) {
       const personRef = db.collection("nodes").doc();
@@ -143,7 +143,7 @@ export default defineEventHandler(async (event) => {
       // listing, which is the one thing a scraper re-run must never do.
       const stored = personDoc?.data() ?? {};
       const published = pageIsPublic(stored);
-      const revision = updatedPerson(stored, body);
+      const revision = updatedPerson(stored, body, ctx.takenByJob);
       if (revision) {
         const options = {
           automatic: true,
@@ -329,9 +329,19 @@ function badRequest(message: string) {
 function updatedPerson(
   storedDoc: Record<string, unknown>,
   body: PersonRequest,
+  takenByJob: boolean,
 ): Record<string, unknown> | undefined {
   const stored = withoutInternalFields(storedDoc);
   const learned: Record<string, unknown> = {};
+
+  // A name and one job say whose page it is, not whose runs PKW has under that
+  // name. The runs wait for a reviewer, and the parties they name with them: an
+  // approved run files its own (server/utils/pageParties.ts). The mark says so
+  // to later nights, which find the page by the entry it learns here.
+  const partiesByRuns =
+    stored.partiesSource === "candidacies" ||
+    (takenByJob && stored.partiesSource !== "manual");
+  if (partiesByRuns) learned.partiesSource = "candidacies";
 
   // A set union, so the pipelines can only ever add a party they have found -
   // never silently drop one the register stopped listing. That also means they
@@ -340,7 +350,7 @@ function updatedPerson(
   // page an hour after a reviewer took it off. `partiesSource` is the same
   // marker `isPublicSource` is for a company, written by
   // `/api/revisions/create` when a person proposal states `parties`.
-  if (stored.partiesSource !== "manual") {
+  if (!partiesByRuns && stored.partiesSource !== "manual") {
     const storedParties = Array.isArray(stored.parties)
       ? (stored.parties as string[])
       : [];
@@ -360,7 +370,7 @@ function updatedPerson(
     stored.partiesSource === "manual" &&
     typeof stored.mainParty === "string" &&
     stored.mainParty !== "";
-  if (!chosen) {
+  if (!partiesByRuns && !chosen) {
     const main = mainPartyToLearn({ ...stored, ...learned }, body.mainParty);
     if (main) learned.mainParty = main;
   }
@@ -462,6 +472,9 @@ class Context {
    * have a proposal standing, and "filed 3, 40 already waiting, 2 answered by
    * a reviewer" is what tells a re-send from new work. */
   readonly proposals: Partial<Record<ProposalOutcome, number>> = {};
+
+  /** The page was found by a name and a job alone (`lookupByNameAndJob`). */
+  takenByJob = false;
 
   /** What the payload said about a stored job that this request did not
    * write, and why - see `droppedEnd`. */
@@ -1001,6 +1014,8 @@ async function lookupNodeDoc(
  *    (`lookupByName`). 880 people predate the pipeline sending an entry, and
  *    refusing to match them would give every one of them a second page on the
  *    next run. The match adopts the entry, so it happens once per person.
+ *    Failing such a page, one of an agreeing name that holds one of the
+ *    payload's jobs (`lookupByNameAndJob`).
  *    A payload with neither an entry nor a page id does not get this far
  *    where it has a birth date: a namesake's page that stores none holds it
  *    back instead (`lookupByNameAndBirthDate`).
@@ -1021,6 +1036,7 @@ async function lookupNodeDoc(
 async function lookupPersonDoc(
   ctx: Context,
   body: PersonRequest,
+  companyIDs: (string | undefined)[],
 ): Promise<FirebaseFirestore.DocumentSnapshot | undefined> {
   if (body.korytaId) {
     const { snapshot } = await resolveMergedNode(ctx.db, body.korytaId);
@@ -1054,8 +1070,8 @@ async function lookupPersonDoc(
     }
   }
 
-  if (body.birthDate) return lookupByNameAndBirthDate(ctx, body);
-  return lookupByName(ctx, body);
+  if (body.birthDate) return lookupByNameAndBirthDate(ctx, body, companyIDs);
+  return lookupByName(ctx, body, companyIDs);
 }
 
 /** A 409 for a page the payload names by its `korytaId` that stores another
@@ -1162,6 +1178,9 @@ function refuseAnotherEntry(
  * PKW or Wikipedia does, and the pages it made before are titled the
  * register's way - "Nowak Rudnik".
  *
+ * Failing both, or where the page they find is somebody else's, the page of
+ * an agreeing name that holds one of the payload's jobs (`lookupByNameAndJob`).
+ *
  * "Another register entry" is another number (`linksAnotherEntry`), as in
  * every other lookup here, not another string. A link pasted from a browser
  * carries the person's name after the number; the register lookup, which asks
@@ -1172,6 +1191,7 @@ function refuseAnotherEntry(
 async function lookupByName(
   ctx: Context,
   body: PersonRequest,
+  companyIDs: (string | undefined)[],
 ): Promise<FirebaseFirestore.DocumentSnapshot | undefined> {
   const spaced = spacedSurname(body.name);
   const byName =
@@ -1179,7 +1199,7 @@ async function lookupByName(
     (spaced === body.name
       ? undefined
       : await lookupNodeDoc(ctx, "name", spaced, "person"));
-  if (!byName) return undefined;
+  if (!byName) return lookupByNameAndJob(ctx, body, companyIDs);
 
   const stored = byName.data();
   if (
@@ -1187,11 +1207,82 @@ async function lookupByName(
     stored?.birthDate &&
     stored.birthDate !== body.birthDate
   ) {
-    return undefined;
+    return lookupByNameAndJob(ctx, body, companyIDs);
   }
   return linksAnotherEntry(stored?.rejestrIo, body.rejestrIo)
-    ? undefined
+    ? lookupByNameAndJob(ctx, body, companyIDs)
     : byName;
+}
+
+/** The one page of a name agreeing with the payload's (`namesAgree`) that holds
+ * one of its jobs, where the exact name finds no page the payload may land on.
+ *
+ * A page made before the register reached its person links no entry, stores no
+ * birth date and often writes a middle name the payload leaves out, so the
+ * night made a draft beside it. A second given name one side leaves out is no
+ * difference (decision on 2026-12-23), and two namesakes do not take one seat
+ * on one day: a job not removed, at the same company, in the same role and from
+ * the same day (`edgeIdentity`) says whose page it is.
+ *
+ * Never a page linking an entry or storing a birth date: two entries are two
+ * people, and a page of the payload's own day was found by the day. Two pages
+ * that qualify are a 409, nothing written.
+ *
+ * `SiteSnapshot._by_name_and_job` in the pipelines is the same rule and
+ * predicts it against the export.
+ */
+async function lookupByNameAndJob(
+  ctx: Context,
+  body: PersonRequest,
+  companyIDs: (string | undefined)[],
+): Promise<FirebaseFirestore.DocumentSnapshot | undefined> {
+  const jobs = body.companies.flatMap((employment, index) => {
+    const companyId = companyIDs[index];
+    return employment.start && companyId !== undefined
+      ? [{ employment, companyId }]
+      : [];
+  });
+  if (jobs.length === 0) return undefined;
+
+  const pages = new Map<string, FirebaseFirestore.DocumentSnapshot>();
+  for (const doc of await namesakes(ctx, body.name)) {
+    const found = doc.data();
+    if (!isNamesake(found, body)) continue;
+    const page = found.merged_into
+      ? (await resolveMergedNode(ctx.db, doc.id)).snapshot
+      : doc;
+    const data = page?.data();
+    if (!page || data?.type !== "person" || data.deleted === true) continue;
+    if (registerEntry(data.rejestrIo) !== undefined || data.birthDate) continue;
+    pages.set(page.id, page);
+  }
+
+  const holding: FirebaseFirestore.DocumentSnapshot[] = [];
+  for (const page of pages.values()) {
+    const stored = await ctx.db
+      .collection("edges")
+      .where("source", "==", page.id)
+      .where("type", "==", "employed")
+      .get();
+    const held = new Set(
+      stored.docs
+        .map((doc) => doc.data())
+        .filter((edge) => edge.deleted !== true)
+        .map((edge) => edgeIdentity(edge as EdgeLike)),
+    );
+    const holds = jobs.some(({ employment, companyId }) =>
+      held.has(edgeIdentity(employmentEdge(page.id, employment, companyId))),
+    );
+    if (holds) holding.push(page);
+  }
+  if (holding.length > 1) {
+    throw conflict(
+      `${body.name}: ${holding.length} pages of an agreeing name hold one of ` +
+        `its jobs (${holding.map((page) => page.id).join(", ")}); held`,
+    );
+  }
+  ctx.takenByJob = holding.length === 1;
+  return holding[0];
 }
 
 /** The page of the person of this name born on this day, if the site has it.
@@ -1221,6 +1312,7 @@ async function lookupByName(
 async function lookupByNameAndBirthDate(
   ctx: Context,
   body: PersonRequest,
+  companyIDs: (string | undefined)[],
 ): Promise<FirebaseFirestore.DocumentSnapshot | undefined> {
   const dated = new Map<string, FirebaseFirestore.DocumentSnapshot>();
   const undated = new Set<string>();
@@ -1254,7 +1346,7 @@ async function lookupByNameAndBirthDate(
         `and the date (${[...dated.keys()].join(", ")}); held`,
     );
   }
-  if (body.rejestrIo) return lookupByName(ctx, body);
+  if (body.rejestrIo) return lookupByName(ctx, body, companyIDs);
 
   // Every page of the name, the dated ones again: a merged page found here
   // can stand for a survivor born that day, which the date did not reach.
