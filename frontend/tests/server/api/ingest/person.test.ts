@@ -3618,6 +3618,28 @@ describe("api/ingest/person, a page with a middle name that holds one of the pay
     expect(result.personId).toBe("wit");
   });
 
+  it.each([
+    ["linking no entry", {}],
+    ["linking another entry", { rejestrIo: "https://rejestr.io/osoby/777" }],
+  ])(
+    "takes a page past a page of its exact name that stores another birth date, %s",
+    async (_, link) => {
+      // The date is read before the link, and turns the payload away from the
+      // namesake's page.
+      store.nodes!.namesake = page({
+        name: "Wit Żarkonicz",
+        birthDate: "1965-01-01",
+        published: false,
+        ...link,
+      });
+      payload();
+
+      const result = await handler({} as any);
+
+      expect(result.personId).toBe("wit");
+    },
+  );
+
   it("takes the page of its exact name first, as before", async () => {
     store.nodes!.exact = page({ name: "Wit Żarkonicz", published: false });
     payload();
@@ -3628,7 +3650,29 @@ describe("api/ingest/person, a page with a middle name that holds one of the pay
   });
 
   it("follows a merged page to the page it was merged into", async () => {
-    store.nodes!.wit = page({ merged_into: "survivor" });
+    // The page it was merged into goes by a name the payload's does not agree
+    // with, so only the merge leads there.
+    store.nodes!.wit = page({
+      merged_into: "survivor",
+      deleted: true,
+      published: false,
+    });
+    store.nodes!.survivor = page({ name: "Wit Żarkonicz-Nowak" });
+    store.edges = { "survivor-power": powerSeat("survivor") };
+    payload();
+
+    const result = await handler({} as any);
+
+    expect(result.personId).toBe("survivor");
+  });
+
+  it("counts once a page reached by its own name and through a merged page", async () => {
+    // Not two pages holding the job, which would be a 409.
+    store.nodes!.wit = page({
+      merged_into: "survivor",
+      deleted: true,
+      published: false,
+    });
     store.nodes!.survivor = page();
     store.edges = { "survivor-power": powerSeat("survivor") };
     payload();

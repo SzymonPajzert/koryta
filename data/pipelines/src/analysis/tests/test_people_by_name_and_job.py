@@ -121,6 +121,31 @@ def test_takes_a_page_past_a_page_of_its_exact_name_that_links_another_entry():
     assert resolve(site, person()) == ("wit", BY_NAME_AND_JOB)
 
 
+@pytest.mark.parametrize(
+    "link",
+    [
+        pytest.param({}, id="linking no entry"),
+        pytest.param(
+            {"rejestrIo": "https://rejestr.io/osoby/777"}, id="linking another entry"
+        ),
+    ],
+)
+def test_takes_a_page_past_a_page_of_its_exact_name_that_stores_another_birth_date(
+    link,
+):
+    """The date is read before the link, and turns the payload away from the
+    namesake's page."""
+    site = snapshot(
+        [
+            page("namesake", "Wit Żarkonicz", birthDate="1965-01-01", **link),
+            page("wit"),
+        ],
+        [power_seat("wit")],
+    )
+
+    assert resolve(site, person()) == ("wit", BY_NAME_AND_JOB)
+
+
 def test_takes_the_page_of_its_exact_name_first_as_before():
     site = snapshot([page("exact", "Wit Żarkonicz"), page("wit")], [power_seat("wit")])
 
@@ -128,8 +153,26 @@ def test_takes_the_page_of_its_exact_name_first_as_before():
 
 
 def test_follows_a_merged_page_to_the_page_it_was_merged_into():
+    """The page it was merged into goes by a name the payload's does not agree
+    with, so only the merge leads there."""
     site = snapshot(
-        [page("wit", merged_into="survivor"), page("survivor")],
+        [
+            page("wit", merged_into="survivor", deleted=True, published=False),
+            page("survivor", "Wit Żarkonicz-Nowak"),
+        ],
+        [power_seat("survivor")],
+    )
+
+    assert resolve(site, person()) == ("survivor", BY_NAME_AND_JOB)
+
+
+def test_counts_once_a_page_reached_by_its_name_and_through_a_merged_page():
+    """Not two pages holding the job, which would hold the payload back."""
+    site = snapshot(
+        [
+            page("wit", merged_into="survivor", deleted=True, published=False),
+            page("survivor"),
+        ],
         [power_seat("survivor")],
     )
 
