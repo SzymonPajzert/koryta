@@ -21,11 +21,13 @@ loses a fact and nobody would see it go.
 import math
 import re
 import typing
+import unicodedata
 from collections import Counter, defaultdict
 from dataclasses import dataclass
 
 import numpy as np
 import pandas as pd
+import regex
 
 from entities.company_categories import REGISTER_FACTS
 from scrapers.koryta.download import KorytaEdges, KorytaNodes
@@ -36,6 +38,7 @@ from util.polish import (
     names_agree,
     normalize_person_name,
     spaced_surname,
+    without_diacritics,
 )
 
 #: Fields a node owns rather than states, which a revision never carries. The
@@ -313,6 +316,56 @@ def surname_key(name: typing.Any) -> str:
     """The folded last word of a name, which a page's namesakes share."""
     words = normalize_person_name(name if isinstance(name, str) else "").split()
     return words[-1] if words else ""
+
+
+#: Every character the name index reads as a space: `NOT_A_WORD` in
+#: `frontend/shared/search.ts`.
+NOT_A_WORD = regex.compile(r"[^\p{L}\p{M}\p{N}\s-]+")
+
+
+def searchable_text(text: str) -> str:
+    """A name as the name index reads it: `searchableText` in
+    `frontend/shared/search.ts`."""
+    lowered = unicodedata.normalize("NFC", text).lower()
+    return " ".join(NOT_A_WORD.sub(" ", lowered).split())
+
+
+def name_index(name: str) -> set[str]:
+    """What the name index holds of a person's page (`nameChunksLower`): every
+    prefix of the whole name, of each of its words where it has two or more,
+    and of each part of a hyphenated word after the first.
+    `generateChunksLower` in `frontend/shared/search.ts`, for a person.
+
+    Worked out from the name, since the export's frame leaves the stored index
+    out (`NODE_FIELDS`); the trigger keeps the two the same.
+    """
+    text = searchable_text(name)
+    words = text.split(" ")
+    pieces = [text, *(words if len(words) > 1 else [])]
+    pieces += [part for word in words for part in word.split("-")[1:]]
+    return {piece[:end] for piece in pieces for end in range(1, len(piece) + 1)}
+
+
+def namesake_spellings(name: str) -> set[str]:
+    """What `namesakes` in `person.post.ts` asks the name index for: the last
+    word as written, the last part of a double surname, and the last word as
+    the index cuts it, each also with its Polish letters written plain.
+
+    Plain is added, never taken away: „Żuk” asks for „żuk” and „zuk”, „Zuk” for
+    „zuk” alone, which no page titled „Żuk” is filed under.
+    """
+    words = name.strip().lower().split()
+    if not words:
+        return set()
+    surname = words[-1]
+    last_part = (spaced_surname(name).strip().lower().split() or [surname])[-1]
+    cut = [word for word in re.split(r"[\s-]+", searchable_text(name)) if word]
+    indexed = cut[-1] if cut else last_part
+    return {
+        spelling
+        for word in (surname, last_part, indexed)
+        for spelling in (word, without_diacritics(word))
+    }
 
 
 def day_of(value: typing.Any) -> str | None:
@@ -922,9 +975,9 @@ class SiteSnapshot:
         at the same company, in the same role, from the same day
         (`edge_identity`). Held where two pages do.
 
-        Found among the pages of the folded surname, as `_by_name_and_date`
-        finds the undated namesakes, and so wider than the ingest's search
-        index where the two differ.
+        Only a page the ingest's name index returns (`namesake_spellings`):
+        planned onto one it does not, the payload would get a page of its own
+        there, which stops the people run.
         """
         name = payload.get("name")
         jobs: list[tuple[str, typing.Mapping[str, typing.Any]]] = []
@@ -936,9 +989,12 @@ class SiteSnapshot:
         if not jobs:
             return Resolution(None, NOT_ON_SITE)
 
+        asked = namesake_spellings(name if isinstance(name, str) else "")
         pages: dict[str, dict] = {}
         for node in self.people_by_surname.get(surname_key(name), ()):
             if not names_agree(node.get("name"), name):
+                continue
+            if asked.isdisjoint(name_index(str(node.get("name")))):
                 continue
             page = self._survivor(node)
             # True off a fresh frame and 1.0 off one read back from disk.

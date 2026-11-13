@@ -190,6 +190,24 @@ def test_a_page_with_another_middle_name_is_somebody_else():
     assert resolve(site, person("Wit Adam Żarkonicz")) == (None, NOT_ON_SITE)
 
 
+def test_misses_a_page_with_polish_letters_for_a_payload_written_without_them():
+    """„zarkonicz” is no chunk of „Wit Jan Żarkonicz” in the ingest's name
+    index, so the ingest gives the payload a page of its own. Planned onto the
+    page, it would stop the people run."""
+    site = snapshot([page("wit")], [power_seat("wit")])
+    plain = person("Wit Zarkonicz")
+
+    assert resolve(site, plain) == (None, NOT_ON_SITE)
+    assert missing_from_koryta([plain], site) == [plain]
+
+
+def test_finds_a_page_written_without_polish_letters_for_a_payload_with_them():
+    """`namesakes` asks for the surname written plain as well."""
+    site = snapshot([page("wit", "Wit Jan Zarkonicz")], [power_seat("wit")])
+
+    assert resolve(site, person()) == ("wit", BY_NAME_AND_JOB)
+
+
 def test_a_job_with_no_start_names_no_day_to_share():
     site = snapshot([page("wit")], [power_seat("wit", start_date=None)])
     undated = [Company(krs=POWER, role="Rada Nadzorcza")]
