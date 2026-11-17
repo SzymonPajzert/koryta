@@ -2,6 +2,7 @@ import { getFirestore, FieldPath } from "firebase-admin/firestore";
 import type { Firestore } from "firebase-admin/firestore";
 import { defineEventHandler } from "h3";
 import { getUser } from "~~/server/utils/auth";
+import { canReadFeedback } from "~~/server/utils/feedbackAccess";
 import { noteNeedsAction } from "~~/shared/model";
 import { compareNewest, isQueued, OPEN_CAP } from "~~/shared/feedbackQueue";
 import type {
@@ -146,10 +147,11 @@ export default defineEventHandler(async (event): Promise<AdminSummary> => {
     ...(doc.data() as Feedback),
     id: doc.id,
   }));
+  // A report this admin may not read is neither shown nor counted.
   const untriagedFeedback = inspectedFeedback
-    .filter((report) => !isQueued(report))
+    .filter((report) => canReadFeedback(user, report) && !isQueued(report))
     .sort(compareNewest);
-  const queuedNewFeedback = inspectedFeedback.length - untriagedFeedback.length;
+  const notUntriaged = inspectedFeedback.length - untriagedFeedback.length;
 
   const feedbackSample = untriagedFeedback.slice(0, SAMPLE_SIZE).map((data) => {
     return {
@@ -244,7 +246,7 @@ export default defineEventHandler(async (event): Promise<AdminSummary> => {
 
   return {
     feedback: {
-      needsAction: newFeedbackCountSnap.data().count - queuedNewFeedback,
+      needsAction: newFeedbackCountSnap.data().count - notUntriaged,
       sample: feedbackSample,
     },
     notes: {

@@ -153,6 +153,7 @@ const {
   openTruncated,
   load: loadReports,
   sectionOf,
+  requests,
   queue,
   inbox,
   closed,
@@ -207,7 +208,7 @@ const shows = (item: Feedback) =>
  * the fold. */
 const sourceOptions = computed(
   (): { value: Source; title: string; count: number }[] => {
-    const open = [...inbox.value, ...queue.value];
+    const open = [...requests.value, ...inbox.value, ...queue.value];
     const qa = open.filter(fromQa).length;
     return [
       { value: "wszystkie", title: "Wszystkie", count: open.length },
@@ -217,14 +218,23 @@ const sourceOptions = computed(
   },
 );
 
+const shownRequests = computed(() => requests.value.filter(shows));
 const shownInbox = computed(() => inbox.value.filter(shows));
 const shownQueue = computed(() => queue.value.filter(shows));
 const shownClosed = computed(() => closed.value.filter(shows));
 
-/** What has not been given a place comes first: once the queue has been
- * ordered it is short - whatever arrived since - and it is what somebody
- * opening the page from the dashboard or from Slack came to look at. */
+/** Requests from /rodo come first, because a month runs on each. Then what
+ * has not been given a place: once the queue has been ordered it is short -
+ * whatever arrived since - and it is what somebody opening the page from the
+ * dashboard or from Slack came to look at. */
 const sections = computed(() => [
+  {
+    key: "requests",
+    title: "Wnioski RODO",
+    info: "Od osób, które opisujemy. Na odpowiedź jest miesiąc. Widzi je tylko właściciel serwisu.",
+    items: shownRequests.value,
+    count: shownRequests.value.length,
+  },
   {
     key: "inbox",
     title: "Poza kolejką",
@@ -251,7 +261,10 @@ const sections = computed(() => [
 
 /** Open reports in view, for saying so when a filter leaves none. */
 const openShown = computed(
-  () => shownInbox.value.length + shownQueue.value.length,
+  () =>
+    shownRequests.value.length +
+    shownInbox.value.length +
+    shownQueue.value.length,
 );
 
 /** The report a `#fb-<id>` hash names, if it does. The router has already

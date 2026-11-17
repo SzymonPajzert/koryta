@@ -381,6 +381,23 @@ describe("GET /api/feedback/list", () => {
     expect(ids(result)).toEqual(["fb-1"]);
   });
 
+  // A request from /rodo names a person and carries their address: the owner
+  // reads it, and the other admins, trial ones included, never see it.
+  it("hands requests from /rodo to the owner alone", async () => {
+    store.set("fb-1", report("new", 1));
+    store.set("req-open", report("new", 2, { kind: "gdpr" }));
+    store.set("req-closed", report("resolved", 3, { kind: "gdpr" }));
+
+    expect(ids(await callHandler())).toEqual(["fb-1"]);
+    // Nor through a link that names one.
+    expect(ids(await callHandler({ include: "req-closed" }))).toEqual(["fb-1"]);
+
+    mockGetUser.mockResolvedValue({ uid: "owner-1", admin: true, owner: true });
+    expect(new Set(ids(await callHandler()))).toEqual(
+      new Set(["fb-1", "req-open", "req-closed"]),
+    );
+  });
+
   it.each(["0", "201", "abc"])(
     "refuses a settled limit of %s",
     async (limit) => {

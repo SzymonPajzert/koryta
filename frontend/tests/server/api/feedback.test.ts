@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import handler from "../../../server/api/feedback/create.post";
 
 const { mockAdd, mockVerifyIdToken, dailyCount } = vi.hoisted(() => {
@@ -211,5 +211,103 @@ describe("/api/feedback/create", () => {
     await callHandler({ body: validBody });
 
     expect(written()).not.toHaveProperty("slack");
+  });
+});
+
+describe("/api/feedback/create, a request from /rodo", () => {
+  const request = {
+    kind: "gdpr",
+    message: "Nie jestem członkiem tej partii.",
+    contact: "osoba@example.pl",
+    request: { type: "objection" },
+    context: {
+      route: "/osoba/jan-testowy-node-1",
+      nodeId: "node-1",
+      pageTitle: "Jan Testowy",
+    },
+  };
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    dailyCount.value = 0;
+    mockAdd.mockResolvedValue({ id: "fb-9" });
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date("2026-11-17T10:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("keeps what is asked and sets the deadline a month on", async () => {
+    const result = await callHandler({ body: request });
+
+    expect(result).toEqual({ id: "fb-9", dueAt: "2026-12-17" });
+    expect(written()).toMatchObject({
+      kind: "gdpr",
+      contact: "osoba@example.pl",
+      request: { type: "objection" },
+      dueAt: "2026-12-17",
+      adminStatus: "new",
+    });
+  });
+
+  it.each([
+    ["no address", { contact: undefined }],
+    ["an address that is not one", { contact: "jan kowalski" }],
+    ["nothing asked for", { request: undefined }],
+    ["an unknown request", { request: { type: "everything" } }],
+  ])("refuses a request with %s", async (_, change) => {
+    await expect(
+      callHandler({ body: { ...request, ...change } }),
+    ).rejects.toThrow();
+    expect(mockAdd).not.toHaveBeenCalled();
+  });
+
+  it("wants the person named when it was not sent from their page", async () => {
+    const fromRodo = { ...request, context: { route: "/rodo" } };
+    await expect(callHandler({ body: fromRodo })).rejects.toThrow();
+
+    await callHandler({
+      body: {
+        ...fromRodo,
+        request: { type: "correction", subject: "  Jan Testowy z Jarocina " },
+      },
+    });
+    expect(written().request).toEqual({
+      type: "correction",
+      subject: "Jan Testowy z Jarocina",
+    });
+  });
+
+  it("lets a request for a copy go without a message, and nothing else", async () => {
+    await callHandler({
+      body: { ...request, message: "", request: { type: "access" } },
+    });
+    expect(written()).toMatchObject({
+      message: "",
+      request: { type: "access" },
+    });
+
+    mockAdd.mockClear();
+    await expect(
+      callHandler({ body: { ...request, message: "  " } }),
+    ).rejects.toThrow();
+    expect(mockAdd).not.toHaveBeenCalled();
+  });
+
+  it("refuses a request on any other kind of report", async () => {
+    await expect(
+      callHandler({ body: { ...validBody, request: { type: "erasure" } } }),
+    ).rejects.toThrow();
+    expect(mockAdd).not.toHaveBeenCalled();
+  });
+
+  it("gives an ordinary report no deadline", async () => {
+    const result = await callHandler({ body: validBody });
+
+    expect(result).toEqual({ id: "fb-9" });
+    expect(written()).not.toHaveProperty("dueAt");
+    expect(written()).not.toHaveProperty("request");
   });
 });

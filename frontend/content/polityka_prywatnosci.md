@@ -6,6 +6,8 @@ Administratorem Twoich danych osobowych jest osoba fizyczna odpowiedzialna za pr
 
 W sprawach związanych z ochroną danych osobowych możesz skontaktować się z nami pod adresem e-mail: kontakt@koryta.pl.
 
+Ta polityka dotyczy osób, które korzystają z Serwisu. Jeśli opisujemy Cię w Serwisie, przeczytaj [Informację dla osób, których dane dotyczą](/rodo).
+
 ## 2. Jakie dane przetwarzamy, w jakim celu i na jakiej podstawie prawnej?
 
 Przetwarzamy dane osobowe, które podajesz nam dobrowolnie, w następujących celach:
@@ -100,4 +102,4 @@ Podanie przez Ciebie adresu e-mail jest w pełni dobrowolne, ale niezbędne do t
 
 Zastrzegamy sobie prawo do wprowadzania zmian w Polityce Prywatności. Aktualna wersja Polityki Prywatności będzie zawsze dostępna na stronie Serwisu.
 
-Data ostatniej aktualizacji: 17 listopada 2026r.
+Data ostatniej aktualizacji: 9 grudnia 2026r.

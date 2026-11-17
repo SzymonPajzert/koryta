@@ -10,6 +10,7 @@ import {
   mdiDatabaseEdit,
   mdiDotsHorizontal,
   mdiProgressClock,
+  mdiScaleBalance,
 } from "@mdi/js";
 import { parseEntityUrlSlug, seoTypes, type SeoType } from "~~/shared/slugs";
 import { anonymousRequest, authRequest } from "./auth";
@@ -20,6 +21,7 @@ import type {
   FeedbackContext,
   FeedbackKind,
   FeedbackStatus,
+  GdprRequest,
 } from "~~/shared/model";
 
 /** Titles come from `shared/model.ts` so the Slack card and the dialog cannot
@@ -52,7 +54,23 @@ export const feedbackKindConfig: Record<
     icon: mdiDotsHorizontal,
     color: "grey",
   },
+  // Not offered in the dialog (see `feedbackDialogKinds`): it is sent from
+  // /rodo, which asks for what a request needs.
+  gdpr: {
+    title: feedbackKindLabels.gdpr,
+    hint: "",
+    icon: mdiScaleBalance,
+    color: "error",
+  },
 };
+
+/** The kinds the „Zgłoś” dialog offers, in its order. */
+export const feedbackDialogKinds: readonly FeedbackKind[] = [
+  "bug",
+  "data",
+  "idea",
+  "other",
+];
 
 /** The kind as one of the ink/surface pairs in shared/colors.ts, for the
  * admin rows: `ink-<tone>` for a bare icon, the pair for the row itself. The
@@ -62,6 +80,7 @@ export const feedbackKindTone: Record<FeedbackKind, RowTone> = {
   data: "warning",
   idea: "sage",
   other: "neutral",
+  gdpr: "strong",
 };
 
 export const feedbackStatusConfig: Record<
@@ -157,6 +176,8 @@ export type FeedbackDraft = {
   /** The dialog's honeypot. Never set anywhere a person types. */
   website?: string;
   context: FeedbackContext;
+  /** A request from /rodo only. */
+  request?: GdprRequest;
 };
 
 /** The one way a report reaches the server, wherever on the site it was
@@ -173,17 +194,18 @@ export type FeedbackDraft = {
 export async function submitFeedback(
   draft: FeedbackDraft,
   options: { attribute: boolean },
-): Promise<{ id: string | null }> {
+): Promise<FeedbackCreated> {
   const body = {
     kind: draft.kind,
     message: draft.message,
     ...(draft.contact ? { contact: draft.contact } : {}),
     ...(draft.website ? { website: draft.website } : {}),
+    ...(draft.request ? { request: draft.request } : {}),
     context: draft.context,
   };
 
   if (options.attribute) {
-    return await authRequest<{ id: string | null }>("/api/feedback/create", {
+    return await authRequest<FeedbackCreated>("/api/feedback/create", {
       method: "POST",
       body,
     });
@@ -191,8 +213,12 @@ export async function submitFeedback(
 
   // Deliberately not authRequest: it would attach the ID token, and the server
   // attributes any report that carries one.
-  return await anonymousRequest<{ id: string | null }>("/api/feedback/create", {
+  return await anonymousRequest<FeedbackCreated>("/api/feedback/create", {
     method: "POST",
     body,
   });
 }
+
+/** What the server answers. `id` is null when the honeypot caught a bot,
+ * which is told it worked; `dueAt` comes back on a request from /rodo. */
+export type FeedbackCreated = { id: string | null; dueAt?: string };

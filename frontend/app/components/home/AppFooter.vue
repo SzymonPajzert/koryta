@@ -111,6 +111,8 @@ const columns: Section[][] = [
       items: [
         { title: "Regulamin", link: "/plik/regulamin" },
         { title: "Polityka prywatności", link: "/plik/polityka_prywatnosci" },
+        // For the people the site describes, where the policy is for readers.
+        { title: "Informacja RODO", link: "/rodo" },
       ],
     },
   ],

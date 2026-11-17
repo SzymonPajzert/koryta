@@ -101,6 +101,28 @@ describe("POST /api/feedback/admin", () => {
       expect(mockUpdate).not.toHaveBeenCalled();
     });
 
+    // The list hands a request from /rodo to the owner alone, so for any
+    // other admin it does not exist - here either.
+    it("lets only the owner settle a request from /rodo", async () => {
+      mockDocGet.mockResolvedValue({
+        exists: true,
+        data: () => ({ kind: "gdpr" }),
+      });
+
+      await expect(
+        callHandler({ id: "req-1", adminStatus: "resolved" }),
+      ).rejects.toMatchObject({ statusCode: 404 });
+      expect(mockUpdate).not.toHaveBeenCalled();
+
+      mockGetUser.mockResolvedValue({
+        uid: "owner-1",
+        admin: true,
+        owner: true,
+      });
+      await callHandler({ id: "req-1", adminStatus: "resolved" });
+      expect(written()).toEqual({ adminStatus: "resolved" });
+    });
+
     it("rejects a stray newAdmin claim without admin", async () => {
       // A trial that ended by dropping `admin` can leave `newAdmin` behind; on
       // its own it grants nothing.

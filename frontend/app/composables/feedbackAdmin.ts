@@ -2,6 +2,7 @@ import { computed, ref } from "vue";
 import { authRequest } from "~/composables/auth";
 import { useQaChecks } from "~/composables/qa";
 import {
+  compareDue,
   compareNewest,
   compareQueue,
   feedbackSection,
@@ -91,6 +92,13 @@ export function useFeedbackAdmin() {
     items.value
       .filter((item) => sectionOf(item) === "queue")
       .sort(compareQueue),
+  );
+  /** Open requests from /rodo, nearest deadline first. Only the owner's list
+   * has any. */
+  const requests = computed(() =>
+    items.value
+      .filter((item) => sectionOf(item) === "requests")
+      .sort(compareDue),
   );
   /** Open, but nobody has decided where it goes yet. */
   const inbox = computed(() =>
@@ -324,6 +332,7 @@ export function useFeedbackAdmin() {
     openTruncated,
     load,
     sectionOf,
+    requests,
     queue,
     inbox,
     closed,

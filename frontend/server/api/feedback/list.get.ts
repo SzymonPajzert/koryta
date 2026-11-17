@@ -3,6 +3,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import type { QueryDocumentSnapshot } from "firebase-admin/firestore";
 import { defineEventHandler, getValidatedQuery } from "h3";
 import { getUser } from "~~/server/utils/auth";
+import { canReadFeedback } from "~~/server/utils/feedbackAccess";
 import {
   OPEN_CAP,
   OPEN_STATUSES,
@@ -77,7 +78,7 @@ export default defineEventHandler(async (event) => {
   }
 
   return {
-    feedback,
+    feedback: feedback.filter((report) => canReadFeedback(user, report)),
     openTruncated: openSnap.docs.length > OPEN_CAP,
   };
 });

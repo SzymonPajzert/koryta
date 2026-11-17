@@ -2,7 +2,9 @@ import { z } from "zod";
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { defineEventHandler, readValidatedBody } from "h3";
 import { getUser } from "~~/server/utils/auth";
+import { canReadFeedback } from "~~/server/utils/feedbackAccess";
 import { OPEN_CAP } from "~~/shared/feedbackQueue";
+import type { Feedback } from "~~/shared/model";
 
 const bodyValidator = z.object({
   id: z.string().min(1),
@@ -42,7 +44,8 @@ export default defineEventHandler(async (event) => {
   const db = getFirestore("koryta-pl");
   const ref = db.collection("feedback").doc(body.id);
   const snap = await ref.get();
-  if (!snap.exists) {
+  // A report this admin may not read is one that, for them, is not there.
+  if (!snap.exists || !canReadFeedback(user, snap.data() as Feedback)) {
     throw createError({ statusCode: 404, message: "Zgłoszenie nie istnieje." });
   }
 

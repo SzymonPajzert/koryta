@@ -4,6 +4,7 @@ import {
   OPEN_STATUSES,
   QUEUE_STEP,
   SETTLED_STATUSES,
+  compareDue,
   compareNewest,
   compareQueue,
   feedbackSection,
@@ -570,5 +571,35 @@ describe("compareNewest", () => {
     const noId = { ...report("x"), id: undefined };
     expect(compareNewest(noId, report("a"))).toBeLessThan(0);
     expect(compareNewest(report("a"), noId)).toBeGreaterThan(0);
+  });
+});
+
+describe("requests from /rodo", () => {
+  it("are a list of their own while open, ranked or not", () => {
+    expect(feedbackSection(report("a", { kind: "gdpr" }), false)).toBe(
+      "requests",
+    );
+    expect(
+      feedbackSection(report("b", { kind: "gdpr", queueRank: 0 }), false),
+    ).toBe("requests");
+  });
+
+  it("close like any other report", () => {
+    expect(feedbackSection(report("a", { kind: "gdpr" }), true)).toBe("closed");
+  });
+
+  it("go nearest deadline first, then the older request", () => {
+    const later = report("a", { kind: "gdpr", dueAt: "2026-12-20" });
+    const sooner = report("b", { kind: "gdpr", dueAt: "2026-12-01" });
+    const soonerNewer = report("c", {
+      kind: "gdpr",
+      dueAt: "2026-12-01",
+      createdAt: "2026-11-01T10:00:00.000Z",
+    });
+    expect(ids([later, soonerNewer, sooner].sort(compareDue))).toEqual([
+      "b",
+      "c",
+      "a",
+    ]);
   });
 });
