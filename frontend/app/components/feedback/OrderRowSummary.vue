@@ -12,6 +12,21 @@
   >
     W trakcie
   </span>
+  <!-- A request's deadline, on the line itself: it is what decides which
+       one is answered first. -->
+  <span
+    v-if="due"
+    class="fb-tag text-caption"
+    :class="
+      due.pressing
+        ? 'bg-surface-danger text-ink-danger font-weight-bold'
+        : 'bg-surface-muted text-ink-neutral'
+    "
+    :title="`Odpowiedź do ${longDate(item.dueAt)}`"
+    data-gdpr-due-tag
+  >
+    {{ due.label }}
+  </span>
   <span class="fb-where text-caption text-medium-emphasis" :title="where">
     {{ where }}
   </span>
@@ -39,6 +54,9 @@ import {
   feedbackKindTone,
   fixStateConfig,
 } from "~/composables/feedback";
+import { longDate, shortDate } from "~~/shared/dates";
+import { isSettled } from "~~/shared/feedbackQueue";
+import { GDPR_DUE_SOON_DAYS, gdprDaysLeft } from "~~/shared/gdprRequest";
 import type { FixState } from "~~/shared/feedbackFixes";
 import type { Feedback } from "~~/shared/model";
 
@@ -60,8 +78,22 @@ const props = defineProps<{
 const where = computed(() =>
   props.item.context.qa
     ? `QA: ${props.item.context.qa.title}`
-    : props.item.context.pageTitle || props.item.context.route,
+    : props.item.context.pageTitle ||
+      // A request from /rodo that names its person in words.
+      props.item.request?.subject ||
+      props.item.context.route,
 );
+
+/** An open request's deadline: „do 21.11”, red within a week. */
+const due = computed(() => {
+  const { dueAt } = props.item;
+  if (!dueAt || isSettled(props.item)) return null;
+  const days = gdprDaysLeft(dueAt);
+  return {
+    label: days < 0 ? "po terminie" : `do ${shortDate(dueAt).slice(0, 5)}`,
+    pressing: days <= GDPR_DUE_SOON_DAYS,
+  };
+});
 </script>
 
 <style scoped>

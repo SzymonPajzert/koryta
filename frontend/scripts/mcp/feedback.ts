@@ -26,6 +26,7 @@ import type {
   Feedback,
   FeedbackKind,
   FeedbackStatus,
+  GdprRequest,
 } from "../../shared/model";
 import { QA_ITEMS, type QaCheck, type QaItem } from "../../shared/qa";
 import { REPORT_FIXES, type ReportFix } from "../../shared/reportFixes";
@@ -91,6 +92,16 @@ export function toReport({ id, data }: Doc): Report {
   const note = text(data.adminNote);
   if (note) report.adminNote = note;
   if (typeof data.queueRank === "number") report.queueRank = data.queueRank;
+  // A request from /rodo: what is asked and by when. The address it came
+  // with stays behind with every other contact.
+  const request = (data.request ?? {}) as Partial<GdprRequest>;
+  if (request.type) {
+    report.request = { type: request.type };
+    const subject = text(request.subject);
+    if (subject) report.request.subject = subject;
+  }
+  const dueAt = text(data.dueAt);
+  if (dueAt) report.dueAt = dueAt;
   const nodeId = text(context.nodeId);
   if (nodeId) report.context.nodeId = nodeId;
   const pageTitle = text(context.pageTitle);
@@ -220,6 +231,8 @@ function row(
     report.id,
     report.createdAt.slice(0, 10),
     report.kind,
+    report.request && `asks: ${report.request.type}`,
+    report.dueAt && `answer by ${report.dueAt}`,
     report.adminStatus,
     report.reporter,
     route,
