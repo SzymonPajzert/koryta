@@ -51,17 +51,27 @@ export const isSettled = (report: Pick<Feedback, "adminStatus">): boolean =>
 export const isQueued = (report: Pick<Feedback, "queueRank">): boolean =>
   typeof report.queueRank === "number";
 
-export type FeedbackSection = "queue" | "inbox" | "closed";
+export type FeedbackSection = "requests" | "queue" | "inbox" | "closed";
 
 /** Which list a report is shown in. Settledness is what it was when the page
  * loaded, not what it is now: a report closed from its card stays where it was
- * until the next load, dimmed, rather than jumping away from the cursor. */
+ * until the next load, dimmed, rather than jumping away from the cursor.
+ *
+ * An open request from /rodo is in a list of its own, ordered by its
+ * deadline, outside the queue: a month set by law is not a place the team
+ * picks. */
 export function feedbackSection(
-  report: Pick<Feedback, "queueRank">,
+  report: Pick<Feedback, "queueRank"> & Partial<Pick<Feedback, "kind">>,
   settledAtLoad: boolean,
 ): FeedbackSection {
   if (settledAtLoad) return "closed";
+  if (report.kind === "gdpr") return "requests";
   return isQueued(report) ? "queue" : "inbox";
+}
+
+/** Nearest deadline first. */
+export function compareDue(a: Feedback, b: Feedback): number {
+  return (a.dueAt ?? "").localeCompare(b.dueAt ?? "") || compareNewest(b, a);
 }
 
 const byId = (a: Pick<Feedback, "id">, b: Pick<Feedback, "id">) =>

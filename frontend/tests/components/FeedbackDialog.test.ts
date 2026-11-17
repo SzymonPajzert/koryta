@@ -50,9 +50,10 @@ const signedInAs = (email: string | null) =>
     user: ref({ uid: "user-a", email }),
   });
 
-const openDialog = async () => {
+const openDialog = async (route = "/") => {
   const wrapper = await mountSuspended(FeedbackDialog, {
     props: { modelValue: false },
+    route,
   });
   // The dialog snapshots its context and prefills on open, not on mount.
   await wrapper.setProps({ modelValue: true });
@@ -135,6 +136,41 @@ describe("FeedbackDialog attribution", () => {
     expect(
       (anonymousRequest as any).mock.calls[0][1].body.contact,
     ).toBeUndefined();
+    wrapper.unmount();
+  });
+});
+
+describe("FeedbackDialog's way to /rodo", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    document.body.innerHTML = "";
+  });
+
+  const hint = () => document.querySelector("[data-feedback-gdpr-hint]");
+  const hintHref = () => hint()?.querySelector("a")?.getAttribute("href");
+
+  it("names the person whose page the dialog was opened on", async () => {
+    const wrapper = await openDialog("/osoba/jan-kowalski-p1");
+
+    expect(hint()?.textContent).toContain("Piszesz o sobie?");
+    expect(hintHref()).toBe("/rodo?osoba=p1");
+    wrapper.unmount();
+  });
+
+  it("is offered on every other page too, naming nobody", async () => {
+    for (const route of ["/o-nas", "/instytucja/orlen-c1"]) {
+      const wrapper = await openDialog(route);
+
+      expect(hintHref(), route).toBe("/rodo");
+      wrapper.unmount();
+      document.body.innerHTML = "";
+    }
+  });
+
+  it("is left out on /rodo, which has the form itself", async () => {
+    const wrapper = await openDialog("/rodo?osoba=p1");
+
+    expect(hint()).toBeNull();
     wrapper.unmount();
   });
 });

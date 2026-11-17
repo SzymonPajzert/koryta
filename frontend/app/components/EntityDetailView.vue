@@ -330,6 +330,13 @@
           :node-id="node"
           @promoted="refreshEdges()"
         />
+        <!-- The way to /rodo for the person the page describes, last on the
+             page (decision on 2026-12-09). -->
+        <PersonDataRequestLink
+          v-if="entity?.type === 'person'"
+          :node-id="node"
+          class="mt-8"
+        />
 
         <FormAddRelationDialog
           v-if="entity"
