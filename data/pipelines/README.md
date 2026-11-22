@@ -187,6 +187,26 @@ out. The three `--refresh :` pins read `companies_merged`, `company_krs` and
 `krs_odpis_entries` as they are in `versioned/`, so take them from the same
 night. Without the last, the run parses every odpis on file.
 
+## Putting the urzędy on the regions
+
+The relation dialog names the urząd that runs a region from the rows its
+region node carries as `offices` (`frontend/shared/offices.ts`).
+`LocalGovernmentOffices` builds the table from the public bodies catalogue and
+TERC, and `--type region` sends it whole, in one request; the site gives each
+region node its rows, a powiat its gminy's too, and writes only the nodes
+whose rows changed:
+
+```bash
+uv run koryta LocalGovernmentOffices --output stderr 2> offices.jsonl
+uv run koryta_uploader --type region --submit \
+  --endpoint https://autopush.koryta.pl < offices.jsonl
+```
+
+The run ends by naming the regions the table has no urząd for, the rows left
+out for a REGON or NIP that fails its check digit, and the names the „Urząd"
+chip would not know. `--limit` and `--offset` are refused. Run it again when
+the catalogue or TERC changes, and after `create-region-nodes.ts` adds regions.
+
 ## The compressed mirror
 
 Pipelines that read a whole hostname prefix -- the KRS ones, off
