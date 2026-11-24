@@ -121,3 +121,52 @@ resource "google_project_iam_custom_role" "nightly_starter" {
   title       = "Start the koryta-nightly VM"
   permissions = ["compute.instances.get", "compute.instances.start"]
 }
+
+resource "google_compute_instance_iam_member" "site_starts_nightly" {
+  zone          = var.zone
+  instance_name = google_compute_instance.nightly.name
+  role          = google_project_iam_custom_role.nightly_starter.name
+  member        = "serviceAccount:firebase-app-hosting-compute@koryta-pl.iam.gserviceaccount.com"
+}
+
+# --- VM ---
+
+resource "google_compute_instance" "nightly" {
+  name         = "koryta-nightly"
+  machine_type = "e2-highmem-4"
+  zone         = var.zone
+  labels       = { purpose = "koryta-nightly" }
+
+  resource_policies = [google_compute_resource_policy.nightly.id]
+
+  boot_disk {
+    device_name = "persistent-disk-0"
+
+    initialize_params {
+      image = "debian-cloud/debian-13"
+      size  = 30
+      type  = "pd-balanced"
+    }
+  }
+
+  network_interface {
+    subnetwork = "default"
+
+    access_config {}
+  }
+
+  service_account {
+    email  = google_service_account.nightly.email
+    scopes = ["cloud-platform"]
+  }
+
+  shielded_instance_config {
+    enable_secure_boot          = true
+    enable_vtpm                 = true
+    enable_integrity_monitoring = true
+  }
+
+  lifecycle {
+    ignore_changes = [metadata, boot_disk[0].initialize_params[0].image]
+  }
+}
