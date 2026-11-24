@@ -46,3 +46,35 @@ import {
   to = google_storage_bucket_iam_member.nightly_sharedcache_creator
   id = "b/koryta-pl-sharedcache roles/storage.objectCreator serviceAccount:koryta-nightly@koryta-pl.iam.gserviceaccount.com"
 }
+
+import {
+  to = google_secret_manager_secret_iam_member.nightly_pesel_salt
+  id = "projects/koryta-pl/secrets/koryta-pesel-salt roles/secretmanager.secretAccessor serviceAccount:koryta-nightly@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_secret_manager_secret_iam_member.nightly_firebase_web_api_key
+  id = "projects/koryta-pl/secrets/firebase-web-api-key roles/secretmanager.secretAccessor serviceAccount:koryta-nightly@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_secret_manager_secret_iam_member.nightly_rejestr_io_key
+  id = "projects/koryta-pl/secrets/rejestr-io-key roles/secretmanager.secretAccessor serviceAccount:koryta-nightly@koryta-pl.iam.gserviceaccount.com"
+}
+
+# --- Secrets ---
+
+import {
+  to = google_secret_manager_secret.pesel_salt
+  id = "projects/koryta-pl/secrets/koryta-pesel-salt"
+}
+
+import {
+  to = google_secret_manager_secret.firebase_web_api_key
+  id = "projects/koryta-pl/secrets/firebase-web-api-key"
+}
+
+import {
+  to = google_secret_manager_secret.rejestr_io_key
+  id = "projects/koryta-pl/secrets/rejestr-io-key"
+}
