@@ -77,6 +77,16 @@ import {
   id = "projects/koryta-pl/roles/korytaNightlyStarter"
 }
 
+import {
+  to = google_compute_instance.nightly
+  id = "projects/koryta-pl/zones/europe-central2-b/instances/koryta-nightly"
+}
+
+import {
+  to = google_compute_instance_iam_member.site_starts_nightly
+  id = "projects/koryta-pl/zones/europe-central2-b/instances/koryta-nightly projects/koryta-pl/roles/korytaNightlyStarter serviceAccount:firebase-app-hosting-compute@koryta-pl.iam.gserviceaccount.com"
+}
+
 # --- Secrets ---
 
 import {
