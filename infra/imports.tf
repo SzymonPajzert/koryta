@@ -62,6 +62,21 @@ import {
   id = "projects/koryta-pl/secrets/rejestr-io-key roles/secretmanager.secretAccessor serviceAccount:koryta-nightly@koryta-pl.iam.gserviceaccount.com"
 }
 
+import {
+  to = google_compute_resource_policy.nightly
+  id = "projects/koryta-pl/regions/europe-central2/resourcePolicies/koryta-nightly"
+}
+
+import {
+  to = google_project_iam_member.compute_system_instance_admin
+  id = "koryta-pl roles/compute.instanceAdmin.v1 serviceAccount:service-735903577811@compute-system.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_project_iam_custom_role.nightly_starter
+  id = "projects/koryta-pl/roles/korytaNightlyStarter"
+}
+
 # --- Secrets ---
 
 import {

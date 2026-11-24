@@ -85,3 +85,39 @@ resource "google_secret_manager_secret_iam_member" "nightly_rejestr_io_key" {
   role      = "roles/secretmanager.secretAccessor"
   member    = "serviceAccount:${google_service_account.nightly.email}"
 }
+
+# --- Start and stop schedule ---
+
+resource "google_compute_resource_policy" "nightly" {
+  name        = "koryta-nightly"
+  region      = var.region
+  description = "koryta nightly run"
+
+  instance_schedule_policy {
+    time_zone = "Europe/Warsaw"
+
+    vm_start_schedule {
+      schedule = "15 2 * * *"
+    }
+
+    vm_stop_schedule {
+      schedule = "0 7 * * *"
+    }
+  }
+}
+
+# --- Compute roles ---
+
+resource "google_project_iam_member" "compute_system_instance_admin" {
+  project = var.project_id
+  role    = "roles/compute.instanceAdmin.v1"
+  member  = "serviceAccount:service-735903577811@compute-system.iam.gserviceaccount.com"
+}
+
+# --- Site may start the VM ---
+
+resource "google_project_iam_custom_role" "nightly_starter" {
+  role_id     = "korytaNightlyStarter"
+  title       = "Start the koryta-nightly VM"
+  permissions = ["compute.instances.get", "compute.instances.start"]
+}
