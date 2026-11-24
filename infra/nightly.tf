@@ -65,3 +65,23 @@ resource "google_storage_bucket_iam_member" "nightly_sharedcache_creator" {
   role   = "roles/storage.objectCreator"
   member = "serviceAccount:${google_service_account.nightly.email}"
 }
+
+# --- Grants on the secrets ---
+
+resource "google_secret_manager_secret_iam_member" "nightly_pesel_salt" {
+  secret_id = google_secret_manager_secret.pesel_salt.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.nightly.email}"
+}
+
+resource "google_secret_manager_secret_iam_member" "nightly_firebase_web_api_key" {
+  secret_id = google_secret_manager_secret.firebase_web_api_key.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.nightly.email}"
+}
+
+resource "google_secret_manager_secret_iam_member" "nightly_rejestr_io_key" {
+  secret_id = google_secret_manager_secret.rejestr_io_key.id
+  role      = "roles/secretmanager.secretAccessor"
+  member    = "serviceAccount:${google_service_account.nightly.email}"
+}
