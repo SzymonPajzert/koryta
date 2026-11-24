@@ -31,6 +31,9 @@ The tracking issue lists the phases and what is in scope.
    - State, `.tfvars` files and the state bucket's name. State stays in the GCS backend.
    - IAM bindings for people and their e-mail addresses; the repo is public.
      Service accounts and groups only.
+   - Raw `terraform plan` output in an issue or PR. For the VM it lists the
+     instance metadata, with people's SSH keys and e-mail addresses. Give the
+     counts and the resources that change instead.
 
 1. What stays out of Terraform
    - Firestore rules and indexes, Cloud Functions and the Firebase extensions:
