@@ -27,3 +27,41 @@ resource "google_project_iam_member" "nightly_datastore_user" {
     expression = "resource.name==\"projects/koryta-pl/databases/agent-tasks\""
   }
 }
+
+# --- Grants on the buckets ---
+
+resource "google_storage_bucket_iam_member" "nightly_crawled_viewer" {
+  bucket = "koryta-pl-crawled"
+  role   = "roles/storage.objectViewer"
+  member = "serviceAccount:${google_service_account.nightly.email}"
+}
+
+resource "google_storage_bucket_iam_member" "nightly_crawled_creator" {
+  bucket = "koryta-pl-crawled"
+  role   = "roles/storage.objectCreator"
+  member = "serviceAccount:${google_service_account.nightly.email}"
+}
+
+resource "google_storage_bucket_iam_member" "nightly_compressed_viewer" {
+  bucket = "koryta-pl-compressed"
+  role   = "roles/storage.objectViewer"
+  member = "serviceAccount:${google_service_account.nightly.email}"
+}
+
+resource "google_storage_bucket_iam_member" "nightly_compressed_creator" {
+  bucket = "koryta-pl-compressed"
+  role   = "roles/storage.objectCreator"
+  member = "serviceAccount:${google_service_account.nightly.email}"
+}
+
+resource "google_storage_bucket_iam_member" "nightly_sharedcache_viewer" {
+  bucket = "koryta-pl-sharedcache"
+  role   = "roles/storage.objectViewer"
+  member = "serviceAccount:${google_service_account.nightly.email}"
+}
+
+resource "google_storage_bucket_iam_member" "nightly_sharedcache_creator" {
+  bucket = "koryta-pl-sharedcache"
+  role   = "roles/storage.objectCreator"
+  member = "serviceAccount:${google_service_account.nightly.email}"
+}
