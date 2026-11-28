@@ -173,4 +173,42 @@ test.describe("OmniSearch", () => {
     // Not in the party, so only the whole list has him.
     await expect(page.locator(".table-card")).toContainText("Jan Kowalski");
   });
+
+  test("says it found nothing, and opens the list of people from there", async ({
+    page,
+  }) => {
+    // From a page whose box stays on screen through the pick, unlike the home
+    // page's own. The menu draws this „Lista osób” itself, so Vuetify's own
+    // pick, which shuts the menu, never runs for it.
+    await page.goto("/o-nas", { waitUntil: "domcontentloaded" });
+    const menu = page.locator(".v-overlay--active .omni-search-menu");
+    const lead = menu.getByTestId("omni-search-miss-lead");
+    await omniSearchFor(page, "Zbigniew Nieistniejacy Kompletnie", lead);
+
+    await expect(lead).toHaveText("Nie znaleziono w bazie");
+    await expect(menu.getByTestId("omni-search-miss-note")).toContainText(
+      "To spis posad",
+    );
+    const list = menu.getByTestId("omni-search-all-people");
+    await expect(list).toHaveText("Lista osób");
+    await list.click();
+
+    await expect(page).toHaveURL(/\/eksploruj\/tabela$/);
+    await expect(page.locator(".omni-search-menu")).toBeHidden();
+    await expect(page.locator("input#omni-search")).toHaveValue("");
+  });
+
+  test("offers the company one letter off what was typed", async ({ page }) => {
+    // The seed's „Firma Testowa” with two letters swapped: /api/search finds
+    // nothing, and /api/search/near puts the slip right.
+    const near = page.locator(
+      '.v-overlay--active [data-testid="omni-search-near"]',
+      { hasText: "Firma Testowa" },
+    );
+    await omniSearchFor(page, "firma tetsowa", near);
+    await expect(page.getByTestId("omni-search-miss-lead")).toBeVisible();
+
+    await near.click();
+    await expect(page).toHaveURL(/\/instytucja\/firma-testowa-chain-company$/);
+  });
 });

@@ -11,6 +11,7 @@ import { getQuery, readBody } from "h3";
 import { trackGoal } from "~/composables/analytics";
 import { noteSearchPick } from "~/composables/teaserJourney";
 import { companyCategories } from "~~/shared/companyCategories";
+import { generateEntityUrl } from "~~/shared/slugs";
 
 vi.mock("~/composables/analytics", () => ({ trackGoal: vi.fn() }));
 vi.mock("~/composables/teaserJourney", async (importOriginal) => ({
@@ -63,6 +64,40 @@ registerEndpoint("/api/search", async (event) => {
   return searched;
 });
 
+/** A company or place /api/search/near offers for a search that found nothing. */
+type NearHit = {
+  id: string;
+  name: string;
+  type: string;
+  published?: boolean;
+  query?: Record<string, string>;
+  near: "words" | "spelling";
+};
+/** What /api/search/near answers with, by query, set per test. */
+let nearby: Record<string, NearHit[]> = {};
+/** What the box asked /api/search/near, in order, with the flag and the token
+ * each went with. */
+let askedNear: { q: string; latest?: string; authorization?: string }[] = [];
+/** The near answers being held back, by query. */
+let heldNear: Record<string, Promise<void>> = {};
+const holdNearAnswer = (query: string) => {
+  let answer = () => {};
+  heldNear[query] = new Promise((resolve) => (answer = resolve));
+  return answer;
+};
+registerEndpoint("/api/search/near", async (event) => {
+  const { q, latest } = getQuery(event);
+  askedNear.push({
+    q: String(q),
+    ...(latest === undefined ? {} : { latest: String(latest) }),
+    ...(event.headers.has("authorization")
+      ? { authorization: event.headers.get("authorization")! }
+      : {}),
+  });
+  await heldNear[String(q)];
+  return nearby[String(q)] ?? [];
+});
+
 /** What the box sent to the site's own log, in order, and the token each went
  * with - the server works out from it whether somebody was signed in. Read
  * off the web headers, which ignore case: the stub's Node request keeps the
@@ -85,9 +120,12 @@ global.ResizeObserver = class {
   unobserve() {}
   disconnect() {}
 } as unknown as typeof ResizeObserver;
+// The menu of a search that found nothing measures the room under the field
+// against it.
 global.visualViewport = {
   width: 1024,
   height: 768,
+  offsetTop: 0,
   addEventListener: () => {},
   removeEventListener: () => {},
   dispatchEvent: () => true,
@@ -137,6 +175,9 @@ describe("OmniSearch", () => {
     asked = [];
     held = {};
     failing = [];
+    nearby = {};
+    askedNear = [];
+    heldNear = {};
     logged = [];
     reader.value = null;
     vi.mocked(trackGoal).mockClear();
@@ -664,6 +705,24 @@ describe("OmniSearch", () => {
     });
   });
 
+  const expectEmptyBox = (wrapper: ReturnType<typeof mountSearch>) => {
+    const autocomplete = wrapper.findComponent({ name: "VAutocomplete" });
+    expect(wrapper.find("input").element.value).toBe("");
+    expect(autocomplete.props("modelValue")).toBeNull();
+    expect(autocomplete.props("search")).toBeFalsy();
+    // The label VAutocomplete draws for a selection, beside the input.
+    expect(wrapper.find(".v-autocomplete__selection-text").exists()).toBe(
+      false,
+    );
+  };
+
+  /** The search:pick events sent so far. */
+  const picks = () =>
+    vi
+      .mocked(trackGoal)
+      .mock.calls.filter(([goal]) => goal === "search:pick")
+      .map(([, props]) => props);
+
   describe("after a pick", () => {
     /** Nuxt's router, the one the box reaches for, rather than the one mounted
      * above. Answered without moving, so that every pick here behaves like
@@ -689,24 +748,6 @@ describe("OmniSearch", () => {
       row!.click();
       await flushPromises();
     };
-
-    const expectEmptyBox = (wrapper: ReturnType<typeof mountSearch>) => {
-      const autocomplete = wrapper.findComponent({ name: "VAutocomplete" });
-      expect(wrapper.find("input").element.value).toBe("");
-      expect(autocomplete.props("modelValue")).toBeNull();
-      expect(autocomplete.props("search")).toBeFalsy();
-      // The label VAutocomplete draws for a selection, beside the input.
-      expect(wrapper.find(".v-autocomplete__selection-text").exists()).toBe(
-        false,
-      );
-    };
-
-    /** The search:pick events sent so far. */
-    const picks = () =>
-      vi
-        .mocked(trackGoal)
-        .mock.calls.filter(([goal]) => goal === "search:pick")
-        .map(([, props]) => props);
 
     it.each([
       {
@@ -982,6 +1023,353 @@ describe("OmniSearch", () => {
         wrapper.unmount();
       },
     );
+  });
+
+  /** The menu of a search that found nothing, as decided on 2026-11-28. */
+  describe("when nothing is found", () => {
+    /** What „tauron dystrybcja”, a letter short, was typed for. */
+    const COMPANY: NearHit = {
+      id: "tauron-dystrybucja",
+      name: "TAURON DYSTRYBUCJA (Kraków)",
+      type: "place",
+      published: true,
+      near: "spelling",
+    };
+    const REGION: NearHit = {
+      id: "teryt3205083",
+      name: "Gmina Trzebiatów",
+      type: "region",
+      published: true,
+      query: { teryt: "3205083" },
+      near: "words",
+    };
+
+    const ADD_ROWS = ["add-person", "add-place", "add-article"];
+
+    /** Nuxt's router, which the box navigates with (see "after a pick"). */
+    let push: ReturnType<typeof vi.spyOn>;
+    beforeEach(() => {
+      push = vi.spyOn(useRouter(), "push").mockResolvedValue(undefined);
+    });
+    afterEach(() => {
+      push.mockRestore();
+    });
+
+    /** What the menu holds after the results, top to bottom: the lead, each
+     * near row by its name, the line on what the list is, „Lista osób” and the
+     * add rows. */
+    const tail = () =>
+      Array.from(
+        document.querySelectorAll<HTMLElement>(
+          [
+            '[data-testid="omni-search-miss-lead"]',
+            '[data-testid="omni-search-near"]',
+            '[data-testid="omni-search-miss-note"]',
+            '[data-testid="omni-search-all-people"]',
+            '[data-testid^="omni-search-add-"]',
+          ].join(", "),
+        ),
+      ).map((el) => {
+        const part = el.dataset.testid!.replace("omni-search-", "");
+        return part === "near" ? `near ${el.textContent.trim()}` : part;
+      });
+
+    const lead = () =>
+      document.querySelector<HTMLElement>(
+        '[data-testid="omni-search-miss-lead"]',
+      );
+    const note = () =>
+      document.querySelector<HTMLElement>(
+        '[data-testid="omni-search-miss-note"]',
+      );
+    const menuShown = () =>
+      document.querySelector(".v-overlay--active .omni-search-menu") !== null;
+
+    it("tells a logged out reader so, says what the list is and offers it before the add rows", async () => {
+      const wrapper = mountSearch();
+      await flushPromises();
+      await searchFor(wrapper, "Zofia Zielińska");
+
+      expect(tail()).toEqual([
+        "miss-lead",
+        "miss-note",
+        "all-people",
+        ...ADD_ROWS,
+      ]);
+      expect(lead()!.textContent.trim()).toBe("Nie znaleziono w\u00a0bazie");
+      expect(note()!.textContent.replace(/\s+/g, " ").trim()).toBe(
+        "To spis posad w publicznych spółkach i instytucjach, nie spis polityków. Ciągle aktualizujemy, możesz zaproponować dodanie.",
+      );
+      expect(
+        note()!
+          .querySelector('[data-testid="section-info"]')
+          ?.getAttribute("aria-label"),
+      ).toBe("Co to jest: spis posad");
+      expect(
+        document
+          .querySelector('[data-testid="omni-search-all-people"]')!
+          .textContent.trim(),
+      ).toBe("Lista osób");
+
+      wrapper.unmount();
+    });
+
+    it("puts companies and places one slip away under the lead, three at most, under no heading", async () => {
+      nearby = {
+        "tauron dystrybcja": [
+          COMPANY,
+          REGION,
+          { ...COMPANY, id: "tauron-cieplo", name: "TAURON CIEPŁO (Katowice)" },
+          {
+            ...COMPANY,
+            id: "tauron-wytwarzanie",
+            name: "TAURON WYTWARZANIE (Jaworzno)",
+          },
+        ],
+      };
+      const wrapper = mountSearch();
+      await flushPromises();
+      await searchFor(wrapper, "tauron dystrybcja");
+
+      expect(tail()).toEqual([
+        "miss-lead",
+        "near TAURON DYSTRYBUCJA (Kraków)",
+        "near Gmina Trzebiatów",
+        "near TAURON CIEPŁO (Katowice)",
+        "miss-note",
+        "all-people",
+        ...ADD_ROWS,
+      ]);
+      // Nothing between the lead and the first of them, a rule included.
+      expect(lead()!.nextElementSibling?.getAttribute("data-testid")).toBe(
+        "omni-search-near",
+      );
+
+      wrapper.unmount();
+    });
+
+    it.each([
+      {
+        hit: "a company",
+        near: COMPANY,
+        kind: "place",
+        target: {
+          path: generateEntityUrl("place", COMPANY.id, COMPANY.name),
+          query: {},
+        },
+      },
+      {
+        hit: "a place",
+        near: REGION,
+        kind: "region",
+        target: { path: "/eksploruj/tabela", query: { teryt: "3205083" } },
+      },
+    ])(
+      "opens $hit it offers as it opens any hit",
+      async ({ near, kind, target }) => {
+        nearby = { "tauron dystrybcja": [COMPANY, REGION] };
+        const wrapper = mountSearch();
+        await flushPromises();
+        await searchFor(wrapper, "tauron dystrybcja");
+
+        rows()
+          .find((el) => el.textContent.includes(near.name))!
+          .click();
+        await settle();
+
+        expect(picks()).toEqual([{ kind }]);
+        expect(push).toHaveBeenCalledTimes(1);
+        expect(push).toHaveBeenCalledWith(target);
+        expect(noteSearchPick).toHaveBeenCalledWith(near.id);
+        expect(logged.map(({ body }) => body)).toEqual([
+          {
+            query: "tauron dystrybcja",
+            results: 0,
+            unverified: 0,
+            outcome: "pick",
+            picked: kind,
+            pickedUnverified: false,
+          },
+        ]);
+        expectEmptyBox(wrapper);
+        expect(menuShown()).toBe(false);
+
+        wrapper.unmount();
+      },
+    );
+
+    it("keeps a near answer to an older query off the menu of the one typed since", async () => {
+      nearby = { "tauron dystrybcja": [COMPANY] };
+      const wrapper = mountSearch();
+      await flushPromises();
+      const late = holdNearAnswer("tauron dystrybcja");
+      await searchFor(wrapper, "tauron dystrybcja");
+      await searchFor(wrapper, "tauron dystrybcja krak");
+
+      late();
+      await settle();
+
+      expect(tail()).toEqual([
+        "miss-lead",
+        "miss-note",
+        "all-people",
+        ...ADD_ROWS,
+      ]);
+
+      wrapper.unmount();
+    });
+
+    it("keeps the near rows of the query typed since when an older answer comes last", async () => {
+      nearby = {
+        "tauron dystrybcja": [COMPANY],
+        "gmina trzebiatow": [REGION],
+      };
+      const wrapper = mountSearch();
+      await flushPromises();
+      const late = holdNearAnswer("tauron dystrybcja");
+      await searchFor(wrapper, "tauron dystrybcja");
+      await searchFor(wrapper, "gmina trzebiatow");
+      expect(tail()).toContain("near Gmina Trzebiatów");
+
+      late();
+      await settle();
+
+      expect(tail()).toEqual([
+        "miss-lead",
+        "near Gmina Trzebiatów",
+        "miss-note",
+        "all-people",
+        ...ADD_ROWS,
+      ]);
+
+      wrapper.unmount();
+    });
+
+    it("gives a postal code alone the same lead", async () => {
+      const wrapper = mountSearch();
+      await flushPromises();
+      await searchFor(wrapper, "72-320");
+
+      expect(tail()).toEqual([
+        "miss-lead",
+        "miss-note",
+        "all-people",
+        ...ADD_ROWS,
+      ]);
+      expect(lead()!.textContent.trim()).toBe("Nie znaleziono w\u00a0bazie");
+
+      wrapper.unmount();
+    });
+
+    it("says nothing about what a search that broke found", async () => {
+      const quiet = vi.spyOn(console, "error").mockImplementation(() => {});
+      failing = ["Zofia Zielińska"];
+      const wrapper = mountSearch();
+      await flushPromises();
+      await searchFor(wrapper, "Zofia Zielińska");
+
+      expect(lead()).toBeNull();
+      expect(note()).toBeNull();
+      expect(tail()).toEqual(ADD_ROWS);
+      expect(askedNear).toEqual([]);
+
+      quiet.mockRestore();
+      wrapper.unmount();
+    });
+
+    it("gives a signed in reader the add rows first, then the near rows and the list, with no lead and no line", async () => {
+      reader.value = { uid: "contributor", getIdToken: async () => "token" };
+      nearby = { "tauron dystrybcja": [COMPANY] };
+      const wrapper = mountSearch();
+      await flushPromises();
+      await searchFor(wrapper, "tauron dystrybcja");
+
+      expect(tail()).toEqual([
+        ...ADD_ROWS,
+        "near TAURON DYSTRYBUCJA (Kraków)",
+        "all-people",
+      ]);
+
+      wrapper.unmount();
+    });
+
+    it.each([
+      { who: "a logged out reader", signedIn: false, asks: {} },
+      {
+        who: "a signed in reader",
+        signedIn: true,
+        asks: { latest: "true", authorization: "Bearer token" },
+      },
+    ])(
+      "asks for the near names as the search asks for $who, the query trimmed",
+      async ({ signedIn, asks }) => {
+        if (signedIn) {
+          reader.value = {
+            uid: "contributor",
+            getIdToken: async () => "token",
+          };
+        }
+        nearby = { "tauron dystrybcja": [COMPANY] };
+        const wrapper = mountSearch();
+        await flushPromises();
+        await searchFor(wrapper, "tauron dystrybcja ");
+
+        expect(askedNear).toEqual([{ q: "tauron dystrybcja", ...asks }]);
+        // Shown for what the box holds, trailing space and all.
+        expect(tail()).toContain("near TAURON DYSTRYBUCJA (Kraków)");
+
+        wrapper.unmount();
+      },
+    );
+
+    it("puts the line after the rows when the room under the field is short", async () => {
+      // A small phone with the keyboard up.
+      const viewport = global.visualViewport as unknown as { height: number };
+      viewport.height = 100;
+      try {
+        const wrapper = mountSearch();
+        await flushPromises();
+        await searchFor(wrapper, "Zofia Zielińska");
+
+        expect(tail()).toEqual([
+          "miss-lead",
+          "all-people",
+          ...ADD_ROWS,
+          "miss-note",
+        ]);
+
+        wrapper.unmount();
+      } finally {
+        viewport.height = 768;
+      }
+    });
+
+    it("opens the table from „Lista osób” and leaves the box empty, its menu shut", async () => {
+      const wrapper = mountSearch();
+      await flushPromises();
+      await searchFor(wrapper, "Zofia Zielińska");
+
+      document
+        .querySelector<HTMLElement>('[data-testid="omni-search-all-people"]')!
+        .click();
+      await settle();
+
+      expect(push).toHaveBeenCalledTimes(1);
+      expect(push).toHaveBeenCalledWith({
+        path: "/eksploruj/tabela",
+        query: {},
+      });
+      expect(picks()).toEqual([{ kind: "list" }]);
+      expect(
+        logged.map(({ body }) => [body.query, body.outcome, body.picked]),
+      ).toEqual([["zofia zielińska", "pick", "list"]]);
+      expectEmptyBox(wrapper);
+      // The row is none of the menu's items, so VAutocomplete's `select()`,
+      // which shuts the menu after any of those, never runs for it.
+      expect(menuShown()).toBe(false);
+
+      wrapper.unmount();
+    });
   });
 
   it.skip("redirects to place for 'rect' nodes", async () => {

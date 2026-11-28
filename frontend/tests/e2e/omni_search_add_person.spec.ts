@@ -42,10 +42,13 @@ test.describe("OmniSearch add person", () => {
     await expect(addPerson).toContainText("Dodaj nową osobę");
     await expect(addPerson).toContainText(query);
 
-    // The create options are the only things offered, since nothing matched -
-    // and all three are on offer, each carrying the query it would be named by
-    await expect(page.locator(".v-overlay--active .v-list-item")).toHaveCount(
-      CREATE_OPTIONS.length,
+    // Nothing matched, so „Lista osób” is offered and then the create options -
+    // all three, each carrying the query it would be named by
+    const rows = page.locator(".v-overlay--active .v-list-item");
+    await expect(rows).toHaveCount(CREATE_OPTIONS.length + 1);
+    await expect(rows.first()).toHaveAttribute(
+      "data-testid",
+      "omni-search-all-people",
     );
     for (const type of CREATE_OPTIONS) {
       await expect(page.locator(addOption(type))).toContainText(query);
