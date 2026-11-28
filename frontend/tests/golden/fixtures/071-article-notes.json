@@ -12,6 +12,6 @@
   "message": "Błąd uwierzytelniania: brak tokenu. Proszę się zalogować.",
   "statusCode": 401,
   "statusMessage": "Server Error",
-  "url": "http://127.0.0.1:23200/api/articles/fakearticle0/notes"
+  "url": "<server>/api/articles/fakearticle0/notes"
  }
 }

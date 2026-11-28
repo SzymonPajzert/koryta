@@ -26,6 +26,6 @@
   "message": "[\n  {\n    \"code\": \"invalid_type\",\n    \"expected\": \"string\",\n    \"received\": \"undefined\",\n    \"path\": [\n      \"id\"\n    ],\n    \"message\": \"Required\"\n  }\n]",
   "statusCode": 400,
   "statusMessage": "Validation Error",
-  "url": "http://127.0.0.1:23200/api/admin/mail/deliveries"
+  "url": "<server>/api/admin/mail/deliveries"
  }
 }

@@ -15,6 +15,6 @@
   "message": "Page Not Found: /api/edges?nodeId=fakeperson1066",
   "statusCode": 404,
   "statusMessage": "Page Not Found: /api/edges?nodeId=fakeperson1066",
-  "url": "http://127.0.0.1:23200/api/edges?nodeId=fakeperson1066"
+  "url": "<server>/api/edges?nodeId=fakeperson1066"
  }
 }

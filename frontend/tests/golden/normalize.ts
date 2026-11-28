@@ -8,14 +8,29 @@
  *   or "a week before now") become `<now>`, also inside strings; the seed's
  *   own dates (midnight UTC) stay.
  * - Epoch milliseconds near the run become `<now-ms>`.
- * - Object keys are sorted. */
+ * - The server's own origin (the `url` of an error) becomes `<server>`: it
+ *   is wherever the test happens to reach the server, not its behaviour.
+ * - Object keys are sorted.
+ *
+ * "The run's own time" starts 40 days before the frozen clock of
+ * tests/golden/clock.ts and ends a day after the later of the server's
+ * clock and the real one (the Auth emulator's). */
 const ISO = /\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?Z/g;
 
 export class Masker {
-  constructor(private readonly started = Date.now()) {}
+  private readonly until: number;
+  private readonly origin: string | undefined;
+
+  constructor(
+    private readonly started = Date.now(),
+    options: { origin?: string; until?: number } = {},
+  ) {
+    this.until = (options.until ?? Date.now()) + 86_400_000;
+    this.origin = options.origin;
+  }
 
   private recent(ms: number): boolean {
-    return ms > this.started - 40 * 86_400_000 && ms < Date.now() + 86_400_000;
+    return ms > this.started - 40 * 86_400_000 && ms < this.until;
   }
 
   private id(_token: string): string {
@@ -23,7 +38,7 @@ export class Masker {
   }
 
   string(value: string): string {
-    return value
+    return (this.origin ? value.replaceAll(this.origin, "<server>") : value)
       .replace(ISO, (m) => {
         const ms = Date.parse(m);
         return !Number.isNaN(ms) && this.recent(ms) && ms % 86_400_000 !== 0

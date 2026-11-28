@@ -16,6 +16,6 @@
   "message": "Ten wycinek czeka jeszcze na czytelników.",
   "statusCode": 409,
   "statusMessage": "Server Error",
-  "url": "http://127.0.0.1:23200/api/declarations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-p0/settle"
+  "url": "<server>/api/declarations/aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa-p0/settle"
  }
 }

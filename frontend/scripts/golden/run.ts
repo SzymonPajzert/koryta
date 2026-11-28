@@ -8,17 +8,22 @@
  *
  * Exit code 1 when anything differs.
  *
- * The server for a recording (postgres-full on thydra): compose.coolify.yaml
- * with SEED_MODE=seed, SEED_SCALE=0.1, profile emulator-auth,
+ * The server for a recording or a replay: compose.coolify.yaml with
+ * SEED_MODE=seed, SEED_SCALE=0.1, profile emulator-auth,
  * FIREBASE_AUTH_EMULATOR_HOST=auth:9099,
- * NUXT_PUBLIC_VUEFIRE_CONFIG_PROJECT_ID=demo-koryta-pl, on an empty volume.
- * Windows relative to today (activity, timeline) and tenures move with the
- * clock: numbers are compared within half a percent, windows are not.
+ * NUXT_PUBLIC_VUEFIRE_CONFIG_PROJECT_ID=demo-koryta-pl, on an empty volume,
+ * with Postgres, the seed and the app on the frozen clock of
+ * tests/golden/clock.ts (scripts/golden/frozen-clock.sh). The run checks
+ * the server's clock first and stops when it is not that one; GOLDEN_CLOCK=any
+ * skips the check, and then the date-relative steps differ.
+ *
+ * The server's origin in an answer is masked, so GOLDEN_URL can be any.
  */
 import { mkdirSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { zstdCompressSync, zstdDecompressSync } from "node:zlib";
 import { Masker, differences } from "../../tests/golden/normalize";
+import { GOLDEN_NOW, clockIsFrozen } from "../../tests/golden/clock";
 import { scenario, type As, type Ctx } from "../../tests/golden/scenario";
 import { send, tokens as signIn } from "./client";
 
@@ -65,11 +70,33 @@ function readFixtures(): Map<string, Fixture> {
   return out;
 }
 
+/** The server's clock, from the `Date` of an answer. */
+async function serverClock(): Promise<number> {
+  const res = await fetch(`${BASE}/api/stats/database`);
+  await res.arrayBuffer();
+  const date = Date.parse(res.headers.get("date") ?? "");
+  if (Number.isNaN(date)) throw new Error("the server sent no Date header");
+  return date;
+}
+
 async function main() {
+  const serverNow = await serverClock();
+  if (!clockIsFrozen(serverNow) && process.env.GOLDEN_CLOCK !== "any") {
+    console.error(
+      `The server's clock is ${new Date(serverNow).toISOString()}; the fixtures are at ${GOLDEN_NOW}.\n` +
+        "Run Postgres, the seed and the app on that clock (scripts/golden/frozen-clock.sh), or set GOLDEN_CLOCK=any.",
+    );
+    process.exit(2);
+  }
   const tokens = await signIn(AUTH);
   const fixtures = record ? new Map<string, Fixture>() : readFixtures();
   if (record) mkdirSync(DIR, { recursive: true });
-  const masker = new Masker();
+  const masker = new Masker(Date.parse(GOLDEN_NOW), {
+    origin: new URL(BASE).origin,
+    // The Auth emulator is on the real clock: an account it made today is
+    // the run's own too.
+    until: Math.max(serverNow, Date.now()),
+  });
   const ctx: Ctx = {};
   let failed = 0;
   let compared = 0;

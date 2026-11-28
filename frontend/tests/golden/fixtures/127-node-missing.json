@@ -12,6 +12,6 @@
   "message": "Node not found for id=nie-ma-takiej-strony and latest=false",
   "statusCode": 404,
   "statusMessage": "Server Error",
-  "url": "http://127.0.0.1:23200/api/nodes/nie-ma-takiej-strony"
+  "url": "<server>/api/nodes/nie-ma-takiej-strony"
  }
 }
