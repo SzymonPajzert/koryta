@@ -9,7 +9,9 @@ import { refreshGroupSizes } from "./groupSizes";
  * 0602_stats_sql.sql), `nodeGroupSize` (groupSizes.ts), then the census of
  * /api/stats/database (`refresh_database_counts`, 0606). The writes keep all of them
  * current for the nodes they touch (writeEffects.ts); this is the nightly
- * pass that catches what the day moved, the dates that passed. */
+ * pass that catches what the day moved, the dates that passed. The search
+ * box's people per menu entry (`refresh_search_entry_counts`, 0954) and the
+ * census are the night's alone. */
 
 export interface BatchReport {
   nodes: number;
@@ -27,6 +29,7 @@ export interface BatchReport {
     revisions: number;
     derived: number;
     groupSizes: number;
+    searchEntries: number;
     census: number;
     total: number;
   };
@@ -58,6 +61,9 @@ export async function recountBatch(
     () => sql<{ n: number }[]>`SELECT refresh_node_derived(${now})::int AS n`,
   );
   const [groups, groupSizes] = await timed(() => refreshGroupSizes(sql));
+  const [, searchEntries] = await timed(
+    () => sql`SELECT refresh_search_entry_counts()`,
+  );
   // Last: the census counts what the steps above wrote.
   const [, census] = await timed(() => sql`SELECT refresh_database_counts()`);
   const [counts] = await sql<{ nodes: number; regions: number }[]>`
@@ -80,6 +86,7 @@ export async function recountBatch(
       revisions,
       derived,
       groupSizes,
+      searchEntries,
       census,
       total: performance.now() - started,
     },
