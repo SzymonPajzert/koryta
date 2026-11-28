@@ -172,6 +172,7 @@ export { default as partie_nowoczesna_i_bezpartyjni_samorzadowcy } from "./items
 export { default as partie_w_czasie } from "./items/partie-w-czasie";
 export { default as partie_w_czasie_karta } from "./items/partie-w-czasie-karta";
 export { default as partie_wyrownane_z_nazwiskiem } from "./items/partie-wyrownane-z-nazwiskiem";
+export { default as partie_za_zatwierdzonymi_kandydaturami } from "./items/partie-za-zatwierdzonymi-kandydaturami";
 export { default as pasek_tabeli_na_telefonie } from "./items/pasek-tabeli-na-telefonie";
 export { default as pasek_zalogowanych_menu } from "./items/pasek-zalogowanych-menu";
 export { default as person_birth_date_from_register } from "./items/person-birth-date-from-register";

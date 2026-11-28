@@ -69,15 +69,18 @@ import { registerEntry } from "~~/shared/identifiers";
 import { CONTENT_CHANGED_AT } from "~~/shared/lastmod";
 import type { Edge, Note, NoteSource, Revision } from "~~/shared/model";
 import { approvedRevisionId, asArray, pageIsPublic } from "~~/shared/model";
-import { partyFloor, showsCandidacyAndPaidPost } from "~~/shared/partyFloor";
+import {
+  partiesAfterApproval,
+  partiesAfterRemoval,
+  sameParties,
+} from "~~/shared/pageParties";
+import { showsCandidacyAndPaidPost } from "~~/shared/partyFloor";
 import {
   latestPublishableRevision,
   normalizeUpdateTime,
 } from "~~/shared/revisions";
 import { isAutomatedUid, isPublicEmployment } from "~~/shared/stats";
 import {
-  candidacyParties,
-  partiesOnlyFrom,
   placeClashes,
   runsElsewhere,
   type Candidacy,
@@ -1149,9 +1152,10 @@ async function claimHeld(
  * newest revision approved first, where the page has none approved or an
  * older one, in a commit of its own, then `published` with the audit row.
  * A namesake's runs come off first, in commits of their own. The page's commit
- * takes off the parties only those runs named, and files „Inne” on a page
- * that would go up naming no party beside its candidacy and paid post
- * (`fileParties`, `partyFloor` in shared/partyFloor.ts).
+ * takes off the parties only those runs named, adds the parties of the
+ * candidacies going up, and files „Inne” on a page that would go up naming no
+ * party beside its candidacy and paid post (`fileParties`, rule in
+ * shared/pageParties.ts).
  * `stats.isApproved` is left to the trigger in functions/src/nodes.ts, which
  * sets it on every change of visibility, as it does for that endpoint. The
  * relations follow in batches: the chosen candidacies as a reviewer's publish
@@ -1348,7 +1352,7 @@ export async function publishPage(
   });
 
   let approvedRevision: string | null = null;
-  let parties: FiledParties = { dropped: [], floored: false };
+  let parties: FiledParties = { dropped: [], added: [] };
   if (!resumed) {
     // In commits of their own, first: one that fails leaves a draft whose
     // next pass finds the clash gone.
@@ -1375,14 +1379,13 @@ export async function publishPage(
       ...jobs.filter(({ data }) => pageIsPublic(data)),
       ...jobsToPublish,
     ].map(({ data }) => ({ ...data, published: true }));
-    if (namesakes.length > 0 || partyFloor(page) !== null) {
-      parties = await fileParties(db, batch, nodeRef, {
-        shown,
-        companies: companyNodes,
-        candidacies: elections,
-        namesakes: new Set(namesakes.map((edge) => edge.id)),
-      });
-    }
+    parties = await fileParties(db, batch, nodeRef, {
+      shown,
+      companies: companyNodes,
+      candidacies: elections,
+      namesakes: new Set(namesakes.map((edge) => edge.id)),
+      approved: candidaciesToPublish,
+    });
     batch.update(nodeRef, {
       published: true,
       [CONTENT_CHANGED_AT]: now.toISOString(),
@@ -1459,7 +1462,7 @@ export async function publishPage(
       (parties.dropped.length > 0
         ? `, without ${parties.dropped.join(", ")}`
         : "") +
-      (parties.floored ? ", party Inne" : ""),
+      (parties.added.length > 0 ? `, with ${parties.added.join(", ")}` : ""),
   );
   return { status: "published", approvedRevision, edges: edgesRecord };
 }
@@ -2080,14 +2083,14 @@ async function removeNamesakeRuns(
 }
 
 /** What `fileParties` changed on the page's list. */
-type FiledParties = { dropped: string[]; floored: boolean };
+type FiledParties = { dropped: string[]; added: string[] };
 
-/** Files in `batch` the parties a page goes up naming, where they change:
- * without those only the namesake's runs taken off it name
- * (`partiesOnlyFrom`), and „Inne” where it would then name none while it
- * shows a candidacy and a paid public post (`partyFloor`). A list a person
- * set is theirs, and left as it is. The page is read again, for what the
- * approval just before wrote on it. */
+/** Files in `batch` the parties a page goes up naming, where they change
+ * (rule in shared/pageParties.ts): without those only the namesake's runs
+ * taken off it name, with those the candidacies going up with it name, and
+ * „Inne” where it would still name none while it shows a candidacy and a paid
+ * public post. A list a person set is theirs, and left as it is. The page is
+ * read again, for what the approval just before wrote on it. */
 async function fileParties(
   db: Firestore,
   batch: WriteBatch,
@@ -2097,34 +2100,39 @@ async function fileParties(
     companies: ReadonlyMap<string, DocumentData>;
     candidacies: readonly StoredEdge[];
     namesakes: ReadonlySet<string>;
+    approved: readonly StoredEdge[];
   },
 ): Promise<FiledParties> {
-  const none = { dropped: [], floored: false };
+  const none = { dropped: [], added: [] };
   const stored = (await nodeRef.get()).data();
   if (!stored || stored.partiesSource === "manual") return none;
   const before = asArray(stored.parties as string[] | null);
-  const dropped = partiesOnlyFrom(
-    before,
-    args.candidacies,
-    ({ data }) => candidacyParties(data as unknown as DocumentData),
-    ({ id }) => args.namesakes.has(id),
-  );
-  const kept = before.filter((party) => !dropped.includes(party));
-  const floor = showsCandidacyAndPaidPost(args.shown, (id) =>
-    args.companies.get(id),
-  )
-    ? partyFloor({ parties: kept })
-    : null;
-  if (dropped.length === 0 && !floor) return none;
+  const kept =
+    partiesAfterRemoval(
+      { parties: before },
+      args.candidacies,
+      args.namesakes,
+      false,
+    ) ?? before;
+  const parties =
+    partiesAfterApproval(
+      { parties: kept },
+      args.approved.map(({ data }) => data),
+      showsCandidacyAndPaidPost(args.shown, (id) => args.companies.get(id)),
+    ) ?? kept;
+  if (sameParties(before, parties)) return none;
   createRevisionTransaction(
     db,
     batch,
     actor,
     nodeRef,
-    { ...withoutInternalFields(stored), parties: floor ?? kept },
+    { ...withoutInternalFields(stored), parties },
     { automatic: true, approve: true, stored },
   );
-  return { dropped, floored: !!floor };
+  return {
+    dropped: before.filter((party) => !parties.includes(party)),
+    added: parties.filter((party) => !before.includes(party)),
+  };
 }
 
 /** Puts the relations up, `EDGE_PUBLISH_CHUNK` a commit. The ids that went
