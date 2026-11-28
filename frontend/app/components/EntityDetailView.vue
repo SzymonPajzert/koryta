@@ -487,6 +487,7 @@ import {
   SOCIAL_CARD,
 } from "~/composables/entitySeo";
 import { useAuthState, authFetch, authRequest } from "@/composables/auth";
+import { nodeFetchKey } from "~/composables/nodeFetch";
 import type {
   Person,
   Company,
@@ -553,7 +554,7 @@ const {
   refresh: refreshNode,
 } = await authFetch<{
   node: Person | Company | Article | Region;
-}>(sourcePath);
+}>(sourcePath, { key: nodeFetchKey(node) });
 
 watch(
   user,

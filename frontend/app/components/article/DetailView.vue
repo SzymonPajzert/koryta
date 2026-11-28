@@ -342,6 +342,7 @@ import {
   mdiRefresh,
 } from "@mdi/js";
 import { authFetch, authRequest, useAuthState } from "~/composables/auth";
+import { nodeFetchKey } from "~/composables/nodeFetch";
 import { useDomainIcon } from "~/composables/useDomainIcon";
 import { useExtractions } from "~/composables/extractions";
 import { useCanCapture } from "~/composables/captures";
@@ -371,7 +372,9 @@ const {
   data: nodeResponse,
   status,
   refresh: refreshNode,
-} = await authFetch<{ node: Article }>(`/api/nodes/${nodeId}`);
+} = await authFetch<{ node: Article }>(`/api/nodes/${nodeId}`, {
+  key: nodeFetchKey(nodeId),
+});
 
 // A reader who signs in on a draft should see it without reloading, as on a
 // company's page. The server's render is anonymous, so a full load of an

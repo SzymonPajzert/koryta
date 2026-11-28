@@ -88,10 +88,6 @@ test.describe("Known bugs (2026-11-28)", () => {
   test("client-side navigation to an institution asks for its node, graph and notes once each", async ({
     page,
   }) => {
-    test.fail(
-      known,
-      "the institution page requests /api/nodes/:id, /api/graph/local/:id and /api/notes twice",
-    );
     test.setTimeout(120_000);
 
     // Compiled first, so the dev server's first visit (and any reload vite

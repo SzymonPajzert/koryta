@@ -7,6 +7,7 @@ import type {
   Person,
 } from "~~/shared/model";
 import type { TraversePolicy } from "~~/shared/graph/model";
+import type { GraphLayout } from "~~/shared/graph/util";
 import type { RoleSpell } from "~~/shared/rolelessSpells";
 
 export type EdgeNode = {
@@ -179,19 +180,37 @@ export const edgeTypeLabels: Record<string, string> = {
   tagged: "Dotyczy tematu",
 };
 
+/** The address of a node's local graph, which is also the key it is fetched
+ * under. `useEdges` and the graph canvas (`useGraph`) both ask for the same
+ * neighbourhood on a person's or a company's page; built here, the two ask
+ * one question and share one answer. */
+export function localGraphUrl(
+  id: string,
+  {
+    latest,
+    distance = 1,
+    expand = [],
+  }: {
+    latest: boolean;
+    distance?: number;
+    expand?: string[];
+  },
+): string {
+  let url = `/api/graph/local/${id}?latest=${latest}&distance=${distance}`;
+  if (expand.length > 0) url += `&expand=${expand.join(",")}`;
+  return url;
+}
+
 export async function useEdges(nodeID: MaybeRefOrGetter<string | undefined>) {
   const { user } = useAuthState();
-  const { data: localData, refresh: refreshLocal } = await authFetch(
-    () => `/api/graph/local/${toValue(nodeID)}`,
-    {
-      query: computed(() => ({
-        latest: !!user.value,
-        distance: 1,
-        center: toValue(nodeID),
-      })),
-      watch: [toRef(nodeID)],
-    },
+  const url = computed(() =>
+    localGraphUrl(toValue(nodeID) ?? "", { latest: !!user.value }),
   );
+  const { data: localData, refresh: refreshLocal } = await authFetch<
+    Pick<GraphLayout, "nodes" | "edges">
+  >(url, {
+    key: url,
+  });
 
   const nodes = computed(() => localData.value?.nodes || {});
   const edges = computed(() => localData.value?.edges || []);

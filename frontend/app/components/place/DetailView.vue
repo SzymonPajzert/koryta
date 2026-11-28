@@ -237,6 +237,7 @@ import {
   SOCIAL_CARD,
 } from "~/composables/entitySeo";
 import { useAuthState, authFetch, authRequest } from "@/composables/auth";
+import { nodeFetchKey } from "~/composables/nodeFetch";
 import type { Company, Revision } from "~~/shared/model";
 import { companyCardProps } from "~/composables/ogCard";
 import CommentsSection from "@/components/comment/CommentsSection.vue";
@@ -263,7 +264,9 @@ const {
   data: response,
   status,
   refresh: refreshNode,
-} = await authFetch<{ node: Company }>(`/api/nodes/${nodeId}`);
+} = await authFetch<{ node: Company }>(`/api/nodes/${nodeId}`, {
+  key: nodeFetchKey(nodeId),
+});
 
 // A reader who signs in on a draft page should see it without reloading.
 watch(

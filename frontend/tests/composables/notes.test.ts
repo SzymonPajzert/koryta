@@ -59,6 +59,19 @@ describe("useNotes", () => {
     expect(asked()).toEqual(["company-1"]);
   });
 
+  it("asks once for a page whose notes two components read, and shares them", async () => {
+    const stored = { userUid: "other", nodeId: "company-2", sources: [] };
+    authRequest.mockImplementation(async (url: string) =>
+      url === "/api/notes" ? { notes: [stored] } : {},
+    );
+    const summary = notesOf("company-2");
+    const editor = notesOf("company-2", "place");
+    await flushPromises();
+    expect(asked()).toEqual(["company-2"]);
+    expect(summary.otherNotes.value).toEqual([stored]);
+    expect(editor.otherNotes.value).toEqual([stored]);
+  });
+
   it("saves through PUT /api/notes/:nodeId and shows the stored note", async () => {
     user.value = { uid: "reader" };
     const stored = { userUid: "reader", nodeId: "company-1", sources: [] };

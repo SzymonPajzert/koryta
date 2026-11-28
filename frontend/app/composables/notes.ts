@@ -1,4 +1,4 @@
-import { computed, ref, toValue, type MaybeRef } from "vue";
+import { computed, reactive, toValue, type MaybeRef } from "vue";
 import {
   mdiAlertCircleOutline,
   mdiDotsHorizontalCircleOutline,
@@ -131,6 +131,31 @@ export function noteAdminTypeLabel(type: string | null | undefined): string {
   return noteAdminTypeConfig[type]?.title ?? type;
 }
 
+/** The notes per node id, shared by every `useNotes` on the page: a
+ * company's summary card and its note editor read the same list, so a note
+ * saved in one shows in the other. Written in the browser only. */
+const notesByNode = reactive(new Map<string, Note[]>());
+
+/** GET /api/notes in flight, per node and reader, so the components that ask
+ * for the same page's notes at once send one request. */
+const inFlight = new Map<string, Promise<Note[]>>();
+
+function fetchNotes(nodeId: string, uid: string | undefined, fresh: boolean) {
+  const key = `${nodeId}\n${uid ?? ""}`;
+  const pending = inFlight.get(key);
+  if (pending && !fresh) return pending;
+  const request = authRequest<{ notes: Note[] }>("/api/notes", {
+    method: "GET",
+    query: { nodeId },
+  })
+    .then(({ notes }) => notes)
+    .finally(() => {
+      if (inFlight.get(key) === request) inFlight.delete(key);
+    });
+  inFlight.set(key, request);
+  return request;
+}
+
 /** The notes on one page, and the reader's own among them.
  *
  * `nodeType` where the caller knows it: the notes on a person are for signed
@@ -147,29 +172,31 @@ export function useNotes(
 
   /** The notes on the page, from GET /api/notes, read again after each save
    * (decision on 2026-11-26: no Firestore listeners in the browser). */
-  const allNotes = ref<Note[]>([]);
+  const allNotes = computed(() => notesByNode.get(nodeRef.value) ?? []);
 
-  async function load() {
+  async function load(fresh = false) {
     const nodeId = nodeRef.value;
-    if (!nodeId || (!user.value && toValue(nodeType) === "person")) {
-      allNotes.value = [];
+    if (!nodeId) return;
+    if (!user.value && toValue(nodeType) === "person") {
+      notesByNode.set(nodeId, []);
       return;
     }
+    const uid = user.value?.uid;
     try {
-      const { notes } = await authRequest<{ notes: Note[] }>("/api/notes", {
-        method: "GET",
-        query: { nodeId },
-      });
-      if (nodeRef.value === nodeId) allNotes.value = notes;
+      const notes = await fetchNotes(nodeId, uid, fresh);
+      // An answer for a reader who has since signed in or out is not theirs.
+      if (user.value?.uid === uid) notesByNode.set(nodeId, notes);
     } catch (error) {
       console.error("Nie udało się wczytać notatek", error);
     }
   }
 
   if (import.meta.client) {
-    watch([nodeRef, () => user.value?.uid, () => toValue(nodeType)], load, {
-      immediate: true,
-    });
+    watch(
+      [nodeRef, () => user.value?.uid, () => toValue(nodeType)],
+      () => load(),
+      { immediate: true },
+    );
   }
 
   const userNote = computed(() => {
@@ -191,10 +218,10 @@ export function useNotes(
       `/api/notes/${encodeURIComponent(nodeRef.value)}`,
       { method: "PUT", body: { sources: data.sources ?? [] } },
     );
-    allNotes.value = [
+    notesByNode.set(nodeRef.value, [
       ...allNotes.value.filter((n) => n.userUid !== user.value?.uid),
       note,
-    ];
+    ]);
     tick.value += 1;
   };
 
@@ -212,7 +239,7 @@ export function useNotes(
       `/api/notes/${encodeURIComponent(nodeRef.value)}/articles`,
       { method: "POST", body: { articleIds: Object.fromEntries(articleIds) } },
     );
-    if (changed) await load();
+    if (changed) await load(true);
   };
 
   return {
