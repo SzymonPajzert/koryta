@@ -21,6 +21,7 @@
               aspect-ratio="16/9"
               cover
               src="@/assets/zrzutka.png"
+              alt=""
             />
           </v-btn>
           <v-spacer />
