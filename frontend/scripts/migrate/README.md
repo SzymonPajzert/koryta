@@ -100,6 +100,12 @@ which `publishPage` then publishes without the namesake's runs. A hold is not
 asked again on its own, so run it after anything that can settle one: a run
 taken off by hand, a crop read from another place.
 
+`approved-candidacy-parties.ts` brings the party lists of pages already up in
+line with the rule the site keeps as relations are settled
+(shared/pageParties.ts): a live candidacy's parties are on its page, and a
+party only runs taken off as somebody else's named is not. Run it once the
+release that keeps lists so is live; a second run finds nothing.
+
 `restore-removed-edges.ts` is a tool of another kind: it puts back relations
 that were removed, by id, because nothing else undoes a removal. It takes the
 ids as arguments or `--ids-file`, and `--reason` for the `restore` row it files
