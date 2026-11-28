@@ -1,4 +1,4 @@
-import { computed, ref, watch } from "vue";
+import { computed, ref, toValue, watch, type MaybeRefOrGetter } from "vue";
 import { useRoute } from "vue-router";
 import { refDebounced } from "@vueuse/core";
 import type { Company } from "~~/shared/model";
@@ -13,8 +13,12 @@ import { authFetch } from "~/composables/auth";
  * The pages asked for every place instead (`/api/nodes?type=place`), which
  * at 640 thousand of them ran the server out of memory. Client only: the
  * pages render behind a <ClientOnly>, and a fetch during SSR would be
- * serialised into __NUXT_DATA__ for nothing. */
-export function usePlaceOptions() {
+ * serialised into __NUXT_DATA__ for nothing. While `enabled` is false
+ * nothing is asked for: for a page that offers the filter in one view only. */
+export function usePlaceOptions(
+  options: { enabled?: MaybeRefOrGetter<boolean> } = {},
+) {
+  const enabled = computed(() => toValue(options.enabled ?? true));
   const route = useRoute();
   const placeParam = computed(() => {
     const raw = route.query.place;
@@ -36,9 +40,9 @@ export function usePlaceOptions() {
     watch: false,
   });
   watch(
-    placeParam,
-    (ids) => {
-      if (ids && import.meta.client) void fetchSelectedPlaces();
+    [placeParam, enabled],
+    ([ids, on]) => {
+      if (ids && on && import.meta.client) void fetchSelectedPlaces();
     },
     { immediate: true },
   );
@@ -52,6 +56,7 @@ export function usePlaceOptions() {
         krs: route.query.krs ?? undefined,
       })),
       server: false,
+      enabled,
     },
   );
   /** The options by name, the selected ones whole. */

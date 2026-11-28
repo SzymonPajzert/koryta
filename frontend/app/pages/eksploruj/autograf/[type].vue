@@ -163,8 +163,18 @@ const isPartyStack = computed(
   () => activeVisualisation.value === "partie-w-czasie",
 );
 
-const { places, placeSearch } = usePlaceOptions();
-const { entities: regions } = useEntities("region");
+/** The companies view's place options and every region, for its filters, its
+ * heading and the count of hidden people. Everything here renders behind
+ * `<ClientOnly>`, so a fetch during the server render shipped them in every
+ * page's payload for nothing (14 MB of html on 2026-11-28, with every place),
+ * and „Partie w czasie” reads neither. */
+const companiesView = () => !isPartyStack.value;
+const { places, placeSearch } = usePlaceOptions({ enabled: companiesView });
+const { entities: regions } = useEntities(
+  "region",
+  {},
+  { server: false, enabled: companiesView, key: "autograf-regions" },
+);
 
 const region = computed<[string, string] | undefined>(() => {
   const terytParam = route.query.teryt as string | undefined;
@@ -375,11 +385,12 @@ const apiQuery = computed(
 );
 
 // „Partie w czasie” draws from its own endpoint: the 200 people and their
-// graph would be two requests and their reads for nothing on screen.
+// graph would be two requests and their reads for nothing on screen. Not in
+// the server render either, for the reason the places are not.
 const { tableItems, totalItems, pending } = await useListWithStats(
   apiQuery,
   "wizualizacje-data",
-  { enabled: () => !isPartyStack.value },
+  { enabled: () => !isPartyStack.value, server: false },
 );
 
 /** How long the server render waits for the stack before it gives up on the
