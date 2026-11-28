@@ -48,10 +48,6 @@ test.describe("Known bugs (2026-11-28)", () => {
   test("Enter in an empty date field does not skip the scan; a second Enter does", async ({
     page,
   }) => {
-    test.fail(
-      known,
-      "TaskCard.vue enter() answers skip on the first Enter in an empty field",
-    );
     test.setTimeout(120_000);
 
     const desk = new ReadingDesk(readingCrops(), {
@@ -75,7 +71,9 @@ test.describe("Known bugs (2026-11-28)", () => {
     await expect(field).toHaveValue("");
 
     await field.press("Enter");
-    await page.waitForTimeout(500);
+    await expect(page.getByTestId("declaration-skip-hint")).toHaveText(
+      "Enter jeszcze raz = pomiń",
+    );
     expect(desk.answers, "the first Enter sent an answer").toEqual([]);
     await expect(crop).toHaveAttribute("src", cropDate(1));
 
