@@ -19,6 +19,14 @@ const EXCLUDE = [
   "tests/visual/**",
 ];
 
+// CI and the images run Node 24 (.nvmrc); the suite also passes on newer
+// Node, but a failure seen only there is not one CI will see.
+const nodeMajor = Number(process.versions.node.split(".")[0]);
+if (nodeMajor !== 24)
+  console.warn(
+    `[vitest] Node ${process.versions.node}: this project runs on Node 24 (.nvmrc, CI). Run \`nvm use\` before reporting a failure.`,
+  );
+
 const shared = defineVitestConfig({
   // `functions/` installs its own dependencies, so `firebase-functions` is on
   // disk twice - 7.3.2 here and 7.3.0 under functions/node_modules - and a
