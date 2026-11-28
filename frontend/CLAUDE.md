@@ -45,6 +45,16 @@
      parity on purpose - a capability added to one belongs on the other, in its
      own shape.
 
+1. **Performance budgets** (`tests/perf/budgets.json`, `npm run test:perf`):
+   At x1 every step of the golden scenario is within budget (measured on
+   2026-11-28; on 2 vCPU one cold first request, written down as `x1/A`). The
+   steps over budget at x10 and x50 are written down per run under
+   `exceptions` (`x10/B`, `x10/A`, `x50/A`), each with what was measured and
+   why; pass the run's `--at <scale>/<config>`. An exception is an open item,
+   not a new budget: drop it once a run no longer needs it (`test:perf` names
+   those), and never add one to let a new breach pass. Details in
+   `server/db/CLAUDE.md`.
+
 1. **Data migrations** (`scripts/migrate/`):
    A migration that has run against production, and whose dry run against a
    later export reports nothing left to change, moves to

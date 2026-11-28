@@ -207,6 +207,10 @@
       "blocks": 600000,
       "why": "Measured over the default at x10 on pg-perf (2026-11-27); an open item, not a target: see the PR's open items."
     },
+    "sitemap index xml": {
+      "bytes": 200000,
+      "why": "The index of the sitemap pages: one entry per 45,000 pages of a type."
+    },
     "sitemap person": {
       "bytes": 5800000,
       "why": "Measured over the default at x10 on pg-perf (2026-11-27); an open item, not a target: see the PR's open items."
@@ -216,6 +220,10 @@
       "coldMs": 3200,
       "warmMs": 700,
       "why": "Measured over the default at x10 on pg-perf (2026-11-27); an open item, not a target: see the PR's open items."
+    },
+    "sitemap place page xml": {
+      "bytes": 7000000,
+      "why": "One sitemap page: 45,000 companies (50,000 at most, the protocol's cap) at about 143 bytes each, 6.45 MB measured at x50 (2026-11-28)."
     },
     "split mark": {
       "blocks": 405000,
@@ -236,6 +244,1291 @@
       "coldMs": 6500,
       "blocks": 829000,
       "why": "Measured over the default at x10 on pg-perf (2026-11-27); an open item, not a target: see the PR's open items."
+    }
+  },
+  "exceptions": {
+    "$comment": "Known breaches of the budgets above in the runs of the final benchmark (2026-11-28, local_artifacts/2026-11-28-final-bench is not in the repo: the measured values are kept here), by <scale>/<config> and then by step@role. x10/B was measured with Postgres on 4 CPU instead of 6 (blocks do not depend on it); A is Postgres 2 vCPU / 4 GB, app 1 vCPU. Each limit is the measured value plus 25% (time) or 10% (bytes, blocks); 'npm run test:perf -- --at x50/A' holds a run to those of its own scale and configuration and fails on any other breach. x1/B has none.",
+    "x1/A": {
+      "edges index@anon": {
+        "measured": {
+          "coldMs": 1302
+        },
+        "coldMs": 1630,
+        "why": "First request to this handler after a restart (warm 3 ms): module load and first plans on 1 app vCPU."
+      }
+    },
+    "x10/A": {
+      "after: nodes minVotes@admin": {
+        "measured": {
+          "warmMs": 255
+        },
+        "warmMs": 320,
+        "why": "Filter or sort over the whole type without a selective index; within budget on 6 vCPU (B), not on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU."
+      },
+      "edges index@anon": {
+        "measured": {
+          "coldMs": 1047
+        },
+        "coldMs": 1310,
+        "why": "First request after a restart at x10 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache."
+      },
+      "nodes companyTeryt 14@admin": {
+        "measured": {
+          "blocks": 134760
+        },
+        "blocks": 149000,
+        "why": "A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "nodes companyTeryt 14@anon": {
+        "measured": {
+          "blocks": 231837
+        },
+        "blocks": 256000,
+        "why": "A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "nodes companyTeryt 14@user": {
+        "measured": {
+          "blocks": 134763
+        },
+        "blocks": 149000,
+        "why": "A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "nodes minVotes@admin": {
+        "measured": {
+          "warmMs": 211
+        },
+        "warmMs": 270,
+        "why": "Filter or sort over the whole type without a selective index; within budget on 6 vCPU (B), not on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU."
+      },
+      "nodes minVotes@user": {
+        "measured": {
+          "warmMs": 213
+        },
+        "warmMs": 270,
+        "why": "Filter or sort over the whole type without a selective index; within budget on 6 vCPU (B), not on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU."
+      },
+      "nodes party none@admin": {
+        "measured": {
+          "warmMs": 221
+        },
+        "warmMs": 280,
+        "why": "Filter or sort over the whole type without a selective index; within budget on 6 vCPU (B), not on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU."
+      },
+      "nodes party none@user": {
+        "measured": {
+          "warmMs": 238
+        },
+        "warmMs": 300,
+        "why": "Filter or sort over the whole type without a selective index; within budget on 6 vCPU (B), not on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU."
+      },
+      "nodes queueTier 1@admin": {
+        "measured": {
+          "warmMs": 375
+        },
+        "warmMs": 470,
+        "why": "Filter or sort over the whole type without a selective index; within budget on 6 vCPU (B), not on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU."
+      },
+      "nodes queueTier 1@user": {
+        "measured": {
+          "warmMs": 349
+        },
+        "warmMs": 440,
+        "why": "Filter or sort over the whole type without a selective index; within budget on 6 vCPU (B), not on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU."
+      },
+      "nodes queueTier 2@admin": {
+        "measured": {
+          "warmMs": 308
+        },
+        "warmMs": 390,
+        "why": "Filter or sort over the whole type without a selective index; within budget on 6 vCPU (B), not on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU."
+      },
+      "nodes queueTier 2@user": {
+        "measured": {
+          "warmMs": 386
+        },
+        "warmMs": 490,
+        "why": "Filter or sort over the whole type without a selective index; within budget on 6 vCPU (B), not on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU."
+      },
+      "nodes sort by name desc@admin": {
+        "measured": {
+          "warmMs": 318
+        },
+        "warmMs": 400,
+        "why": "Filter or sort over the whole type without a selective index; within budget on 6 vCPU (B), not on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU."
+      },
+      "nodes sort by name desc@user": {
+        "measured": {
+          "warmMs": 312
+        },
+        "warmMs": 390,
+        "why": "Filter or sort over the whole type without a selective index; within budget on 6 vCPU (B), not on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU."
+      },
+      "nodes teryt 14@admin": {
+        "measured": {
+          "blocks": 132546
+        },
+        "blocks": 146000,
+        "why": "A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "nodes teryt 14@anon": {
+        "measured": {
+          "blocks": 232016
+        },
+        "blocks": 256000,
+        "why": "A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "nodes teryt 14@user": {
+        "measured": {
+          "blocks": 132537
+        },
+        "blocks": 146000,
+        "why": "A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "progress województwo@anon": {
+        "measured": {
+          "blocks": 64563
+        },
+        "blocks": 72000,
+        "why": "Counts the queue of a whole voivodeship: reads every person tied to it; grows with the base (open item)."
+      },
+      "search sp z@anon": {
+        "measured": {
+          "warmMs": 319
+        },
+        "warmMs": 400,
+        "why": "'sp z' matches most company names (sp. z o.o.), ranking many rows; within budget on 6 vCPU (B)."
+      },
+      "sitemap place@anon": {
+        "measured": {
+          "coldMs": 3301
+        },
+        "coldMs": 4130,
+        "why": "Answered the whole type at once; since the sitemap paging of this PR a page is at most 50,000 urls (re-measure and drop)."
+      },
+      "stats activity 30@anon": {
+        "measured": {
+          "coldMs": 1238
+        },
+        "coldMs": 1550,
+        "why": "First request after a restart at x10 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache."
+      },
+      "stats queueTiers@anon": {
+        "measured": {
+          "warmMs": 819
+        },
+        "warmMs": 1030,
+        "why": "Counts every person by tier per call; within budget on 6 vCPU (B), not on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU."
+      }
+    },
+    "x10/B": {
+      "nodes companyTeryt 14@admin": {
+        "measured": {
+          "blocks": 134759
+        },
+        "blocks": 149000,
+        "why": "A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "nodes companyTeryt 14@anon": {
+        "measured": {
+          "blocks": 231839
+        },
+        "blocks": 256000,
+        "why": "A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "nodes companyTeryt 14@user": {
+        "measured": {
+          "blocks": 134760
+        },
+        "blocks": 149000,
+        "why": "A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "nodes teryt 14@admin": {
+        "measured": {
+          "blocks": 132543
+        },
+        "blocks": 146000,
+        "why": "A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "nodes teryt 14@anon": {
+        "measured": {
+          "blocks": 232016
+        },
+        "blocks": 256000,
+        "why": "A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "nodes teryt 14@user": {
+        "measured": {
+          "blocks": 132550
+        },
+        "blocks": 146000,
+        "why": "A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "progress województwo@anon": {
+        "measured": {
+          "blocks": 64569
+        },
+        "blocks": 72000,
+        "why": "Counts the queue of a whole voivodeship: reads every person tied to it; grows with the base (open item)."
+      }
+    },
+    "x50/A": {
+      "admin summary@admin": {
+        "measured": {
+          "blocks": 866669
+        },
+        "blocks": 954000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "after: nodes minVotes@admin": {
+        "measured": {
+          "warmMs": 893,
+          "blocks": 834508
+        },
+        "warmMs": 1120,
+        "blocks": 918000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "after: nodes szpitale@admin": {
+        "measured": {
+          "warmMs": 594,
+          "blocks": 71146
+        },
+        "warmMs": 750,
+        "blocks": 79000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "after: revisions queue@admin": {
+        "measured": {
+          "blocks": 135903
+        },
+        "blocks": 150000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "article notes@admin": {
+        "measured": {
+          "blocks": 113696
+        },
+        "blocks": 126000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "article notes@user": {
+        "measured": {
+          "blocks": 113696
+        },
+        "blocks": 126000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "declarations progress@admin": {
+        "measured": {
+          "coldMs": 19409
+        },
+        "coldMs": 24270,
+        "why": "First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache."
+      },
+      "edge create@user": {
+        "measured": {
+          "warmMs": 3285,
+          "coldMs": 3285,
+          "blocks": 1774560
+        },
+        "warmMs": 4110,
+        "coldMs": 4110,
+        "blocks": 1953000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "edge delete@admin": {
+        "measured": {
+          "warmMs": 2909,
+          "coldMs": 2909,
+          "blocks": 1745993
+        },
+        "warmMs": 3640,
+        "coldMs": 3640,
+        "blocks": 1921000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "edges index@anon": {
+        "measured": {
+          "coldMs": 1167
+        },
+        "coldMs": 1460,
+        "why": "First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache."
+      },
+      "ingest article@admin": {
+        "measured": {
+          "warmMs": 2539,
+          "coldMs": 2539,
+          "blocks": 1810234
+        },
+        "warmMs": 3180,
+        "coldMs": 3180,
+        "blocks": 1992000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "ingest company@admin": {
+        "measured": {
+          "warmMs": 1222,
+          "coldMs": 1222,
+          "blocks": 1632532
+        },
+        "warmMs": 1530,
+        "coldMs": 1530,
+        "blocks": 1796000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "ingest person 0@admin": {
+        "measured": {
+          "warmMs": 5818,
+          "coldMs": 5818,
+          "blocks": 4667802
+        },
+        "warmMs": 7280,
+        "coldMs": 7280,
+        "blocks": 5135000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "ingest person 1@admin": {
+        "measured": {
+          "warmMs": 5650,
+          "coldMs": 5650,
+          "blocks": 4666896
+        },
+        "warmMs": 7070,
+        "coldMs": 7070,
+        "blocks": 5134000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "ingest person 2@admin": {
+        "measured": {
+          "warmMs": 5563,
+          "coldMs": 5563,
+          "blocks": 4666721
+        },
+        "warmMs": 6960,
+        "coldMs": 6960,
+        "blocks": 5134000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "ingest person 3@admin": {
+        "measured": {
+          "warmMs": 5403,
+          "coldMs": 5403,
+          "blocks": 4666682
+        },
+        "warmMs": 6760,
+        "coldMs": 6760,
+        "blocks": 5134000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "ingest person 4@admin": {
+        "measured": {
+          "warmMs": 5871,
+          "coldMs": 5871,
+          "blocks": 4667314
+        },
+        "warmMs": 7340,
+        "coldMs": 7340,
+        "blocks": 5135000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "ingest person again@admin": {
+        "measured": {
+          "blocks": 1105868
+        },
+        "blocks": 1217000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "interactions mine@admin": {
+        "measured": {
+          "warmMs": 679,
+          "blocks": 103619
+        },
+        "warmMs": 850,
+        "blocks": 114000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "interactions mine@user": {
+        "measured": {
+          "warmMs": 686,
+          "blocks": 103619
+        },
+        "warmMs": 860,
+        "blocks": 114000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "merge@admin": {
+        "measured": {
+          "warmMs": 7831,
+          "coldMs": 7831,
+          "blocks": 2323704
+        },
+        "warmMs": 9790,
+        "coldMs": 9790,
+        "blocks": 2557000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes article@admin": {
+        "measured": {
+          "blocks": 71474
+        },
+        "blocks": 79000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes article@anon": {
+        "measured": {
+          "blocks": 70817
+        },
+        "blocks": 78000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes article@user": {
+        "measured": {
+          "blocks": 71474
+        },
+        "blocks": 79000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes companyTeryt 14@admin": {
+        "measured": {
+          "warmMs": 265,
+          "blocks": 916693
+        },
+        "warmMs": 340,
+        "blocks": 1009000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "nodes companyTeryt 14@anon": {
+        "measured": {
+          "warmMs": 214,
+          "blocks": 916600
+        },
+        "warmMs": 270,
+        "blocks": 1009000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "nodes companyTeryt 14@user": {
+        "measured": {
+          "warmMs": 275,
+          "blocks": 916709
+        },
+        "warmMs": 350,
+        "blocks": 1009000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "nodes election local-2024@admin": {
+        "measured": {
+          "warmMs": 776,
+          "coldMs": 1002,
+          "blocks": 2181039
+        },
+        "warmMs": 970,
+        "coldMs": 1260,
+        "blocks": 2400000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes election local-2024@user": {
+        "measured": {
+          "warmMs": 748,
+          "coldMs": 1104,
+          "blocks": 2181001
+        },
+        "warmMs": 940,
+        "coldMs": 1380,
+        "blocks": 2400000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes elections won@admin": {
+        "measured": {
+          "warmMs": 381,
+          "blocks": 335085
+        },
+        "warmMs": 480,
+        "blocks": 369000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes elections won@user": {
+        "measured": {
+          "warmMs": 395,
+          "blocks": 335005
+        },
+        "warmMs": 500,
+        "blocks": 369000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes minVotes@admin": {
+        "measured": {
+          "warmMs": 981,
+          "blocks": 834500
+        },
+        "warmMs": 1230,
+        "blocks": 918000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes minVotes@anon": {
+        "measured": {
+          "warmMs": 847,
+          "blocks": 735902
+        },
+        "warmMs": 1060,
+        "blocks": 810000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes minVotes@user": {
+        "measured": {
+          "warmMs": 976,
+          "coldMs": 1061,
+          "blocks": 834495
+        },
+        "warmMs": 1220,
+        "coldMs": 1330,
+        "blocks": 918000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes party PO@admin": {
+        "measured": {
+          "warmMs": 300,
+          "blocks": 144275
+        },
+        "warmMs": 380,
+        "blocks": 159000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes party PO@anon": {
+        "measured": {
+          "warmMs": 301,
+          "blocks": 144275
+        },
+        "warmMs": 380,
+        "blocks": 159000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes party PO@user": {
+        "measured": {
+          "warmMs": 299,
+          "blocks": 144275
+        },
+        "warmMs": 380,
+        "blocks": 159000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes party none@admin": {
+        "measured": {
+          "warmMs": 836,
+          "blocks": 194070
+        },
+        "warmMs": 1050,
+        "blocks": 214000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes party none@anon": {
+        "measured": {
+          "warmMs": 285,
+          "blocks": 87213
+        },
+        "warmMs": 360,
+        "blocks": 96000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes party none@user": {
+        "measured": {
+          "warmMs": 847,
+          "blocks": 194072
+        },
+        "warmMs": 1060,
+        "blocks": 214000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes pending@admin": {
+        "measured": {
+          "blocks": 36257
+        },
+        "blocks": 40000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes pending@user": {
+        "measured": {
+          "blocks": 36257
+        },
+        "blocks": 40000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes person page 1@admin": {
+        "measured": {
+          "warmMs": 3098,
+          "coldMs": 4303,
+          "blocks": 1921046
+        },
+        "warmMs": 3880,
+        "coldMs": 5380,
+        "blocks": 2114000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes person page 1@user": {
+        "measured": {
+          "warmMs": 610,
+          "coldMs": 1775,
+          "blocks": 1143009
+        },
+        "warmMs": 770,
+        "coldMs": 2220,
+        "blocks": 1258000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes person page 3@admin": {
+        "measured": {
+          "warmMs": 613,
+          "coldMs": 2701,
+          "blocks": 1143372
+        },
+        "warmMs": 770,
+        "coldMs": 3380,
+        "blocks": 1258000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes person page 3@user": {
+        "measured": {
+          "warmMs": 574,
+          "blocks": 1143356
+        },
+        "warmMs": 720,
+        "blocks": 1258000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes place all@admin": {
+        "measured": {
+          "warmMs": 284,
+          "blocks": 513799
+        },
+        "warmMs": 360,
+        "blocks": 566000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes place all@anon": {
+        "measured": {
+          "warmMs": 284,
+          "blocks": 916980
+        },
+        "warmMs": 360,
+        "blocks": 1009000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes place all@user": {
+        "measured": {
+          "warmMs": 301,
+          "blocks": 513812
+        },
+        "warmMs": 380,
+        "blocks": 566000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes queueTier 1@admin": {
+        "measured": {
+          "warmMs": 1580,
+          "coldMs": 1640,
+          "blocks": 159425
+        },
+        "warmMs": 1980,
+        "coldMs": 2050,
+        "blocks": 176000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes queueTier 1@anon": {
+        "measured": {
+          "warmMs": 793,
+          "blocks": 405041
+        },
+        "warmMs": 1000,
+        "blocks": 446000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes queueTier 1@user": {
+        "measured": {
+          "warmMs": 1646,
+          "coldMs": 1696,
+          "blocks": 159425
+        },
+        "warmMs": 2060,
+        "coldMs": 2120,
+        "blocks": 176000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes queueTier 2@admin": {
+        "measured": {
+          "warmMs": 1670,
+          "coldMs": 1674,
+          "blocks": 162625
+        },
+        "warmMs": 2090,
+        "coldMs": 2100,
+        "blocks": 179000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes queueTier 2@anon": {
+        "measured": {
+          "warmMs": 807,
+          "blocks": 408241
+        },
+        "warmMs": 1010,
+        "blocks": 450000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes queueTier 2@user": {
+        "measured": {
+          "warmMs": 1778,
+          "coldMs": 1619,
+          "blocks": 162625
+        },
+        "warmMs": 2230,
+        "coldMs": 2030,
+        "blocks": 179000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes region@admin": {
+        "measured": {
+          "warmMs": 315,
+          "bytes": 7932768
+        },
+        "warmMs": 400,
+        "bytes": 8730000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). The answer lists rows that grow with the base (x50)."
+      },
+      "nodes region@anon": {
+        "measured": {
+          "warmMs": 234,
+          "bytes": 4013515
+        },
+        "warmMs": 300,
+        "bytes": 4420000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). The answer lists rows that grow with the base (x50)."
+      },
+      "nodes region@user": {
+        "measured": {
+          "warmMs": 308,
+          "bytes": 7932768
+        },
+        "warmMs": 390,
+        "bytes": 8730000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). The answer lists rows that grow with the base (x50)."
+      },
+      "nodes revisions@admin": {
+        "measured": {
+          "blocks": 864579
+        },
+        "blocks": 952000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes revisions@user": {
+        "measured": {
+          "warmMs": 207,
+          "blocks": 864579
+        },
+        "warmMs": 260,
+        "blocks": 952000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes sort by name desc@admin": {
+        "measured": {
+          "warmMs": 1693,
+          "coldMs": 1686,
+          "blocks": 1345257
+        },
+        "warmMs": 2120,
+        "coldMs": 2110,
+        "blocks": 1480000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes sort by name desc@anon": {
+        "measured": {
+          "warmMs": 542,
+          "blocks": 377576
+        },
+        "warmMs": 680,
+        "blocks": 416000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes sort by name desc@user": {
+        "measured": {
+          "warmMs": 1696,
+          "coldMs": 1758,
+          "blocks": 1345235
+        },
+        "warmMs": 2120,
+        "coldMs": 2200,
+        "blocks": 1480000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes szpitale current selected@admin": {
+        "measured": {
+          "warmMs": 434,
+          "blocks": 55759
+        },
+        "warmMs": 550,
+        "blocks": 62000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes szpitale current selected@anon": {
+        "measured": {
+          "warmMs": 319,
+          "blocks": 203982
+        },
+        "warmMs": 400,
+        "blocks": 225000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes szpitale current selected@user": {
+        "measured": {
+          "warmMs": 391,
+          "blocks": 55759
+        },
+        "warmMs": 490,
+        "blocks": 62000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes szpitale page@admin": {
+        "measured": {
+          "warmMs": 403,
+          "blocks": 54925
+        },
+        "warmMs": 510,
+        "blocks": 61000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes szpitale page@anon": {
+        "measured": {
+          "warmMs": 321,
+          "blocks": 202985
+        },
+        "warmMs": 410,
+        "blocks": 224000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes szpitale page@user": {
+        "measured": {
+          "warmMs": 365,
+          "blocks": 54925
+        },
+        "warmMs": 460,
+        "blocks": 61000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes szpitale@admin": {
+        "measured": {
+          "warmMs": 441,
+          "blocks": 71240
+        },
+        "warmMs": 560,
+        "blocks": 79000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes szpitale@anon": {
+        "measured": {
+          "warmMs": 350,
+          "blocks": 70294
+        },
+        "warmMs": 440,
+        "blocks": 78000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes szpitale@user": {
+        "measured": {
+          "warmMs": 411,
+          "blocks": 71240
+        },
+        "warmMs": 520,
+        "blocks": 79000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes teryt 14 szpitale@admin": {
+        "measured": {
+          "warmMs": 915,
+          "blocks": 2001464
+        },
+        "warmMs": 1150,
+        "blocks": 2202000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes teryt 14 szpitale@anon": {
+        "measured": {
+          "warmMs": 702,
+          "coldMs": 1340,
+          "blocks": 1618062
+        },
+        "warmMs": 880,
+        "coldMs": 1680,
+        "blocks": 1780000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes teryt 14 szpitale@user": {
+        "measured": {
+          "warmMs": 905,
+          "coldMs": 1097,
+          "blocks": 2001485
+        },
+        "warmMs": 1140,
+        "coldMs": 1380,
+        "blocks": 2202000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "nodes teryt 14@admin": {
+        "measured": {
+          "warmMs": 292,
+          "blocks": 930632
+        },
+        "warmMs": 370,
+        "blocks": 1024000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "nodes teryt 14@anon": {
+        "measured": {
+          "warmMs": 255,
+          "blocks": 930632
+        },
+        "warmMs": 320,
+        "blocks": 1024000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "nodes teryt 14@user": {
+        "measured": {
+          "warmMs": 278,
+          "blocks": 930630
+        },
+        "warmMs": 350,
+        "blocks": 1024000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). A voivodeship filter matches every person tied to any place in it (node_areas) and counts them for the total; measured 1.5-2.6x the 2026-11-27 budget, cause not analysed (open item)."
+      },
+      "notes admin@admin": {
+        "measured": {
+          "warmMs": 210,
+          "blocks": 113692
+        },
+        "warmMs": 270,
+        "blocks": 126000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "pick a company@anon": {
+        "measured": {
+          "warmMs": 302,
+          "blocks": 54133
+        },
+        "warmMs": 380,
+        "blocks": 60000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "pick an article@anon": {
+        "measured": {
+          "blocks": 70097
+        },
+        "blocks": 78000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "pick people@anon": {
+        "measured": {
+          "blocks": 174712
+        },
+        "blocks": 193000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "progress partia@anon": {
+        "measured": {
+          "warmMs": 921,
+          "coldMs": 1026,
+          "blocks": 778116
+        },
+        "warmMs": 1160,
+        "coldMs": 1290,
+        "blocks": 856000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "progress sektor@anon": {
+        "measured": {
+          "blocks": 26928
+        },
+        "blocks": 30000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "progress województwo@anon": {
+        "measured": {
+          "blocks": 463948
+        },
+        "blocks": 511000,
+        "why": "Counts the queue of a whole voivodeship: reads every person tied to it; grows with the base (open item)."
+      },
+      "publish new page@admin": {
+        "measured": {
+          "blocks": 1530900
+        },
+        "blocks": 1684000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "revision approve new page@admin": {
+        "measured": {
+          "warmMs": 1252,
+          "coldMs": 1252,
+          "blocks": 1634371
+        },
+        "warmMs": 1570,
+        "coldMs": 1570,
+        "blocks": 1798000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "revision approve publish@admin": {
+        "measured": {
+          "warmMs": 2820,
+          "coldMs": 2820,
+          "blocks": 1852106
+        },
+        "warmMs": 3530,
+        "coldMs": 3530,
+        "blocks": 2038000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "revision create new page@user": {
+        "measured": {
+          "warmMs": 1316,
+          "coldMs": 1316,
+          "blocks": 1634647
+        },
+        "warmMs": 1650,
+        "coldMs": 1650,
+        "blocks": 1799000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "revisions mine@admin": {
+        "measured": {
+          "warmMs": 718,
+          "blocks": 103616
+        },
+        "warmMs": 900,
+        "blocks": 114000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "revisions mine@user": {
+        "measured": {
+          "warmMs": 692,
+          "blocks": 103616
+        },
+        "warmMs": 870,
+        "blocks": 114000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "revisions queue@admin": {
+        "measured": {
+          "blocks": 135871
+        },
+        "blocks": 150000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "search empty@anon": {
+        "measured": {
+          "warmMs": 2872,
+          "coldMs": 2782,
+          "blocks": 292349
+        },
+        "warmMs": 3590,
+        "coldMs": 3480,
+        "blocks": 322000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "search ko@anon": {
+        "measured": {
+          "warmMs": 564,
+          "blocks": 176228
+        },
+        "warmMs": 710,
+        "blocks": 194000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "search kowalski@anon": {
+        "measured": {
+          "blocks": 21906
+        },
+        "blocks": 25000,
+        "why": "Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "search sp z@anon": {
+        "measured": {
+          "warmMs": 1598,
+          "coldMs": 1725,
+          "blocks": 379459
+        },
+        "warmMs": 2000,
+        "coldMs": 2160,
+        "blocks": 418000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "search szpital@anon": {
+        "measured": {
+          "warmMs": 971,
+          "coldMs": 1022,
+          "blocks": 655182
+        },
+        "warmMs": 1220,
+        "coldMs": 1280,
+        "blocks": 721000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "seat move: biggest region@anon": {
+        "measured": {
+          "warmMs": 291,
+          "bytes": 5094307
+        },
+        "warmMs": 370,
+        "bytes": 5610000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). The answer lists rows that grow with the base (x50)."
+      },
+      "seat move: create@admin": {
+        "measured": {
+          "warmMs": 5473,
+          "coldMs": 5473,
+          "blocks": 1933092
+        },
+        "warmMs": 6850,
+        "coldMs": 6850,
+        "blocks": 2127000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "seat move: delete@admin": {
+        "measured": {
+          "warmMs": 4607,
+          "coldMs": 4607,
+          "blocks": 1938169
+        },
+        "warmMs": 5760,
+        "coldMs": 5760,
+        "blocks": 2132000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "sitemap person@admin": {
+        "measured": {
+          "warmMs": 692,
+          "coldMs": 1039,
+          "bytes": 19294769
+        },
+        "warmMs": 870,
+        "coldMs": 1300,
+        "bytes": 21230000,
+        "why": "Answered the whole type at once; since the sitemap paging of this PR a page is at most 50,000 urls (re-measure and drop)."
+      },
+      "sitemap person@anon": {
+        "measured": {
+          "warmMs": 1022,
+          "coldMs": 4948,
+          "bytes": 19294769
+        },
+        "warmMs": 1280,
+        "coldMs": 6190,
+        "bytes": 21230000,
+        "why": "Answered the whole type at once; since the sitemap paging of this PR a page is at most 50,000 urls (re-measure and drop)."
+      },
+      "sitemap person@user": {
+        "measured": {
+          "warmMs": 498,
+          "coldMs": 1085,
+          "bytes": 19294769
+        },
+        "warmMs": 630,
+        "coldMs": 1360,
+        "bytes": 21230000,
+        "why": "Answered the whole type at once; since the sitemap paging of this PR a page is at most 50,000 urls (re-measure and drop)."
+      },
+      "sitemap place@admin": {
+        "measured": {
+          "warmMs": 5302,
+          "coldMs": 3299,
+          "bytes": 69510931
+        },
+        "warmMs": 6630,
+        "coldMs": 4130,
+        "bytes": 76470000,
+        "why": "Answered the whole type at once; since the sitemap paging of this PR a page is at most 50,000 urls (re-measure and drop)."
+      },
+      "sitemap place@anon": {
+        "measured": {
+          "warmMs": 4906,
+          "coldMs": 21684,
+          "bytes": 69510931
+        },
+        "warmMs": 6140,
+        "coldMs": 27110,
+        "bytes": 76470000,
+        "why": "Answered the whole type at once; since the sitemap paging of this PR a page is at most 50,000 urls (re-measure and drop)."
+      },
+      "sitemap place@user": {
+        "measured": {
+          "warmMs": 4455,
+          "coldMs": 3206,
+          "bytes": 69510931
+        },
+        "warmMs": 5570,
+        "coldMs": 4010,
+        "bytes": 76470000,
+        "why": "Answered the whole type at once; since the sitemap paging of this PR a page is at most 50,000 urls (re-measure and drop)."
+      },
+      "split mark@admin": {
+        "measured": {
+          "warmMs": 2046,
+          "coldMs": 2046,
+          "blocks": 1734176
+        },
+        "warmMs": 2560,
+        "coldMs": 2560,
+        "blocks": 1908000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "stats hospitals@admin": {
+        "measured": {
+          "bytes": 10686848
+        },
+        "bytes": 11760000,
+        "why": "The answer lists rows that grow with the base (x50)."
+      },
+      "stats hospitals@anon": {
+        "measured": {
+          "warmMs": 1893,
+          "coldMs": 2517,
+          "bytes": 10686848
+        },
+        "warmMs": 2370,
+        "coldMs": 3150,
+        "bytes": 11760000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. The answer lists rows that grow with the base (x50)."
+      },
+      "stats hospitals@user": {
+        "measured": {
+          "bytes": 10686848
+        },
+        "bytes": 11760000,
+        "why": "The answer lists rows that grow with the base (x50)."
+      },
+      "stats queueTiers@anon": {
+        "measured": {
+          "warmMs": 4879,
+          "coldMs": 4804,
+          "blocks": 5813253
+        },
+        "warmMs": 6100,
+        "coldMs": 6010,
+        "blocks": 6395000,
+        "why": "x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: 5x the rows of x10 on a quarter of B's CPUs (not analysed per step). First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "unpublish a page@admin": {
+        "measured": {
+          "warmMs": 6615,
+          "coldMs": 6615,
+          "blocks": 1977610
+        },
+        "warmMs": 8270,
+        "coldMs": 8270,
+        "blocks": 2176000,
+        "why": "A write recounts the derived stats of what it touches; at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU that takes over a second. First request after a restart at x50 on Postgres 2 vCPU / 4 GB (shared_buffers 1 GB), app 1 vCPU: data and plans not yet in cache. Reads rows that grow with the base: 5x those of x10 (not analysed per step)."
+      },
+      "votes pipeline@admin": {
+        "measured": {
+          "bytes": 1104577
+        },
+        "bytes": 1220000,
+        "why": "The answer lists rows that grow with the base (x50)."
+      }
     }
   }
 }

@@ -50,6 +50,11 @@
   `BENCH_URL=... BENCH_AUTH_URL=... BENCH_DATABASE_URL=... npm run test:perf`.
   Postgres needs `shared_preload_libraries = pg_stat_statements` for the blocks.
   Why: latency regressions show at x10, not on the test seed.
+- The known breaches of a run at another scale or configuration are its
+  `exceptions` (`"x50/A": { "step@role": { limit, measured, why } }`):
+  `npm run test:perf -- --at x50/A` holds that run to them and fails on any other
+  breach, and names the exceptions it no longer needs.
+  Why: x10 and x50 on smaller machines are measured, not hoped about.
 - Raise a budget only with a written reason in the PR, never to let a regression
   pass. Not without a design discussion: whole tables or types read into Node,
   per-row queries in a loop, unbounded responses, caches over slow queries.

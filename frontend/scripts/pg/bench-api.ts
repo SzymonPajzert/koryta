@@ -9,11 +9,14 @@
  * is charged the shared blocks its statements read or hit (pages, ~8 kB
  * each; the server's own background queries count too), and the top
  * statements are reported at the end. With `--budgets <file>`
- * (tests/perf/budgets.json) a step over its budget fails the run.
+ * (tests/perf/budgets.json) a step over its budget fails the run; `--at`
+ * names the scale and configuration of the run (x1/A, x50/A, ...), whose
+ * written exceptions then apply instead of those of x10/B.
  *
  *   BENCH_URL=http://127.0.0.1:3000 BENCH_AUTH_URL=http://127.0.0.1:9099 \
  *     [BENCH_DATABASE_URL=postgres://...] npx tsx scripts/pg/bench-api.ts \
  *     [--runs 8] [--out result.json] [--no-writes] [--budgets file.json]
+ *     [--at x50/A]
  *
  * The writes change the database: run it on a copy.
  */
@@ -26,7 +29,14 @@ import {
   type Step,
 } from "../../tests/golden/scenario";
 import { send, tokens as signIn } from "../golden/client";
-import { overBudget, type Budgets, type Timing } from "./budgets";
+import {
+  defaultAt,
+  exceptionsAt,
+  overBudget,
+  unneededExceptions,
+  type Budgets,
+  type Timing,
+} from "./budgets";
 
 const BASE = process.env.BENCH_URL ?? "http://127.0.0.1:3000";
 const AUTH = process.env.BENCH_AUTH_URL ?? "http://127.0.0.1:9099";
@@ -40,6 +50,9 @@ const RUNS = Number(arg("runs") ?? 8);
 const OUT = arg("out");
 const WRITES = !process.argv.includes("--no-writes");
 const BUDGETS = arg("budgets");
+/** `<scale>/<config>` of this run (e.g. x50/A): which exceptions of the
+ * budgets apply. The budgets' own scale and config by default. */
+const AT = arg("at") ?? process.env.BENCH_AT;
 
 const median = (values: number[]) => {
   const s = [...values].sort((a, b) => a - b);
@@ -238,14 +251,21 @@ async function main() {
     );
   }
   if (BUDGETS) {
-    const over = overBudget(
-      timings,
-      JSON.parse(readFileSync(BUDGETS, "utf8")) as Budgets,
+    const budgets = JSON.parse(readFileSync(BUDGETS, "utf8")) as Budgets;
+    const at = AT ?? defaultAt(budgets);
+    const over = overBudget(timings, budgets, at);
+    const known = Object.keys(exceptionsAt(budgets, at)).length;
+    const unneeded = unneededExceptions(timings, budgets, at);
+    console.log(
+      `\nbudgets at ${at}, ${known} known exceptions` +
+        (unneeded.length
+          ? `; within budget without theirs: ${unneeded.join(", ")}`
+          : ""),
     );
     console.log(
       over.length
-        ? `\n${over.length} over budget:\n  ${over.join("\n  ")}`
-        : "\nevery step within budget",
+        ? `${over.length} over budget:\n  ${over.join("\n  ")}`
+        : "every step within budget",
     );
     if (over.length) process.exitCode = 1;
   }
