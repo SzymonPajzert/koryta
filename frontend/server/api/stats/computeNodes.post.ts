@@ -60,6 +60,8 @@ const FIELDS = {
     "rejestrIo",
     // People: the party counts on the home map's powiat rows.
     "parties",
+    "mainParty",
+    "connectedParties",
     // getNodeGroups leaves a hidden node out of a group.
     "hide",
   ],

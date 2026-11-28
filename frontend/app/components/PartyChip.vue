@@ -25,14 +25,16 @@ const {
 } = defineProps<{
   party: string;
   /** How the person is tied to the party, where it is not the plain way: a
-   * backing PKW recorded is drawn as a frame with the party's colour down its
-   * left edge (decision on 2026-11-17), and says so on hover (`note`). */
-  tie?: "backing";
+   * backing PKW recorded (decision on 2026-11-17), or a tie through somebody
+   * else, `Person.connectedParties` (decision on 2026-11-28). Both are drawn
+   * as a frame with the party's colour down its left edge, and the hover says
+   * which (`note`, or the default below). */
+  tie?: "backing" | "connected";
   /** What to say on hover in place of the default. */
   note?: string;
 }>();
 
-const kind = computed(() => (tie === "backing" ? "chip--backing" : undefined));
+const kind = computed(() => (tie ? `chip--${tie}` : undefined));
 
 // The ink used to be a three-name map of the parties that get white text, with
 // a near-black fallback, so Konfederacja's #102440 painted #090707 on navy at
@@ -45,7 +47,7 @@ const kind = computed(() => (tie === "backing" ? "chip--backing" : undefined));
 // rather than being overridden with the string "undefined".
 const style = computed(() => {
   const paint = partyChipPaint(party);
-  if (tie !== "backing") return paint ?? { color: ink.strong };
+  if (!tie) return paint ?? { color: ink.strong };
   // The party's own colour as the frame and the stripe, the rest of the fill
   // left to the surface. „Inne”'s fill is too pale to draw a line in, so its
   // ink draws it.
@@ -61,9 +63,11 @@ const style = computed(() => {
 const title = computed(
   () =>
     note ??
-    (party === OTHER_PARTY
-      ? "Powiązanie polityczne spoza głównych partii"
-      : undefined),
+    (tie === "connected"
+      ? `Powiązanie z ${party} przez inną osobę, np. rodzinę`
+      : party === OTHER_PARTY
+        ? "Powiązanie polityczne spoza głównych partii"
+        : undefined),
 );
 </script>
 
@@ -90,7 +94,8 @@ const title = computed(
 
 /* As tall as a filled chip: the frame takes its width out of the padding, and
    the stripe all but 2px of its own. */
-.chip--backing {
+.chip--backing,
+.chip--connected {
   border: 1.5px solid;
   border-left-width: 6px;
   padding: calc(0.1rem - 1.5px) calc(0.4rem - 1.5px) calc(0.1rem - 1.5px)

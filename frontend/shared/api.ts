@@ -276,6 +276,9 @@ export const personRequestSchema = z.object({
    * declare, so every run silently dropped it on the way in. */
   birthDate: birthDateField(),
   parties: z.array(z.string()).optional(),
+  /** The party the newest candidacy naming one of `parties` puts the person
+   * with (`main_party` in data/pipelines/src/analysis/payloads/person.py). */
+  mainParty: z.string().optional(),
   sources: z.array(z.string()).optional(),
   companies: z.array(employmentRequestSchema),
   elections: z.array(electionRequestSchema).optional(),
@@ -304,6 +307,7 @@ export type PersonRequest = {
   korytaId?: string;
   birthDate?: string;
   parties?: Array<string>;
+  mainParty?: string;
   sources?: Array<string>;
   companies: Array<EmploymentRequest>;
   elections?: Array<ElectionRequest>;
@@ -419,6 +423,10 @@ export const personEditSchema = z.object({
   name: z.string().min(1, "Nazwa jest wymagana"),
   content: z.string().optional(),
   parties: z.array(z.string()).optional(),
+  /** One of `parties` or `connectedParties`, or "" for none chosen: a
+   * revision is a whole snapshot, so leaving the field out would erase it. */
+  mainParty: z.string().optional(),
+  connectedParties: z.array(z.string()).optional(),
   birthDate: birthDateField(),
   education: z.string().optional(),
   wikipedia: z.string().optional(),
@@ -430,6 +438,8 @@ export const personEditSchema = z.object({
     | "name"
     | "content"
     | "parties"
+    | "mainParty"
+    | "connectedParties"
     | "birthDate"
     | "education"
     | "wikipedia"

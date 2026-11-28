@@ -91,6 +91,31 @@
                 clearable
                 class="mb-2"
               />
+              <v-select
+                v-model="editData.connectedParties"
+                :items="connectedOptions"
+                label="Powiązania z partiami"
+                hint="Przez inną osobę, np. rodzinę lub szefa"
+                persistent-hint
+                multiple
+                chips
+                clearable
+                class="mb-2"
+                data-testid="connected-parties"
+              />
+              <!-- Only where there is a choice: a single party is the main one
+                   by itself (`mainPartyOf`). -->
+              <v-select
+                v-if="mainOptions.length > 1"
+                v-model="editData.mainParty"
+                :items="mainOptions"
+                label="Partia główna"
+                hint="Pod nią liczymy osobę na wykresach i mapie"
+                persistent-hint
+                clearable
+                class="mb-2"
+                data-testid="main-party"
+              />
               <v-text-field
                 v-model="editData.birthDate"
                 label="Data urodzenia"
@@ -328,6 +353,8 @@ const editData = reactive({
   name: "",
   content: "",
   parties: [] as string[],
+  mainParty: "",
+  connectedParties: [] as string[],
   birthDate: "",
   education: "",
   wikipedia: "",
@@ -341,6 +368,30 @@ const editData = reactive({
   sourceURL: "",
   shortName: "",
   description: "",
+});
+
+/** A party held directly is not also a connected one. */
+const connectedOptions = computed(() =>
+  parties.filter((party) => !editData.parties.includes(party)),
+);
+
+/** The main party is one of the person's: direct or connected. */
+const mainOptions = computed(() => [
+  ...new Set([...editData.parties, ...editData.connectedParties]),
+]);
+
+watch(
+  () => editData.parties,
+  (held) => {
+    editData.connectedParties = editData.connectedParties.filter(
+      (party) => !held.includes(party),
+    );
+  },
+);
+watch(mainOptions, (options) => {
+  if (editData.mainParty && !options.includes(editData.mainParty)) {
+    editData.mainParty = "";
+  }
 });
 
 /** An article is identified by its address, so a typo there creates a second
@@ -366,6 +417,9 @@ watch(dialog, (val) => {
   editData.name = entity.name || props.initialName || "";
   editData.content = entity.content || "";
   editData.parties = Array.isArray(entity.parties) ? [...entity.parties] : [];
+  editData.connectedParties = asArray<string>(entity.connectedParties);
+  editData.mainParty =
+    typeof entity.mainParty === "string" ? entity.mainParty : "";
   editData.birthDate = entity.birthDate || "";
   editData.education = entity.education || "";
   editData.wikipedia = entity.wikipedia || "";
@@ -413,6 +467,17 @@ async function submit() {
 
     if (type.value === "person") {
       body.parties = editData.parties;
+      // Stated only where there is something to say, so that a form nobody
+      // touched files no change; "" clears a stored one.
+      const connected = editData.connectedParties.filter(
+        (party) => !editData.parties.includes(party),
+      );
+      if (connected.length || asArray(props.entity?.connectedParties).length) {
+        body.connectedParties = connected;
+      }
+      if (editData.mainParty || props.entity?.mainParty) {
+        body.mainParty = editData.mainParty;
+      }
       body.birthDate = editData.birthDate;
       body.education = editData.education;
       body.wikipedia = editData.wikipedia;

@@ -451,6 +451,10 @@ NODE_FIELDS = [
     # read for whether it is "manual", never compared, on the same terms as the
     # two company markers below.
     "partiesSource",
+    # What `main_party_of` reads to tell whether a payload's main party would
+    # be stored (`mainPartyToLearn`).
+    "mainParty",
+    "connectedParties",
     "content",
     "wikipedia",
     "rejestrIo",
@@ -487,10 +491,13 @@ NODE_FIELDS = [
     "merged_into",
 ]
 
-#: The node columns that are not strings. `parties`, `activity` and
-#: `categories` are lists and `isPublic` a boolean, and pinning any of them to
-#: `str` on the way back off disk turns them into `"['PiS']"` and `"True"`.
-NODE_LIST_FIELDS = frozenset({"parties", "activity", "categories", "isPublic"})
+#: The node columns that are not strings. `parties`, `connectedParties`,
+#: `activity` and `categories` are lists and `isPublic` a boolean, and pinning
+#: any of them to `str` on the way back off disk turns them into `"['PiS']"`
+#: and `"True"`.
+NODE_LIST_FIELDS = frozenset(
+    {"parties", "connectedParties", "activity", "categories", "isPublic"}
+)
 
 #: What an edge has to carry to be compared with one the pipeline is about to
 #: send: the pair and type it is looked up by, and every discriminator and

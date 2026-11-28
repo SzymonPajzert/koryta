@@ -296,6 +296,34 @@ describe("EntityDetailsCard", () => {
     expect(wrapper.get(".v-card-title").text()).not.toContain("poparcie");
   });
 
+  it("leads with the main party, whatever ties the person to it (decision on 2026-11-28)", async () => {
+    const chips = async (fields: Partial<Person>) => {
+      const wrapper = await mountSuspended(EntityDetailsCard, {
+        props: { entity: { ...person, ...fields } as Person, type: "person" },
+      });
+      return wrapper
+        .get(".v-card-title")
+        .findAll(".chip")
+        .map((chip) => [
+          chip.text(),
+          chip.classes().includes("chip--connected"),
+        ]);
+    };
+
+    expect(await chips({ parties: ["PiS", "PSL"], mainParty: "PSL" })).toEqual([
+      ["PSL", false],
+      ["PiS", false],
+    ]);
+    // His own voters' committee, and his brother's party, which he is
+    // counted under.
+    expect(
+      await chips({ parties: ["Inne"], connectedParties: ["PO"] }),
+    ).toEqual([
+      ["PO", true],
+      ["Inne", false],
+    ]);
+  });
+
   it("marks an unpublished page as a draft, and says nothing on a live one", async () => {
     const draft = await mountCard(false);
     expect(draft.text()).toContain("szkic");

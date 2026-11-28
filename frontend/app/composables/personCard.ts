@@ -18,6 +18,7 @@
  * walk it against plain objects. */
 import type { Person } from "~~/shared/model";
 import { asArray } from "~~/shared/model";
+import { ownPartiesMainFirst } from "~~/shared/mainParty";
 import { displayRole } from "~~/shared/companyBodies";
 import { categoryTitle } from "~~/shared/companyCategories";
 import { withoutRedundantRoleless } from "~~/shared/rolelessSpells";
@@ -44,7 +45,8 @@ export interface PersonCardProps {
   name: string;
   /** 56, 48 or 40: the name and its chips share one line while they fit. */
   nameSize: number;
-  /** The parties the page lists beside the name, in its order; `""` for none. */
+  /** The person's own parties as the page lists them beside the name, the
+   * main one first; `""` for none. */
   party1: string;
   party2: string;
   party3: string;
@@ -183,7 +185,9 @@ export function personPageCardProps(
   });
   const row = (i: number) => rows[i] ?? EMPTY_ROW;
 
-  const parties = asArray(person.parties).filter(Boolean).slice(0, 3);
+  // A party held through somebody else stays off: the card's chips are all
+  // filled, and a filled one would claim it as theirs.
+  const parties = ownPartiesMainFirst(person).slice(0, 3);
   const hidden = listed.length - rows.length;
   const name = person.name.trim();
 

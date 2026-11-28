@@ -35,6 +35,7 @@ REGION = {"id": "teryt1465", "type": "region", "name": "Warszawa", "teryt": "146
 NODE_FACTS = {
     "content": "Prezes zarządu.",
     "parties": ["PiS"],
+    "mainParty": "PiS",
     "wikipedia": "https://pl.wikipedia.org/wiki/Jan_Kowalski",
     "rejestrIo": "https://rejestr.io/osoby/123",
     "birthDate": "1967-09-20",
@@ -103,6 +104,28 @@ def test_a_page_already_saying_what_the_payload_says_is_not_news(tmp_path, name)
     snapshot = SiteSnapshot(stored, pd.DataFrame())
 
     assert snapshot.changes(payload(**{name: NODE_FACTS[name]})) == []
+
+
+def test_a_main_party_comes_through_the_export(tmp_path):
+    """Cut by the export, every page with a main party would read as a page
+    the payload's main party is news to, and be sent every night."""
+    stored = through_the_export(
+        [
+            dict(
+                PERSON,
+                parties=["PSL", "PiS"],
+                mainParty="PSL",
+                connectedParties=["PO"],
+            ),
+            REGION,
+        ],
+        KorytaNodes,
+        tmp_path,
+    )
+    snapshot = SiteSnapshot(stored, pd.DataFrame())
+
+    assert snapshot.changes(payload(parties=["PSL"], mainParty="PSL")) == []
+    assert snapshot.changes(payload(parties=["PSL"], mainParty="PiS")) != []
 
 
 def test_every_edge_field_the_comparison_reads_is_exported():

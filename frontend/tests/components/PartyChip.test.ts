@@ -132,6 +132,23 @@ describe("PartyChip", () => {
     expect(chip.attributes("title")).toBe("Poparcie kandydatury");
   });
 
+  /** A party the person is tied to through somebody else: drawn as a backing
+   * is (decision on 2026-11-28), and the hover says which. */
+  it("draws a tie through somebody else in the backing's frame, and says so on hover", () => {
+    const chip = mount(PartyChip, {
+      props: { party: "SLD", tie: "connected" },
+    }).get(".chip");
+    const style = (chip.element as HTMLElement).style;
+
+    expect(chip.classes()).toContain("chip--connected");
+    expect(style.backgroundColor).toBe("");
+    expect(style.borderColor).toBe(partyColors["SLD"]);
+    expect(style.color).toBe(ink.strong);
+    expect(chip.attributes("title")).toBe(
+      "Powiązanie z SLD przez inną osobę, np. rodzinę",
+    );
+  });
+
   it("draws a backing of „Inne” in its ink, its fill being too pale", () => {
     const chip = mount(PartyChip, {
       props: { party: OTHER_PARTY, tie: "backing" },

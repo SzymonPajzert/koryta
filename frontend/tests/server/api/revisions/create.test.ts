@@ -305,6 +305,76 @@ describe("api/revisions/create, place edits", () => {
     });
   });
 
+  it("pins the parties when a proposal states a main or a connected party", async () => {
+    vi.mocked(baseNodeFields).mockResolvedValueOnce({
+      type: "person",
+      name: "Józef Pilch",
+      parties: ["PSL", "PiS"],
+    });
+    mockReadBody.mockResolvedValue({
+      node_id: "pilch",
+      name: "Józef Pilch",
+      mainParty: "PSL",
+      connectedParties: ["PiS", "PO"],
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await handler({} as any);
+
+    // A party held directly is not also a connected one.
+    expect(writtenRevision().data).toMatchObject({
+      parties: ["PSL", "PiS"],
+      mainParty: "PSL",
+      connectedParties: ["PO"],
+      partiesSource: "manual",
+    });
+  });
+
+  it("refuses a main party the person does not hold", async () => {
+    vi.mocked(baseNodeFields).mockResolvedValueOnce({
+      type: "person",
+      name: "Józef Pilch",
+      parties: ["PSL", "PiS"],
+    });
+    mockReadBody.mockResolvedValue({
+      node_id: "pilch",
+      name: "Józef Pilch",
+      parties: ["PSL"],
+      mainParty: "PiS",
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await expect(handler({} as any)).rejects.toMatchObject({
+      statusCode: 400,
+      message: "Partia główna musi być jedną z partii tej osoby.",
+    });
+    expect(mockCommit).not.toHaveBeenCalled();
+  });
+
+  it("clears a main party with an empty one rather than dropping the field", async () => {
+    // A revision is a whole snapshot, and one leaving a field out erases it,
+    // which the night's checks read as a loss.
+    vi.mocked(baseNodeFields).mockResolvedValueOnce({
+      type: "person",
+      name: "Józef Pilch",
+      parties: ["PSL", "PiS"],
+      mainParty: "PiS",
+    });
+    mockReadBody.mockResolvedValue({
+      node_id: "pilch",
+      name: "Józef Pilch",
+      mainParty: "",
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await handler({} as any);
+
+    expect(writtenRevision().data).toMatchObject({
+      mainParty: "",
+      partiesSource: "manual",
+    });
+  });
+
   it("does not claim a person set parties they never mentioned", async () => {
     vi.mocked(baseNodeFields).mockResolvedValueOnce({
       type: "person",

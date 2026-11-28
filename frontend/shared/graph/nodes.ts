@@ -1,6 +1,6 @@
 import type { Node } from "./model";
 import type { Person, Company, Region } from "../model";
-import { paintedParty } from "../misc";
+import { paintedPartyOf } from "../mainParty";
 
 /** What each kind of node is painted, where a party colour does not decide it.
  *
@@ -46,8 +46,9 @@ export function personNode(
   // among them - used to leave `color` undefined, and an svg shape with no
   // fill is drawn black: a node that read as a party of its own, and a legend
   // that could not name it. `paintedParty` now draws such a party as „Inne”,
-  // so the grey is left meaning no party at all.
-  const party = paintedParty(person.parties, partyColors);
+  // so the grey is left meaning no party at all. The main party where there
+  // is one (decision on 2026-11-28).
+  const party = paintedPartyOf(person, partyColors);
   const color = ((party ? partyColors[party] : undefined) ??
     NODE_COLORS.person) as Node["color"];
   return {

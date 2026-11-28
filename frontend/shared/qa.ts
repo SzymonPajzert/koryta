@@ -59,6 +59,32 @@ export const qaAreaConfig: Record<QaArea, { title: string; color: string }> = {
  * before the list could be read at all. */
 export const QA_ITEMS: QaItem[] = [
   {
+    id: "partia-glowna",
+    title: "Partia główna: osoba z kilkoma partiami liczy się raz",
+    description:
+      "Osoba z kilkoma partiami ma partię główną: tę z najnowszego startu, który ją wskazuje. Wykresy, mapa, graf i listy liczą ją pod nią, a na jej stronie partia główna stoi pierwsza.",
+    steps: [
+      "Otwórz /eksploruj/autograf/partie-w-czasie: osoba z dwiema partiami nie dzieli się już na pół, jeśli ma partię główną.",
+      "Otwórz stronę osoby, która startowała z list PiS, a potem Trzeciej Drogi: pierwsza stoi PSL.",
+      "W tabeli, w wyszukiwarce i w „Obecnym składzie” spółki przy takiej osobie jest tylko partia główna.",
+      "Partia, z którą ktoś jest powiązany przez inną osobę, np. żonę lub szefa, ma ramkę z paskiem jak poparcie; najechanie mówi, że to powiązanie.",
+    ],
+    link: "/eksploruj/autograf/partie-w-czasie",
+    area: "public",
+  },
+  {
+    id: "partia-glowna-formularz",
+    title: "Formularz osoby: partia główna i powiązania z partiami",
+    description:
+      "W zmianie danych osoby są dwa nowe pola: „Powiązania z partiami”, przez inną osobę, i „Partia główna”, gdy jest z czego wybrać.",
+    steps: [
+      "Na stronie osoby z dwiema partiami kliknij ołówek: pod „Przynależność partyjna” są „Powiązania z partiami” i „Partia główna”.",
+      "Partii, którą osoba ma wprost, nie da się dodać do powiązań.",
+      "U osoby z jedną partią pola „Partia główna” nie ma.",
+    ],
+    area: "contributor",
+  },
+  {
     id: "admin-procesy-rejestr-zaleglosci-predator",
     title: "Procesy: zaległości rejestru KRS czyta predator",
     description:
@@ -138,7 +164,7 @@ export const QA_ITEMS: QaItem[] = [
     id: "partie-w-czasie",
     title: "„Partie w czasie”: stanowiska wg partii, warstwa na partię",
     description:
-      "Nowa wizualizacja na /eksploruj/autograf: ile osób z każdej partii było na stanowisku w danym miesiącu, we wszystkich instytucjach albo w jednym typie podmiotu. Osoby z kilkoma partiami dzielimy po równo, więc w tabeli bywają ułamki.",
+      "Nowa wizualizacja na /eksploruj/autograf: ile osób z każdej partii było na stanowisku w danym miesiącu, we wszystkich instytucjach albo w jednym typie podmiotu. Osoba liczy się raz, pod partią główną; tylko osoby bez wybranej partii głównej dzielimy po równo, więc w tabeli bywają ułamki.",
     steps: [
       "Otwórz /eksploruj/autograf/partie-w-czasie: warstwy razem dają liczbę osób w danym miesiącu.",
       "Wybierz „Skarb Państwa” w „Typ podmiotu”: tytuł karty to „Stanowiska wg partii: Skarb Państwa”, a PiS rośnie od 2016 i spada w 2024.",

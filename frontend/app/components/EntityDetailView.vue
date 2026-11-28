@@ -196,7 +196,7 @@
             <SuccessionPersonChanges
               :person-id="node"
               :person-name="entity.name"
-              :person-parties="(entity as Person).parties"
+              :person-parties="entity as Person"
               :relation-count="listedRelationCount"
               class="mt-4"
             />

@@ -635,14 +635,27 @@ describe("EmploymentHistory connections", () => {
     expect(wrapper.findComponent(PartyChip).props("party")).toBe("PiS");
   });
 
-  it("names every party of somebody who has changed one", () => {
-    const wrapper = mountHistory([
-      acquaintance({ parties: ["SLD", "Nowa Lewica"] }),
-    ]);
+  it("names the main party alone (decision on 2026-11-28)", () => {
+    const chips = (parties: Record<string, unknown>) =>
+      mountHistory([acquaintance(parties)])
+        .findAllComponents(PartyChip)
+        .map((chip) => [chip.props("party"), chip.props("tie")]);
 
-    expect(
-      wrapper.findAllComponents(PartyChip).map((chip) => chip.props("party")),
-    ).toEqual(["SLD", "Nowa Lewica"]);
+    // The same party renamed is one party.
+    expect(chips({ parties: ["SLD", "Nowa Lewica"] })).toEqual([
+      ["Nowa Lewica", undefined],
+    ]);
+    expect(chips({ parties: ["PO", "PiS"], mainParty: "PiS" })).toEqual([
+      ["PiS", undefined],
+    ]);
+    // Nobody has chosen between two yet.
+    expect(chips({ parties: ["PO", "PiS"] })).toEqual([
+      ["PO", undefined],
+      ["PiS", undefined],
+    ]);
+    expect(chips({ connectedParties: ["PiS"] })).toEqual([
+      ["PiS", "connected"],
+    ]);
   });
 
   it("reads a `parties` that was stored as a numbered-key object", () => {
