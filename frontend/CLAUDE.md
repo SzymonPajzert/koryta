@@ -53,10 +53,11 @@
    `PG_TEST_DATABASE_URL` points it at another server instead.
 
 1. **Changelog for QA**:
-   Every change a user can see gets an entry at the top of `shared/qa.ts`, in
-   the same commit as the change. Entries carry no date - the order of the array
-   is what says which is newest, so prepend, and after a rebase move yours back
-   to the top. The entry says what changed and what to click to see it - `/qa` is where contributors work through that list and report
+   Every change a user can see gets an entry in `shared/qa/items/`, in the
+   same commit as the change: `npm run qa:new -- <id>` creates its file and
+   adds it to `shared/qa/items.ts`. Entries carry no date and no position:
+   `/qa` lists them by when each went live, as `/aktywnosc` does. A conflict in
+   `shared/qa/items.ts` is resolved with `npm run qa:index`. The entry says what changed and what to click to see it - `/qa` is where contributors work through that list and report
    what is broken, each on their own (one person's verdict does not check the
    entry off for anybody else). An `id` is never renamed or reused: it is what
    somebody's stored verdict points at, and what a report written there links

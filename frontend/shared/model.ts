@@ -1,5 +1,5 @@
 import type { Timestamp } from "firebase-admin/firestore";
-import type { QaCheckStatus } from "./qa";
+import type { QaCheckStatus } from "./qaStatus";
 import type {
   NodeRevisionsFields,
   SearchLineFields,
