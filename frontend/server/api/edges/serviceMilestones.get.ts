@@ -6,11 +6,7 @@ import {
 import { getApp } from "firebase-admin/app";
 import { editorFreshCachedEventHandler } from "~~/server/utils/handlers";
 import { fetchEdgeEndpointNodes } from "~~/server/utils/edgeNodes";
-import {
-  readStoredMilestones,
-  storedMilestonesKey,
-  writeStoredMilestones,
-} from "~~/server/utils/storedMilestones";
+import { storedAggregate } from "~~/server/utils/storedAggregate";
 import { asArray, pageIsPublic } from "~~/shared/model";
 import {
   bodyIsPaidPost,
@@ -355,27 +351,23 @@ async function withoutUnpublishedPeople(
   return rows.filter((row) => live.has(row.personId));
 }
 
-/** The window as stored for this backend and build, counted when the Warsaw
- * day or the build has changed. See `server/utils/storedMilestones.ts`. */
-async function storedMilestones(
+/** The window as stored for this backend and build, counted again when the
+ * Warsaw day or the build changes (`server/utils/storedAggregate.ts`). A count
+ * reads every published employment and both ends of each, 21,600 documents on
+ * 2026-11-19, so it is made once a day per backend (decision on 2026-11-19).
+ */
+function storedMilestones(
   db: Firestore,
   today: string,
   todayDay: number,
 ): Promise<ServiceMilestone[]> {
-  const where = storedMilestonesKey(today);
-  if (!where) return countMilestones(db, todayDay);
-
-  const stored = await readStoredMilestones(db, where);
-  if (stored) return withoutUnpublishedPeople(db, stored);
-
-  const counted = await countMilestones(db, todayDay);
-  // A failed write costs the next instance a count, not this reader an answer.
-  await writeStoredMilestones(db, where, counted, new Date()).catch(
-    (error: unknown) => {
-      console.error("The service milestones could not be stored:", error);
-    },
-  );
-  return counted;
+  return storedAggregate({
+    db,
+    name: "serviceMilestones",
+    period: today,
+    compute: () => countMilestones(db, todayDay),
+    recheck: (rows) => withoutUnpublishedPeople(db, rows),
+  });
 }
 
 /** The whole window for the day, paged out of memory.
