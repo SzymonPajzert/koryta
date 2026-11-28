@@ -63,7 +63,10 @@ import { reportRemaining } from "../remaining";
  *
  * Run on production on 2026-10-29, and archived. A count coming back means
  * something writes `nameChunksLower` by the old cut again: an onNodeWritten
- * deployed from before it, or a writer that builds the index by hand.
+ * deployed from before it, or a writer that builds the index by hand. The
+ * plan is the trigger's own rule, so it also counts each name with Polish
+ * letters among the others until `reindex-polish-letters.ts` has run (the
+ * index holds their plain spelling since 2026-11-28).
  *
  * Usage, against the running dev:prod-data emulator (`--no-trigger` where the
  * functions emulator is not running, so nothing would answer the check; it is

@@ -121,6 +121,41 @@ describe("plan", () => {
     ).toMatchObject([{ id: "giek", chunks: indexed }]);
   });
 
+  it("reads the plain spelling of a name as part of the index it should have", () => {
+    // Indexed beside the name since 2026-11-28 (`plainLetters`): until
+    // reindex-polish-letters.ts has run, a count of them here is every name
+    // with a Polish letter, only the punctuated ones counted as such.
+    const name = "Łucja Kot";
+    const written = generateChunksLower(name, "person").slice(0, 13);
+
+    expect(
+      plan([
+        {
+          id: "p",
+          data: {
+            type: "person",
+            name,
+            nameChunksLower: generateChunksLower(name, "person"),
+          },
+        },
+      ]),
+    ).toEqual([]);
+    expect(
+      plan([
+        {
+          id: "p",
+          data: { type: "person", name, nameChunksLower: written },
+        },
+      ]),
+    ).toMatchObject([
+      {
+        id: "p",
+        punctuated: false,
+        chunks: generateChunksLower(name, "person"),
+      },
+    ]);
+  });
+
   it("finds nothing left once its own rewrites are stored", () => {
     // What the re-run after --commit has to report.
     const nodes = [
