@@ -174,7 +174,7 @@ const ENDING_LABELS: Record<SearchEnding, string> = {
 
 const ENDING_TOOLTIPS: Record<SearchEnding, string> = {
   opened:
-    "Czytelnik otworzył coś z listy: osobę, instytucję, region albo skrót do partii czy listy wszystkich osób.",
+    "Czytelnik otworzył coś z listy: osobę, instytucję, region albo skrót do partii czy listy osób.",
   notOpened:
     "Wyszukiwarka coś znalazła, ale czytelnik niczego nie otworzył: wpisał coś innego, zostawił pole albo zaproponował dodanie kogoś.",
   nothing:

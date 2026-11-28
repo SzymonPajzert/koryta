@@ -402,7 +402,7 @@ describe("OmniSearch", () => {
     const titles = rows().map((el) =>
       el.querySelector(".v-list-item-title")?.textContent.trim(),
     );
-    expect(titles.slice(0, 2)).toEqual(["Lista wszystkich osób", "PO"]);
+    expect(titles.slice(0, 2)).toEqual(["Lista osób", "PO"]);
     expect(titles.slice(-companyCategories.length)).toEqual(
       companyCategories.map((c) => c.title),
     );
@@ -712,7 +712,7 @@ describe("OmniSearch", () => {
       {
         entry: "the list of everybody",
         typed: "lista",
-        title: "Lista wszystkich osób",
+        title: "Lista osób",
         kind: "list",
         target: { path: "/eksploruj/tabela", query: {} },
       },
@@ -785,7 +785,7 @@ describe("OmniSearch", () => {
       const input = wrapper.find("input");
       input.element.focus();
       await searchFor(wrapper, "lista");
-      await pick("Lista wszystkich osób");
+      await pick("Lista osób");
 
       // The keys have to find the field, and they land on what it holds:
       // `searchFor` replaces the whole value, so „anna” on its own would pass
@@ -813,10 +813,10 @@ describe("OmniSearch", () => {
       await flushPromises();
 
       await searchFor(wrapper, "lista");
-      await pick("Lista wszystkich osób");
+      await pick("Lista osób");
       await wrapper.find("input").trigger("keydown", { key: "ArrowDown" });
       await flushPromises();
-      await pick("Lista wszystkich osób");
+      await pick("Lista osób");
       await settle();
 
       expect(picks()).toHaveLength(2);
@@ -837,9 +837,7 @@ describe("OmniSearch", () => {
       await flushPromises();
       await searchFor(wrapper, "lista");
 
-      const row = rows().find((el) =>
-        el.textContent.includes("Lista wszystkich osób"),
-      );
+      const row = rows().find((el) => el.textContent.includes("Lista osób"));
       const enter = () =>
         row!.dispatchEvent(
           new KeyboardEvent("keydown", { key: "Enter", bubbles: true }),
@@ -941,7 +939,7 @@ describe("OmniSearch", () => {
       await flushPromises();
       const answer = holdAnswer("lista");
       await searchFor(wrapper, "lista");
-      await pick("Lista wszystkich osób");
+      await pick("Lista osób");
       wrapper.unmount();
 
       answer();

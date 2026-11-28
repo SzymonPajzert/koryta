@@ -2,6 +2,7 @@
   <div style="display: contents">
     <v-autocomplete
       id="omni-search"
+      ref="field"
       v-model="nodeGroupPicked"
       v-model:focused="autocompleteFocus"
       v-model:search="search"
@@ -70,20 +71,71 @@
       <!-- Rendered after the results and, when nothing matched, as the empty
          state. Adding a person is the main way new entries get created. -->
       <template #append-item>
-        <template v-if="createName">
-          <v-divider class="my-1" />
-          <v-list-item
-            v-for="option in createOptions"
-            :key="option.type"
-            :data-testid="`omni-search-add-${option.type}`"
-            :prepend-icon="option.icon"
-            @click="openCreate(option.type)"
-          >
-            <v-list-item-title>
-              {{ option.label }} "{{ createName }}"
-            </v-list-item-title>
-          </v-list-item>
+        <div
+          v-if="missLead"
+          class="omni-miss-lead text-body-2 font-weight-bold"
+          data-testid="omni-search-miss-lead"
+        >
+          {{ missLead }}
+        </div>
+        <template v-for="(part, index) in appendedParts" :key="part">
+          <v-divider v-if="index > 0 || hasRowsAbove" class="my-1" />
+          <template v-if="part === 'near'">
+            <!-- Plain rows under no heading of their own (decision on
+                 2026-11-28). Out of `items` on purpose: they are on the menu
+                 because what was typed does not match them, so the menu's
+                 filter would throw them out, and here they can stand after the
+                 add rows. -->
+            <v-list-item
+              v-for="hit in nearItems"
+              :key="hit.id"
+              data-testid="omni-search-near"
+              :prepend-icon="hit.icon"
+              @click="nodeGroupPicked = hit"
+            >
+              <v-list-item-title class="text-wrap">
+                {{ hit.title }}
+              </v-list-item-title>
+            </v-list-item>
+          </template>
+          <template v-else-if="part === 'add'">
+            <v-list-item
+              v-for="option in createOptions"
+              :key="option.type"
+              :data-testid="`omni-search-add-${option.type}`"
+              :prepend-icon="option.icon"
+              @click="openCreate(option.type)"
+            >
+              <v-list-item-title>
+                {{ option.label }} "{{ createName }}"
+              </v-list-item-title>
+            </v-list-item>
+          </template>
+          <template v-else>
+            <!-- Over the list it describes (decision on 2026-11-28, board
+                 round search-miss-menu-r1). -->
+            <OmniSearchMissNote
+              v-if="noteSpot === 'list'"
+              class="omni-miss-over-list text-caption text-medium-emphasis"
+            />
+            <!-- The same entry the empty box offers, because typing takes it
+                 away: of 129 logged out searches that found nothing up to
+                 2026-11-06, 9 ended on it or on a party, and only after
+                 clearing the box to get back to them. -->
+            <v-list-item
+              data-testid="omni-search-all-people"
+              :prepend-icon="allPeople.icon"
+              @click="nodeGroupPicked = allPeople"
+            >
+              <v-list-item-title>{{ allPeople.title }}</v-list-item-title>
+            </v-list-item>
+          </template>
         </template>
+        <!-- Short of room under the field, after the rows (`noteSpot`). -->
+        <OmniSearchMissNote
+          v-if="noteSpot === 'end'"
+          class="omni-miss-foot mt-1 text-caption text-medium-emphasis"
+        />
       </template>
     </v-autocomplete>
 
@@ -139,7 +191,8 @@ import { noteSearchPick } from "~/composables/teaserJourney";
 import { hitLineText, type HitLine } from "~~/shared/searchLine";
 import type { NodeType } from "~~/shared/model";
 import type { ProposableNodeType } from "~~/shared/api";
-import { refDebounced } from "@vueuse/core";
+import { promiseTimeout, refDebounced } from "@vueuse/core";
+import type { ComponentPublicInstance } from "vue";
 import { useCurrentUser } from "vuefire";
 import { authHeaders } from "~/composables/auth";
 
@@ -152,13 +205,58 @@ const props = defineProps<{
 }>();
 const { width = "300px" } = props;
 
-/** How wide the results menu may get.
+/** How large the results menu may get.
  *
  * The menu is at least as wide as the field, and with the rows wrapping rather
  * than clipped it would otherwise stretch to whatever the viewport allows - a
  * full-width sheet hanging off a 300px field. 520px is a 90-character register
- * name in two lines, and on a phone the overlay clamps to the viewport anyway. */
-const menuProps = { maxWidth: 520 };
+ * name in two lines, and on a phone the overlay clamps to the viewport anyway.
+ *
+ * Vuetify's 310px is six rows. A search that found nothing holds more than that
+ * and its last rows are the ones it exists for, so that menu gets the room
+ * under the field and no more. It has to be told: an overlay taller than the
+ * room is moved up rather than shrunk, and the home page's box on a 1280x800
+ * screen, with 363px under it, disappeared behind its own menu. */
+const menuProps = computed(() => ({
+  maxWidth: 520,
+  contentClass: ["omni-search-menu", { "omni-search-menu--miss": miss.value }],
+  ...(miss.value
+    ? {
+        maxHeight: Math.max(
+          menuRoom.value,
+          user.value ? MENU_MIN_ROOM_SIGNED_IN : MENU_MIN_ROOM,
+        ),
+      }
+    : {}),
+}));
+
+/** Two rows. With less than that under the field the menu may as well cover
+ * it: a phone on its side with the keyboard up has about 60px. */
+const MENU_MIN_ROOM = 96;
+
+/** The three add rows and the list's padding. With less room than that under
+ * the field a signed in reader's menu flips over it, as it always has, rather
+ * than cost a scroll to reach „Dodaj źródło”, and what follows those rows
+ * scrolls under them. */
+const MENU_MIN_ROOM_SIGNED_IN = 160;
+
+/** What Vuetify keeps between an overlay and the edge of the screen. */
+const MENU_MARGIN = 12;
+
+const field = ref<(ComponentPublicInstance & { menu: boolean }) | null>(null);
+const menuRoom = ref(0);
+
+/** The room between the field and the bottom of what the reader can see, which
+ * on a phone is the top of the keyboard: the visual viewport's bottom, not the
+ * window's. */
+function measureMenuRoom() {
+  const bottom = field.value?.$el.getBoundingClientRect().bottom ?? 0;
+  const viewport = window.visualViewport;
+  const seen = viewport
+    ? viewport.offsetTop + viewport.height
+    : window.innerHeight;
+  menuRoom.value = Math.floor(seen - bottom - MENU_MARGIN);
+}
 
 const loading = ref(false);
 const search = ref();
@@ -249,6 +347,10 @@ const resetBox = () => {
   search.value = null;
   nodeGroupPicked.value = null;
   autocompleteFocus.value = false;
+  // Shut here, not only by VAutocomplete's `select()`, which never runs for a
+  // row the menu draws itself: the near rows and „Lista osób” of a search that
+  // found nothing.
+  if (field.value) field.value.menu = false;
 };
 
 /** Which of the items on the menu survive what has been typed.
@@ -260,9 +362,9 @@ const resetBox = () => {
  * different word of the title is the rule the server now searches by, so the
  * two agree on what a hit is.
  *
- * The substring test stays as the first branch: the parties and „Lista
- * wszystkich osób” are client-side entries that never go near the server, and
- * they were being narrowed by exactly that rule.
+ * The substring test stays as the first branch: the parties and „Lista osób”
+ * are client-side entries that never go near the server, and they were being
+ * narrowed by exactly that rule.
  *
  * A company the server found by the KRS number typed is kept by that number,
  * since its name holds no digits for the words to match.
@@ -360,10 +462,12 @@ onMounted(() => {
   stopRouteWatch = router.beforeEach(() => {
     leaveBox();
   });
+  window.visualViewport?.addEventListener("resize", measureMenuRoom);
 });
 onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", onVisibility);
   stopRouteWatch?.();
+  window.visualViewport?.removeEventListener("resize", measureMenuRoom);
 });
 
 watch(debouncedSearch, async (val) => {
@@ -377,20 +481,77 @@ watch(debouncedSearch, async (val) => {
   }
 });
 
-const searchData = ref<
-  Array<{
-    id: string;
-    name: string;
-    type: string;
-    /** False for a page nobody has published. */
-    published?: boolean;
-    query?: Record<string, string>;
-    /** Set on a company found by the KRS number typed. */
-    krsNumber?: string;
-    /** Set on a person whose line the reader may see. */
-    line?: HitLine;
-  }>
->([]);
+type SearchHit = {
+  id: string;
+  name: string;
+  type: string;
+  /** False for a page nobody has published. */
+  published?: boolean;
+  query?: Record<string, string>;
+  /** Set on a company found by the KRS number typed. */
+  krsNumber?: string;
+  /** Set on a person whose line the reader may see. */
+  line?: HitLine;
+};
+
+/** A company or place `/api/search/near` offers for a search that found
+ * nothing: `words` is what is left once the digits and filler words are gone,
+ * `spelling` a name one slip away („szpial”). */
+type NearHit = SearchHit & { near: "words" | "spelling" };
+
+const searchData = ref<SearchHit[]>([]);
+
+/** Whether the last search broke rather than found nothing, which is not a
+ * thing the menu may report as a result. */
+const searchFailed = ref(false);
+
+/** The near hits and the search they answer. */
+const nearAnswer = ref<{ query: string; hits: NearHit[] }>({
+  query: "",
+  hits: [],
+});
+
+/** The near hits for what is in the box now. Held to the settled query for the
+ * reason `createName` is: an answer to the last query must not stand through
+ * the next search. */
+const nearItems = computed(() =>
+  nearAnswer.value.query === createName.value
+    ? nearAnswer.value.hits.map(hitItem)
+    : [],
+);
+
+/** Near searches asked so far. Only the last one's answer is kept: one to a
+ * query typed over can land after it, and would take its rows away. */
+let nearAsked = 0;
+
+/** Asks what a search that found nothing may have meant. A menu without them is
+ * still an answer, so a failure here is only logged. Three at most: the rows
+ * under them are what the menu is for when none of them is it. */
+async function lookNearby(searchTerm: string) {
+  // Trimmed, as a trailing space would be an answer cached apart.
+  const q = searchTerm.trim();
+  nearAsked += 1;
+  const thisAsk = nearAsked;
+  try {
+    // Asked as `performSearch` asks, or a signed in reader would get the
+    // answer cached for everybody, without the drafts they may have just added.
+    const hits = await $fetch<NearHit[]>("/api/search/near", {
+      query: {
+        q,
+        ...(user.value ? { latest: true } : {}),
+      },
+      headers: await authHeaders(user.value),
+    });
+    if (thisAsk === nearAsked) {
+      nearAnswer.value = { query: q, hits: hits.slice(0, 3) };
+    }
+  } catch (error) {
+    console.error("Near search failed", error);
+  }
+}
+
+/** How long a logged out reader's menu waits for the near hits. */
+const NEAR_PATIENCE_MS = 700;
 
 /** The line under a person hit, under every one the server sent a line for:
  * decided 2026-11-18 on board round search-same-name-r2, after r1 had picked
@@ -403,6 +564,7 @@ async function performSearch(searchTerm: string) {
   loading.value = true;
   queriesSent += 1;
   const thisQuery = queriesSent;
+  searchFailed.value = false;
   try {
     // Drafts for a signed in reader, beside the token that allows them. The
     // flag went out for everybody, so the search box offered every name in
@@ -427,7 +589,7 @@ async function performSearch(searchTerm: string) {
       unverified: unverifiedShare(response.length, unverified),
     });
     // A pick ends the search whether or not the answer is back: a party or
-    // „Lista wszystkich osób” is on the menu before the server has said
+    // „Lista osób” is on the menu before the server has said
     // anything. And a slow answer can land after the one to the query typed
     // since. Either way it is not what the reader is looking at. Taken as the
     // latest query it would be reported as a search they left, and its rows
@@ -442,11 +604,24 @@ async function performSearch(searchTerm: string) {
     queriesDone = thisQuery;
     searchData.value = response;
     report(searchSession.results(searchTerm, response.length, unverified));
+    // Inside `loading` for a logged out reader, so that the rows under the
+    // near hits arrive with them rather than jump under a pointer already on
+    // its way to one - though not for longer than the menu can stand empty. A
+    // signed in reader's go under the add rows, which have no reason to wait.
+    if (response.length === 0) {
+      const looking = lookNearby(searchTerm);
+      if (!user.value) {
+        await Promise.race([looking, promiseTimeout(NEAR_PATIENCE_MS)]);
+      }
+    }
   } catch (error) {
     // A search that fails should offer nothing rather than spin forever. One
     // the box has moved past has nothing left to take off the menu.
     console.error("Search failed", error);
-    if (thisQuery > queriesDone) searchData.value = [];
+    if (thisQuery > queriesDone) {
+      searchData.value = [];
+      searchFailed.value = true;
+    }
   } finally {
     // Only the latest: the box is still waiting for that one, and `createName`
     // reads an idle box as one whose results are in.
@@ -466,15 +641,53 @@ function isUnverifiedPerson(hit: { type: string; published?: boolean }) {
 //   }
 // });
 
+const allPeople: ListItem = {
+  id: "all-persons",
+  // Not „wszystkich osób”: on 2026-11-06 a logged out reader got 2,284 of the
+  // 19,009, and on a search that found nothing the row stands by a line that
+  // says the list is not complete.
+  title: "Lista osób",
+  icon: mdiFormatListBulletedType,
+  path: "/eksploruj/tabela",
+  analyticsKind: "list",
+};
+
+/** The menu entry for a hit. */
+function hitItem(item: SearchHit): ListItem {
+  const itemType = (item.type || "place") as NodeType;
+
+  // Choose icon based on type
+  let icon = mdiDomain;
+  if (itemType === "person") icon = mdiAccountOutline;
+  else if (itemType === "region") icon = mdiMapMarkerRadiusOutline;
+
+  // If the /api/search returns query - use it
+  const hasQuery =
+    item.query && Object.values(item.query).filter(Boolean).length > 0;
+  const routing: Record<string, unknown> = hasQuery
+    ? { path: "/eksploruj/tabela", query: item.query }
+    : { path: generateEntityUrl(itemType, item.id!, item.name) };
+
+  // An unpublished person is drawn like any other hit. Whose page is a
+  // teaser is the page's to explain, not the search box's to label.
+  return {
+    id: `entity-${item.id}`,
+    title: item.name,
+    icon,
+    // The type /api/search returned, not the url it produced: a company
+    // with a krs filter and a company page both mean "place".
+    analyticsKind: searchPickKind(itemType),
+    nodeId: item.id,
+    unverified: isUnverifiedPerson(item),
+    krsNumber: item.krsNumber,
+    line: personLine(item),
+    ...routing,
+  };
+}
+
 const items = computed<ListItem[]>(() => {
   const result: ListItem[] = [];
-  result.push({
-    id: "all-persons",
-    title: "Lista wszystkich osób",
-    icon: mdiFormatListBulletedType,
-    path: "/eksploruj/tabela",
-    analyticsKind: "list",
-  });
+  result.push(allPeople);
 
   parties.forEach((item) => {
     result.push({
@@ -508,40 +721,61 @@ const items = computed<ListItem[]>(() => {
   });
 
   if (searchData.value) {
-    searchData.value.forEach((item) => {
-      const itemType = (item.type || "place") as NodeType;
-
-      // Choose icon based on type
-      let icon = mdiDomain;
-      if (itemType === "person") icon = mdiAccountOutline;
-      else if (itemType === "region") icon = mdiMapMarkerRadiusOutline;
-
-      // If the /api/search returns query - use it
-      const hasQuery =
-        item?.query && Object.values(item.query).filter(Boolean).length > 0;
-      const routing: Record<string, unknown> = hasQuery
-        ? { path: "/eksploruj/tabela", query: item.query }
-        : { path: generateEntityUrl(itemType, item.id!, item.name) };
-
-      // An unpublished person is drawn like any other hit. Whose page is a
-      // teaser is the page's to explain, not the search box's to label.
-      result.push({
-        id: `entity-${item.id}`,
-        title: item.name,
-        icon,
-        // The type /api/search returned, not the url it produced: a company
-        // with a krs filter and a company page both mean "place".
-        analyticsKind: searchPickKind(itemType),
-        nodeId: item.id,
-        unverified: isUnverifiedPerson(item),
-        krsNumber: item.krsNumber,
-        line: personLine(item),
-        ...routing,
-      });
-    });
+    searchData.value.forEach((item) => result.push(hitItem(item)));
   }
 
   return result;
+});
+
+/** Whether a settled search found nothing the menu would show. Asked of the
+ * menu's own filter rather than of `/api/search`, because „PO” answered by the
+ * party alone is an answer. */
+const miss = computed(
+  () =>
+    !!createName.value &&
+    !searchFailed.value &&
+    !items.value.some((item) =>
+      matchesTypedWords(item.title, createName.value, { raw: item }),
+    ),
+);
+
+// Measured as the menu is about to need it, by when a phone's keyboard is up.
+watch(miss, (missed) => {
+  if (missed) measureMenuRoom();
+});
+
+/** What follows the results, in order. A signed in reader keeps the add rows
+ * where they have always been, as the first thing under the hits, the near hits
+ * after them: adding somebody is their daily action, and nothing that arrives
+ * late may move it or cost them a click. A logged out reader gets what they can
+ * open first, and an add row asks them to sign in. */
+const appendedParts = computed(() => {
+  if (!createName.value) return [];
+  if (!miss.value) return ["add"];
+  const near = nearItems.value.length ? ["near"] : [];
+  return user.value ? ["add", ...near, "list"] : [...near, "list", "add"];
+});
+
+/** Whether the first of them has anything to be ruled off from. */
+const hasRowsAbove = computed(() => !miss.value);
+
+/** What a logged out reader is told first, over near hits too: a row without it
+ * reads as the answer to what was typed. A signed in reader's first rows are the
+ * add rows. Copy decided on 2026-11-28 (board round search-miss-menu-r1), with
+ * no lead of its own for a postal code. */
+const missLead = computed(() =>
+  miss.value && !user.value ? "Nie znaleziono w\u00a0bazie" : "",
+);
+
+/** The lead, one row and the line. With less room than that under the field
+ * the line would leave the rows none, and a 320px phone with the keyboard up
+ * had 25px of list, so it goes after them. */
+const MENU_ROOM_TO_PIN_NOTE = 136;
+
+/** Where the line on what the list is goes, for a logged out reader. */
+const noteSpot = computed(() => {
+  if (!miss.value || user.value) return null;
+  return menuRoom.value < MENU_ROOM_TO_PIN_NOTE ? "end" : "list";
 });
 
 watch(nodeGroupPicked, (value) => {
@@ -561,7 +795,7 @@ watch(nodeGroupPicked, (value) => {
   }
 
   // `analyticsKind` rather than the destination, because several entries lead
-  // to the same place: a party and „Lista wszystkich osób” both open
+  // to the same place: a party and „Lista osób” both open
   // /eksploruj/tabela, and telling those apart is most of the point - one is a
   // reader with something in mind, the other is a reader giving up on typing.
   // Defaulted, because the value arrives from VAutocomplete's model and a test
@@ -606,5 +840,35 @@ watch(nodeGroupPicked, (value) => {
   white-space: nowrap;
   text-overflow: ellipsis;
   line-height: 1.25rem;
+}
+
+.omni-miss-lead {
+  padding: 4px 16px;
+}
+
+.omni-miss-over-list {
+  padding: 4px 16px 8px;
+}
+
+.omni-miss-foot {
+  border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+  padding: 8px 16px;
+}
+</style>
+
+<style>
+/* The overlay is teleported, which no scoped rule reaches.
+
+   A menu held to the room under the field ends wherever the room does, often
+   between two rows, and with the keyboard up it looked finished with two add
+   rows still below. The shadow stays at the edge, and the cover moves with the
+   rows, so it takes the shadow away once the end is reached. */
+.omni-search-menu--miss .v-list {
+  background:
+    linear-gradient(rgb(var(--v-theme-surface)), rgb(var(--v-theme-surface)))
+      bottom / 100% 12px no-repeat local,
+    linear-gradient(to top, rgba(0, 0, 0, 0.08), transparent) bottom / 100% 12px
+      no-repeat scroll,
+    rgb(var(--v-theme-surface));
 }
 </style>

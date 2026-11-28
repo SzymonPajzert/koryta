@@ -110,7 +110,7 @@ export class SearchSession {
 
   /** The reader opened a result. `kind` is what it was; `unverified` whether it
    * was an unpublished person. `queryOut` is the query the box is still waiting
-   * on, if any: the parties and „Lista wszystkich osób” are on the menu before
+   * on, if any: the parties and „Lista osób” are on the menu before
    * the server has said anything, so a pick can find no answer to settle. Its
    * search is on no record until that answer says what it found, so the pick
    * waits for `lateAnswer`. */

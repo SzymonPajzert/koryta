@@ -17,8 +17,8 @@ test.describe("Home", () => {
 
   // „Przeglądaj osoby” and its two cards are gone, so the queue is reached from
   // the call to action now. The table has no card of its own on the home page
-  // any more - the search box's „Lista wszystkich osób” is its entry point, and
-  // that belongs to OmniSearch's own specs.
+  // any more - the search box's „Lista osób” is its entry point, and that
+  // belongs to OmniSearch's own specs.
   //
   // The whole queue rather than tier 1's: the button only narrows to the
   // easiest tier once tier 1 is counted with somebody in it, and nothing in the

@@ -59,6 +59,20 @@ export const qaAreaConfig: Record<QaArea, { title: string; color: string }> = {
  * before the list could be read at all. */
 export const QA_ITEMS: QaItem[] = [
   {
+    id: "wyszukiwarka-gdy-nic-nie-znalazla",
+    title: "Wyszukiwarka mówi, gdy nic nie znalazła",
+    description:
+      "Pusty wynik pokazuje „Nie znaleziono w bazie”, zdanie o tym, czym jest spis, „Lista osób” i podobnie zapisane spółki lub miejsca.",
+    steps: [
+      "Wylogowany, wpisz nazwisko, którego nie ma w bazie: na górze jest „Nie znaleziono w bazie”, pod nim zdanie z (i), „Lista osób” i wiersze „Dodaj”.",
+      "Wpisz „polska spółga”: pod „Nie znaleziono w bazie” jest POLSKA SPÓŁKA GAZOWNICTWA.",
+      "Kliknij „Lista osób”: otwiera się tabela osób, a lista wyszukiwarki znika.",
+      "Zalogowany, wpisz to samo nazwisko: na górze są wiersze „Dodaj”, bez zdania.",
+    ],
+    link: "/",
+    area: "public",
+  },
+  {
     id: "info-bubble-opens-on-a-tap",
     title: "Dymek (i) otwiera się na telefonie",
     description:
@@ -606,11 +620,11 @@ export const QA_ITEMS: QaItem[] = [
   },
   {
     id: "lista-wszystkich-osob-zdejmuje-filtry",
-    title: "„Lista wszystkich osób” zdejmuje filtry tabeli",
+    title: "„Lista osób” zdejmuje filtry tabeli",
     description:
       "Na przefiltrowanej tabeli ta pozycja wyszukiwarki zostawiała filtry, więc nic się nie zmieniało, nawet przy „Brak danych”. Teraz tabela pokazuje wszystkich, tak jak po wejściu z innej strony.",
     steps: [
-      "Na /eksploruj/tabela?party=PiS wybierz w wyszukiwarce „Lista wszystkich osób”: filtr partii ma zniknąć, a tabela ma pokazać wszystkich.",
+      "Na /eksploruj/tabela?party=PiS wybierz w wyszukiwarce „Lista osób”: filtr partii ma zniknąć, a tabela ma pokazać wszystkich.",
     ],
     link: "/eksploruj/tabela?party=PiS",
     area: "public",
@@ -621,7 +635,7 @@ export const QA_ITEMS: QaItem[] = [
     description:
       "Wybrana pozycja zostawała w polu wyszukiwania, więc kolejne nazwisko trafiało w jej środek, na przykład „Lista wszystkich ospaób”. Teraz po każdym wyborze pole jest puste i można od razu szukać dalej.",
     steps: [
-      "Na /eksploruj/tabela wybierz w wyszukiwarce „Lista wszystkich osób”: pole ma być puste. Wpisz nazwisko: ma trafić do pustego pola, a wyszukiwarka ma znaleźć osobę.",
+      "Na /eksploruj/tabela wybierz w wyszukiwarce „Lista osób”: pole ma być puste. Wpisz nazwisko: ma trafić do pustego pola, a wyszukiwarka ma znaleźć osobę.",
     ],
     link: "/eksploruj/tabela",
     area: "public",
@@ -4909,7 +4923,7 @@ export const QA_ITEMS: QaItem[] = [
       "Sprawdź przycisk „Działaj z nami” pod wyszukiwarką - ma zaczynać się w tej samej linii co pole wyszukiwania, nie bardziej z lewej.",
       "Przewiń stronę - między mapą a sekcją „Zostało nam jeszcze dużo osób” nie ma już „Przeglądaj osoby” ani kafelków „Tabela powiązań” i „Przeglądaj nowe”.",
       "W sekcji „Zostało nam jeszcze dużo osób” ma być jeden przycisk „Chcę pomóc! (ankieta)”, bez „Albo zacznij działać”.",
-      "Kliknij wyszukiwarkę i wybierz „Lista wszystkich osób” - tabela ma się otworzyć, mimo że kafelka do niej już nie ma.",
+      "Kliknij wyszukiwarkę i wybierz „Lista osób” - tabela ma się otworzyć, mimo że kafelka do niej już nie ma.",
       "Rozszerz okno powyżej 960 px - logo, nagłówek, sekcja „Przeglądaj osoby” i drugi przycisk mają wrócić.",
     ],
     link: "/",

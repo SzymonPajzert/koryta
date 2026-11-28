@@ -123,8 +123,8 @@ test.describe("OmniSearch", () => {
     const row = (name: string) =>
       page.locator(".v-overlay--active .v-list-item", { hasText: name });
 
-    await openOmniSearch(page, row("Lista wszystkich osób"));
-    await row("Lista wszystkich osób").click();
+    await openOmniSearch(page, row("Lista osób"));
+    await row("Lista osób").click();
     await expect(input).toHaveValue("");
     await expect(selection).toHaveCount(0);
 
@@ -161,7 +161,7 @@ test.describe("OmniSearch", () => {
       hasText: "Konfederacja",
     });
     const list = page.locator(".v-overlay--active .v-list-item", {
-      hasText: "Lista wszystkich osób",
+      hasText: "Lista osób",
     });
     await expect(chip).toBeVisible();
 
