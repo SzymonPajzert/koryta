@@ -68,6 +68,17 @@ def test_parse_date(text, born):
         ("23 STYCZNIA 1970 R.", date(1970, 1, 23)),
         ("23 września 1970", date(1970, 9, 23)),  # folded diacritics
         ("23 wrzesnia 1970", date(1970, 9, 23)),
+        # Spaces for dots, and no separator at all.
+        ("23 10 1962", date(1962, 10, 23)),
+        ("23101962", date(1962, 10, 23)),
+        ("23,10,1962", date(1962, 10, 23)),
+        ("23 stycz. 1970", date(1970, 1, 23)),
+        ("23 PAŹDZIERNIKA 1962", date(1962, 10, 23)),
+        ("23 pazdziernika 1962", date(1962, 10, 23)),
+        ("231062", date(1962, 10, 23)),  # a two-digit year, filed in 2024
+        ("230106", None),  # 1906 or 2006: either could be meant
+        ("302202", None),  # Sokółka's 23.02.2024 as RapidOCR read it
+        ("32101962", None),  # no such day
         # A word that only starts like a month is none.
         ("15 marihuana 1979", None),
         ("15 lipcowy 1979", None),

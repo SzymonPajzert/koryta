@@ -106,6 +106,10 @@ ROMAN_DATE = re.compile(
     r"(?<!\d)(\d{1,2})\s?[.,\-/ ]?\s?(?<![a-z])([ivxl]{1,4})(?![a-z])"
     r"\s?[.,\-/ ]\s?((?:19|20)\d{2})(?!\d)"
 )
+#: "23 10 1962": spaces for both dots.
+SPACES_ONLY = re.compile(r"(?<![\d.])(\d{1,2})\s+(\d{1,2})\s+((?:19|20)\d{2})(?!\d)")
+#: "23101962": eight digits with no separator, day first.
+PACKED = re.compile(r"(?<!\d)(\d{2})(\d{2})((?:19|20)\d{2})(?!\d)")
 #: "02 .11 1962 r": a space where the second dot should be.
 SPACED = re.compile(r"(?<!\d)(\d{1,2})\s?[.\-/]\s?(\d{1,2})\s+((?:19|20)\d{2})(?!\d)")
 #: Letters OCR reads in place of digits, next to digits.
@@ -134,6 +138,8 @@ LIKE_FILING_DAYS = 366
 SHORT_YEAR = re.compile(
     r"(?<![\d.])(\d{1,2})\s?[.\-/,]\s?(\d{1,2})\s?[.\-/,]\s?(\d{2})(?![\d.])"
 )
+#: "231062": six digits, a two-digit year at the end.
+SHORT_PACKED = re.compile(r"(?<!\d)(\d{2})(\d{2})(\d{2})(?!\d)")
 #: Any year a declaration can hold a date in, for what is not a birth date.
 ANY_YEARS = (1900, 2100)
 
@@ -235,10 +241,10 @@ def _misread(folded: str) -> str:
 
 
 def short_year_date(folded: str, reference: date) -> date | None:
-    """A birth date with a two-digit year, "10.09.50": 19yy when 20yy would
+    """A birth date with a two-digit year, "10.09.50" or "100950": 19yy when 20yy would
     make the declarant under 18 on the reference day, else nothing, as either
     century could be right."""
-    for match in SHORT_YEAR.finditer(folded):
+    for match in [*SHORT_YEAR.finditer(folded), *SHORT_PACKED.finditer(folded)]:
         day, month, yy = (int(g) for g in match.groups())
         if yy <= reference.year % 100 - YOUNGEST_AGE:
             continue
@@ -249,14 +255,19 @@ def short_year_date(folded: str, reference: date) -> date | None:
 
 
 def date_in(text: str, reference: date | None = None) -> date | None:
-    """A birth date in a piece of OCR, the label's own letters left out, with a
-    space for a dot, letters misread for digits and a two-digit year forgiven."""
+    """A birth date in a piece of OCR, the label's own letters left out, with
+    spaces for dots or no separator at all, letters misread for digits and a
+    two-digit year forgiven."""
     on = reference or date.today()
     folded = LABEL.sub(" ", fold(text))
     found = parse_date(folded, on)
     if found:
         return found
-    for match in SPACED.finditer(folded):
+    for match in [
+        *SPACED.finditer(folded),
+        *SPACES_ONLY.finditer(folded),
+        *PACKED.finditer(folded),
+    ]:
         day, month, year = (int(g) for g in match.groups())
         found = _valid(year, month, day, _birth_years(on))
         if found and birth_doubt(found, on) is None:
