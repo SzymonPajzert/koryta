@@ -8,6 +8,7 @@ import {
   qaReportedByOthers,
   qaStateCounts,
   qaVerdictIsReportable,
+  orderByRelease,
   type QaCheck,
 } from "../../shared/qa";
 import { FEEDBACK_ID_PATTERN } from "../../shared/feedbackFixes";
@@ -34,9 +35,6 @@ describe("QA_ITEMS", () => {
     }
   });
 
-  // Nothing here can check that the newest entry is on top: the order of the
-  // array is the only record of it, so there is no second source to compare
-  // against. It is a review question, not a test.
   it("says how to check every entry", () => {
     for (const item of QA_ITEMS) {
       expect(item.title.length).toBeGreaterThan(0);
@@ -188,5 +186,22 @@ describe("qaFeedbackKind", () => {
   it("files a problem as a bug and a comment as an idea", () => {
     expect(qaFeedbackKind("issue")).toBe("bug");
     expect(qaFeedbackKind("ok")).toBe("idea");
+  });
+});
+
+describe("orderByRelease", () => {
+  const items = [{ id: "a" }, { id: "b" }, { id: "c" }, { id: "d" }];
+
+  it("follows the server's order, keeping an entry it did not list in front", () => {
+    expect(orderByRelease(items, ["c", "a", "b"]).map(({ id }) => id)).toEqual([
+      "d",
+      "c",
+      "a",
+      "b",
+    ]);
+  });
+
+  it("leaves the changelog's own order until the server answers", () => {
+    expect(orderByRelease(items, [])).toEqual(items);
   });
 });
