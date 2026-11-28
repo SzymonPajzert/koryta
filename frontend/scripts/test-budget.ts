@@ -1,7 +1,9 @@
 /**
- * Checks the test time budget of frontend/CLAUDE.md and says which part of it
- * is broken: the full vitest run, `vitest --changed`, any one test file, and
- * the typecheck with lint from their caches. Exits 1 on a breach.
+ * Checks the test time budget of frontend/CLAUDE.md: the full vitest run and
+ * the typecheck with lint from their caches are budgets, and the run exits 1
+ * when one is broken; `vitest --changed` and any one test file are targets,
+ * reported but not failed on. A local check only: CI runners are slower, and
+ * nothing in CI runs it (decision on 2026-11-28).
  *
  *   npm run test:budget                  # all of it
  *   npm run test:budget -- full changed  # only these parts
@@ -16,13 +18,16 @@ import { join } from "node:path";
 
 export const BUDGET = {
   /** `npm test`: every project, Postgres included. */
-  fullMs: 30_000,
+  fullMs: 60_000,
+  /** `npm run typecheck:cached` and `npm run lint`, their caches warm. */
+  staticMs: 10_000,
+};
+
+export const TARGET = {
   /** `vitest run --changed`: the files a change touches. */
   changedMs: 10_000,
   /** Any one test file, in the full run. */
   fileMs: 5_000,
-  /** `npm run typecheck:cached` and `npm run lint`, their caches warm. */
-  staticMs: 10_000,
 };
 
 type Part = "full" | "changed" | "static";
@@ -44,10 +49,17 @@ function main() {
   ) as Part[];
   const lines: string[] = [];
   const breaches: string[] = [];
+  const missed: string[] = [];
   const check = (what: string, ms: number, budget: number, ok = true) => {
     lines.push(`${what}: ${seconds(ms)} (budget ${seconds(budget)})`);
     if (ms > budget)
       breaches.push(`${what} over budget by ${seconds(ms - budget)}`);
+    if (!ok) breaches.push(`${what} failed`);
+  };
+  const aim = (what: string, ms: number, target: number, ok = true) => {
+    lines.push(`${what}: ${seconds(ms)} (target ${seconds(target)})`);
+    if (ms > target)
+      missed.push(`${what} over target by ${seconds(ms - target)}`);
     if (!ok) breaches.push(`${what} failed`);
   };
 
@@ -73,9 +85,9 @@ function main() {
     lines.push("slowest files:");
     for (const file of files.slice(0, 10))
       lines.push(`  ${seconds(file.ms).padStart(7)}  ${file.name}`);
-    for (const file of files.filter((f) => f.ms > BUDGET.fileMs))
-      breaches.push(
-        `${file.name} takes ${seconds(file.ms)} (a file: ${seconds(BUDGET.fileMs)})`,
+    for (const file of files.filter((f) => f.ms > TARGET.fileMs))
+      missed.push(
+        `${file.name} takes ${seconds(file.ms)} (target for a file: ${seconds(TARGET.fileMs)})`,
       );
   }
 
@@ -86,10 +98,10 @@ function main() {
       since ? `--changed=${since}` : "--changed",
       "--passWithNoTests",
     ]);
-    check(
+    aim(
       `vitest run --changed${since ? `=${since}` : ""}`,
       run.ms,
-      BUDGET.changedMs,
+      TARGET.changedMs,
       run.ok,
     );
   }
@@ -106,6 +118,8 @@ function main() {
   }
 
   console.log(`\n${lines.join("\n")}`);
+  if (missed.length > 0)
+    console.log(`\nOver target:\n${missed.map((m) => `  - ${m}`).join("\n")}`);
   if (breaches.length > 0) {
     console.log(
       `\nOver budget:\n${breaches.map((b) => `  - ${b}`).join("\n")}`,
