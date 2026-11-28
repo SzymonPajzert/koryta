@@ -42,9 +42,8 @@ export function personNode(
   partyColors: Record<string, string>,
 ): Node {
   // Falls back on the plain person grey rather than on nothing. A party with
-  // no colour here - one the pipeline knows and `shared/misc` does not, Razem
-  // among them - used to leave `color` undefined, and an svg shape with no
-  // fill is drawn black: a node that read as a party of its own, and a legend
+  // no colour here - one the pipeline knows and `shared/misc` does not - used
+  // to leave `color` undefined, and an svg shape with no fill is drawn black: a node that read as a party of its own, and a legend
   // that could not name it. `paintedParty` now draws such a party as „Inne”,
   // so the grey is left meaning no party at all.
   const party = paintedParty(person.parties, partyColors);

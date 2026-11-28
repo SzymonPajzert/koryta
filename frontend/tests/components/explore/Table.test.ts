@@ -507,16 +507,15 @@ describe("ExploreTable's party chips", () => {
     expect(chip.classes()).toContain("chip");
   });
 
-  /** `partyColors` names seven parties and the data has more - Razem is
-   * commented out there. Without a fill of its own such a person read as bare
+  /** The data can hold a party `partyColors` does not name. Without a fill of its own such a person read as bare
    * text beside a row of painted chips, which looks like a missing value. */
   it("still draws a chip for a party with no colour", async () => {
     const wrapper = await mountTable({
-      items: [{ ...person(), parties: ["Razem"] }],
+      items: [{ ...person(), parties: ["Kukiz'15"] }],
     });
 
     const chip = wrapper.get("tbody td .party-chip");
-    expect(chip.text()).toBe("Razem");
+    expect(chip.text()).toBe("Kukiz'15");
     // No inline background, so the neutral fill in PartyChip's stylesheet is
     // what paints it - asserting the class rather than a computed colour,
     // which jsdom does not resolve.

@@ -389,11 +389,10 @@ const filtersSet = (count: number) =>
  * table's rows, and the grey of the query bar's other chips for a party that
  * has no colour at all.
  *
- * `shared/misc` leaves several of the parties it offers without a colour -
- * Razem's is commented out - and a flat chip with no background of its own
- * falls back to Vuetify's `surface-variant`, which in the light theme is
- * #424242. „Razem” in dark ink on that is 1.6:1, so the fallback is spelled
- * out rather than left to the variant. */
+ * A party from the URL can be one `shared/misc` has no colour for, and a flat
+ * chip with no background of its own falls back to Vuetify's
+ * `surface-variant`, which in the light theme is #424242. Dark ink on that is
+ * 1.6:1, so the fallback is spelled out rather than left to the variant. */
 const partyStyle = (party: string) =>
   partyChipPaint(party) ?? {
     backgroundColor: surface.muted,

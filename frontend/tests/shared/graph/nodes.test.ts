@@ -39,6 +39,6 @@ describe("personNode", () => {
   /** The darker grey is no party at all; a party the site has no colour for
    * is a tie to somebody, which is what „Inne” stands for. */
   it("draws a party with no colour of its own as „Inne”", () => {
-    expect(colorOf(["Razem"])).toBe(partyColors.Inne);
+    expect(colorOf(["Kukiz'15"])).toBe(partyColors.Inne);
   });
 });
