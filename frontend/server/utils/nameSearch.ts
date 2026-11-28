@@ -53,11 +53,16 @@ const MULTI_WORD_SCAN_LIMIT = 500;
 const PUBLIC_SCAN_LIMIT = 200;
 
 /** One lookup of the name index: the documents carrying `chunk`, the most
- * connected first. */
+ * connected first. A lookup that may read fewer than `limit` says whether it
+ * got to the end of the chunk (`withinAllowance`). */
 export type ChunkLookup = (
   chunk: string,
   limit: number,
-) => Promise<Pick<FirebaseFirestore.QuerySnapshot, "docs" | "size">>;
+) => Promise<
+  Pick<FirebaseFirestore.QuerySnapshot, "docs" | "size"> & {
+    toTheEnd?: boolean;
+  }
+>;
 
 /** The node kinds the search box finds. */
 const SEARCHED_TYPES = ["person", "place", "region"];
@@ -82,8 +87,8 @@ export function chunkLookup(
  * pickers are answered from.
  *
  * `scanLimit` is how far down a word a pass reads. A lookup that reads less
- * than it is asked for has to say so here, or no pass ever looks full and the
- * one on the next word never runs. */
+ * than it is asked for has to say so, here or by `toTheEnd`, or no pass ever
+ * looks full and the one on the next word never runs. */
 export async function searchNodes(
   db: FirebaseFirestore.Firestore,
   text: string,
@@ -221,8 +226,11 @@ export async function searchNodes(
   // One more word where a pass on the anchor was cut off before its end
   // (`scanLimit`): „paged warszawa” reaches the PAGED companies past the 500th
   // of Warsaw's by „paged”. After the passes above rather than beside them, so
-  // that only a query that fills one pays for it.
-  const cutOff = anchored?.some((snapshot) => snapshot.size >= scanLimit);
+  // that only a query that fills one pays for it. A window the lookup cut short
+  // is cut off as much as a full one, or the next word is never asked for.
+  const cutOff = anchored?.some(
+    (snapshot) => snapshot.size >= scanLimit || snapshot.toTheEnd === false,
+  );
   const next = cutOff ? nextAnchorChunk(tokens) : undefined;
   if (next !== undefined) {
     const [plain, town] = await byWord(next);
