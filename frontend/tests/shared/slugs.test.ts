@@ -3,8 +3,11 @@ import {
   generateNodeUrl,
   mangledIdKey,
   mayBeMangledId,
+  nodeIdFitsUrl,
+  parseEntityUrlSlug,
   slugRedirectCode,
 } from "../../shared/slugs";
+import seededNodes from "../../scripts/nodes.json";
 import type { Node } from "../../shared/model";
 
 /** A place node, with whatever identifiers the caller wants to give it. */
@@ -109,5 +112,27 @@ describe("slugRedirectCode", () => {
     // A region is to get a page one day; a 301 would tell Google the table
     // is where it lives.
     expect(slugRedirectCode("/eksploruj/tabela?teryt=1862")).toBe(302);
+  });
+});
+
+describe("nodeIdFitsUrl", () => {
+  it("takes the ids the site makes, and none with a dash", () => {
+    expect(nodeIdFitsUrl("ZBcdQ9tUxVyv0o1mnpLH")).toBe(true);
+    expect(nodeIdFitsUrl("teryt1261")).toBe(true);
+    expect(nodeIdFitsUrl("chainPerson")).toBe(true);
+    expect(nodeIdFitsUrl("chain-person")).toBe(false);
+    expect(nodeIdFitsUrl("")).toBe(false);
+  });
+
+  // The seed is where a dashed id came from: `chain-person`'s page read
+  // „Dostęp zastrzeżony”, its address naming a node called `person`.
+  it("holds for every seeded node, whose address then leads back to it", () => {
+    for (const [id, node] of Object.entries(seededNodes)) {
+      expect(nodeIdFitsUrl(id), id).toBe(true);
+      const url = generateNodeUrl({ ...node, id } as unknown as Node);
+      if (!url?.match(/^\/(osoba|instytucja|artykul|temat)\//)) continue;
+      const slugWithId = url.split("/")[2]!;
+      expect(parseEntityUrlSlug(slugWithId).id, url).toBe(id);
+    }
   });
 });

@@ -10,6 +10,7 @@ import { migrate } from "../server/db/migrate";
 import { recountBatch } from "../server/db/batch";
 import { emptyReport } from "../server/db/normalize";
 
+import { nodeIdFitsUrl } from "../shared/slugs";
 import nodes from "./nodes.json";
 import edges from "./edges.json";
 import revisions from "./revisions.json";
@@ -76,6 +77,13 @@ async function seedDatabase() {
     max: 2,
     onnotice: () => {},
   });
+  // A dashed id seeds a page whose own address does not lead back to it.
+  const unfit = Object.keys(nodes).filter((id) => !nodeIdFitsUrl(id));
+  if (unfit.length > 0) {
+    throw new Error(
+      `Node ids with a dash break /<prefix>/<slug>-<id>: ${unfit.join(", ")}`,
+    );
+  }
   try {
     await migrate(sql);
     console.log("Seeding database...");
