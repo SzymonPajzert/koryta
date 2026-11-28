@@ -1,7 +1,24 @@
 import { defineVitestConfig } from "@nuxt/test-utils/config";
 import { fileURLToPath } from "node:url";
+import type { ViteUserConfig as UserConfig } from "vitest/config";
 
-export default defineVitestConfig({
+/** Tests that mount components or pages: they need the Nuxt app in a DOM.
+ * Also the few that sit beside their component in app/. */
+const NUXT = [
+  "tests/{components,pages,layouts,plugins,composables,middleware}/**/*.{test,spec}.ts",
+  "app/**/*.{test,spec}.ts",
+];
+/** Tests that run SQL, on the server of PG_TEST_DATABASE_URL. */
+const PG = ["tests/server/db/**/*.pg.test.ts"];
+const EXCLUDE = [
+  "node_modules",
+  "functions/node_modules",
+  "tests/integration/**",
+  "tests/e2e/**",
+  "tests/visual/**",
+];
+
+const shared = defineVitestConfig({
   // `functions/` installs its own dependencies, so `firebase-functions` is on
   // disk twice - 7.3.2 here and 7.3.0 under functions/node_modules - and a
   // module imported by `functions/src/*.ts` resolved to the copy beside it.
@@ -13,27 +30,21 @@ export default defineVitestConfig({
   // deployed function gets - there is only ever one copy in its bundle.
   resolve: { dedupe: ["firebase-functions"] },
   test: {
-    environment: "nuxt",
-    // Booting the Nuxt environment costs well over vitest's 10s default; the
-    // suites that only skip tests still pay for it in beforeAll.
+    // `node` makes defineVitestConfig split the run into a `nuxt` and a
+    // `node` project sharing one loaded Nuxt config; they are renamed and
+    // given their files below.
+    environment: "node",
+    // Booting the Nuxt environment costs seconds per file on a loaded
+    // machine; a genuine hang is still caught, just reported later.
     hookTimeout: 60_000,
-    // The test bodies here are milliseconds of work each — auth.test.ts runs in
-    // 7ms — sitting behind seconds of Nuxt environment per file. What trips
-    // vitest's 5s default is not slow test code but the machine stalling, so a
-    // failure says nothing about the test. Raised to match hookTimeout, on the
-    // same reasoning: a genuine hang is still caught, just reported later.
     testTimeout: 60_000,
+    // Node 25 and later define a global `localStorage` that is undefined
+    // without a backing file, and it shadows happy-dom's.
+    execArgv: ["--no-experimental-webstorage"],
     setupFiles: ["./tests/polyfill.ts", "./tests/setup.ts"],
-    exclude: [
-      "node_modules",
-      "functions/node_modules",
-      "tests/integration/**",
-      "tests/e2e/**",
-      "tests/visual/**",
-    ],
-    coverage: {
-      enabled: true,
-    },
+    exclude: EXCLUDE,
+    // Coverage only on request: `npm run test:coverage`.
+    coverage: { enabled: false },
     server: {
       deps: {
         inline: ["vuefire", "nuxt-vuefire", "firebase"],
@@ -46,3 +57,43 @@ export default defineVitestConfig({
     },
   },
 });
+
+type Project = UserConfig & { test: NonNullable<UserConfig["test"]> };
+
+export default async () => {
+  const config = (await (shared as () => Promise<UserConfig>)()) as Project;
+  const [nuxt, node] = config.test.projects as [Project, Project];
+  const withoutNuxt = {
+    setupFiles: [
+      ...(node.test.setupFiles as string[]),
+      "./tests/setup.node.ts",
+    ],
+    provide: {
+      nuxtRuntimeConfig: node.test.environmentOptions?.nuxtRuntimeConfig,
+    },
+  };
+  nuxt.test.include = NUXT;
+  nuxt.test.exclude = EXCLUDE;
+  const unit: Project = {
+    ...node,
+    test: {
+      ...node.test,
+      ...withoutNuxt,
+      name: "unit",
+      include: ["tests/**/*.{test,spec}.ts"],
+      exclude: [...EXCLUDE, ...NUXT, ...PG],
+    },
+  };
+  const pg: Project = {
+    ...node,
+    test: {
+      ...node.test,
+      ...withoutNuxt,
+      name: "pg",
+      include: PG,
+      exclude: EXCLUDE,
+    },
+  };
+  config.test.projects = [unit, nuxt, pg];
+  return config;
+};
