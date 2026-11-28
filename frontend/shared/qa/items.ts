@@ -172,6 +172,8 @@ export { default as oswiadczenia_powod_logowania_po_dziesieciu } from "./items/o
 export { default as oswiadczenia_znalezione_osoby } from "./items/oswiadczenia-znalezione-osoby";
 export { default as oswiadczenie_z_data_administratora } from "./items/oswiadczenie-z-data-administratora";
 export { default as panel_mowi_czym_rozni_sie_poprawka_od_zmiany } from "./items/panel-mowi-czym-rozni-sie-poprawka-od-zmiany";
+export { default as partia_glowna } from "./items/partia-glowna";
+export { default as partia_glowna_formularz } from "./items/partia-glowna-formularz";
 export { default as partia_imiennika_w_oknie_publikacji } from "./items/partia-imiennika-w-oknie-publikacji";
 export { default as partia_inne } from "./items/partia-inne";
 export { default as partia_osoby_w_historii_powiazan } from "./items/partia-osoby-w-historii-powiazan";

@@ -1,5 +1,6 @@
-import type { Person, Region } from "~~/shared/model";
-import { canonicalParty, paintedParty } from "~~/shared/misc";
+import type { Region } from "~~/shared/model";
+import { canonicalParty } from "~~/shared/misc";
+import { paintedPartyOf, type PartyFields } from "~~/shared/mainParty";
 
 /**
  * The map on the home page needs one number per powiat. Reading it off the
@@ -19,7 +20,7 @@ export interface RegionStat {
   teryt?: string;
   name?: string;
   people: number;
-  /** A powiat's people by the party each is drawn in (`paintedParty`, SLD
+  /** A powiat's people by the party each is drawn in (`paintedPartyOf`, SLD
    * under Nowa Lewica). Those with no party are `people` minus the sum.
    * Powiaty only: the map draws nothing else, and the rows travel to every
    * home page visit. */
@@ -56,11 +57,11 @@ export function isPowiat(region: Partial<Region>): boolean {
 /** How many of these people are drawn in each party. */
 export function partyCounts(
   personIds: Iterable<string>,
-  people: Record<string, Pick<Person, "parties"> | undefined>,
+  people: Record<string, PartyFields | undefined>,
 ): Record<string, number> {
   const counts: Record<string, number> = {};
   for (const id of personIds) {
-    const party = paintedParty(people[id]?.parties);
+    const party = paintedPartyOf(people[id]);
     if (!party) continue;
     const key = canonicalParty(party);
     counts[key] = (counts[key] ?? 0) + 1;

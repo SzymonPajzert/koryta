@@ -201,9 +201,9 @@ export function votesToMove(
  *
  * `parties` is a set union, for the reason `updatedPerson` gives: two runs can
  * each find a different half of somebody's career and neither is a correction
- * of the other. Everything else is filled in only where the survivor has
- * nothing, so the surviving page never has a value overwritten - a merge is not
- * the place to overrule a reviewer.
+ * of the other; so is `connectedParties`. Everything else is filled in only
+ * where the survivor has nothing, so the surviving page never has a value
+ * overwritten - a merge is not the place to overrule a reviewer.
  *
  * `name` is deliberately not carried. Which page survives *is* the decision
  * about what it is called, and renaming it here would quietly undo the choice
@@ -225,8 +225,31 @@ export function carriedFields(
     carried.parties = parties;
   }
 
+  // A union too, less what the survivor now holds directly.
+  const survivorConnected = asArray<string>(
+    survivor.connectedParties as string[],
+  );
+  const connected = [
+    ...new Set([
+      ...survivorConnected,
+      ...asArray<string>(duplicate.connectedParties as string[]),
+    ]),
+  ].filter((party) => !parties.includes(party));
+  if (
+    connected.length !== survivorConnected.length ||
+    connected.some((party) => !survivorConnected.includes(party))
+  ) {
+    carried.connectedParties = connected;
+  }
+
   for (const [key, value] of Object.entries(withoutInternalFields(duplicate))) {
-    if (key === "parties" || key === "name" || key === "type") continue;
+    if (
+      key === "parties" ||
+      key === "connectedParties" ||
+      key === "name" ||
+      key === "type"
+    )
+      continue;
     if (value === undefined || value === null || value === "") continue;
     const held = survivor[key];
     if (held === undefined || held === null || held === "")

@@ -7,6 +7,7 @@ import { displayRole } from "~~/shared/companyBodies";
 import type { Company, Edge, Person } from "~~/shared/model";
 import type { H3Event } from "h3";
 import { z } from "zod";
+import { partyFieldsOf } from "~~/shared/mainParty";
 
 /** One spell of employment, flattened into what a card needs to draw itself.
  *
@@ -20,8 +21,10 @@ export type RecentEmployment = {
   id: string;
   personId: string;
   personName: string;
-  /** Parties the person is filed under, for the chips on the card. */
+  /** The person's party fields, for the chips on the card (`listedChips`). */
   parties: string[];
+  mainParty?: string;
+  connectedParties?: string[];
   companyId: string;
   companyName: string;
   /** Enough of the company for `ChipPublicCompany` to decide what to say. Both
@@ -167,7 +170,7 @@ async function recentEmployments(event: H3Event): Promise<RecentEmployments> {
         id: edge.id,
         personId: edge.source,
         personName: person.name,
-        parties: (person as Person).parties ?? [],
+        ...partyFieldsOf(person as Person),
         companyId: edge.target,
         companyName: company.name,
         companyIsPublic: (company as Company).isPublic,

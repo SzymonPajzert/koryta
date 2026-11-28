@@ -23,6 +23,7 @@ import {
 import type { Company, Edge, Person } from "~~/shared/model";
 import type { H3Event } from "h3";
 import { z } from "zod";
+import { partyFieldsOf } from "~~/shared/mainParty";
 
 /** The day somebody's service in public institutions adds up to a whole number
  * of years, flattened into what a card needs to draw itself.
@@ -40,8 +41,10 @@ export type ServiceMilestone = {
   id: string;
   personId: string;
   personName: string;
-  /** Parties the person is filed under, for the chips on the card. */
+  /** The person's party fields, for the chips on the card (`listedChips`). */
   parties: string[];
+  mainParty?: string;
+  connectedParties?: string[];
   /** The whole number of years reached. At least 1. */
   years: number;
   /** The day it is reached, ISO. */
@@ -139,6 +142,8 @@ const NODE_FIELDS = [
   "published",
   "deleted",
   "parties",
+  "mainParty",
+  "connectedParties",
   "isPublic",
   "isPublicSource",
   "supervisoryBody",
@@ -223,7 +228,7 @@ function collect(
         id: `${personId}:${years}`,
         personId,
         personName: person.name,
-        parties: (person as Person).parties ?? [],
+        ...partyFieldsOf(person as Person),
         years,
         date: dayIso(day),
         daysFromToday: day - today,

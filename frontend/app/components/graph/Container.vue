@@ -185,7 +185,8 @@ import { entityGlyph } from "~/utils/entityIcon";
 import { graphNodeDestination, readableInk } from "~/utils/graphNode";
 import { edgeLegend } from "~~/shared/graph/edges";
 import { NODE_COLORS } from "~~/shared/graph/nodes";
-import { paintedParty, parties, partyColors } from "~~/shared/misc";
+import { parties, partyColors } from "~~/shared/misc";
+import { paintedPartyOf } from "~~/shared/mainParty";
 
 const props = withDefaults(
   defineProps<{
@@ -259,7 +260,7 @@ const partyKeys = computed(() => {
   for (const node of Object.values(nodesFiltered.value)) {
     // The one the node builder painted them with, so that the legend accounts
     // for the colour on the canvas and not for a party it passed over.
-    const party = paintedParty(node.parties);
+    const party = paintedPartyOf(node);
     if (party && partyColors[party]) present.add(party);
   }
 
