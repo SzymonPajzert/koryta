@@ -63,6 +63,7 @@
 import { ref, computed, watch } from "vue";
 import { mdiPlus } from "@mdi/js";
 import { refDebounced } from "@vueuse/core";
+import { searchTiming } from "~/utils/searchTiming";
 import { useCurrentUser } from "vuefire";
 import { authHeaders } from "~/composables/auth";
 import type { NodeType, Link, Article } from "~~/shared/model";
@@ -83,7 +84,7 @@ const props = defineProps<{
 const model = defineModel<Link<NodeType> | undefined>();
 
 const search = ref("");
-const debouncedSearch = refDebounced(search, 300);
+const debouncedSearch = refDebounced(search, () => searchTiming.debounceMs);
 const loading = ref(false);
 const results = ref<Link<NodeType>[]>([]);
 

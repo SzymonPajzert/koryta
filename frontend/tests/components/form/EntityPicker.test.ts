@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { searchTiming } from "~/utils/searchTiming";
 import { mount, flushPromises } from "@vue/test-utils";
 import { registerEndpoint } from "@nuxt/test-utils/runtime";
 // Explicit: a test file gets none of the server auto-imports, so an endpoint
@@ -69,18 +70,21 @@ function mountPicker(entity: unknown) {
   });
 }
 
-/** Types a name and waits out the 300ms debounce, which is what gates both the
+/** Types a name and waits out the debounce, which is what gates both the
  * results and the "add to base" entries.
  *
  * Real time rather than fake timers: the debounce comes from @vueuse's
  * `refDebounced`, which vitest's fake clock does not drive, so the search never
- * ran and the list stayed empty while the add entries appeared anyway. */
+ * ran and the list stayed empty while the add entries appeared anyway. The
+ * debounce is shortened instead, to a tenth, and waited out with half again. */
 async function searchFor(
   wrapper: ReturnType<typeof mountPicker>,
   term: string,
 ) {
   await wrapper.find("input").setValue(term);
-  await new Promise((resolve) => setTimeout(resolve, 450));
+  await new Promise((resolve) =>
+    setTimeout(resolve, searchTiming.debounceMs * 1.5),
+  );
   await flushPromises();
   await wrapper.vm.$nextTick();
 }
@@ -92,6 +96,7 @@ const addEntries = () =>
 
 describe("EntityPicker", () => {
   beforeEach(() => {
+    searchTiming.debounceMs = 30;
     vi.clearAllMocks();
     document.body.innerHTML = "";
     mockFetch.mockResolvedValue([]);
