@@ -4,6 +4,7 @@ import {
   BIG_ARTICLE,
 } from "../visual/fixtures/bigArticle";
 import { searchLineHits } from "../visual/fixtures/searchLine";
+import { nearTauron } from "../visual/fixtures/searchNear";
 import { openInApp } from "../visual/openInApp";
 
 /** Pages that stand still while they load, and navigations that land without
@@ -179,44 +180,52 @@ for (const [screen, viewport] of [
   ["a phone with its keyboard up", { width: 375, height: 420 }],
   ["a short laptop", { width: 1366, height: 657 }],
 ] as const) {
-  test(`the search menu on ${screen} stays under its field as results arrive`, async ({
-    page,
-  }) => {
-    test.setTimeout(120_000);
-    await page.setViewportSize(viewport);
-    await recordShifts(page);
-    await page.route("**/api/search/log", (route) =>
-      route.fulfill({ status: 204, body: "" }),
-    );
-    let answer = () => {};
-    const held = new Promise<void>((resolve) => (answer = resolve));
-    await page.route("**/api/search?**", async (route) => {
-      await held;
-      await route.fulfill({ json: searchLineHits });
+  for (const { when, hits } of [
+    { when: "as results arrive", hits: searchLineHits },
+    { when: "when nothing is found", hits: [] },
+  ]) {
+    test(`the search menu on ${screen} stays under its field ${when}`, async ({
+      page,
+    }) => {
+      test.setTimeout(120_000);
+      await page.setViewportSize(viewport);
+      await recordShifts(page);
+      await page.route("**/api/search/log", (route) =>
+        route.fulfill({ status: 204, body: "" }),
+      );
+      let answer = () => {};
+      const held = new Promise<void>((resolve) => (answer = resolve));
+      await page.route("**/api/search?**", async (route) => {
+        await held;
+        await route.fulfill({ json: hits });
+      });
+      await page.route("**/api/search/near?**", (route) =>
+        route.fulfill({ json: nearTauron }),
+      );
+      await page.goto("/", { waitUntil: "load" });
+      await settle(page);
+
+      const asked = page.waitForRequest(/\/api\/search\?/);
+      await page.locator("input#omni-search").click();
+      await page.keyboard.type("jan kow");
+      await asked;
+      await page.waitForTimeout(700);
+      const answeredAt = await page.evaluate(() => performance.now());
+      answer();
+      const menu = page.locator(".v-overlay--active .v-autocomplete__content");
+      await expect(menu.getByTestId("omni-search-add-person")).toBeAttached();
+      await page.waitForTimeout(1_500);
+
+      const after = (await shiftsOf(page)).filter((s) => s.t >= answeredAt);
+      expect(after.filter((s) => s.input)).toEqual([]);
+      expect(cls(after), listed(after)).toBeLessThanOrEqual(LIMIT);
+
+      const field = (await page.locator(".omni-search").boundingBox())!;
+      const box = (await menu.boundingBox())!;
+      expect(box.y).toBeGreaterThanOrEqual(field.y + field.height - 1);
+      expect(box.y + box.height).toBeLessThanOrEqual(viewport.height - 11);
     });
-    await page.goto("/", { waitUntil: "load" });
-    await settle(page);
-
-    const asked = page.waitForRequest(/\/api\/search\?/);
-    await page.locator("input#omni-search").click();
-    await page.keyboard.type("jan kow");
-    await asked;
-    await page.waitForTimeout(700);
-    const answeredAt = await page.evaluate(() => performance.now());
-    answer();
-    const menu = page.locator(".v-overlay--active .v-autocomplete__content");
-    await expect(menu.getByTestId("omni-search-add-person")).toBeAttached();
-    await page.waitForTimeout(1_500);
-
-    const after = (await shiftsOf(page)).filter((s) => s.t >= answeredAt);
-    expect(after.filter((s) => s.input)).toEqual([]);
-    expect(cls(after), listed(after)).toBeLessThanOrEqual(LIMIT);
-
-    const field = (await page.locator(".omni-search").boundingBox())!;
-    const box = (await menu.boundingBox())!;
-    expect(box.y).toBeGreaterThanOrEqual(field.y + field.height - 1);
-    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height - 11);
-  });
+  }
 }
 
 /** The graph of an article that names more than fifty people waits for a click
