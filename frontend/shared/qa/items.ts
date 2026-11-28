@@ -25,6 +25,7 @@ export { default as autograf_lzejsza_strona } from "./items/autograf-lzejsza-str
 export { default as automat_publikuje_do_50_osob_dziennie } from "./items/automat-publikuje-do-50-osob-dziennie";
 export { default as automat_publikuje_tylko_z_platna_posada } from "./items/automat-publikuje-tylko-z-platna-posada";
 export { default as automat_w_aktywnosci_i_statystykach } from "./items/automat-w-aktywnosci-i-statystykach";
+export { default as bez_edit_node } from "./items/bez-edit-node";
 export { default as bez_liczby_osob_przy_wlascicielach } from "./items/bez-liczby-osob-przy-wlascicielach";
 export { default as blog_wpisy_z_wykresami } from "./items/blog-wpisy-z-wykresami";
 export { default as brak_polaczenia_w_panelu_admina } from "./items/brak-polaczenia-w-panelu-admina";
