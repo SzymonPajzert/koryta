@@ -63,15 +63,16 @@ describe("PartyChip", () => {
     expect(wrapper.find("div").exists()).toBe(false);
   });
 
-  /** `partyColors` names nine parties and the data has more - Razem is
-   * commented out there. Those get no inline background at all: the string
+  /** The data can hold a party `partyColors` does not name - Kukiz'15 is
+   * filed under „Inne” by the pipeline, but nothing stops a stored one. Those
+   * get no inline background at all: the string
    * "undefined" reaching the style attribute is what a plain lookup would
    * write there, and a caller that wants a fill for them paints one itself. */
   it("emits no fill for a party it has no colour for", () => {
-    const wrapper = mount(PartyChip, { props: { party: "Razem" } });
+    const wrapper = mount(PartyChip, { props: { party: "Kukiz'15" } });
 
     const chip = wrapper.get(".chip");
-    expect(chip.text()).toBe("Razem");
+    expect(chip.text()).toBe("Kukiz'15");
     expect(chip.attributes("style")).not.toContain("background-color");
     expect(chip.attributes("style")).not.toContain("undefined");
   });

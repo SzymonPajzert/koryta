@@ -198,7 +198,6 @@ export default defineNuxtConfig({
   robots: {
     disallow: [
       "/admin",
-      "/edit",
       "/login",
       "/cli-login",
       "/profil",

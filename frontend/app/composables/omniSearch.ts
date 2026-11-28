@@ -32,8 +32,7 @@ function isAllowedPath(path: string): boolean {
     path.startsWith("/osoba/") ||
     path.startsWith("/instytucja/") ||
     path.startsWith("/region/") ||
-    path.startsWith("/artykul/") ||
-    path.startsWith("/edit/")
+    path.startsWith("/artykul/")
   );
 }
 

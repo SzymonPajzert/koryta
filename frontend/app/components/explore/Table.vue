@@ -910,9 +910,9 @@ a.person-name:focus-visible {
   text-underline-offset: 2px;
 }
 
-/* PartyChip paints no fill for a party outside `partyColors` - Razem is one -
- * so without this such a person is bare text in a row of painted chips, which
- * reads as a missing value. A scoped rule reaches a child component's root. */
+/* PartyChip paints no fill for a party outside `partyColors` - a stored name
+ * the site does not list - so without this such a person is bare text in a row
+ * of painted chips, which reads as a missing value. A scoped rule reaches a child component's root. */
 .party-chip {
   background-color: rgba(var(--v-theme-on-surface), 0.08);
 }
