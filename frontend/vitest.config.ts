@@ -8,6 +8,24 @@ const NUXT = [
   "tests/{components,pages,layouts,plugins,composables,middleware}/**/*.{test,spec}.ts",
   "app/**/*.{test,spec}.ts",
 ];
+/** Tests of components and composables that use no Nuxt runtime - no
+ * auto-imported Nuxt composable, plugin, runtime config or Nuxt component,
+ * here or in what they render - and whose tests stub none of it: plain
+ * happy-dom, without the Nuxt app and without the mocks of tests/setup.ts.
+ * A file goes here only when that holds for all the code it reaches; why
+ * each one does is in the PR (decision on 2026-11-28). */
+const DOM = [
+  "tests/components/form/EditEdgePicker.test.ts",
+  "tests/components/home/Card.test.ts",
+  "tests/components/revision/ReviewActions.test.ts",
+  "tests/composables/edges.test.ts",
+  "tests/composables/entitySeo.test.ts",
+  "tests/composables/omniSearch.test.ts",
+  "tests/composables/party.test.ts",
+  "tests/composables/polish.test.ts",
+  "tests/composables/useEdgeTypes.test.ts",
+  "tests/composables/usePersonSearch.test.ts",
+];
 /** Tests that run SQL: each file gets its own copy of a migrated template
  * database (tests/server/db/pgGlobalSetup.ts). */
 const PG = ["tests/server/db/**/*.pg.test.ts"];
@@ -82,7 +100,18 @@ export default async () => {
     },
   };
   nuxt.test.include = NUXT;
-  nuxt.test.exclude = EXCLUDE;
+  nuxt.test.exclude = [...EXCLUDE, ...DOM];
+  const dom: Project = {
+    ...node,
+    test: {
+      ...node.test,
+      name: "dom",
+      environment: "happy-dom",
+      setupFiles: ["./tests/polyfill.ts"],
+      include: DOM,
+      exclude: EXCLUDE,
+    },
+  };
   const unit: Project = {
     ...node,
     test: {
@@ -104,6 +133,6 @@ export default async () => {
       globalSetup: ["./tests/server/db/pgGlobalSetup.ts"],
     },
   };
-  config.test.projects = [unit, nuxt, pg];
+  config.test.projects = [unit, dom, nuxt, pg];
   return config;
 };
