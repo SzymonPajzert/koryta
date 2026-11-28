@@ -1328,6 +1328,19 @@ describe("publishing a queued page", () => {
       expect(revisionsOfHers()).toHaveLength(1);
     });
 
+    it("adds the party of the candidacy that goes up with her", async () => {
+      person("kowalska", {}, { parties: ["PSL"] });
+      candidacy("kowalska-run", "kowalska", { party: "PO" });
+      job("kowalska-job", "kowalska", "wodociagi");
+      extract("kowalska-crop", { personIds: ["kowalska"] });
+      await matchPages(firestore, "kowalska-crop", NOON);
+
+      expect((await drain()).published).toEqual(["kowalska"]);
+
+      expect(read("nodes/kowalska")!.parties).toEqual(["PO", "PSL"]);
+      expect(revisionsOfHers()).toHaveLength(2);
+    });
+
     it("leaves a list a person set, an empty one too", async () => {
       await queuedWith({ parties: [], partiesSource: "manual" });
 
@@ -1963,6 +1976,39 @@ describe("publishing a queued page", () => {
       expect((page.revision_id as { path: string }).path).toBe(
         "revisions/rev-kowalska",
       );
+    });
+
+    it("leave her the party of her own run, which the import left out while it clashed", async () => {
+      await queuedWith({ parties: [] }, { party: "PO" });
+      candidacy("kowalska-namesake", "kowalska", { target: "teryt0401" });
+
+      await drain();
+
+      const page = read("nodes/kowalska")!;
+      expect(page.parties).toEqual(["PO"]);
+      expect(read((page.revision_id as { path: string }).path)).toMatchObject({
+        data: { parties: ["PO"] },
+        status: "approved",
+        update_user: DECLARATION_ACTOR,
+        update_automatic: true,
+      });
+    });
+
+    it("let a lone „Inne” give way to the party of her own run", async () => {
+      // „Inne” from a namesake's run of a year she did not stand in, which
+      // clashes with nothing and so stays on the page.
+      await queuedWith({ parties: ["Inne"] }, { party: "PO" });
+      candidacy("kowalska-namesake", "kowalska", { target: "teryt0401" });
+      candidacy("kowalska-namesake-2006", "kowalska", {
+        target: "teryt0401",
+        start_date: "2006-01-01",
+        party: "Inne",
+      });
+
+      await drain();
+
+      expect(read("edges/kowalska-namesake-2006")!.deleted).toBeUndefined();
+      expect(read("nodes/kowalska")!.parties).toEqual(["PO"]);
     });
 
     it("are what a held page is asked for again", async () => {

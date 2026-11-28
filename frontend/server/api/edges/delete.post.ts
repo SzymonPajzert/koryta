@@ -6,6 +6,8 @@ import {
   withoutInternalFields,
 } from "~~/server/utils/revisions";
 import { recordAudit } from "~~/server/utils/audit";
+import { fileRemovalParties } from "~~/server/utils/pageParties";
+import type { Edge } from "~~/shared/model";
 import { z } from "zod";
 
 const bodyValidator = z.object({
@@ -110,6 +112,16 @@ export default defineEventHandler(async (event): Promise<EdgeDeleted> => {
       promotedEdgeIds: FieldValue.arrayRemove(edgeRef.id),
     });
   }
+
+  // A candidacy taken off as somebody else's takes off the parties only it gave
+  // the page (decision on 2026-11-28), in the same commit.
+  await fileRemovalParties(
+    db,
+    batch,
+    user,
+    { id: edgeRef.id, data: data as Edge },
+    body.reason,
+  );
 
   await batch.commit();
 
