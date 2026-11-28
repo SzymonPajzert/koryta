@@ -84,6 +84,9 @@ const saveCheck = vi.fn(
 );
 const load = vi.fn(async (_force?: boolean) => undefined);
 const loaded = ref(true);
+/** The entries in the order /api/qa/order would put them. */
+const released = ref<QaItem[]>(items);
+const orderReady = ref(true);
 const isAdmin = ref(false);
 const authRequest = vi.fn();
 
@@ -93,6 +96,10 @@ vi.mock("~/composables/auth", () => ({
 }));
 
 vi.mock("~/composables/qa", () => ({
+  useQaReleaseOrder: () => ({
+    items: computed(() => released.value),
+    ready: orderReady,
+  }),
   useQaChecks: () => ({
     items,
     checks: ref(checks),
@@ -196,6 +203,8 @@ const holdRereads = (serving: () => Feedback[]) => {
 beforeEach(() => {
   vi.clearAllMocks();
   loaded.value = true;
+  released.value = items;
+  orderReady.value = true;
   isAdmin.value = false;
   scrolled.length = 0;
   vi.spyOn(Element.prototype, "scrollIntoView").mockImplementation(function (
@@ -237,6 +246,26 @@ describe("QA page", () => {
     // the ones this reader has already been through.
     expect(wrapper.text()).not.toContain("Nowa rzecz");
     expect(wrapper.text()).not.toContain("Wszystko sprawdzone");
+    expect(wrapper.find(".v-progress-linear").exists()).toBe(true);
+  });
+
+  it("lists the entries in the order they went live", async () => {
+    released.value = [items[2]!, items[0]!, items[1]!];
+    const wrapper = await mountPage();
+    await pick(wrapper, "Wszystkie");
+
+    expect(
+      wrapper
+        .findAll("[data-qa-item]")
+        .map((row) => row.attributes("data-qa-item")),
+    ).toEqual(["done-thing", "new-thing", "broken-thing"]);
+  });
+
+  it("lists nothing until the order is in, so no row moves after", async () => {
+    orderReady.value = false;
+    const wrapper = await mountPage();
+
+    expect(wrapper.text()).not.toContain("Nowa rzecz");
     expect(wrapper.find(".v-progress-linear").exists()).toBe(true);
   });
 
