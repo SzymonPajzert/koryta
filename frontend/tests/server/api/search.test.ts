@@ -376,6 +376,51 @@ describe("/api/search", () => {
     expect(chunks).toEqual(["paged warszawa", "warszawa", "@warszawa"]);
   });
 
+  it("finds a company typed with the legal form its name lacks", async () => {
+    respondWith({
+      "huta łabędy": [doc("huta", "HUTA ŁABĘDY (Gliwice)", { type: "place" })],
+    });
+
+    const results = await search("Huta Łabędy S.A.");
+
+    const chunks = mockWhere.mock.calls
+      .filter(([field]) => field === "nameChunksLower")
+      .map(([, , value]) => value);
+    expect(chunks).toEqual(["huta łabędy", "łabędy", "@łabędy"]);
+    expect(results.map((r: any) => r.id)).toEqual(["huta"]);
+  });
+
+  it("puts a name written with the legal form typed ahead of the others", async () => {
+    const zec = [
+      doc("lowicz", "ZAKŁAD ENERGETYKI CIEPLNEJ (Łowicz)", { type: "place" }),
+      doc("written", "Zakład Energetyki Cieplnej Sp. z o.o.", {
+        type: "place",
+      }),
+    ];
+    respondWith({ "zakład energetyki cieplnej": zec });
+
+    expect(
+      (await search("zakład energetyki cieplnej sp. z o.o.")).map(
+        (r: any) => r.id,
+      ),
+    ).toEqual(["written", "lowicz"]);
+    expect(
+      (await search("zakład energetyki cieplnej")).map((r: any) => r.id),
+    ).toEqual(["lowicz", "written"]);
+  });
+
+  it("asks once for a word typed with a legal form", async () => {
+    respondWith({ pkp: [doc("pkp", "PKP (Warszawa)", { type: "place" })] });
+
+    const results = await search("pkp s.a.");
+
+    const chunks = mockWhere.mock.calls
+      .filter(([field]) => field === "nameChunksLower")
+      .map(([, , value]) => value);
+    expect(chunks).toEqual(["pkp"]);
+    expect(results.map((r: any) => r.id)).toEqual(["pkp"]);
+  });
+
   it("asks no town for a query of one word", async () => {
     // Which is what keeps every company in Kraków out of „kraków”.
     respondWith({ kraków: [doc("k", "Kraków", { type: "region" })] });

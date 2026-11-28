@@ -1,11 +1,13 @@
 import { parseNodeDoc } from "~~/server/utils/fetch";
 import {
   anchorChunk,
+  holdsLegalForm,
   krsNumberQuery,
   nameMatchesTokens,
   nameWords,
   nextAnchorChunk,
   reachesBeyondTown,
+  searchableText,
   searchTokens,
   townChunk,
 } from "~~/shared/search";
@@ -126,8 +128,10 @@ export async function searchNodes(
   // the company based there only this way. Only for a query of several words,
   // which is what keeps every company in Kraków out of the answer to „kraków”.
   // An anchor no town is called by, a surname mostly, costs the one read a
-  // query that finds nothing does.
-  const anchor = nameWords(text).length > 1 ? anchorChunk(tokens) : undefined;
+  // query that finds nothing does. The words counted are those left once a
+  // legal form is dropped (`searchTokens`): „pkp s.a.” is one.
+  const anchor =
+    tokens.flatMap(nameWords).length > 1 ? anchorChunk(tokens) : undefined;
   const byWord = (chunk: string) =>
     Promise.all([
       byChunk(chunk, scanLimit),
@@ -226,6 +230,21 @@ export async function searchNodes(
     take(town, true);
   }
 
+  // A name that is written with a legal form, and answers the one typed too,
+  // first within its group. The form typed is dropped (`searchTokens`), which
+  // lets every company of the words left in, and „Zakład Energetyki Cieplnej
+  // Sp. z o.o.” typed whole is that page rather than the twenty other heating
+  // plants of more connections.
+  const typed = searchableText(text).split(" ").filter(Boolean);
+  const carriesForm = (node: SearchNode) =>
+    typed.length > tokens.length &&
+    holdsLegalForm(node.name) &&
+    nameMatchesTokens(node.name, typed);
+  const formFirst = (hits: SearchNode[]) => [
+    ...hits.filter(carriesForm),
+    ...hits.filter((node) => !carriesForm(node)),
+  ];
+
   // Published pages first for a logged out reader, within each group. Nine in
   // ten people are unpublished, so the top twenty of a common name would
   // otherwise be twenty teasers with the one full page that answers the
@@ -239,8 +258,8 @@ export async function searchNodes(
         ];
   const ranked = [
     ...byNumber,
-    ...publishedFirst(byName),
-    ...publishedFirst(byTown),
+    ...publishedFirst(formFirst(byName)),
+    ...publishedFirst(formFirst(byTown)),
   ];
 
   return ranked.slice(0, limit);
