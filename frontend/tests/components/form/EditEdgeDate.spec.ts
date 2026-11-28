@@ -13,7 +13,6 @@ const vuetify = createVuetify({
 
 const mocks = vi.hoisted(() => ({
   useEdgeEdit: vi.fn(),
-  useNodeEdit: vi.fn(),
 }));
 
 vi.mock("~/composables/useEdgeEdit", () => ({
@@ -23,10 +22,6 @@ vi.mock("~/composables/useEdgeEdit", () => ({
 // Also mock relative path just in case
 vi.mock("../../../app/composables/useEdgeEdit", () => ({
   useEdgeEdit: mocks.useEdgeEdit,
-}));
-
-vi.mock("~/composables/useNodeEdit", () => ({
-  useNodeEdit: mocks.useNodeEdit,
 }));
 
 vi.mock("~/composables/auth", () => ({
@@ -86,22 +81,6 @@ mocks.useEdgeEdit.mockReturnValue({
     source: { id: ref("test-node-id"), type: ref("person"), ref: ref(null) },
     target: { id: ref(null), type: ref("place"), ref: ref(null) },
   },
-});
-
-mocks.useNodeEdit.mockResolvedValue({
-  current: ref({ name: "Current Node", type: "person" }),
-  newEdge: mockNewEdge,
-  pickerTarget: mockPickerTarget,
-  processEdge: vi.fn(),
-  cancelEditEdge: vi.fn(),
-  isEditingEdge: mockIsEditingEdge,
-  edgeTargetType: ref("place"),
-  edgeType: mockEdgeType,
-  availableEdgeTypes: mockAvailableEdgeTypes,
-  node_id: ref("test-node-id"),
-  authHeaders: ref({}),
-  refreshEdges: vi.fn(),
-  stateKey: ref("test-key"),
 });
 
 describe("EditEdge Date Format", () => {

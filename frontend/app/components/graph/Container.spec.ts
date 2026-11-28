@@ -90,10 +90,12 @@ describe("GraphContainer unit tests", () => {
       "4": { name: "Piotr Wójcik", type: "circle", parties: ["SLD"] },
       // No colour of its own, so it is drawn as „Inne” - a tie to a party the
       // site does not paint - and is counted on that line, not on its own.
-      "5": { name: "Ewa Lis", type: "circle", parties: ["Razem"] },
+      "5": { name: "Ewa Lis", type: "circle", parties: ["Kukiz'15"] },
       // „Inne” is passed over for the party that is named, so this is one
       // more PiS and no second „Inne”.
       "6": { name: "Adam Nowicki", type: "circle", parties: ["Inne", "PiS"] },
+      // Its own wine since 2026-11-28.
+      "7": { name: "Marta Zając", type: "circle", parties: ["Razem"] },
     };
 
     const component = await mountSuspended(Container, {
@@ -104,7 +106,8 @@ describe("GraphContainer unit tests", () => {
     const legend = component.get('[data-testid="graph-legend"]');
     expect(legend.text()).toContain("PiS");
     expect(legend.text()).toContain("Nowa Lewica / SLD");
-    expect(legend.text()).not.toContain("Razem");
+    expect(legend.text()).toContain("Razem");
+    expect(legend.text()).not.toContain("Kukiz");
     expect(legend.text()).toContain("Inne");
     // PO is nobody's here, and a legend listing all eight parties would be
     // longer than the graph it explains.
@@ -117,6 +120,7 @@ describe("GraphContainer unit tests", () => {
     const swatches = legend.findAll("circle").map((c) => c.attributes("fill"));
     expect(swatches).toContain("#073b76");
     expect(swatches).toContain("#D40E20");
+    expect(swatches).toContain("#871057");
     expect(swatches.filter((fill) => fill === "#c3c2b7")).toHaveLength(1);
   });
 
