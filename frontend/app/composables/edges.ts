@@ -206,10 +206,13 @@ export async function useEdges(nodeID: MaybeRefOrGetter<string | undefined>) {
   const url = computed(() =>
     localGraphUrl(toValue(nodeID) ?? "", { latest: !!user.value }),
   );
+  // No id, no question: the table has no person open until a row is, and a
+  // new page has no id yet. Asked anyway, it was /api/graph/local/undefined.
   const { data: localData, refresh: refreshLocal } = await authFetch<
     Pick<GraphLayout, "nodes" | "edges">
   >(url, {
     key: url,
+    enabled: () => !!toValue(nodeID),
   });
 
   const nodes = computed(() => localData.value?.nodes || {});

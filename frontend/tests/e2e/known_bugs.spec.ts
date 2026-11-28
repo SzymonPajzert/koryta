@@ -116,10 +116,6 @@ test.describe("Known bugs (2026-11-28)", () => {
   test("the table opened from /eksploruj/szpitale never asks for /api/graph/local/undefined", async ({
     page,
   }) => {
-    test.fail(
-      known,
-      "useEdges(focusedPersonId) in tabela.vue fetches /api/graph/local/undefined before a row is opened",
-    );
     test.setTimeout(120_000);
 
     await page.goto("/eksploruj/szpitale");
