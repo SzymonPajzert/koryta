@@ -233,15 +233,14 @@ def test_a_page_with_another_middle_name_is_somebody_else():
     assert resolve(site, person("Wit Adam Żarkonicz")) == (None, NOT_ON_SITE)
 
 
-def test_misses_a_page_with_polish_letters_for_a_payload_written_without_them():
-    """„zarkonicz” is no chunk of „Wit Jan Żarkonicz” in the ingest's name
-    index, so the ingest gives the payload a page of its own. Planned onto the
-    page, it would stop the people run."""
+def test_finds_a_page_with_polish_letters_for_a_payload_written_without_them():
+    """The ingest's name index holds „zarkonicz” for „Wit Jan Żarkonicz” too.
+    Planned as a new person, the payload would never be sent to the page."""
     site = snapshot([page("wit")], [power_seat("wit")])
     plain = person("Wit Zarkonicz")
 
-    assert resolve(site, plain) == (None, NOT_ON_SITE)
-    assert missing_from_koryta([plain], site) == [plain]
+    assert resolve(site, plain) == ("wit", BY_NAME_AND_JOB)
+    assert missing_from_koryta([plain], site) == []
 
 
 def test_finds_a_page_written_without_polish_letters_for_a_payload_with_them():

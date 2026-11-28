@@ -333,8 +333,9 @@ def searchable_text(text: str) -> str:
 def name_index(name: str) -> set[str]:
     """What the name index holds of a person's page (`nameChunksLower`): every
     prefix of the whole name, of each of its words where it has two or more,
-    and of each part of a hyphenated word after the first.
-    `generateChunksLower` in `frontend/shared/search.ts`, for a person.
+    and of each part of a hyphenated word after the first, and each of them
+    with its Polish letters written plain. `generateChunksLower` in
+    `frontend/shared/search.ts`, for a person.
 
     Worked out from the name, since the export's frame leaves the stored index
     out (`NODE_FIELDS`); the trigger keeps the two the same.
@@ -343,7 +344,8 @@ def name_index(name: str) -> set[str]:
     words = text.split(" ")
     pieces = [text, *(words if len(words) > 1 else [])]
     pieces += [part for word in words for part in word.split("-")[1:]]
-    return {piece[:end] for piece in pieces for end in range(1, len(piece) + 1)}
+    chunks = {piece[:end] for piece in pieces for end in range(1, len(piece) + 1)}
+    return chunks | {without_diacritics(chunk) for chunk in chunks}
 
 
 def namesake_spellings(name: str) -> set[str]:
@@ -352,7 +354,7 @@ def namesake_spellings(name: str) -> set[str]:
     the index cuts it, each also with its Polish letters written plain.
 
     Plain is added, never taken away: „Żuk” asks for „żuk” and „zuk”, „Zuk” for
-    „zuk” alone, which no page titled „Żuk” is filed under.
+    „zuk” alone, which a page titled „Żuk” is filed under as well.
     """
     words = name.strip().lower().split()
     if not words:

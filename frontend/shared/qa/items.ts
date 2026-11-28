@@ -314,6 +314,7 @@ export { default as szpitale_na_telefonie } from "./items/szpitale-na-telefonie"
 export { default as szpitale_prowadza_do_kolejki } from "./items/szpitale-prowadza-do-kolejki";
 export { default as szpitale_rady_nadzorcze } from "./items/szpitale-rady-nadzorcze";
 export { default as szpitale_swieze_liczby_dla_zalogowanych } from "./items/szpitale-swieze-liczby-dla-zalogowanych";
+export { default as szukanie_bez_polskich_liter } from "./items/szukanie-bez-polskich-liter";
 export { default as tabela_bez_opcji_wszystkie } from "./items/tabela-bez-opcji-wszystkie";
 export { default as tabela_columns_on_phone } from "./items/tabela-columns-on-phone";
 export { default as tabela_dopasowane_firmy } from "./items/tabela-dopasowane-firmy";

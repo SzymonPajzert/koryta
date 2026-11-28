@@ -1,10 +1,12 @@
 import { describe, it, expect } from "vitest";
 import { plan } from "../../scripts/migrate/archive/reindex-hyphenated-names";
-import { generateChunksLower } from "~~/shared/search";
+import { generateChunksLower, plainLetters } from "~~/shared/search";
 
 /** A node as stored, its index cut the way it was before the hyphen parts:
  * at whitespace only, which is `generateChunksLower` less what it appends
- * after the words. */
+ * after the words. With the plain spelling of its chunks after them, which
+ * the index holds since 2026-11-28 (`plainLetters`) and this plan, the
+ * trigger's own rule, therefore asks for. */
 function stored(
   id: string,
   name: string,
@@ -20,6 +22,7 @@ function stored(
       for (let i = 1; i <= word.length; i++) old.add(word.slice(0, i));
     }
   }
+  for (const chunk of [...old]) old.add(plainLetters(chunk));
   return {
     id,
     data: { type, name, nameChunksLower: [...old], ...extra },
