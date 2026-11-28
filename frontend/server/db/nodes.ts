@@ -107,11 +107,14 @@ export type SitemapPage = {
 };
 
 /** The fields a sitemap entry is made of (`inSitemap`, `sitemapLastmod`),
- * of every live page of `type` with a name: the stored document's, not the
- * served one with its statistics. The sitemap read every node of the type
- * whole through `fetchNodes`. */
+ * of the live pages of `type` with a name: the stored document's, not the
+ * served one with its statistics. One page of the sitemap at most, by id:
+ * from `range.from` (inclusive) to `range.to` (exclusive), no more than
+ * `range.limit` rows. The sitemap read every node of the type whole through
+ * `fetchNodes`, and then every page of it at once (69.5 MB at x50). */
 export async function readSitemapPages(
   type: string,
+  range: { from?: string; to?: string; limit?: number } = {},
 ): Promise<Record<string, SitemapPage>> {
   const sql = useDb();
   const rows = await sql<{ id: string; doc: SitemapPage }[]>`
@@ -122,8 +125,28 @@ export async function readSitemapPages(
       'revisions', n.data -> 'revisions')) AS doc
     FROM nodes n
     WHERE n.type = ${type} AND n.is_approved AND jsonb_typeof(n.data -> 'name') = 'string'
-    ORDER BY n.id`;
+      ${range.from === undefined ? sql`` : sql`AND n.id >= ${range.from}`}
+      ${range.to === undefined ? sql`` : sql`AND n.id < ${range.to}`}
+    ORDER BY n.id
+    ${range.limit === undefined ? sql`` : sql`LIMIT ${range.limit}`}`;
   return Object.fromEntries(rows.map((r) => [r.id, r.doc]));
+}
+
+/** The id each page of `type`'s sitemap starts at: the first live page and
+ * then every `step`-th, by id. Ids alone, off the (type, id) index of
+ * approved nodes: no page is read whole to cut the list into pages. */
+export async function readSitemapPageStarts(
+  type: string,
+  step: number,
+): Promise<string[]> {
+  const rows = await useDb()<{ id: string }[]>`
+    SELECT id FROM (
+      SELECT n.id, row_number() OVER (ORDER BY n.id) AS rn
+      FROM nodes n WHERE n.type = ${type} AND n.is_approved
+    ) s
+    WHERE (rn - 1) % ${step} = 0
+    ORDER BY id`;
+  return rows.map((row) => row.id);
 }
 
 /** The live, named pages of the sitemap's types whose id is `key` once

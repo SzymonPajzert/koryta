@@ -1,6 +1,11 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
+import { fileURLToPath } from "node:url";
 import { bundleSharpBinaries } from "./build/sharp-binaries";
-import { serveSitemapIndexAtSitemapXml, sitemapOptions } from "./build/sitemap";
+import {
+  addSitemapPageMiddleware,
+  serveSitemapIndexAtSitemapXml,
+  sitemapOptions,
+} from "./build/sitemap";
 import { themeColors } from "./shared/colors";
 
 // Force IPv4 for emulators to avoid Node 17+ IPv6 issues
@@ -451,6 +456,10 @@ export default defineNuxtConfig({
     // its routes, which is what lets it undo @nuxtjs/sitemap's redirect.
     "nitro:config"(nitroConfig) {
       serveSitemapIndexAtSitemapXml(nitroConfig);
+      addSitemapPageMiddleware(
+        nitroConfig,
+        fileURLToPath(new URL("./server/sitemap/pageXml.ts", import.meta.url)),
+      );
     },
   },
 

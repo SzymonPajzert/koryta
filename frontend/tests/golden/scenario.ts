@@ -1012,4 +1012,8 @@ export const scenario: Step[] = [
   ...signedIn("admin"),
   ...adminOnly,
   ...writes,
+  // The sitemap index and a page type's first page, as XML (appended at the
+  // end so the steps before them keep their numbers).
+  { name: "sitemap index xml", path: "/sitemap.xml" },
+  { name: "sitemap place page xml", path: "/sitemap-instytucje.xml" },
 ];
