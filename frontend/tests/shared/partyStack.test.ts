@@ -41,8 +41,8 @@ describe("partyBands", () => {
   });
 
   it("leaves out a party the site has no colour for, and a person with none", () => {
-    expect(partyBands(["Razem", "PO"])).toEqual(["PO"]);
-    expect(partyBands(["Razem"])).toEqual([]);
+    expect(partyBands(["Kukiz'15", "PO"])).toEqual(["PO"]);
+    expect(partyBands(["Kukiz'15"])).toEqual([]);
     expect(partyBands([])).toEqual([]);
   });
 });

@@ -54,13 +54,6 @@ const LOGGED_IN_ROUTES = [
   "/admin/rewizje/warmup",
   // The QA changelog, whose spec starts writing a verdict as soon as it lands.
   "/qa",
-  // The edit form, in both the shapes the specs open it in. It is the worst
-  // offender: `string-similarity` is only reachable from AlreadyExisting.vue,
-  // so the first spec to open the form makes vite discover a new dependency
-  // and force a full reload - which aborts whatever navigation the other
-  // worker had in flight.
-  "/edit/node/new?type=person",
-  "/edit/node/1",
 ];
 
 /** Seeded by scripts/seed-emulator.ts, the same account the specs log in as. */
