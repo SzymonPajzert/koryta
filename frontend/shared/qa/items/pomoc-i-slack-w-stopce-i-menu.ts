@@ -12,4 +12,5 @@ export default {
     "Na komputerze pasek u góry wygląda jak dotąd, bez ikony menu.",
   ],
   link: "/pomoc",
+  area: "public",
 } satisfies QaItem;
