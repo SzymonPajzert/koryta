@@ -16,6 +16,10 @@ import { QA_ITEMS } from "../../shared/qa";
  * The feed is memoized per window for five minutes, so the rows go in before
  * any page asks for it, and nothing warms /aktywnosc in global-setup.
  */
+// One worker for both tests: each worker would run its own `beforeAll`, and
+// the second one's clean-up would take away the first one's rows.
+test.describe.configure({ mode: "serial" });
+
 const RUN = Date.now();
 const PREFIX = "actfeed";
 const personId = `${PREFIX}${RUN}p`;
