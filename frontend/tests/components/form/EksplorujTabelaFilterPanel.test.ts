@@ -26,7 +26,7 @@ const mount = (props: Record<string, unknown> = {}) =>
       availableParties: [
         { title: "Nowa Lewica", value: "Nowa Lewica" },
         { title: "Konfederacja", value: "Konfederacja" },
-        { title: "Razem", value: "Razem" },
+        { title: "Kukiz'15", value: "Kukiz'15" },
       ],
       availableRegions: [{ title: "Mazowieckie", value: "teryt14" }],
       availableCompanies: [{ title: "Spółka", value: "company-1" }],
@@ -110,16 +110,16 @@ describe("the filter panel's party chips", () => {
     expect(source).toMatch(/:deep\(\.v-field__input\)\s*\{[^}]*opacity:\s*1;/);
   });
 
-  /** Several of the parties the filter offers have no colour in `shared/misc`
-   * - Razem's is commented out - and a flat chip with no background of its own
-   * falls back to Vuetify's `surface-variant`, #424242 under near-black ink. */
+  /** A party from the URL can have no colour in `shared/misc`, and a flat chip
+   * with no background of its own falls back to Vuetify's `surface-variant`,
+   * #424242 under near-black ink. */
   it("keeps a party with no colour of its own readable", async () => {
-    const wrapper = await mount({ party: ["Razem"] });
+    const wrapper = await mount({ party: ["Kukiz'15"] });
 
     const chip = wrapper.find(".v-autocomplete .v-chip");
     const [chipInk, background] = chipColours(chip.element);
 
-    expect(partyColors.Razem).toBeUndefined();
+    expect(partyColors["Kukiz'15"]).toBeUndefined();
     expect(background).toBe(surface.muted);
     expect(chipInk).toBe(ink.neutral);
     expect(contrastRatio(chipInk, background)).toBeGreaterThanOrEqual(AA_TEXT);
