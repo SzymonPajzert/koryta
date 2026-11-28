@@ -12,7 +12,7 @@
 | `onRevisionWritten` | zapis `revisions/*` | `revisions{}` węzła (`computeRevisionsObj`), przy braku rewizji `revisions: null` (i węzeł-widmo bez typu) | `refresh_node_revisions(ARRAY[node_id])` w transakcji zapisu rewizji (0501_e); nocny `refresh_node_revisions()` naprawia resztę | E (funkcja), B (wywołanie) |
 | `onVoteWritten` | zapis `votes/*` | `stats.votes` (`computeVoteStats`) | `node_stats` po `refresh_node_stats()` (debounce) | fundament, C |
 | `onNoteWritten` | zapis `notes/*` | `stats.notesCount` (liczy dokumenty) | `node_stats` liczy źródła, jak `computeNodes` (01-inventory, rozbieżność 1) | fundament, C |
-| `onFeedbackCreated` | utworzenie `feedback/*` | przekazanie do Slacka, z claimem dokumentu | po commicie w `POST /api/feedback/create`: zadanie w tle (`event.waitUntil`) z tym samym claimem przez `UPDATE … WHERE slack IS NULL RETURNING` | C |
+| `onFeedbackCreated` | utworzenie `feedback/*` | przekazanie do Slacka, z claimem dokumentu | po commicie w `POST /api/feedback/create`: zadanie w tle (`event.waitUntil`, `server/utils/feedbackSlack.ts`) z claimem przez `UPDATE … WHERE data -> 'slack' IS NULL RETURNING`; te same `SLACK_BOT_TOKEN` i `SLACK_FEEDBACK_CHANNEL` | C, zrobione |
 | `scheduledFirestoreExport` | 02:00 | eksport do `gs://koryta-pl-crawled/hostname=koryta.pl/` | `scripts/pg/export-jsonl.ts` + `KORYTA_EXPORT` (data/nightly/README.md, „When the site runs on Postgres”) | E |
 | `scheduledOpsTasksExport` | 04:20 | kopia bazy `agent-tasks` | to samo `export-jsonl.ts --all` dla schematu `ops` albo `pg_dump -n ops` do `koryta-pl-firestore-backups` | D/E |
 | `getPageMeta` | `onCall` | metadane strony dla rozszerzenia | nie dotyka Firestore'a; zostaje albo przechodzi do `/api/page-meta` | poza zakresem |

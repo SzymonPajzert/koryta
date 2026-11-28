@@ -9,6 +9,7 @@ import {
 } from "vitest";
 import type postgres from "postgres";
 import handler from "~~/server/api/feedback/create.post";
+import { forwardFeedbackToSlack } from "~~/server/utils/feedbackSlack";
 import {
   closeTestDatabase,
   openTestDatabase,
@@ -94,11 +95,24 @@ vi.mock("h3", async (importOriginal) => {
   };
 });
 
+const { loggedErrors } = vi.hoisted(() => ({ loggedErrors: [] as string[] }));
+vi.mock("firebase-functions/logger", () => ({
+  logger: {
+    info: () => {},
+    warn: () => {},
+    error: (message: string) => loggedErrors.push(message),
+  },
+}));
+
 vi.mock("firebase-admin/auth", () => ({
   getAuth: () => ({ verifyIdToken: mockVerifyIdToken }),
 }));
 
-type Event = { body: unknown; headers?: Record<string, string> };
+type Event = {
+  body: unknown;
+  headers?: Record<string, string>;
+  waitUntil?: (promise: Promise<unknown>) => void;
+};
 
 /** Today's counter set to `dailyCount`, then the request. */
 const callHandler = async (event: Event) => {
@@ -285,3 +299,206 @@ describe.runIf(PG_TEST_DATABASE_URL)("/api/feedback/create on Postgres", () => {
     expect(await written()).not.toHaveProperty("slack");
   });
 });
+
+/** A Slack Web API stand-in: answers `answers` in turn (the last one again
+ * once they run out), each a JSON body with its status or a thrown error. */
+function slackApi(...answers: ({ status?: number; body?: unknown } | Error)[]) {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const fetcher = vi.fn(async (url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    const answer = answers[Math.min(calls.length - 1, answers.length - 1)]!;
+    if (answer instanceof Error) throw answer;
+    return new Response(JSON.stringify(answer.body ?? {}), {
+      status: answer.status ?? 200,
+      headers: { "content-type": "application/json" },
+    });
+  });
+  return { fetcher, calls };
+}
+
+describe.runIf(PG_TEST_DATABASE_URL)(
+  "/api/feedback/create forwards to Slack",
+  () => {
+    useDatabase();
+    const config = { token: "xoxb-test", channel: "C123" };
+
+    beforeEach(() => {
+      vi.clearAllMocks();
+      vi.unstubAllGlobals();
+      vi.unstubAllEnvs();
+      dailyCount.value = 0;
+      loggedErrors.length = 0;
+    });
+
+    /** The request, and the forward it left running past its answer. */
+    const send = async (body: unknown = validBody) => {
+      const background: Promise<unknown>[] = [];
+      const result = await callHandler({
+        body,
+        waitUntil: (promise) => background.push(promise),
+      });
+      return { result, background };
+    };
+
+    it("answers before Slack does, then marks the report sent", async () => {
+      vi.stubEnv("SLACK_BOT_TOKEN", config.token);
+      vi.stubEnv("SLACK_FEEDBACK_CHANNEL", config.channel);
+      let answer!: (res: Response) => void;
+      const fetcher = vi.fn(
+        () => new Promise<Response>((resolve) => (answer = resolve)),
+      );
+      vi.stubGlobal("fetch", fetcher);
+
+      const { result, background } = await send();
+
+      // Answered and stored while Slack is still out.
+      expect(result.id).toBe((await reports())[0]!.id);
+      expect(background).toHaveLength(1);
+      await vi.waitFor(() => expect(fetcher).toHaveBeenCalledTimes(1));
+      expect((await written()).slack).toEqual({
+        state: "sending",
+        attempts: 1,
+      });
+      const [url, init] = fetcher.mock.calls[0] as unknown as [
+        string,
+        RequestInit,
+      ];
+      expect(url).toBe("https://slack.com/api/chat.postMessage");
+      expect((init.headers as Record<string, string>).authorization).toBe(
+        "Bearer xoxb-test",
+      );
+      const sent = JSON.parse(String(init.body));
+      expect(sent.channel).toBe("C123");
+      expect(sent.text).toContain("Coś tu nie gra");
+      expect(sent.blocks.length).toBeGreaterThan(0);
+
+      answer(
+        new Response(
+          JSON.stringify({
+            ok: true,
+            ts: "1764000000.000100",
+            channel: "C123",
+          }),
+        ),
+      );
+      await Promise.all(background);
+      expect((await written()).slack).toEqual({
+        state: "sent",
+        attempts: 1,
+        ts: "1764000000.000100",
+        channel: "C123",
+      });
+    });
+
+    it("keeps the report and logs when Slack refuses it", async () => {
+      vi.stubEnv("SLACK_BOT_TOKEN", config.token);
+      vi.stubEnv("SLACK_FEEDBACK_CHANNEL", config.channel);
+      const { fetcher } = slackApi({
+        body: { ok: false, error: "channel_not_found" },
+      });
+      vi.stubGlobal("fetch", fetcher);
+
+      const { result, background } = await send();
+      await Promise.all(background);
+
+      expect(result.id).toBeTruthy();
+      expect(fetcher).toHaveBeenCalledTimes(1);
+      expect((await written()).slack).toEqual({
+        state: "failed",
+        attempts: 1,
+        error: "channel_not_found",
+      });
+      expect(loggedErrors.join("\n")).toContain("channel_not_found");
+    });
+
+    it("sends nothing past the day's cap", async () => {
+      vi.stubEnv("SLACK_BOT_TOKEN", config.token);
+      vi.stubEnv("SLACK_FEEDBACK_CHANNEL", config.channel);
+      const { fetcher } = slackApi({ body: { ok: true, ts: "1" } });
+      vi.stubGlobal("fetch", fetcher);
+      dailyCount.value = 500;
+
+      const { background } = await send();
+      await Promise.all(background);
+
+      expect(fetcher).not.toHaveBeenCalled();
+      expect((await written()).slack).toEqual({
+        state: "failed",
+        error: "daily_cap",
+      });
+    });
+
+    it("sends nothing and marks nothing where Slack is not configured", async () => {
+      const { fetcher } = slackApi({ body: { ok: true, ts: "1" } });
+      vi.stubGlobal("fetch", fetcher);
+
+      const { background } = await send();
+      await Promise.all(background);
+
+      expect(fetcher).not.toHaveBeenCalled();
+      expect(await written()).not.toHaveProperty("slack");
+    });
+
+    it("retries a 5xx and a dropped connection, then posts once", async () => {
+      const { result } = await send();
+      const { fetcher } = slackApi(
+        { status: 503 },
+        new TypeError("fetch failed"),
+        { body: { ok: true, ts: "2.0" } },
+      );
+
+      await forwardFeedbackToSlack(result.id!, {
+        config,
+        fetcher,
+        backoffMs: 0,
+      });
+
+      expect(fetcher).toHaveBeenCalledTimes(3);
+      expect((await written()).slack).toMatchObject({
+        state: "sent",
+        attempts: 3,
+        ts: "2.0",
+      });
+    });
+
+    it("gives up after three tries and logs it", async () => {
+      const { result } = await send();
+      const { fetcher } = slackApi({ status: 500 });
+
+      await forwardFeedbackToSlack(result.id!, {
+        config,
+        fetcher,
+        backoffMs: 0,
+      });
+
+      expect(fetcher).toHaveBeenCalledTimes(3);
+      expect((await written()).slack).toEqual({
+        state: "failed",
+        attempts: 3,
+        error: "http_500",
+      });
+      expect(loggedErrors).toHaveLength(1);
+    });
+
+    it("posts a report once however many forwards reach it", async () => {
+      const { result } = await send();
+      const { fetcher } = slackApi({ body: { ok: true, ts: "3.0" } });
+
+      await Promise.all([
+        forwardFeedbackToSlack(result.id!, { config, fetcher }),
+        forwardFeedbackToSlack(result.id!, { config, fetcher }),
+      ]);
+      await forwardFeedbackToSlack(result.id!, { config, fetcher });
+
+      expect(fetcher).toHaveBeenCalledTimes(1);
+    });
+
+    it("does nothing for a report that is not there", async () => {
+      const { fetcher } = slackApi({ body: { ok: true, ts: "4.0" } });
+      await expect(
+        forwardFeedbackToSlack("no-such-report", { config, fetcher }),
+      ).resolves.toBeUndefined();
+      expect(fetcher).not.toHaveBeenCalled();
+    });
+  },
+);

@@ -116,6 +116,11 @@ services:
       # Admin reads of Firebase Auth (contributor names, roles) on a host
       # without Google's metadata server: the service account key as JSON.
       FIREBASE_SERVICE_ACCOUNT_JSON: ${FIREBASE_SERVICE_ACCOUNT_JSON:-}
+      # Reports from the feedback form go to this Slack channel after they
+      # are stored (server/utils/feedbackSlack.ts); unset, they reach
+      # /admin/opinie only.
+      SLACK_BOT_TOKEN: ${SLACK_BOT_TOKEN:-}
+      SLACK_FEEDBACK_CHANNEL: ${SLACK_FEEDBACK_CHANNEL:-}
       SENTRY_ENABLED: "false"
       # Profile `emulator-auth` only (see the top of this file).
       FIREBASE_AUTH_EMULATOR_HOST: ${FIREBASE_AUTH_EMULATOR_HOST:-}

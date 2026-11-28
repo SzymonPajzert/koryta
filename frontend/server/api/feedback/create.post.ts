@@ -3,6 +3,7 @@ import { defineEventHandler, readValidatedBody } from "h3";
 import { getOptionalUser } from "~~/server/utils/auth";
 import type { Feedback } from "~~/shared/model";
 import { addFeedbackPg, slackForwardAllowedPg } from "~~/server/db/feedback";
+import { forwardFeedbackToSlack } from "~~/server/utils/feedbackSlack";
 
 const bodyValidator = z.object({
   kind: z.enum(["bug", "idea", "data", "other"]),
@@ -73,11 +74,18 @@ export default defineEventHandler(async (event) => {
     adminStatus: "new",
     ...(user ? { userUid: user.uid } : {}),
     ...(body.contact ? { contact: body.contact } : {}),
-    // Marking it already-handled is what stops the trigger forwarding it.
+    // Marking it already-handled is what stops the forward below.
     ...(forwardToSlack
       ? {}
       : { slack: { state: "failed" as const, error: "daily_cap" } }),
   };
 
-  return { id: await addFeedbackPg(doc) };
+  const id = await addFeedbackPg(doc);
+  // After the commit, past the response: the reporter waits on neither Slack
+  // nor its failures.
+  if (forwardToSlack) {
+    const forward = forwardFeedbackToSlack(id);
+    if (typeof event.waitUntil === "function") event.waitUntil(forward);
+  }
+  return { id };
 });

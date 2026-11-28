@@ -65,6 +65,34 @@ export async function addFeedbackPg(doc: Feedback): Promise<string> {
   return id;
 }
 
+/** Claims a stored report for its Slack forward: the report with no Slack
+ * state yet, marked `sending`, or null when it has one (already forwarded,
+ * past the day's cap, or claimed by another forward). */
+export async function claimFeedbackForSlackPg(
+  id: string,
+): Promise<Feedback | null> {
+  const [row] = await useDb()<{ data: Feedback }[]>`
+    UPDATE feedback SET
+      data = data || jsonb_build_object('slack',
+        jsonb_build_object('state', 'sending', 'attempts', 1)),
+      updated_at = now()
+    WHERE id = ${id} AND data -> 'slack' IS NULL
+    RETURNING data`;
+  return row ? { ...row.data, id } : null;
+}
+
+/** How the Slack forward of a claimed report ended. */
+export async function settleFeedbackSlackPg(
+  id: string,
+  slack: NonNullable<Feedback["slack"]>,
+): Promise<void> {
+  await useDb()`
+    UPDATE feedback SET
+      data = data || jsonb_build_object('slack', ${useDb().json(slack as never)}::jsonb),
+      updated_at = now()
+    WHERE id = ${id}`;
+}
+
 /** GET /api/feedback/list: open reports up to `openCap + 1` in id order (the
  * Firestore query had no order), the newest `limit` settled ones, and one
  * report by id. */
