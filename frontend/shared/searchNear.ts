@@ -381,7 +381,9 @@ export type NearIndex<Hit> = {
  * letter is never put right in it. „anna gorka” is no question about SKLEP ANNA
  * GÓRKOWSKA.
  */
-export async function nearMisses<Hit extends { name: string; type: string }>(
+export async function nearMisses<
+  Hit extends { name: string; type: string; matchedAlias?: string },
+>(
   query: string,
   index: NearIndex<Hit>,
 ): Promise<{ hits: Hit[]; near: NearKind } | undefined> {
@@ -399,7 +401,7 @@ export async function nearMisses<Hit extends { name: string; type: string }>(
     // rung that reads it as Trzebiatów.
     const found = await index.search(kept.join(" "));
     const hits = found.filter(
-      (hit) => !alone || nameHoldsWords(hit.name, words),
+      (hit) => !alone || nameHoldsWords(hit.matchedAlias ?? hit.name, words),
     );
     if (hits.length > 0) return { hits, near: "words" };
   }

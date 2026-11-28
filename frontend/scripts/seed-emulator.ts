@@ -5,7 +5,7 @@ import waitOn from "wait-on";
 import { readFileSync } from "fs";
 import { resolve } from "path";
 
-import { generateChunksLower } from "../shared/search";
+import { generateChunksLower, searchAliases } from "../shared/search";
 import { computeEdgeStats } from "../shared/stats";
 import { unpaidSeatsByPlace, type SeatPay } from "../shared/companyBodies";
 import type { Edge } from "../shared/model";
@@ -194,6 +194,7 @@ async function seedDatabase() {
       nodeData.nameChunksLower = generateChunksLower(
         nodeData.name,
         typeof nodeData.type === "string" ? nodeData.type : undefined,
+        searchAliases(nodeData),
       );
     }
     // JSON has no timestamp, and the collection stores one - the same

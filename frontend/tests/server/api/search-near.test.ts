@@ -3,7 +3,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import handler from "../../../server/api/search/near.get";
 import { withinAllowance } from "../../../server/utils/nearSearch";
 import { chunkLookup, searchNodes } from "../../../server/utils/nameSearch";
-import { generateChunksLower } from "../../../shared/search";
+import { generateChunksLower, searchAliases } from "../../../shared/search";
 
 const { mockCollection, index, reads, cached } = vi.hoisted(() => {
   const cached = new Map<string, unknown>();
@@ -89,7 +89,8 @@ const doc = (
 const pages = (...docs: ReturnType<typeof doc>[]) => {
   for (const page of docs) {
     const { name, type } = page.data();
-    for (const chunk of generateChunksLower(name, type)) {
+    const aliases = searchAliases(page.data());
+    for (const chunk of generateChunksLower(name, type, aliases)) {
       index.set(chunk, [...(index.get(chunk) ?? []), page]);
     }
   }
@@ -178,6 +179,34 @@ describe("/api/search/near", () => {
         near: "words",
       },
     ]);
+  });
+
+  it("sends no other name of a company it found by one", async () => {
+    // The box draws a near hit as a plain row, without the line under it.
+    pages(
+      doc("giek", "PGE GÓRNICTWO I ENERGETYKA KONWENCJONALNA (Bełchatów)", {
+        aliases: ["PGE GiEK"],
+      }),
+    );
+
+    expect(await near("pge giek sa")).toEqual([
+      {
+        id: "giek",
+        name: "PGE GÓRNICTWO I ENERGETYKA KONWENCJONALNA (Bełchatów)",
+        type: "place",
+        published: true,
+        near: "words",
+      },
+    ]);
+  });
+
+  it("offers the company one word is another name of", async () => {
+    pages(
+      doc("pgg", "POLSKA GRUPA GÓRNICZA (Katowice)", { aliases: ["PGG"] }),
+      doc("other", "PGG USŁUGI (Katowice)"),
+    );
+
+    expect(ids(await near("pgg sa"))).toEqual(["pgg", "other"]);
   });
 
   it("offers three at the most", async () => {

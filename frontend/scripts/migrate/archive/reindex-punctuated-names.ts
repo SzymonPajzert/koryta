@@ -4,7 +4,11 @@ import {
   type DocumentReference,
   type QueryDocumentSnapshot,
 } from "firebase-admin/firestore";
-import { nameChunksToWrite, searchableText } from "../../../shared/search";
+import {
+  nameChunksToWrite,
+  searchAliases,
+  searchableText,
+} from "../../../shared/search";
 import { reportRemaining } from "../remaining";
 
 /**
@@ -100,7 +104,12 @@ export function plan(
     const { type, name } = data;
     if (typeof type !== "string" || !SEARCHED.has(type)) continue;
     if (typeof name !== "string" || !name) continue;
-    const chunks = nameChunksToWrite(name, data.nameChunksLower, type);
+    const chunks = nameChunksToWrite(
+      name,
+      data.nameChunksLower,
+      type,
+      searchAliases(data),
+    );
     if (!chunks) continue;
     rewrites.push({ id, type, name, chunks, punctuated: punctuated(name) });
   }
@@ -206,11 +215,11 @@ async function main() {
       (commit ? "" : " (dry run - pass --commit to apply)"),
   );
 
-  // The three fields the decision needs. The whole collection either way -
+  // The fields the decision needs. The whole collection either way -
   // Firestore cannot ask for a name holding a quote - but not the bodies.
   const snapshot = await db
     .collection("nodes")
-    .select("type", "name", "nameChunksLower")
+    .select("type", "name", "nameChunksLower", "aliases")
     .get();
   console.log(`Scanning ${snapshot.docs.length} node(s).`);
 

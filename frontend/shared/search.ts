@@ -1,3 +1,5 @@
+import { asArray } from "./model";
+
 /** Anything that is not part of a word: every character but a letter (with
  * its accents), a digit, whitespace or the hyphen, which the index cuts on its
  * own terms (`generateChunksLower`, `nameWords`). */
@@ -136,23 +138,51 @@ export function indexedWords(name: string, type?: string): string[] {
  * does, so „STADNINA KONI "KRASNE"” is found by „krasne”. The town in the
  * bracket a company or region name ends in is cut the same way, but its words
  * come last and marked (`QUALIFIER`), which is why the index needs `type`.
+ *
+ * A place's other names (`searchAliases`) are cut as its name is, and come
+ * after everything else: a node with none keeps the index it had.
  */
-export function generateChunksLower(name: string, type?: string): string[] {
-  const chunks: string[] = [""];
-  const lowerName = searchableText(name);
+export function generateChunksLower(
+  name: string,
+  type?: string,
+  aliases: readonly string[] = [],
+): string[] {
+  const [called, town] = splitQualifier(name, type);
+  const chunks = ["", ...phraseChunks(name, called)];
 
-  for (let i = 1; i <= lowerName.length; i++) {
-    chunks.push(lowerName.substring(0, i));
+  for (const word of searchableText(town).split(" ")) {
+    for (const part of [word, ...word.split("-").slice(1)]) {
+      for (let i = 1; i <= part.length; i++) {
+        chunks.push(townChunk(part.substring(0, i)));
+      }
+    }
   }
 
-  const [called, town] = splitQualifier(name, type);
+  for (const alias of aliases) chunks.push(...phraseChunks(alias));
+
+  return Array.from(new Set(chunks));
+}
+
+/** The chunks one phrase a node is found by is cut into: every prefix of the
+ * whole of it, then of each of its words where it has several, then of each
+ * part of a hyphenated word after the first, which is a prefix of the word
+ * already. `called` is the part whose words are indexed where that is less
+ * than the whole: a name without the town its bracket names (`QUALIFIER`).
+ *
+ * A node's name and each of its other names alike, so whatever changes how a
+ * phrase is cut reaches both. */
+function phraseChunks(whole: string, called: string = whole): string[] {
+  const chunks: string[] = [];
+  const lowerWhole = searchableText(whole);
+  for (let i = 1; i <= lowerWhole.length; i++) {
+    chunks.push(lowerWhole.substring(0, i));
+  }
+
   const words = searchableText(called).split(" ");
   if (words.length > 1) {
     for (const word of words) {
-      if (word.length > 0) {
-        for (let i = 1; i <= word.length; i++) {
-          chunks.push(word.substring(0, i));
-        }
+      for (let i = 1; i <= word.length; i++) {
+        chunks.push(word.substring(0, i));
       }
     }
   }
@@ -165,19 +195,11 @@ export function generateChunksLower(name: string, type?: string): string[] {
     }
   }
 
-  for (const word of searchableText(town).split(" ")) {
-    for (const part of [word, ...word.split("-").slice(1)]) {
-      for (let i = 1; i <= part.length; i++) {
-        chunks.push(townChunk(part.substring(0, i)));
-      }
-    }
-  }
-
-  return Array.from(new Set(chunks));
+  return chunks;
 }
 
-/** The index a node of this name should carry, where `stored` is not already
- * exactly it; undefined where it is.
+/** The index a node of this name, and these other names, should carry, where
+ * `stored` is not already exactly it; undefined where it is.
  *
  * Compared on every write rather than only when the name changes, which is
  * how the trigger used to decide: a change to how the index is cut then
@@ -191,9 +213,60 @@ export function nameChunksToWrite(
   name: string,
   stored: unknown,
   type?: string,
+  aliases: readonly string[] = [],
 ): string[] | undefined {
-  const chunks = generateChunksLower(name, type);
+  const chunks = generateChunksLower(name, type, aliases);
   return JSON.stringify(stored) === JSON.stringify(chunks) ? undefined : chunks;
+}
+
+/** The other names a node is found by besides its own: the short names
+ * readers type for a company that its register name does not hold, „PGE
+ * GiEK” for PGE GÓRNICTWO I ENERGETYKA KONWENCJONALNA. A place's `aliases`
+ * (decision on 2026-11-28), and nothing for any other kind of node.
+ *
+ * Read tolerantly, as every array field is (`asArray`): trimmed, and with
+ * anything that holds no word to search by left out. */
+export function searchAliases(node: {
+  type?: unknown;
+  aliases?: unknown;
+}): string[] {
+  if (node.type !== "place") return [];
+  return asArray(node.aliases as unknown[] | Record<string, unknown> | null)
+    .filter((alias): alias is string => typeof alias === "string")
+    .map((alias) => alias.trim())
+    .filter((alias) => searchableText(alias) !== "");
+}
+
+/** `aliases` as they are stored: trimmed, without the ones that hold no word
+ * to search by, and each once however it was written - „pge giek” is the
+ * „PGE GiEK” already on the list. The first spelling stays. */
+export function distinctAliases(aliases: readonly string[]): string[] {
+  const seen = new Set<string>();
+  const kept: string[] = [];
+  for (const raw of aliases) {
+    const alias = raw.trim();
+    const key = searchableText(alias);
+    if (key === "" || seen.has(key)) continue;
+    seen.add(key);
+    kept.push(alias);
+  }
+  return kept;
+}
+
+/** Which of a node's other names answers what was typed: the one the query
+ * is the whole of (`whole`), where there is one, or else the first whose
+ * words the typed words begin, as a name's do (`nameMatchesTokens`).
+ * Undefined where none does, and for a query of no words. */
+export function aliasMatch(
+  aliases: readonly string[],
+  tokens: string[],
+): { alias: string; whole: boolean } | undefined {
+  if (tokens.length === 0) return undefined;
+  const typed = tokens.join(" ");
+  const whole = aliases.find((alias) => searchableText(alias) === typed);
+  if (whole !== undefined) return { alias: whole, whole: true };
+  const begun = aliases.find((alias) => nameMatchesTokens(alias, tokens));
+  return begun === undefined ? undefined : { alias: begun, whole: false };
 }
 
 /** The words a typed query is matched by: cut the way a name is

@@ -90,10 +90,11 @@ export async function nearSearch(
     },
   });
   if (!answer) return [];
-  const hits = await searchHits(
-    db,
-    answer.hits.slice(0, MOST_HITS),
-    includeDrafts,
-  );
+  // Drawn as a plain row, a near hit has no use for the other name that
+  // answered (`matchedAlias`).
+  const nodes = answer.hits
+    .slice(0, MOST_HITS)
+    .map(({ matchedAlias: _alias, ...node }) => node);
+  const hits = await searchHits(db, nodes, includeDrafts);
   return hits.map((hit) => ({ ...hit, near: answer.near }));
 }
