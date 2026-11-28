@@ -22,8 +22,9 @@ Then the date is read, if anybody can read it but a person:
   right);
 - `handwritten`: pen strokes taller than the dotted line's dots, but no clean date;
 - `blank`: nothing on the line but the printed dots;
-- `redacted`: a solid dark box over the field, the office's own blacking-out:
-  nothing for a reader to read.
+- `redacted`: the office's own box over the field, nothing for a reader to
+  read: a solid dark one, or a white one, where the dotted line stops short
+  of the label and nothing is written on the line where it is missing.
 
 A page without a text layer is first turned the way Tesseract's orientation
 detection (`tesseract --psm 0`) says, when it is sure enough, and read once.
@@ -977,6 +978,86 @@ def _redacted(grey: np.ndarray, band: Band) -> bool:
     return False
 
 
+#: A white box: the dotted line missing for this many label heights between
+#: the label and the "w", where an empty field has its dots all the way
+#: (Konopnica) and the boxes of Rudniki and Lidzbark Warmiński on 2026-11-28
+#: took 11 and 17.
+WHITED_GAP = 5.0
+#: ...with ink on the line along at most this share of the gap. Rudniki's and
+#: Lidzbark's gaps had 1-2% (the line below's handwriting reaching up); a date
+#: written on the line covers it digit by digit.
+WHITED_COVER = 0.25
+
+
+def _whited_out(grey: np.ndarray, band: Band) -> bool:
+    """Whether a white box covers the field: the dotted line runs up to the "w"
+    (or on after it) but stops short of the label, and nothing is written on
+    the line where its dots are missing. A form without dots, or one whose "w"
+    was not found, says nothing either way."""
+    if band.how.endswith("half the page"):
+        return False
+    h = band.height
+    _, ly0, lx1, ly1 = band.label
+    x0, y0 = int(lx1), int(ly0)
+    width = int(band.right - lx1)
+    piece = grey[
+        y0 : int(ly1 + 0.8 * h), x0 : int(min(grey.shape[1], band.right + 4 * h))
+    ]
+    if width < (WHITED_GAP + 1) * h or piece.shape[0] < 0.5 * h:
+        return False
+    piece = piece.copy()
+    for bx0, by0, bx1, by1 in band.printed:
+        piece[
+            max(0, int(by0) - y0) : max(0, int(by1 + 0.1 * h) - y0),
+            max(0, int(bx0) - x0) : max(0, int(bx1) - x0),
+        ] = 255
+    ink = piece < dark_level(piece, 30)
+    count, _, stats, centres = cv2.connectedComponentsWithStats(
+        ink.astype(np.uint8), connectivity=8
+    )
+    # Dots, or dots run into a ruled line: lower than a fifth of the label.
+    dots = [
+        (int(stats[i][0]), int(stats[i][0] + stats[i][2]), float(centres[i][1]))
+        for i in range(1, count)
+        if stats[i][3] <= 0.2 * h
+    ]
+    by_w = [
+        cy
+        for left, _, cy in dots
+        if width - 2 * h <= left <= width - 0.1 * h
+        or width + 0.6 * h <= left <= width + 4 * h
+    ]
+    if len(by_w) < 3:
+        return False
+    # The line from the label's foot to the dots by the "w": scans run skewed
+    # (Lidzbark's by 2 degrees, the line 0.6 label heights lower at the "w").
+    at_label, at_w = ly1 - 0.2 * h - y0, float(np.median(by_w))
+
+    def line(x: float) -> float:
+        return at_label + (at_w - at_label) * x / width
+
+    start, end = 0.5 * h, width - 0.3 * h
+    on_line = sorted(
+        (left, right)
+        for left, right, cy in dots
+        if abs(cy - line((left + right) / 2)) <= 0.15 * h
+        and right > start
+        and left < end
+    )
+    edges = [start, *(v for pair in on_line for v in pair), end]
+    gap, g0, g1 = max(
+        (edges[i + 1] - edges[i], edges[i], edges[i + 1])
+        for i in range(0, len(edges), 2)
+    )
+    if gap < WHITED_GAP * h:
+        return False
+    covered = [
+        bool(ink[max(0, int(line(x) - 0.1 * h)) : int(line(x) + 0.1 * h) + 1, x].any())
+        for x in range(int(g0), int(g1))
+    ]
+    return float(np.mean(covered)) < WHITED_COVER
+
+
 def _field_strokes(grey: np.ndarray, band: Band) -> int:
     """Pen strokes between the label and the "w", above the dots: the field itself."""
     h = band.height
@@ -1066,6 +1147,9 @@ def cut_page(
     read, crop.score, notes, said = (
         ("", 0.0, [], "") if redacted else _read_field(lines, grey, band, ocr, filed)
     )
+    # A date the crop's OCR reads cleanly is not under a box.
+    if not redacted and not (read and crop.score >= 0.9) and _whited_out(grey, band):
+        redacted, read, crop.score, notes = True, "", 0.0, ["white box over the field"]
     crop.notes += notes
     typed, field_text = born_in_text(text, filed) if text else (None, "")
     if redacted:

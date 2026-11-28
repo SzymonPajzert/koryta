@@ -101,6 +101,21 @@ def test_a_blacked_out_field_is_redacted_and_not_read(ocr):
     assert "Testowy" in crop.name  # whose it is still shows
 
 
+def test_a_whited_out_field_is_redacted_and_not_read(ocr):
+    # No date drawn: this page's date runs over the "w", which then is not found.
+    page = scan_page("Jan Testowy", "", whited_out=True)
+
+    [crop] = cut_file(scanned_pdf(page), URL, ocr).crops
+
+    assert (crop.sort, crop.birth_date) == ("redacted", "")
+    assert "white box over the field" in crop.notes
+
+
+def test_an_empty_field_is_not_taken_for_a_white_box(ocr):
+    [crop] = cut_file(scanned_pdf(scan_page("Jan Testowy", "")), URL, ocr).crops
+    assert crop.sort != "redacted"
+
+
 def test_a_handwritten_date_is_not_taken_for_a_blacking_out(ocr):
     [crop] = cut_file(
         scanned_pdf(scan_page("Jan Testowy", "12.03.1965")), URL, ocr
