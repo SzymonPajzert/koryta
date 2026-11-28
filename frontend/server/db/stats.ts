@@ -12,6 +12,7 @@ import { zeroProgress } from "../utils/progressStats";
 import type { QueueTierStat } from "../api/stats/queueTiers.get";
 import type { RegionStat } from "../utils/regionStats";
 import type { HospitalStats } from "../utils/hospitalStats";
+import type { SearchEntryCounts } from "../utils/searchEntryStats";
 import { queueTiers } from "../../shared/queueTiers";
 
 /** A person's counted fields: node_stats where the views have seen the node,
@@ -163,4 +164,14 @@ export async function databaseStatsFromDb(): Promise<{
   if (!row)
     throw new Error("database_counts is empty: run refresh_node_stats()");
   return { counts: row.counts, at: row.at.toISOString() };
+}
+
+/** /api/stats/searchEntries: the people per entry of the search box's menu
+ * the last recount wrote (`search_entry_counts`, 0954), or null where none
+ * is stored. */
+export async function searchEntryCountsFromDb(): Promise<SearchEntryCounts | null> {
+  const sql = useDb();
+  const [row] = await sql<{ counts: SearchEntryCounts }[]>`
+    SELECT counts FROM search_entry_counts`;
+  return row?.counts ?? null;
 }
