@@ -2942,6 +2942,20 @@ describe("api/ingest/person, somebody only an odpis names: the name and the birt
     expect(createRevisionTransaction).not.toHaveBeenCalled();
   });
 
+  it("holds them back for an undated page with the Polish letters their payload lacks", async () => {
+    // The names agree (`namesAgree`), and the plain spelling the index holds
+    // beside a name since 2026-11-28 is what the query reaches this page by:
+    // before, the payload opened a page beside it.
+    nodes.undated = person({ name: "Anna Żelazna" });
+    payload({ name: "Anna Zelazna" });
+
+    await expect(handler({} as any)).rejects.toMatchObject({
+      statusCode: 409,
+      message: expect.stringContaining("no birth date"),
+    });
+    expect(createRevisionTransaction).not.toHaveBeenCalled();
+  });
+
   it.each(["Anna Nowak Rudnik", "Anna Nowak-Rudnik"])(
     "holds back the single surname for an undated %s alike",
     async (name) => {

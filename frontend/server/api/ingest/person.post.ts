@@ -1271,9 +1271,12 @@ function isoBirthDate(value: unknown): string | undefined {
 
 /** Every node carrying a word the name ends in, as `/api/search` indexes
  * them (`generateChunksLower`): the surname as written and with its Polish
- * letters written plain, so a page typed without them is found too. Wider
- * than the namesakes - a surname is a prefix of longer ones, and companies
- * are indexed alike - so the caller narrows them by the name.
+ * letters written plain, so a page typed without them is found too. A page
+ * typed with them is found by the plain spelling as well, since the index
+ * holds it beside the written one (2026-11-28), so a payload sent without
+ * them reaches it. Wider than the namesakes - a surname is a prefix of
+ * longer ones, and companies are indexed alike - so the caller narrows them
+ * by the name.
  *
  * A double surname by its last part as well: a page titled "Anna Nowak
  * Rudnik" carries "rudnik" and no "nowak-rudnik", and a payload hyphenating
