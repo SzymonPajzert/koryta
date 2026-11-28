@@ -3,9 +3,12 @@
 # (compose.coolify.yaml, profile `emulator-auth`), with the two test accounts
 # of scripts/seed-emulator.ts: user@koryta.pl and admin@koryta.pl, both
 # password123. The emulator keeps nothing, so they are created on every start.
+# AUTH_EMULATOR_DIR is the directory with firebase.json (the image's
+# /emulators; the repo root in CI, scripts/golden/replay-frozen.sh). The Auth
+# emulator alone needs no Java.
 set -eu
 project=${AUTH_EMULATOR_PROJECT:-demo-koryta-pl}
-cd /emulators
+cd "${AUTH_EMULATOR_DIR:-/emulators}"
 firebase emulators:start --project "$project" --only auth &
 pid=$!
 trap 'kill -TERM "$pid" 2>/dev/null || true; wait "$pid" || true; exit 0' TERM INT

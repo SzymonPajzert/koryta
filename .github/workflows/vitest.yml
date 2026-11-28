@@ -14,8 +14,26 @@ permissions:
   contents: read
 
 jobs:
+  # The whole suite, the Postgres tests included: they run against the
+  # service below (PG_TEST_DATABASE_URL; each file makes databases of its
+  # own on it) and the job fails if a Postgres test file ran nothing.
   vitest:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.7-bookworm
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: koryta_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      PG_TEST_DATABASE_URL: postgres://postgres:postgres@localhost:5432/koryta_test
 
     steps:
       - uses: actions/checkout@v7
@@ -31,9 +49,74 @@ jobs:
         working-directory: frontend
         run: npm ci
 
+      - name: Install Functions Dependencies
+        working-directory: frontend/functions
+        run: npm ci
+
+      # pg_dump and pg_restore of the server's version (17) for
+      # dumpRestore.pg.test.ts (PG_BIN_DIR): the runner's own client is older.
+      - name: pg_dump and pg_restore from the Postgres service
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          PG_BIN_DIR=$RUNNER_TEMP/pg-bin
+          echo "PG_BIN_DIR=$PG_BIN_DIR" >> "$GITHUB_ENV"
+          mkdir -p "$PG_BIN_DIR"
+          for tool in pg_dump pg_restore; do
+            printf '#!/bin/sh\nexec docker exec -i %s %s "$@"\n' "$PG_CONTAINER" "$tool" > "$PG_BIN_DIR/$tool"
+            chmod +x "$PG_BIN_DIR/$tool"
+          done
+          "$PG_BIN_DIR/pg_restore" --version
+
       - name: Run Tests
         working-directory: frontend
-        run: npx vitest run
+        run: npx vitest run --reporter=default --reporter=json --outputFile.json=vitest.json
+
+      - name: Check that the Postgres tests ran
+        if: ${{ !cancelled() }}
+        working-directory: frontend
+        run: node scripts/ci/check-pg-ran.mjs vitest.json
+
+  # The golden scenario (tests/golden) against the production build on
+  # Postgres, every process on the fixtures' frozen clock
+  # (scripts/golden/replay-frozen.sh). A fresh seed at scale 0.1.
+  golden:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: "24"
+          cache: "npm"
+          cache-dependency-path: frontend/package-lock.json
+
+      - name: Install libfaketime
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq libfaketime
+
+      - name: Install dependencies
+        working-directory: frontend
+        run: npm ci
+
+      - name: Build
+        working-directory: frontend
+        env:
+          FIREBASE_APP_CHECK: "false"
+        run: npm run build
+
+      - name: Replay
+        env:
+          GOLDEN_WORK: ${{ runner.temp }}/golden
+        run: bash frontend/scripts/golden/replay-frozen.sh
+
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: golden-logs
+          path: ${{ runner.temp }}/golden/*.log
+          retention-days: 14
 
   eslint:
     runs-on: ubuntu-latest
