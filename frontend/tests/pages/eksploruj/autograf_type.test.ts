@@ -21,7 +21,9 @@ const { routeQuery, routeType, lastQuery, lastOptions, routerReplace } =
     routeQuery: { value: {} as Record<string, string> },
     routeType: { value: "spolki-partie" },
     lastQuery: { value: null as { value: Query } | null },
-    lastOptions: { value: null as { enabled?: () => boolean } | null },
+    lastOptions: {
+      value: null as { enabled?: () => boolean; server?: boolean } | null,
+    },
   }));
 
 // Mock vue-router explicitly since it's imported
@@ -234,5 +236,46 @@ describe("AutografPage", () => {
     await mountPage();
 
     expect(lastOptions.value?.enabled?.()).toBe(true);
+  });
+
+  // Everything on the page renders behind <ClientOnly>: whatever the server
+  // render fetches only goes into the payload, and every place and region made
+  // it 14 MB of html (2026-11-28).
+  it("keeps the people out of the server render", async () => {
+    await mountPage();
+
+    expect(lastOptions.value?.server).toBe(false);
+  });
+
+  it("asks for the places and regions in the browser, on the companies view", async () => {
+    await mountPage();
+
+    const placeOptions = usePlaceOptions.mock.calls[0]?.[0] as {
+      enabled?: () => boolean;
+    };
+    expect(placeOptions.enabled?.()).toBe(true);
+    const regionCall = useEntities.mock.calls.find(
+      ([type]) => type === "region",
+    );
+    const regionOptions = regionCall?.[2] as {
+      server?: boolean;
+      enabled?: () => boolean;
+    };
+    expect(regionOptions.server).toBe(false);
+    expect(regionOptions.enabled?.()).toBe(true);
+  });
+
+  it("asks for neither on „Partie w czasie”, which reads neither", async () => {
+    await mountPage({}, "partie-w-czasie");
+
+    const placeOptions = usePlaceOptions.mock.calls[0]?.[0] as {
+      enabled?: () => boolean;
+    };
+    expect(placeOptions.enabled?.()).toBe(false);
+    expect(useEntities.mock.calls.map(([type]) => type)).toEqual(["region"]);
+    const regionOptions = useEntities.mock.calls[0]?.[2] as {
+      enabled?: () => boolean;
+    };
+    expect(regionOptions.enabled?.()).toBe(false);
   });
 });
