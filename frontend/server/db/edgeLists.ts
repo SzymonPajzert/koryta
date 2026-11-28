@@ -119,9 +119,9 @@ function masked(
   return out;
 }
 
-/** A post the home timeline counts: who held it, when, the parties of the
- * person and the categories of the employer as stored, and the region the
- * employer is seated in. */
+/** A post the home timeline and the party stacks (`postTimelines`) count:
+ * who held it, when, the parties of the person and the categories of the
+ * employer as stored, and the region the employer is seated in. */
 export type TimelinePost = {
   person: string;
   start: string;
@@ -137,7 +137,7 @@ export type TimelinePost = {
 /** The newest `limit` posts of readPublishedEmployments whose person and
  * employer are both published pages (`pageIsPublic`, the `is_approved`
  * column), with what
- * homeTimeline reads of them. It read the edge documents, every node
+ * postTimelines reads of them. It read the edge documents, every node
  * document at their ends and every region's served statistics to find the
  * seats, 3.9 s on the first request at x50. */
 export async function readTimelinePosts(
