@@ -149,6 +149,7 @@ import { hiddenTargetCount } from "~/utils/hiddenTargets";
 import { useQueryFilters } from "~/composables/queryFilters";
 import { external } from "~~/shared/colors";
 import { parties } from "~~/shared/misc";
+import { NODE_PAGE_LIMIT } from "~~/shared/nodePage";
 import { regionFilterOptions } from "~~/shared/teryt";
 import type { Company, PersonRich } from "~~/shared/model";
 import type { Query } from "~~/server/api/nodes/index.get";
@@ -199,10 +200,14 @@ const itemsPerPageParam = numberFilter("itemsPerPage");
 const itemsPerPage = computed<number>({
   // Not the param as it stands: a link shared while the table still offered
   // "Wszystkie" carries `itemsPerPage=-1`, which the api refuses. Such a link
-  // opens on the default page size instead of on an error.
+  // opens on the default page size instead of on an error. And never more
+  // than /api/nodes hands out in one page: past it the pager would skip the
+  // rows the server cut.
   get: () => {
     const requested = itemsPerPageParam.value;
-    return requested && requested > 0 ? requested : DEFAULT_ITEMS_PER_PAGE;
+    return requested && requested > 0
+      ? Math.min(requested, NODE_PAGE_LIMIT)
+      : DEFAULT_ITEMS_PER_PAGE;
   },
   set: (val) => {
     // Asking for more rows is the same intent as turning the page, so it is the

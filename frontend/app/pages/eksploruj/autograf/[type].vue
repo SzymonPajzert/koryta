@@ -134,6 +134,7 @@ import {
 } from "~~/shared/partyStackCard";
 import type { PartyStackResponse } from "~~/server/api/stats/partyStack.get";
 import { regionFilterOptions } from "~~/shared/teryt";
+import { NODE_PAGE_LIMIT } from "~~/shared/nodePage";
 import type { Query } from "~~/server/api/nodes/index.get";
 import { useCurrentUser } from "vuefire";
 import { useDisplay } from "vuetify";
@@ -143,7 +144,8 @@ definePageMeta({ fullWidth: true, affineLink: "BYOEeL1iG0mvIR3yz2pOs" });
 const route = useRoute();
 const router = useRouter();
 
-const DATA_LIMIT = 200;
+// A page of /api/nodes, its most rows.
+const DATA_LIMIT = NODE_PAGE_LIMIT;
 const { setQuery, stringFilter, arrayFilter, choiceFilter, numberFilter } =
   useQueryFilters();
 

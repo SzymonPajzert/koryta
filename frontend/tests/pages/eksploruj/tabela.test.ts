@@ -230,6 +230,15 @@ describe("/eksploruj/tabela's columns", () => {
     expect(freshBar.attributes("itemsperpage")).toBeUndefined();
   });
 
+  it("asks /api/nodes for no more rows than one of its pages holds", async () => {
+    // A larger `limit` is cut to 200 by the server while `total` counts every
+    // match, so a page of 500 would skip rows 201-500 on the way to page 2.
+    await mountPage({ itemsPerPage: "500" });
+    expect(currentQuery().limit).toBe(200);
+    await mountPage({ itemsPerPage: "100" });
+    expect(currentQuery().limit).toBe(100);
+  });
+
   /** „Widoczność” was the last of the count-style columns, and a two-value
    * flag is a badge's job: the Osoba cell marks a draft with „szkic” and says
    * nothing about the nine rows in ten that are published. Nothing changes for

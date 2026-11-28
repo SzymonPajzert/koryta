@@ -14,6 +14,7 @@ import { nodeTypes } from "~~/shared/model";
 import { defineEventHandler } from "h3";
 import { logger } from "firebase-functions/logger";
 import { listNodes, placeNamesFromDb } from "~~/server/db/nodes";
+import { NODE_PAGE_LIMIT } from "~~/shared/nodePage";
 
 const queryValidator = z.object({
   // We use generic fetch options for pagination
@@ -144,9 +145,7 @@ export default defineEventHandler(async (event) => {
   return cachedHandler(event);
 });
 
-/** The most rows one page of /api/nodes holds; a larger `limit` is cut to
- * it. The largest page the site asks for is /eksploruj/autograf's 200. */
-export const NODE_PAGE_LIMIT = 200;
+export { NODE_PAGE_LIMIT };
 
 /** The types /api/nodes hands out whole, without `limit`. */
 const WHOLE_TYPES: readonly string[] = ["region", "topic"];

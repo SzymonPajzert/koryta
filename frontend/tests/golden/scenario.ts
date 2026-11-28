@@ -895,7 +895,16 @@ const writes: Step[] = [
     name: "after: nodes szpitale",
     as: "admin",
     path: "/api/nodes",
-    query: { type: "person", category: "szpitale", limit: all },
+    // By name, from the end: the page of 200 (NODE_PAGE_LIMIT) then starts
+    // with the scenario's own "Złota Osoba" pages. By id it held whichever of
+    // them their random ids put among the first 200.
+    query: {
+      type: "person",
+      category: "szpitale",
+      sortBy: "name",
+      sortDesc: "true",
+      limit: all,
+    },
   },
   {
     name: "after: nodes minVotes",
