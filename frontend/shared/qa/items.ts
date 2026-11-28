@@ -25,6 +25,7 @@ export { default as autograf_lzejsza_strona } from "./items/autograf-lzejsza-str
 export { default as automat_publikuje_do_50_osob_dziennie } from "./items/automat-publikuje-do-50-osob-dziennie";
 export { default as automat_publikuje_tylko_z_platna_posada } from "./items/automat-publikuje-tylko-z-platna-posada";
 export { default as automat_w_aktywnosci_i_statystykach } from "./items/automat-w-aktywnosci-i-statystykach";
+export { default as bez_edit_node } from "./items/bez-edit-node";
 export { default as bez_liczby_osob_przy_wlascicielach } from "./items/bez-liczby-osob-przy-wlascicielach";
 export { default as blog_wpisy_z_wykresami } from "./items/blog-wpisy-z-wykresami";
 export { default as brak_polaczenia_w_panelu_admina } from "./items/brak-polaczenia-w-panelu-admina";
@@ -214,6 +215,7 @@ export { default as queue_plain_entry_links } from "./items/queue-plain-entry-li
 export { default as rada_spoleczna_szpitali_nie_jest_zatrudnieniem } from "./items/rada-spoleczna-szpitali-nie-jest-zatrudnieniem";
 export { default as rada_spoleczna_takze_na_stronie_szpitala } from "./items/rada-spoleczna-takze-na-stronie-szpitala";
 export { default as ranking_wspolautorow_na_gorze } from "./items/ranking-wspolautorow-na-gorze";
+export { default as razem_ma_kolor } from "./items/razem-ma-kolor";
 export { default as regulamin_i_polityka_to_dwie_strony } from "./items/regulamin-i-polityka-to-dwie-strony";
 export { default as reviewer_queue } from "./items/reviewer-queue";
 export { default as reviewer_queue_one_button } from "./items/reviewer-queue-one-button";
