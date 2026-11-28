@@ -75,6 +75,13 @@ vi.mock("../../../../server/utils/auth", () => ({
   requireAdmin: vi.fn().mockResolvedValue({ uid: "admin-uid", admin: true }),
 }));
 
+const { mockFileRemovalParties } = vi.hoisted(() => ({
+  mockFileRemovalParties: vi.fn(async () => null as string[] | null),
+}));
+vi.mock("../../../../server/utils/pageParties", () => ({
+  fileRemovalParties: mockFileRemovalParties,
+}));
+
 const { mockReadValidatedBody } = vi.hoisted(() => {
   const mockReadValidatedBody = vi.fn();
   globalThis.readValidatedBody = mockReadValidatedBody;
@@ -144,6 +151,32 @@ describe("api/edges/delete", () => {
     });
     expect(mockCommit).toHaveBeenCalled();
     expect(result).toMatchObject({ edge_id: "e1", deleted: true });
+  });
+
+  it("files the page's parties in the removal's own commit", async () => {
+    stored["edges/e1"] = {
+      source: "a",
+      target: "teryt2812",
+      type: "election",
+      party: "PiS",
+    };
+    request({ edge_id: "e1", reason: "Imiennik z innego miejsca" });
+
+    await handler({} as never);
+
+    expect(mockFileRemovalParties).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ commit: mockCommit }),
+      expect.objectContaining({ uid: "admin-uid" }),
+      {
+        id: "e1",
+        data: expect.objectContaining({ type: "election", party: "PiS" }),
+      },
+      "Imiennik z innego miejsca",
+    );
+    expect(mockFileRemovalParties.mock.invocationCallOrder[0]).toBeLessThan(
+      mockCommit.mock.invocationCallOrder[0]!,
+    );
   });
 
   it("records who removed it and why, as an approved revision", async () => {
