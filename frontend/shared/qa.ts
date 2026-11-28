@@ -59,6 +59,18 @@ export const qaAreaConfig: Record<QaArea, { title: string; color: string }> = {
  * before the list could be read at all. */
 export const QA_ITEMS: QaItem[] = [
   {
+    id: "autograf-lzejsza-strona",
+    title: "Wizualizacje na /eksploruj/autograf otwierają się szybciej",
+    description:
+      "Strona nie przesyła już listy wszystkich instytucji i regionów: ma około 80 kB zamiast 14 MB.",
+    steps: [
+      "Otwórz /eksploruj/autograf/partie-w-czasie: strona otwiera się od razu, także na telefonie.",
+      "Przełącz na „Firmy wg powiązań politycznych”: firmy, nagłówek i filtry działają jak wcześniej, a liczba osób przy firmie prowadzi do tabeli.",
+    ],
+    link: "/eksploruj/autograf/partie-w-czasie",
+    area: "public",
+  },
+  {
     id: "admin-procesy-rejestr-zaleglosci-predator",
     title: "Procesy: zaległości rejestru KRS czyta predator",
     description:
