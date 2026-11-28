@@ -79,9 +79,16 @@ def test_parse_date(text, born):
         ("230106", None),  # 1906 or 2006: either could be meant
         ("302202", None),  # Sokółka's 23.02.2024 as RapidOCR read it
         ("32101962", None),  # no such day
-        # A word that only starts like a month is none.
-        ("15 marihuana 1979", None),
-        ("15 lipcowy 1979", None),
+        # Corpus 15 (Zawadzkie): "II" printed so that it reads "ll".
+        ("6 II 1961 roku", date(1961, 2, 6)),
+        ("6 ll 1961 roku", date(1961, 2, 6)),
+        # A place pulled into the window where the month is unreadable only
+        # starts like a month: none of these is one.
+        ("8 lipno 1962", None),
+        ("12 grudziadz 1970", None),
+        ("3 sierpc 1958", None),
+        ("5 majdan 1966", None),
+        ("9 czerwionka 1971", None),
         # No year: for readers (corpus 2).
         ("1 grudnia", None),
     ],
