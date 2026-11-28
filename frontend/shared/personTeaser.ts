@@ -27,6 +27,7 @@
  */
 
 import { asArray } from "./model";
+import { listedChips } from "./mainParty";
 import { withoutRedundantRoleless, type RoleSpell } from "./rolelessSpells";
 import { spellDate } from "./succession";
 
@@ -157,7 +158,12 @@ export function mostRecentPost<T extends TeaserEdge>(
  * either, and the teaser must not name what the page does not.
  */
 export function buildPersonTeaser(
-  person: { id: string; name: string; parties?: unknown },
+  person: {
+    id: string;
+    name: string;
+    parties?: unknown;
+    connectedParties?: unknown;
+  },
   edges: readonly TeaserEdge[],
   companies: ReadonlyMap<string, TeaserCompany>,
   today: number,
@@ -191,9 +197,7 @@ export function buildPersonTeaser(
         }
       : {}),
     employmentCount: listed.length,
-    ...(Array.isArray(person.parties) && person.parties.length > 0
-      ? { partyHidden: true }
-      : {}),
+    ...(listedChips(person).length > 0 ? { partyHidden: true } : {}),
   };
 }
 

@@ -42,9 +42,10 @@
         <ChipPublicCompany :company="company" />
         <ChipCompanyCategories :company="company" />
         <PartyChip
-          v-for="party in employment.parties"
-          :key="party"
-          :party
+          v-for="chip in listedChips(employment)"
+          :key="chip.party"
+          :party="chip.party"
+          :tie="chip.tie"
           class="text-caption"
         />
       </div>
@@ -61,6 +62,7 @@ import {
 import { generateEntityUrl } from "~~/shared/slugs";
 import type { Company } from "~~/shared/model";
 import type { RecentEmployment } from "~~/server/api/edges/recentEmployments.get";
+import { listedChips } from "~~/shared/mainParty";
 
 const props = defineProps<{ employment: RecentEmployment }>();
 

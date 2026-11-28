@@ -1866,6 +1866,112 @@ describe("api/ingest/person", () => {
       );
     });
 
+    describe("the main party", () => {
+      const written = () =>
+        vi.mocked(createRevisionTransaction).mock.calls.at(-1)?.[4] as
+          Record<string, unknown> | undefined;
+
+      it("stores the pipeline's where the lists leave a choice", async () => {
+        personExists({
+          name: "Test Person",
+          type: "person",
+          parties: ["PSL", "PiS"],
+        });
+        mockReadBody.mockResolvedValue({
+          name: "Test Person",
+          parties: ["PSL"],
+          mainParty: "PSL",
+          companies: [],
+          elections: [],
+        });
+
+        await handler({} as any);
+
+        expect(written()).toMatchObject({ mainParty: "PSL" });
+      });
+
+      it("stores nothing the lists already say", async () => {
+        personExists({ name: "Test Person", type: "person", parties: ["PiS"] });
+        mockReadBody.mockResolvedValue({
+          name: "Test Person",
+          parties: ["PiS"],
+          mainParty: "PiS",
+          companies: [],
+          elections: [],
+        });
+
+        const result = await handler({} as any);
+
+        expect(createRevisionTransaction).not.toHaveBeenCalled();
+        expect(result).toMatchObject({ person: "unchanged" });
+      });
+
+      it("leaves one a person chose", async () => {
+        personExists({
+          name: "Test Person",
+          type: "person",
+          parties: ["PSL", "PiS"],
+          mainParty: "PiS",
+          partiesSource: "manual",
+        });
+        mockReadBody.mockResolvedValue({
+          name: "Test Person",
+          parties: ["PSL"],
+          mainParty: "PSL",
+          companies: [],
+          elections: [],
+        });
+
+        const result = await handler({} as any);
+
+        expect(result).toMatchObject({ person: "unchanged" });
+      });
+
+      it("fills one in on a page a person set the parties of without one", async () => {
+        personExists({
+          name: "Test Person",
+          type: "person",
+          parties: ["PSL", "PiS"],
+          partiesSource: "manual",
+        });
+        mockReadBody.mockResolvedValue({
+          name: "Test Person",
+          parties: ["PSL", "Polska 2050"],
+          mainParty: "PSL",
+          companies: [],
+          elections: [],
+        });
+
+        await handler({} as any);
+
+        // The pinned list stays as the person left it.
+        expect(written()).toMatchObject({
+          parties: ["PSL", "PiS"],
+          mainParty: "PSL",
+        });
+      });
+
+      it("never stores one the page does not hold", async () => {
+        personExists({
+          name: "Test Person",
+          type: "person",
+          parties: ["PO", "PiS"],
+          partiesSource: "manual",
+        });
+        mockReadBody.mockResolvedValue({
+          name: "Test Person",
+          parties: ["PSL"],
+          mainParty: "PSL",
+          companies: [],
+          elections: [],
+        });
+
+        const result = await handler({} as any);
+
+        expect(result).toMatchObject({ person: "unchanged" });
+      });
+    });
+
     it("stores a birth date it has learned, once", async () => {
       // The field identity matching turns on. rejestr.io has carried one for
       // every person it names all along - 106,020 of them, 100% coverage - and

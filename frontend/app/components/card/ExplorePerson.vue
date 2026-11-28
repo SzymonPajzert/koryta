@@ -24,9 +24,10 @@
         {{ person.name }}
       </NuxtLink>
       <PartyChip
-        v-for="party in person.parties"
-        :key="party"
-        :party
+        v-for="chip in listedChips(person)"
+        :key="chip.party"
+        :party="chip.party"
+        :tie="chip.tie"
         class="text-body-2"
       />
     </v-card-title>
@@ -72,6 +73,7 @@ import { toRef } from "vue";
 import type { PersonRich } from "~~/shared/model";
 import { generateEntityUrl } from "~~/shared/slugs";
 import { usePersonSearch } from "~/composables/usePersonSearch";
+import { listedChips } from "~~/shared/mainParty";
 
 const props = withDefaults(
   defineProps<{

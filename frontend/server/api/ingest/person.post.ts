@@ -31,6 +31,7 @@ import { approveWaitingEdge } from "~~/server/utils/edgePublication";
 import { resolveMergedNode } from "~~/server/utils/merge";
 import { electionPositions } from "~~/shared/misc";
 import { partiesAfterImport } from "~~/shared/partyFloor";
+import { mainPartyToLearn } from "~~/shared/mainParty";
 import type {
   Edge,
   Article,
@@ -341,6 +342,18 @@ function updatedPerson(
     if (!same) learned.parties = parties;
   }
 
+  // The party the person is counted under, as the pipeline reads their newest
+  // candidacy. A page whose parties a person set keeps the main party they
+  // chose; one they left without takes the pipeline's.
+  const chosen =
+    stored.partiesSource === "manual" &&
+    typeof stored.mainParty === "string" &&
+    stored.mainParty !== "";
+  if (!chosen) {
+    const main = mainPartyToLearn({ ...stored, ...learned }, body.mainParty);
+    if (main) learned.mainParty = main;
+  }
+
   if (body.content) learned.content = body.content;
   if (body.wikipedia) learned.wikipedia = body.wikipedia;
   // Over no link, or over this entry spelled another way: a page linking
@@ -379,6 +392,8 @@ function createPerson(body: Partial<Person>): Person {
     type: "person",
     parties: body.parties || [],
   };
+  const main = mainPartyToLearn(person, body.mainParty);
+  if (main) person.mainParty = main;
   if (body.content) person.content = body.content;
   if (body.wikipedia) {
     person.wikipedia = body.wikipedia;
