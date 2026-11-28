@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 195;
-
 export default {
   id: "zlecenie-czeka-na-kopie-bazy",
   title: "Zlecenie sprzed 04:00 czeka na kopię bazy",

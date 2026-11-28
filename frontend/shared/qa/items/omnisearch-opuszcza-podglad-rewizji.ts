@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 62;
-
 export default {
   id: "omnisearch-opuszcza-podglad-rewizji",
   title: "Wyszukiwarka wychodzi z podglądu rewizji",

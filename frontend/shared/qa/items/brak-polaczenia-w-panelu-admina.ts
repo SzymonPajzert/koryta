@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 264;
-
 export default {
   id: "brak-polaczenia-w-panelu-admina",
   title: "Panel admina bez sieci: „Brak połączenia z siecią” zamiast błędu 500",

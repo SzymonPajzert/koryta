@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 295;
-
 export default {
   id: "stanowiska-trzecia-zakladka",
   title: "„Stanowiska” jako trzecia zakładka na głównej",

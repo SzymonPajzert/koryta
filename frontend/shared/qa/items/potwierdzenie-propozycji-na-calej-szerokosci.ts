@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 135;
-
 export default {
   id: "potwierdzenie-propozycji-na-calej-szerokosci",
   title: "Potwierdzenie zaproponowanej zmiany mieści się w karcie spółki",

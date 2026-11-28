@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 309;
-
 export default {
   id: "karta-osoby-jak-strona",
   title: "Miniatura linku do osoby wygląda jak jej strona",

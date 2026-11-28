@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 115;
-
 export default {
   id: "panel-mowi-czym-rozni-sie-poprawka-od-zmiany",
   title: "Panel mówi, czym różni się poprawka od zmiany",

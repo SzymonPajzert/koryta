@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 69;
-
 export default {
   id: "osoba-rozpoznawana-po-rejestrze",
   title: "Upload rozpoznaje osobę po wpisie w rejestrze, nie po imieniu",

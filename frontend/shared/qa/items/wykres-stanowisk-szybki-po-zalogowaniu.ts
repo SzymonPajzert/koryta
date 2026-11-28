@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 265;
-
 export default {
   id: "wykres-stanowisk-szybki-po-zalogowaniu",
   title: "Wykres na głównej szybki także po zalogowaniu",

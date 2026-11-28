@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 5;
-
 export default {
   id: "vote-label-under-pill",
   title: "Opis oceny pod pigułką, nie obok",

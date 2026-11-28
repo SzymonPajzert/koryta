@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 137;
-
 export default {
   id: "kategorie-firm-na-listach",
   title: "Branża instytucji widoczna na listach firm",

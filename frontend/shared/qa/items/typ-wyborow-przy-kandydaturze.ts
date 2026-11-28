@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 187;
-
 export default {
   id: "typ-wyborow-przy-kandydaturze",
   title: "Typ wyborów da się poprawić przy kandydaturze",

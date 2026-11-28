@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 33;
-
 export default {
   id: "karta-firmy-prowadzi-na-strone-spolki",
   title: "Karta firmy na Eksploruj prowadzi na stronę spółki",

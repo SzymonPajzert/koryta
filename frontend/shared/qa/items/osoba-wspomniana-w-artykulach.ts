@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 89;
-
 export default {
   id: "osoba-wspomniana-w-artykulach",
   title: "Na stronie osoby i spółki widać artykuły, które o nich wspominają",

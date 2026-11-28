@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 308;
-
 export default {
   id: "miniatury-dla-botow-podgladu",
   title: "Miniatury linków także na X i LinkedInie",

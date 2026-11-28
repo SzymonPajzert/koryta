@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 296;
-
 export default {
   id: "oswiadczenia-na-stronie-szkicu",
   title: "Oświadczenia majątkowe na stronie nieopublikowanej osoby",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 112;
-
 export default {
   id: "filtr-typu-faktow-na-stronie-osoby",
   title: "Filtr typu faktów na stronie osoby",

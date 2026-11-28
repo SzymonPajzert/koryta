@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 236;
-
 export default {
   id: "kolejka-strona-osoby",
   title: "„Eksploruj nowe” pokazuje pod tabelą całą stronę osoby",

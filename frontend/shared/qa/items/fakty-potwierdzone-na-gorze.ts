@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 113;
-
 export default {
   id: "fakty-potwierdzone-na-gorze",
   title: "Potwierdzone fakty na górze, reszta pod nimi i wyszarzona",

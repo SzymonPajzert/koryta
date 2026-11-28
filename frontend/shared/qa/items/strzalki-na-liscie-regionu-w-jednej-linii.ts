@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 81;
-
 export default {
   id: "strzalki-na-liscie-regionu-w-jednej-linii",
   title: "Strzałki na liście osób regionu stoją w jednej kolumnie",

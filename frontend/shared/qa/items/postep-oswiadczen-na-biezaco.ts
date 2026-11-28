@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 270;
-
 export default {
   id: "postep-oswiadczen-na-biezaco",
   title: "Postęp oświadczeń na bieżąco",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 277;
-
 export default {
   id: "mniej-miejsca-pod-danymi-osoby",
   title: "Mniej pustego miejsca pod danymi osoby",

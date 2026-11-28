@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 37;
-
 export default {
   id: "notatki-jak-reszta-sekcji",
   title: "Notatki wyglądają jak reszta strony",

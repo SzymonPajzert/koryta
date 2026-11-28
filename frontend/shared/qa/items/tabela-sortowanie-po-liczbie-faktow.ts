@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 97;
-
 export default {
   id: "tabela-sortowanie-po-liczbie-faktow",
   title: "Tabelę można ustawić według liczby faktów o osobie",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 36;
-
 export default {
   id: "postep-weryfikacji-po-zalogowaniu",
   title: "Postęp weryfikacji tylko dla zalogowanych",

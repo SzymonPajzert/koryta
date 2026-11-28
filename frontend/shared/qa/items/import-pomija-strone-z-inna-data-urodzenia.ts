@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 190;
-
 export default {
   id: "import-pomija-strone-z-inna-data-urodzenia",
   title: "Import nie dopisuje imiennika urodzonego innego dnia",

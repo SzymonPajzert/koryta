@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 66;
-
 export default {
   id: "kandydatura-bez-regionu-nie-blokuje-osoby",
   title: "Jedna kandydatura bez regionu nie przepada już razem z całą osobą",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 138;
-
 export default {
   id: "home-timeline-panel",
   title: "Strona główna: „Partie” znika, „Wykres” wchodzi na jego miejsce",

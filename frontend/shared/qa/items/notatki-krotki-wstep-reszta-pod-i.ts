@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 116;
-
 export default {
   id: "notatki-krotki-wstep-reszta-pod-i",
   title: "Krótszy wstęp w „Notatkach”, reszta pod ikoną (i)",

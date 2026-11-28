@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 11;
-
 export default {
   id: "admin-feedback-queue",
   title: "Kolejka zgłoszeń w panelu admina",

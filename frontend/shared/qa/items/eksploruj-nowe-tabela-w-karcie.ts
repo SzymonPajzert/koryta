@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 51;
-
 export default {
   id: "eksploruj-nowe-tabela-w-karcie",
   title: "„Eksploruj nowe”: tabela mieści się w karcie",

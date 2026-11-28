@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 216;
-
 export default {
   id: "newsletter-bez-konta",
   title: "Newsletter bez zakładania konta",

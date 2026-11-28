@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 14;
-
 export default {
   id: "tabela-columns-on-phone",
   title: "Tabela na telefonie tylko z czterema kolumnami",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 74;
-
 export default {
   id: "poprawianie-powiazan",
   title: "Powiązanie da się poprawić bez usuwania go",

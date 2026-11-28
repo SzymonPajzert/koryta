@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 99;
-
 export default {
   id: "szkic-na-stronie-encji",
   title: "Widać, czy strona jest opublikowana",

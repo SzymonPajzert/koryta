@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 143;
-
 export default {
   id: "wygrana-kandydatura",
   title: "Widać, którą kandydaturę osoba wygrała",

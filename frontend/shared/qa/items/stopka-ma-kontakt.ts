@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 130;
-
 export default {
   id: "stopka-ma-kontakt",
   title: "W stopce jest wreszcie „Kontakt”",

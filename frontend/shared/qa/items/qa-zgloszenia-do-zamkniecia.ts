@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 160;
-
 export default {
   id: "qa-zgloszenia-do-zamkniecia",
   title: "Na /qa są zgłoszenia, które ta wersja strony poprawia",

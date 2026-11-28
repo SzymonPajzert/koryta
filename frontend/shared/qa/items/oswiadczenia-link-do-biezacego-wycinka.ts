@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 251;
-
 export default {
   id: "oswiadczenia-link-do-biezacego-wycinka",
   title: "Na /oswiadczenia link prowadzi do oświadczenia wycinka na ekranie",

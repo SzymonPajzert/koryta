@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 283;
-
 export default {
   id: "mapa-w-kolorach-partii",
   title: "Mapa na stronie głównej w kolorach partii",

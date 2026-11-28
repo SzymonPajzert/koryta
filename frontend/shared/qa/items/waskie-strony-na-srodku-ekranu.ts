@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 243;
-
 export default {
   id: "waskie-strony-na-srodku-ekranu",
   title: "Wąskie strony są na środku ekranu",

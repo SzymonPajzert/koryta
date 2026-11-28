@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 235;
-
 export default {
   id: "wyszukiwania-podpowiedz-udzialy",
   title: "Dymek wykresu wyszukiwań w udziałach podaje procenty",

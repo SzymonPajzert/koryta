@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 249;
-
 export default {
   id: "automat-publikuje-do-50-osob-dziennie",
   title: "Automat publikuje do 50 osób dziennie",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 175;
-
 export default {
   id: "admin-procesy-datascience",
   title: "Procesy dla zespołu danych",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 148;
-
 export default {
   id: "pasek-zalogowanych-menu",
   title: "Pasek zalogowanych zajmuje mniej miejsca",

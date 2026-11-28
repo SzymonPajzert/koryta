@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 171;
-
 export default {
   id: "fakt-do-powiazania-na-stronie-osoby",
   title: "„Utwórz powiązanie” przy faktach na stronie osoby",

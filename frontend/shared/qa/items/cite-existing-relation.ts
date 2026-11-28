@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 2;
-
 export default {
   id: "cite-existing-relation",
   title: "Artykuł jako źródło istniejącej relacji",

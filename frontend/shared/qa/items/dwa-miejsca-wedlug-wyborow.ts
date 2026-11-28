@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 284;
-
 export default {
   id: "dwa-miejsca-wedlug-wyborow",
   title: "„Dwa miejsca” także przy różnych urzędach w jednych wyborach",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 215;
-
 export default {
   id: "newsletter-pytanie-przy-logowaniu",
   title: "Pytanie o newsletter przy zakładaniu konta i logowaniu",

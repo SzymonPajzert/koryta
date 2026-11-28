@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 204;
-
 export default {
   id: "import-osob-bez-brakujacej-firmy",
   title: "Import zapisuje osobę, nawet gdy jednej z jej firm nie ma na stronie",

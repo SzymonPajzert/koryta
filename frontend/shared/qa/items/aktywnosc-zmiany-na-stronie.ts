@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 278;
-
 export default {
   id: "aktywnosc-zmiany-na-stronie",
   title: "Aktywność mówi też, co zmieniło się na stronie",

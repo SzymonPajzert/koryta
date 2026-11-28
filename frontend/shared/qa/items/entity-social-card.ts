@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 306;
-
 export default {
   id: "entity-social-card",
   title: "Linki do osób i instytucji mają własną miniaturę",

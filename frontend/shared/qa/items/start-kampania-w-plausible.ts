@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 279;
-
 export default {
   id: "start-kampania-w-plausible",
   title: "Wejścia przez koryta.pl/start widać w Plausible",

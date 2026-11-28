@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 105;
-
 export default {
   id: "partie-wyrownane-z-nazwiskiem",
   title: "Chipy partii wyrównane z nazwiskiem i rozsunięte",

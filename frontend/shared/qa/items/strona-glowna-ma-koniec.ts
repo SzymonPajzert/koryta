@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 100;
-
 export default {
   id: "strona-glowna-ma-koniec",
   title: "Strona główna ma wreszcie koniec",

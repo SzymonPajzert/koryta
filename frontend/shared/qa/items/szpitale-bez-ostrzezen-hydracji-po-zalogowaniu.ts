@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 93;
-
 export default {
   id: "szpitale-bez-ostrzezen-hydracji-po-zalogowaniu",
   title: "Strona szpitali nie zgłasza błędów hydracji po zalogowaniu",

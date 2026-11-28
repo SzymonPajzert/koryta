@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 199;
-
 export default {
   id: "szkice-tylko-dla-zalogowanych",
   title: "Szkice tylko dla zalogowanych, także pod ?latest=true",

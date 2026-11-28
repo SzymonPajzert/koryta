@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 159;
-
 export default {
   id: "opinie-zgloszenie-z-linku-podswietlone",
   title: "Zgłoszenie, do którego prowadzi link, zostaje podświetlone",

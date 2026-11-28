@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 134;
-
 export default {
   id: "tansze-liczniki-postepu",
   title: "Liczniki postępu liczone, a nie skanowane",

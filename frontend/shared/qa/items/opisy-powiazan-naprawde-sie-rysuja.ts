@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 132;
-
 export default {
   id: "opisy-powiazan-naprawde-sie-rysuja",
   title: "„Opisy powiązań” w grafie wreszcie coś rysują",

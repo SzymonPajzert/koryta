@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 41;
-
 export default {
   id: "eksploruj-nowe-uporzadkowana-strona",
   title: "„Eksploruj nowe” czytelniejsze: trzy kroki i powiązania na wierzchu",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 248;
-
 export default {
   id: "dzialaj-z-nami-na-oswiadczenia",
   title: "„Działaj z nami” i koryta.pl/start prowadzą na /oswiadczenia",

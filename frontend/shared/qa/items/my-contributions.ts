@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 4;
-
 export default {
   id: "my-contributions",
   title: "Co się stało z moimi zgłoszeniami",

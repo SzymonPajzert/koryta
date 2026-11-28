@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 120;
-
 export default {
   id: "eksploruj-nowe-tekst-na-cala-szerokosc",
   title: "„Eksploruj nowe”: wstęp na całą szerokość strony",

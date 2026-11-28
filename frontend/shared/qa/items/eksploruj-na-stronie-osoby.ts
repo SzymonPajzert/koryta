@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 40;
-
 export default {
   id: "eksploruj-na-stronie-osoby",
   title: "Przycisk „Eksploruj” na stronie osoby",

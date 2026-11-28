@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 164;
-
 export default {
   id: "zadania-lista-i-mapa",
   title: "Zadania właściciela: lista i mapa tego, co na co czeka",

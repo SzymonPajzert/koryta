@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 22;
-
 export default {
   id: "kto-kogo-zastapil",
   title: "Kto kogo zastąpił w spółce",

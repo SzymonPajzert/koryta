@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 155;
-
 export default {
   id: "rewizje-historia-wpisu",
   title: "Każda rewizja wpisu to linijka z autorem",

@@ -20,10 +20,27 @@ import {
   qaReportedByOthers,
   qaStateCounts,
   qaVerdictIsReportable,
+  orderByRelease,
   type QaCheck,
   type QaCheckStatus,
   type QaItemState,
 } from "~~/shared/qa";
+
+/** The changelog newest first by when each entry went live on this backend,
+ * as /aktywnosc orders it (decision on 2026-11-28). Until the server answers
+ * the entries keep QA_ITEMS' order, and `ready` says when it has. */
+export function useQaReleaseOrder() {
+  const { data, status } = useFetch("/api/qa/order", {
+    key: "qa-release-order",
+    default: () => ({ ids: [] as string[] }),
+  });
+  return {
+    items: computed(() => orderByRelease(QA_ITEMS, data.value.ids)),
+    ready: computed(
+      () => status.value === "success" || status.value === "error",
+    ),
+  };
+}
 
 /** Verdicts on the QA changelog, shared by the page and the toolbar badge.
  *

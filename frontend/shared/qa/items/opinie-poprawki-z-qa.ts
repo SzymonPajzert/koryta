@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 152;
-
 export default {
   id: "opinie-poprawki-z-qa",
   title: "Wpis na tej liście może wskazać zgłoszenie, które poprawia",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 145;
-
 export default {
   id: "publikacja-z-kolejki-liczy-sie",
   title: "„Zatwierdź i opublikuj” liczy się jako publikacja",

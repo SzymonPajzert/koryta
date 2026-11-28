@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 228;
-
 export default {
   id: "powiazania-na-stronie-rewizji",
   title: "Strona rewizji wpisu pokazuje jego powiązania i ich historię",

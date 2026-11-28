@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 285;
-
 export default {
   id: "wstrzymane-publikacje-decyzje",
   title:

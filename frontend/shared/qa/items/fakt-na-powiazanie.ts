@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 86;
-
 export default {
   id: "fakt-na-powiazanie",
   title: "Wydobyty fakt można zamienić na powiązanie w grafie",

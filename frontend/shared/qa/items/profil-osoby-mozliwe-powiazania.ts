@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 223;
-
 export default {
   id: "profil-osoby-mozliwe-powiazania",
   title: "Zapowiedź strony osoby mówi, że są możliwe powiązania polityczne",

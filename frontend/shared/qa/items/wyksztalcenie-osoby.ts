@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 64;
-
 export default {
   id: "wyksztalcenie-osoby",
   title: "Wykształcenie w danych osoby",

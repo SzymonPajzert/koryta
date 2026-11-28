@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 78;
-
 export default {
   id: "telefon-bez-przewijania-w-bok",
   title: "Strony przestały uciekać w bok na telefonie",

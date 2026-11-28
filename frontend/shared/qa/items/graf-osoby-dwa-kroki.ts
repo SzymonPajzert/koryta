@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 29;
-
 export default {
   id: "graf-osoby-dwa-kroki",
   title: "Strona osoby przemeblowana, graf czytelniejszy",

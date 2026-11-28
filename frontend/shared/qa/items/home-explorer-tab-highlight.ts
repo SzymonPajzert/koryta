@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 139;
-
 export default {
   id: "home-explorer-tab-highlight",
   title: "Widać, która zakładka eksploratora jest wybrana",

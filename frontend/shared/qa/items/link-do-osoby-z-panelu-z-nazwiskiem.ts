@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 211;
-
 export default {
   id: "link-do-osoby-z-panelu-z-nazwiskiem",
   title: "Strona osoby otwarta z panelu ma imię i nazwisko w adresie",

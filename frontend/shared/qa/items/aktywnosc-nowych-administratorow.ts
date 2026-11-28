@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 147;
-
 export default {
   id: "aktywnosc-nowych-administratorow",
   title: "Aktywność nowych administratorów da się oglądać osobno",

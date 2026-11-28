@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 126;
-
 export default {
   id: "linki-relacji-bez-przekierowania",
   title: "Linki w kartach powiązań prowadzą prosto do strony",

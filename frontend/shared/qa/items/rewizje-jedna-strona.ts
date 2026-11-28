@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 156;
-
 export default {
   id: "rewizje-jedna-strona",
   title: "Kolejka zmian i zmiany powiązań są teraz na stronie Rewizje",

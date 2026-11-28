@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 140;
-
 export default {
   id: "person-birth-date-from-register",
   title: "Daty urodzenia z rejestru trafiają na strony osób",

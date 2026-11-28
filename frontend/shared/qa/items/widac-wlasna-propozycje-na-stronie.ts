@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 76;
-
 export default {
   id: "widac-wlasna-propozycje-na-stronie",
   title: "Strona instytucji pokazuje, co się na niej zaproponowało",

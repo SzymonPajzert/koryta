@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 297;
-
 export default {
   id: "pasek-tabeli-na-telefonie",
   title: "Wybrane filtry tabeli czytelne na telefonie",

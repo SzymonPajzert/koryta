@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 227;
-
 export default {
   id: "urzad-kandydatury-nie-czeka-na-komitet",
   title: "Urząd i wynik kandydatury nie czekają na zatwierdzenie komitetu",

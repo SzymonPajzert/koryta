@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 246;
-
 export default {
   id: "oswiadczenia-powod-logowania-po-dziesieciu",
   title:

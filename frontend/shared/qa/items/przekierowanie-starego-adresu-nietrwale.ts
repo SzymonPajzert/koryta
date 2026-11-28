@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 32;
-
 export default {
   id: "przekierowanie-starego-adresu-nietrwale",
   title: "Stary adres wpisu nie zapamiętuje się w przeglądarce na stałe",

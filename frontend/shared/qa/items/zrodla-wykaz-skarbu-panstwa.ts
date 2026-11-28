@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 198;
-
 export default {
   id: "zrodla-wykaz-skarbu-panstwa",
   title: "Źródła wymieniają dane na licencji CC BY",

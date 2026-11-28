@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 208;
-
 export default {
   id: "fakty-po-odswiezeniu-strony",
   title: "Kategoryzacja faktów działa także po odświeżeniu strony",

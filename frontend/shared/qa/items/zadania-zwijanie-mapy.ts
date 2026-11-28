@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 167;
-
 export default {
   id: "zadania-zwijanie-mapy",
   title: "Zadania: zwijanie łańcuchów na mapie i pasek celów nad nią",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 303;
-
 export default {
   id: "kolejka-imie-prowadzi-do-strony-osoby",
   title: "Imię w kolejce prowadzi na stronę osoby",

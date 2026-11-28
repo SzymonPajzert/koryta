@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 231;
-
 export default {
   id: "statystyki-kolumny-po-zmianie-zakresu",
   title: "„Co się działo w bazie” przy 7 dniach i po zmianie zakresu",

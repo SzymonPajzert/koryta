@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 244;
-
 export default {
   id: "opublikuj-z-kolejki-w-aktywnosci",
   title: "„Opublikuj z kolejki” liczy się jako publikacja admina",

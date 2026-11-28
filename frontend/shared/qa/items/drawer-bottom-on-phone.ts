@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 8;
-
 export default {
   id: "drawer-bottom-on-phone",
   title: "Panel boczny od dołu na telefonie",

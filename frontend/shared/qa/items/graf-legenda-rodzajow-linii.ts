@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 122;
-
 export default {
   id: "graf-legenda-rodzajow-linii",
   title: "Legenda grafu tłumaczy linie ciągłe i przerywane",

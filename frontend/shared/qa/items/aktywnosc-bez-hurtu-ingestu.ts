@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 59;
-
 export default {
   id: "aktywnosc-bez-hurtu-ingestu",
   title:

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 185;
-
 export default {
   id: "firma-z-wikipedii",
   title: "Wikipedia na stronie firmy: link, właściciele i branża",

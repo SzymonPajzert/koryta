@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 94;
-
 export default {
   id: "pomiar-uzycia-strony",
   title: "Wiemy wreszcie, w co ludzie na stronie klikają",

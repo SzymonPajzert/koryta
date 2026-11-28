@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 102;
-
 export default {
   id: "okragly-staz-w-instytucjach-publicznych",
   title: "Okrągły staż w instytucjach publicznych",

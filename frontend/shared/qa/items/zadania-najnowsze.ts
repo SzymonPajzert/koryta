@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 165;
-
 export default {
   id: "zadania-najnowsze",
   title: "Zadania: najnowsze na górze listy",

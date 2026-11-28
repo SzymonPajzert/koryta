@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 12;
-
 export default {
   id: "feedback-button",
   title: "Przycisk „Zgłoś” na każdej stronie",

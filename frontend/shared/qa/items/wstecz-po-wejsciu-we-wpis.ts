@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 35;
-
 export default {
   id: "wstecz-po-wejsciu-we-wpis",
   title: "Przycisk „wstecz” wraca tam, skąd się przyszło",

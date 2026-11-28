@@ -33,7 +33,8 @@ export function releaseBackend(): string {
  * from 10-07 on and as of 2026-11-18 for the six from 11-01 on (11-03's
  * second added no entry): each went live at `at`, when its build finished, with
  * every entry from `newest` down to the next rollout's `newest`. That split is
- * the array order of `QA_ITEMS` - every rollout's new entries turned out to be
+ * the array order of `QA_ITEMS`, which `QA_ORDER_BEFORE_SPLIT` has kept since
+ * the entries became files - every rollout's new entries turned out to be
  * one unbroken run at the top of the list it shipped, and still one run, in
  * the same order, in the list today - so the order is all this has to rely on.
  *
@@ -197,6 +198,18 @@ export function qaReleaseRecord(): Promise<Record<string, string>> {
   return recording;
 }
 
+/** When the entry `id` went live on this backend: the history's date for one
+ * from before the record (`null` under its floor), else the record's, else -
+ * nothing having dated it yet - `start`, this process's. */
+function wentLive(
+  id: string,
+  history: Map<string, string | null>,
+  recorded: Record<string, string>,
+  start = processStart,
+): string | null {
+  return history.has(id) ? (history.get(id) ?? null) : (recorded[id] ?? start);
+}
+
 /** A changelog entry with the instant it went live on this backend. */
 export type QaRelease = { item: QaItem; at: string };
 
@@ -207,9 +220,30 @@ export async function qaReleases(): Promise<QaRelease[]> {
   const recorded = await qaReleaseRecord();
   const history = historyDates(QA_ITEMS);
   return QA_ITEMS.flatMap((item): QaRelease[] => {
-    const at = history.has(item.id)
-      ? history.get(item.id)
-      : (recorded[item.id] ?? processStart);
+    const at = wentLive(item.id, history, recorded);
     return at ? [{ item, at }] : [];
   }).sort((a, b) => b.at.localeCompare(a.at));
+}
+
+/** The ids of `items` newest first by when each went live, as /aktywnosc
+ * orders them. Entries that went live together keep their order in `items`,
+ * and the ones under the history's floor come last, oldest last. */
+export function releaseOrder(
+  items: readonly Pick<QaItem, "id">[],
+  recorded: Record<string, string>,
+  start: string,
+  history = historyDates(items),
+): string[] {
+  return items
+    .map((item) => ({
+      id: item.id,
+      at: wentLive(item.id, history, recorded, start) ?? "",
+    }))
+    .sort((a, b) => b.at.localeCompare(a.at))
+    .map((entry) => entry.id);
+}
+
+/** `releaseOrder` of every entry this build serves, on this backend. */
+export async function qaReleaseOrder(): Promise<string[]> {
+  return releaseOrder(QA_ITEMS, await qaReleaseRecord(), processStart);
 }

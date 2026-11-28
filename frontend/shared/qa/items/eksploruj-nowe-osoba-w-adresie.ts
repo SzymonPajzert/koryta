@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 301;
-
 export default {
   id: "eksploruj-nowe-osoba-w-adresie",
   title: "Kolejka pamięta w adresie, kogo pokazuje",

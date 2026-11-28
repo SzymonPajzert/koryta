@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 151;
-
 export default {
   id: "opinie-kolejka",
   title: "Zgłoszenia da się ułożyć w kolejkę do zrobienia",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 55;
-
 export default {
   id: "szpitale-swieze-liczby-dla-zalogowanych",
   title: "Rady nadzorcze szpitali: zalogowany widzi to, co dopiero opublikował",

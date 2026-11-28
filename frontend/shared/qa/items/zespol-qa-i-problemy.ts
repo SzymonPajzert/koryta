@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 162;
-
 export default {
   id: "zespol-qa-i-problemy",
   title: "Lista QA, jej problemy i zgłoszenia są w menu „Zespół”",

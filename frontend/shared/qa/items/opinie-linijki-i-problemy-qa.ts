@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 158;
-
 export default {
   id: "opinie-linijki-i-problemy-qa",
   title: "Zgłoszenia to linijki, a „Problemy” na /qa zbierają zgłoszenia z QA",

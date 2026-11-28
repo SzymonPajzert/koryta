@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 169;
-
 export default {
   id: "zadania-blokuje-do-wyboru",
   title: "Zadania: „Blokuje” do wybrania, tak jak „Czeka na”",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 118;
-
 export default {
   id: "krotsze-id-rewizji",
   title: "Krótsze ID rewizji w porównaniu",

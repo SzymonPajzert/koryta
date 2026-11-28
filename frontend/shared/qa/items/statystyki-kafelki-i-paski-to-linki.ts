@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 161;
-
 export default {
   id: "statystyki-kafelki-i-paski-to-linki",
   title: "Kafelki i paski na stronie statystyk prowadzą tam, gdzie wskazują",

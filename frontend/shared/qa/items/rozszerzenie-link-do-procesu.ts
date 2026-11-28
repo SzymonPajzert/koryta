@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 182;
-
 export default {
   id: "rozszerzenie-link-do-procesu",
   title: "Rozszerzenie: postęp zapisu na stronie Procesy",

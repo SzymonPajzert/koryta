@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 53;
-
 export default {
   id: "szpitale-rady-nadzorcze",
   title: "Rady nadzorcze szpitali publicznych w podziale na partie",

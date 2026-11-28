@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 177;
-
 export default {
   id: "oceny-modeli-co-noc",
   title: "Oceny modeli co noc, także dla nowych stron",

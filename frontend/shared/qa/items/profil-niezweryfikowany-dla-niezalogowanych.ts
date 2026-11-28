@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 201;
-
 export default {
   id: "profil-niezweryfikowany-dla-niezalogowanych",
   title:

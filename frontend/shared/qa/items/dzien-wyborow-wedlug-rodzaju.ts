@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 207;
-
 export default {
   id: "dzien-wyborow-wedlug-rodzaju",
   title: "Kandydatury do Parlamentu Europejskiego z dniem tych wyborów",

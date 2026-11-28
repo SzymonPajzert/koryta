@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 125;
-
 export default {
   id: "fakt-do-notatki",
   title: "Wydobyty fakt można przenieść do własnej notatki",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 241;
-
 export default {
   id: "admin-oswiadczenia-majatkowe",
   title: "Panel admina pokazuje, jak idzie odczytywanie dat z oświadczeń",

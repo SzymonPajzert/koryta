@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 83;
-
 export default {
   id: "model-ocenia-po-artykulach",
   title: "Osoby z artykułami w bazie trafiają wyżej w kolejce",

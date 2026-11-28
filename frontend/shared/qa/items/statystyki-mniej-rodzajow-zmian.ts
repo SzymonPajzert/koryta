@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 96;
-
 export default {
   id: "statystyki-mniej-rodzajow-zmian",
   title: "Wykres aktywności ma cztery rodzaje zmian zamiast siedmiu",

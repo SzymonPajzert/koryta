@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 71;
-
 export default {
   id: "scalony-duplikat-znika-z-list",
   title: "Scalony duplikat znika z tabeli i z podpowiedzi",

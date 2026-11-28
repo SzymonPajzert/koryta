@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 305;
-
 export default {
   id: "partie-w-czasie",
   title: "„Partie w czasie”: stanowiska wg partii, warstwa na partię",

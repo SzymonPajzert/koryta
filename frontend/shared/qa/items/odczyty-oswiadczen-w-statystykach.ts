@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 292;
-
 export default {
   id: "odczyty-oswiadczen-w-statystykach",
   title: "Skany z /oswiadczenia w statystykach, osobno od zmian",

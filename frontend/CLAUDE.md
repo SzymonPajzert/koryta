@@ -24,8 +24,8 @@
 1. **Changelog for QA**:
    Every change a user can see gets an entry in `shared/qa/items/`, in the
    same commit as the change: `npm run qa:new -- <id>` creates its file and
-   adds it to `shared/qa/items.ts`. Entries carry no date - the file's `order`
-   (set by `qa:new`) is what says which is newest. A conflict in
+   adds it to `shared/qa/items.ts`. Entries carry no date and no position:
+   `/qa` lists them by when each went live, as `/aktywnosc` does. A conflict in
    `shared/qa/items.ts` is resolved with `npm run qa:index`. The entry says what changed and what to click to see it - `/qa` is where contributors work through that list and report
    what is broken, each on their own (one person's verdict does not check the
    entry off for anybody else). An `id` is never renamed or reused: it is what

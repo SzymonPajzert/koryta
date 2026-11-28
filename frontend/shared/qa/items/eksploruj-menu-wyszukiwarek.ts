@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 98;
-
 export default {
   id: "eksploruj-menu-wyszukiwarek",
   title: "„Eksploruj” na stronie osoby to menu, a nie osiem kart naraz",

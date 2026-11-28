@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 20;
-
 export default {
   id: "entity-page-admin-revisions-link",
   title: "Skrót do rewizji i publikacji ze strony osoby",

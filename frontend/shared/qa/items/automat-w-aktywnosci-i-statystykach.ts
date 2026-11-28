@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 250;
-
 export default {
   id: "automat-w-aktywnosci-i-statystykach",
   title: "Publikacje automatu widać na /aktywnosc i w statystykach",

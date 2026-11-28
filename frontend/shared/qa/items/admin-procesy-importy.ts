@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 174;
-
 export default {
   id: "admin-procesy-importy",
   title: "Procesy: duże importy na stronę",

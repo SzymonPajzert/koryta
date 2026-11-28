@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 239;
-
 export default {
   id: "oswiadczenia-odczytaj-date-urodzenia",
   title: "Odczytaj datę urodzenia z oświadczenia majątkowego",

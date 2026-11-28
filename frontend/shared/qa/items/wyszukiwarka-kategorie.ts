@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 310;
-
 export default {
   id: "wyszukiwarka-kategorie",
   title: "Wyszukiwarka znajduje kategorie, np. „skarbu państwa”",

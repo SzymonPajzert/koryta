@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 73;
-
 export default {
   id: "kolejka-mowi-co-oznacza-glos",
   title: "Kolejka mówi wprost, co znaczy głos i co pisać w notatce",

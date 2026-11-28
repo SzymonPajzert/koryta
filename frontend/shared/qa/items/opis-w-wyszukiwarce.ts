@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 221;
-
 export default {
   id: "opis-w-wyszukiwarce",
   title: "Google i podgląd linku opisują osobę albo spółkę konkretnie",

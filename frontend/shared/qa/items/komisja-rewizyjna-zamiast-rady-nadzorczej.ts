@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 226;
-
 export default {
   id: "komisja-rewizyjna-zamiast-rady-nadzorczej",
   title: "Komisja rewizyjna stowarzyszenia nie jest już radą nadzorczą",

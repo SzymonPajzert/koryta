@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 192;
-
 export default {
   id: "blog-wpisy-z-wykresami",
   title: "Blog: krótkie analizy z liczbami i wykresami",

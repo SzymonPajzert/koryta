@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 229;
-
 export default {
   id: "tabela-filtr-wyborow",
   title: "Tabela filtruje osoby po wyborach, w których kandydowały",

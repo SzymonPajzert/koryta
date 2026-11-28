@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 101;
-
 export default {
   id: "publikacja-zatwierdza-najnowsza-rewizje",
   title: "„Opublikuj” działa na stronie bez zatwierdzonej rewizji",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 31;
-
 export default {
   id: "tabela-firmy-wszystkich-wierszy",
   title: "Kolumna „Firmy” znowu wypełniona w całej tabeli",

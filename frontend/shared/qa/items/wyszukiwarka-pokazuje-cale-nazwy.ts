@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 117;
-
 export default {
   id: "wyszukiwarka-pokazuje-cale-nazwy",
   title: "Wyszukiwarka pokazuje całe nazwy",

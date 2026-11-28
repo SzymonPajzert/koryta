@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 269;
-
 export default {
   id: "prosba-o-odczyt-skanow-na-stronie-osoby",
   title: "Na stronie osoby prośba o odczytanie kilku skanów oświadczeń",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 67;
-
 export default {
   id: "strona-ktora-jest-dwiema-osobami",
   title: "Stronę, która okazała się dwiema osobami, można rozdzielić",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 127;
-
 export default {
   id: "brakujaca-strona-zwraca-404",
   title: "Nieistniejąca strona zwraca 404",

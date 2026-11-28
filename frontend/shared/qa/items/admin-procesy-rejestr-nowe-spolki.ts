@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 188;
-
 export default {
   id: "admin-procesy-rejestr-nowe-spolki",
   title: "Procesy: nowo zarejestrowane spółki czytane co noc",

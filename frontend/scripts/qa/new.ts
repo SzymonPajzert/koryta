@@ -2,15 +2,13 @@
  *
  *   npm run qa:new -- <id> [--area public|contributor|admin]
  *
- * The entry gets the current Unix time in seconds as its `order`, so it sorts
- * above every entry already on main without anyone editing a shared list. The
- * title, description and steps are left empty, which fails
+ * The title, description and steps are left empty, which fails
  * `tests/shared/qa.test.ts` until they are written. */
 import { existsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseArgs } from "node:util";
 import type { QaArea } from "../../shared/qa";
-import { ITEMS_DIR, entryIds, readOrder, writeIndex } from "./entries";
+import { ITEMS_DIR, writeIndex } from "./entries";
 
 const AREAS: QaArea[] = ["public", "contributor", "admin"];
 
@@ -36,14 +34,9 @@ if (existsSync(file)) {
   process.exit(1);
 }
 
-const newest = Math.max(0, ...entryIds().map((other) => readOrder(other)));
-const order = Math.max(Math.floor(Date.now() / 1000), newest + 1);
-
 writeFileSync(
   file,
   `import type { QaItem } from "../../qa";
-
-export const order = ${order};
 
 export default {
   id: "${id}",
