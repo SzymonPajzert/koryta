@@ -35,6 +35,16 @@
       <template v-else>
         <span class="arow-fixed drev__readings">{{ readingsLine }}</span>
         <span class="arow-grow drev__where">{{ where }}</span>
+        <!-- Readers agreeing on a date nobody can be born on look like
+             agreement in the figures alone: the tag says why it is here. -->
+        <span
+          v-if="doubted"
+          class="arow-tag drev__doubt"
+          :class="toneClasses('warning')"
+          data-doubt-tag
+        >
+          podejrzana data
+        </span>
         <span class="arow-fixed text-medium-emphasis drev__answers">
           {{ answersText }}
         </span>
@@ -476,7 +486,11 @@ const toggleLabel = computed(() => {
     );
   }
   const place = [row.unit, row.office].filter(Boolean).join(", ");
-  return `Sporny wycinek, ${place}. Odczyty: ${readings.join("; ") || "brak"}. ${answersText.value}`;
+  const why = doubtText.value;
+  const doubt = doubted.value
+    ? ` Podejrzana data: ${why}${why.endsWith("?") ? "" : "."}`
+    : "";
+  return `Sporny wycinek, ${place}.${doubt} Odczyty: ${readings.join("; ") || "brak"}. ${answersText.value}`;
 });
 
 const maxReaders = computed(() =>
@@ -508,9 +522,12 @@ const doubtText = computed(() => {
   }
   const years = polishCounting(doubt.age, "rok", "lata", "lat");
   return doubt.reason === "too_young"
-    ? `${date}: składający miałby ${years}, mniej niż 18`
-    : `${date}: składający miałby ${years}, ponad 100`;
+    ? `${date}: osoba miałaby ${years}, mniej niż 18`
+    : `${date}: osoba miałaby ${years}, ponad 100`;
 });
+
+/** A dispute only because the date readers agreed on fails `birthDoubt`. */
+const doubted = computed(() => props.kind === "disputed" && !!props.row.doubt);
 
 const machineText = computed(() => {
   const machine = props.row.machine;
@@ -805,7 +822,8 @@ const withdrawQuestion = computed(() =>
 
   .drev__where,
   .drev__who,
-  .drev__difference {
+  .drev__difference,
+  .drev__doubt {
     order: 2;
   }
 

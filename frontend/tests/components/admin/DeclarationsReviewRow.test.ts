@@ -225,6 +225,46 @@ describe("AdminDeclarationsReviewRow", () => {
     expect(row.find("[data-agreed-tag]").exists()).toBe(false);
   });
 
+  it("says on the closed line why readers' agreement is disputed", async () => {
+    // Two readers on 23.02.2024 read as agreement in the figures alone.
+    const doubted: DeclarationReviewRow = {
+      ...disputed,
+      readings: [{ value: "2024-02-23", readers: 2 }],
+      filedOn: "2024-02-29",
+      doubt: { reason: "filing_date", age: 0, value: "2024-02-23" },
+    };
+    const row = await mountRow(doubted, "disputed", false);
+    await flushPromises();
+
+    expect(row.get("[data-doubt-tag]").text()).toBe("podejrzana data");
+    expect(row.get("[aria-expanded]").attributes("aria-label")).toContain(
+      "Podejrzana data: 23.02.2024 to prawie data złożenia - błąd w dokumencie? Odczyty:",
+    );
+
+    const young = await mountRow(
+      {
+        ...doubted,
+        readings: [{ value: "2012-06-05", readers: 2 }],
+        filedOn: "2024-04-12",
+        doubt: { reason: "too_young", age: 11, value: "2012-06-05" },
+      },
+      "disputed",
+    );
+    await flushPromises();
+    expect(young.get("[data-birth-doubt]").text()).toBe(
+      "05.06.2012: osoba miałaby 11 lat, mniej niż 18",
+    );
+  });
+
+  it("tags no dispute without a doubt", async () => {
+    const row = await mountRow(disputed, "disputed", false);
+    await flushPromises();
+    expect(row.find("[data-doubt-tag]").exists()).toBe(false);
+    expect(row.get("[aria-expanded]").attributes("aria-label")).not.toContain(
+      "Podejrzana",
+    );
+  });
+
   it("asks the page for the decisions rather than making them", async () => {
     const row = await mountRow(disputed, "disputed");
     await flushPromises();
