@@ -1,13 +1,31 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import handler from "../../../server/api/search.get";
 
-const { mockCollection, mockWhere, mockOrderBy, mockLimit, mockGet } =
+const { mockCollection, mockWhere, mockOrderBy, mockLimit, mockGet, cached } =
   vi.hoisted(() => {
-    globalThis.defineCachedEventHandler = (fn: any) => fn;
+    const cached = new Map<string, unknown>();
+    // What nitro's cache does: one entry per url whoever asked, the handler run
+    // on a copy of the event with its headers cut down to `varies`, none here,
+    // and a Cache-Control that Cloud CDN then obeys. So a route on the wrong
+    // wrapper fails the tests on who gets to see what.
+    globalThis.defineCachedEventHandler = (fn: any) => async (event: any) => {
+      const url = JSON.stringify(event.query);
+      if (!cached.has(url)) {
+        cached.set(url, await fn({ ...event, headers: {} }));
+      }
+      event.responseHeaders["Cache-Control"] = "s-maxage=21600";
+      return cached.get(url);
+    };
     globalThis.defineCachedFunction = (fn: any) => fn;
     globalThis.useEvent = () => ({ path: "/mock" });
     globalThis.defineEventHandler = (fn: any) => fn;
-    globalThis.setResponseHeader = () => {};
+    globalThis.setResponseHeader = ((
+      event: any,
+      name: string,
+      value: string,
+    ) => {
+      event.responseHeaders[name] = value;
+    }) as never;
     globalThis.getQuery = (event: any) => event.query ?? {};
 
     const mockGet = vi.fn();
@@ -28,6 +46,7 @@ const { mockCollection, mockWhere, mockOrderBy, mockLimit, mockGet } =
       mockOrderBy: query.orderBy,
       mockLimit: query.limit,
       mockGet,
+      cached,
     };
   });
 
@@ -60,39 +79,52 @@ const doc = (
 
 /** The docs each `array-contains` chunk answers with, so a test can describe
  * the index rather than the order the endpoint happens to query it in. A
- * lookup by KRS number answers from the key `krsNumber=<number>`. */
+ * lookup by KRS number answers from the key `krsNumber=<number>`. Each query
+ * gets as many as its limit asks for, as Firestore gives them. */
 const respondWith = (byChunk: Record<string, ReturnType<typeof doc>[]>) => {
   let chunk = "";
+  let limit = Infinity;
+  const query = {
+    where: mockWhere,
+    orderBy: mockOrderBy,
+    limit: mockLimit,
+    get: mockGet,
+  };
   mockWhere.mockImplementation((field: string, _op: string, value: string) => {
     if (field === "nameChunksLower") chunk = value;
     if (field === "krsNumber") chunk = `krsNumber=${value}`;
-    return {
-      where: mockWhere,
-      orderBy: mockOrderBy,
-      limit: mockLimit,
-      get: mockGet,
-    };
+    limit = Infinity;
+    return query;
+  });
+  mockLimit.mockImplementation((n: number) => {
+    limit = n;
+    return query;
   });
   mockGet.mockImplementation(async () => {
-    const docs = byChunk[chunk] ?? [];
+    const docs = (byChunk[chunk] ?? []).slice(0, limit);
     return { docs, size: docs.length };
   });
 };
 
-const search = (q: string) => handler({ query: { q }, context: {} } as any);
+/** A request for `query`, with the token of a signed in reader if `token`. */
+const request = (query: Record<string, string>, token?: string): any => ({
+  query,
+  headers: token ? { authorization: `Bearer ${token}` } : {},
+  context: {},
+  responseHeaders: {},
+});
+
+const search = (q: string) => handler(request({ q }));
 
 /** The same search from a signed in reader: `latest` and the token with it,
  * as `authHeaders` sends them. */
 const searchSignedIn = (q: string) =>
-  handler({
-    query: { q, latest: "true" },
-    headers: { authorization: "Bearer token" },
-    context: {},
-  } as any);
+  handler(request({ q, latest: "true" }, "token"));
 
 describe("/api/search", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    cached.clear();
     mockOrderBy.mockReturnValue({
       where: mockWhere,
       orderBy: mockOrderBy,
@@ -541,10 +573,7 @@ describe("/api/search", () => {
       ],
     });
 
-    const result = await handler({
-      query: { q: "Energa", latest: "true" },
-      context: {},
-    } as any);
+    const result = await handler(request({ q: "Energa", latest: "true" }));
     expect(result).toEqual([]);
   });
 
@@ -560,6 +589,167 @@ describe("/api/search", () => {
     respondWith({ kowalski: [doc("live", "Jan Kowalski")] });
     await searchSignedIn("Kowalski");
     expect(mockLimit).toHaveBeenCalledWith(20);
+  });
+
+  it("answers with twenty hits, or as many as asked for", async () => {
+    respondWith({
+      kowal: Array.from({ length: 30 }, (_, n) =>
+        doc(`k${n}`, `Jan Kowal ${n}`),
+      ),
+    });
+
+    expect(await search("kowal")).toHaveLength(20);
+    expect(await handler(request({ q: "kowal", limit: "5" }))).toHaveLength(5);
+  });
+
+  it("reads five hundred down the word a query of several words is anchored on", async () => {
+    // The one inside the window is found, the one just past it is not.
+    respondWith({
+      nowak: Array.from({ length: 600 }, (_, n) =>
+        doc(
+          `n${n}`,
+          n === 499
+            ? "Anna Maria Nowak"
+            : n === 500
+              ? "Anna Zofia Nowak"
+              : `Jan Nowak ${n}`,
+        ),
+      ),
+    });
+
+    const results = await search("anna nowak");
+
+    expect(results.map((r: any) => r.id)).toEqual(["n499"]);
+    expect(mockLimit).toHaveBeenCalledWith(500);
+  });
+
+  it("does not offer a removed page by its KRS number, to anybody", async () => {
+    respondWith({
+      "krsNumber=0000029741": [
+        doc("gone", "SANIKOM (Lubawka)", {
+          type: "place",
+          krsNumber: "0000029741",
+          deleted: true,
+        }),
+      ],
+    });
+
+    expect(await search("0000029741")).toEqual([]);
+    expect(await searchSignedIn("0000029741")).toEqual([]);
+  });
+
+  it("sends each kind of hit in the shape the box reads, and nothing else of its document", async () => {
+    // `parseNodeDoc` spreads the whole document into what the passes hold.
+    const stored = {
+      birthDate: "1970-01-01",
+      revision_id: { path: "revisions/r1" },
+      nameChunksLower: ["otwock"],
+      stats: { nodeGroupSize: 12, isApproved: true },
+      isPublic: true,
+    };
+    respondWith({
+      otwock: [
+        doc("person", "Jan Otwock", { ...stored, parties: ["PiS"] }),
+        doc("place", "OTWOCKIE WODOCIĄGI (Otwock)", {
+          ...stored,
+          type: "place",
+          krsNumber: "0000012345",
+        }),
+        doc("region", "Gmina Otwock", {
+          ...stored,
+          type: "region",
+          teryt: "1417011",
+        }),
+      ],
+      "krsNumber=0000029741": [
+        doc("pgk", "SANIKOM (Lubawka)", {
+          ...stored,
+          type: "place",
+          krsNumber: "0000029741",
+        }),
+      ],
+    });
+
+    expect(await search("otwock")).toEqual([
+      {
+        id: "person",
+        name: "Jan Otwock",
+        type: "person",
+        published: true,
+        line: { parties: ["PiS"] },
+      },
+      {
+        id: "place",
+        name: "OTWOCKIE WODOCIĄGI (Otwock)",
+        type: "place",
+        published: true,
+      },
+      {
+        id: "region",
+        name: "Gmina Otwock",
+        type: "region",
+        published: true,
+        query: { teryt: "1417011" },
+      },
+    ]);
+    expect(await search("0000029741")).toEqual([
+      {
+        id: "pgk",
+        name: "SANIKOM (Lubawka)",
+        type: "place",
+        published: true,
+        krsNumber: "0000029741",
+      },
+    ]);
+  });
+
+  describe("and the caches", () => {
+    const q = "energa";
+    const live = doc("live", "Energa Operator", { type: "place" });
+    const draft = doc("draft", "Energa Obrót", {
+      type: "place",
+      published: false,
+    });
+
+    /** The ids answered and what the response tells a cache about them. */
+    const ask = async (query: Record<string, string>, token?: string) => {
+      const event = request(query, token);
+      const hits: any = await handler(event);
+      return {
+        ids: hits.map((hit: any) => hit.id),
+        cacheControl: event.responseHeaders["Cache-Control"],
+      };
+    };
+
+    it("keeps a signed in answer out of every cache", async () => {
+      respondWith({ energa: [live, draft] });
+
+      const signedIn = await ask({ q, latest: "true" }, "token");
+      expect(signedIn.ids).toEqual(["live", "draft"]);
+      expect(signedIn.cacheControl).toMatch(/no-store/);
+
+      // The same url and no token: it is not handed what the editor was.
+      const flagOnly = await ask({ q, latest: "true" });
+      expect(flagOnly.ids).toEqual(["live"]);
+      expect(flagOnly.cacheControl).toMatch(/no-store/);
+    });
+
+    it("lets an editor past the answer the public is cached", async () => {
+      respondWith({ energa: [live, draft] });
+      const before = await ask({ q });
+      expect(before.ids).toEqual(["live"]);
+      expect(before.cacheControl).toMatch(/s-maxage/);
+
+      const added = doc("new", "Energa Wytwarzanie", { type: "place" });
+      respondWith({ energa: [live, draft, added] });
+
+      expect((await ask({ q })).ids).toEqual(["live"]);
+      expect((await ask({ q, latest: "true" }, "token")).ids).toEqual([
+        "live",
+        "draft",
+        "new",
+      ]);
+    });
   });
 
   describe("the line under a person", () => {
