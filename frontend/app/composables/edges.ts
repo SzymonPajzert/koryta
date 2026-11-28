@@ -190,6 +190,9 @@ export async function useEdges(nodeID: MaybeRefOrGetter<string | undefined>) {
         center: toValue(nodeID),
       })),
       watch: [toRef(nodeID)],
+      // Nothing to fetch until a node is chosen: the table's drawer starts
+      // with none.
+      enabled: () => !!toValue(nodeID),
     },
   );
 
