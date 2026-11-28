@@ -10,16 +10,19 @@ from __future__ import annotations
 
 import io
 import random
+import shutil
 import zipfile
 
 import pytest
 from PIL import Image
 
+from jobs.bip_declarations import cutter
 from jobs.bip_declarations.cutter import (
     MAX_PNG_BYTES,
     Ocr,
     cut_file,
     kind_of,
+    orientation,
     png,
 )
 from jobs.bip_declarations.tests.synthetic_declarations import (
@@ -74,6 +77,45 @@ def test_one_persons_scan_stops_at_its_first_declaration(ocr):
 
     assert [c.page for c in result.crops] == [0]
     assert result.pages_read == 1
+
+
+needs_tesseract = pytest.mark.skipif(
+    shutil.which("tesseract") is None, reason="no tesseract on this machine"
+)
+
+
+@needs_tesseract
+@pytest.mark.parametrize(("turned", "back"), [(90, 270), (270, 90)])
+def test_a_sideways_scan_is_stood_upright_once_and_read_once(ocr, turned, back):
+    page = scan_page("Jan Testowy", "12.03.1965").rotate(turned, expand=True)
+
+    result = cut_file(scanned_pdf(page), URL, ocr)
+
+    assert result.status == "cut"
+    assert result.pages_read == 1  # no pass turned 180, 90 and 270
+    [crop] = result.crops
+    assert (crop.rotation, crop.sort, crop.birth_date) == (back, "ocr", "1965-03-12")
+    assert f"turned {back} by OSD" in crop.notes
+
+
+@needs_tesseract
+def test_orientation_of_an_upright_page():
+    turn, confidence = orientation(scan_page("Jan Testowy", "12.03.1965"))
+    assert turn == 0
+    assert confidence >= cutter.OSD_MIN_CONFIDENCE
+
+
+def test_without_tesseract_the_page_is_read_as_it_is(monkeypatch):
+    monkeypatch.setattr(cutter.shutil, "which", lambda _: None)
+    page = scan_page("Jan Testowy", "12.03.1965")
+    assert orientation(page) is None
+    assert cutter.stand_upright(page) == (page, 0, False)
+
+
+def test_an_unsure_orientation_turns_nothing(monkeypatch):
+    page = scan_page("Jan Testowy", "12.03.1965")
+    monkeypatch.setattr(cutter, "orientation", lambda _: (90, 1.2))
+    assert cutter.stand_upright(page) == (page, 0, False)
 
 
 def _zip(members: dict[str, bytes]) -> bytes:

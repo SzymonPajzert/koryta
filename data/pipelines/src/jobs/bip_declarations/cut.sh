@@ -18,6 +18,11 @@
 # prune` leaves it alone. Move it onto a newer main between runs, never during
 # one: `jj rebase -r @ -d main@origin` there.
 #
+# Pages without a text layer are stood upright by Tesseract's orientation
+# detection first, so the host needs the `tesseract` binary with its OSD model
+# (Debian: `apt install tesseract-ocr`, which brings `tesseract-ocr-osd`).
+# Without it the cut still runs, turning sideways pages the slow way.
+#
 #   BIP_POSTGRES_ENV  the crawl's Postgres (~/.config/koryta/bip-postgres.env);
 #                     dotenv reads it, as its password does not survive bash
 #   BIP_CRAWL_OUT     the crawler's --out, its bundles (~/.cache/koryta/bip-people-crawl)

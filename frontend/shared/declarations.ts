@@ -178,6 +178,11 @@ export const declarationExtractSchema = z
     label: z.string().max(400).nullable().optional(),
     /** "według stanu na dzień": the year the declaration is for. */
     declarationYear: z.number().int().min(1990).max(2100).nullable().optional(),
+    /** How far the page was turned counter-clockwise to stand upright before
+     * it was cut, for a preview of the page to turn it the same way. */
+    rotation: z
+      .union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)])
+      .optional(),
     /** Candidacy keys the crop serves, sent in this request or an earlier one.
      * A re-elected person's 2018 and 2024 runs share their files. */
     candidacies: z

@@ -177,6 +177,18 @@ def test_a_typed_date_in_every_pkw_window_settles_without_readers(store):
     assert one["pageUrl"] == "https://bip.testowo.example/oswiadczenia"
 
 
+def test_a_turned_pages_rotation_goes_with_its_crop(store):
+    turned = replace(
+        crop(SHA_COUNCIL, 0, "handwritten", "", "Anna Przykladowa"), rotation=270
+    )
+    store.record_cut(DeclarationCutRow(SHA_COUNCIL, 1, "cut"), [turned])
+
+    _, extracts = plan(store)
+
+    assert by_id(extracts)[f"{SHA_COUNCIL}-p0"]["rotation"] == 270
+    assert "rotation" not in by_id(extracts)[f"{SHA_ONE}-p0"]
+
+
 def test_a_typed_date_outside_a_window_goes_to_readers(store):
     store.people[1] = replace(JAN_2018, person={**JAN_2018.person, "pkw_age": 40})
 

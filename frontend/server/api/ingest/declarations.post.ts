@@ -243,6 +243,7 @@ export default defineEventHandler(async (event) => {
       pageUrl: extract.pageUrl ?? null,
       label: extract.label ?? null,
       declarationYear: extract.declarationYear ?? null,
+      rotation: extract.rotation ?? 0,
       candidacyKeys: unique([
         ...asStrings(existing?.candidacyKeys),
         ...candidacies.map((c) => c.key),

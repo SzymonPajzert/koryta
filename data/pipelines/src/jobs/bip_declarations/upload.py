@@ -278,6 +278,8 @@ def _crop_extract(
     if not keys:
         return None
     record = _base(file, keys, crop.page, link_named)
+    if crop.rotation:
+        record["rotation"] = crop.rotation
     if crop.declaration_year:
         record["declarationYear"] = crop.declaration_year
     machine = _machine(crop, [people[k] for k in keys], name_match)

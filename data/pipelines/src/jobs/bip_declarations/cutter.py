@@ -23,7 +23,12 @@ Then the date is read, if anybody can read it but a person:
 - `handwritten`: pen strokes taller than the dotted line's dots, but no clean date;
 - `blank`: nothing on the line but the printed dots.
 
-A declaration of one person has its part A on one of the first pages, so those
+A page without a text layer is first turned the way Tesseract's orientation
+detection (`tesseract --psm 0`) says, when it is sure enough, and read once.
+This needs the `tesseract` binary and its `osd.traineddata` on the host
+(Debian: `apt install tesseract-ocr`, which brings `tesseract-ocr-osd`;
+macOS: `brew install tesseract`). Without them, or below the confidence, a
+declaration of one person has its part A on one of the first pages, so those
 are read upright and then turned, until one has the label. A council's file
 holds every councillor's declaration one after another: every page is read
 upright, and each that has the label is a crop of its own, for the name on it
@@ -36,7 +41,10 @@ taken out of a Word file stays in memory.
 from __future__ import annotations
 
 import io
+import os
 import re
+import shutil
+import subprocess
 import zipfile
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
@@ -82,6 +90,14 @@ UNDER_NAME_ANCHOR = re.compile(
     r"[il1]\s?m\s?[il1]\s?[o0]\s?n\w*\s?[il1y]?\s?nazw|nazwisk\w?\s?(?:oraz|g?oraz)?\s?nazwisk|rodow"
 )
 EMPLOYER_ANCHOR = re.compile(r"zatrud|stanowisk")
+#: Tesseract's orientation confidence from which a page is turned as it says.
+#: On 2026-11-28 it was right on 65 of 65 pages (25 real, 40 turned on
+#: purpose); the lowest right one was 2.69, on a nearly empty page.
+OSD_MIN_CONFIDENCE = 2.0
+#: One OSD takes ~0.3 s; a page it hangs on is read the old way.
+OSD_TIMEOUT_S = 30
+OSD_ROTATE = re.compile(r"Rotate:\s*(\d+)")
+OSD_CONFIDENCE = re.compile(r"Orientation confidence:\s*([\d.]+)")
 #: A Word file posted to be filled in, not a filled one.
 TEMPLATE_URL = re.compile(r"wz[oó]r|druk|formularz|szablon|template", re.I)
 
@@ -147,6 +163,47 @@ class Ocr:
 
     def text(self, piece: Image.Image) -> str:
         return " ".join(str(r[1]) for r in self._run(piece))
+
+
+# -- the page's orientation ------------------------------------------------------
+
+
+def orientation(image: Image.Image) -> tuple[int, float] | None:
+    """How far to turn the page counter-clockwise (as `Image.rotate` takes
+    it) to stand it upright, and Tesseract's confidence in that; None when
+    Tesseract is not there or says nothing."""
+    binary = shutil.which("tesseract")
+    if binary is None:
+        return None
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    try:
+        done = subprocess.run(  # noqa: S603 - our binary, a PNG we drew on stdin
+            [binary, "stdin", "stdout", "--psm", "0"],
+            input=buffer.getvalue(),
+            capture_output=True,
+            timeout=OSD_TIMEOUT_S,
+            env={**os.environ, "OMP_THREAD_LIMIT": "1"},
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    said = (done.stdout + done.stderr).decode("utf-8", "replace")
+    rotate, confidence = OSD_ROTATE.search(said), OSD_CONFIDENCE.search(said)
+    if rotate is None or confidence is None:
+        return None
+    # Tesseract's "Rotate: 90" is clockwise.
+    return (-int(rotate.group(1))) % 360, float(confidence.group(1))
+
+
+def stand_upright(image: Image.Image) -> tuple[Image.Image, int, bool]:
+    """The page turned as OSD says when it is sure, the turn, and whether OSD
+    decided (then the page is not turned any other way)."""
+    found = orientation(image)
+    if found is None or found[1] < OSD_MIN_CONFIDENCE:
+        return image, 0, False
+    turn = found[0]
+    return (image.rotate(turn, expand=True) if turn else image), turn, True
 
 
 # -- the file's pages -----------------------------------------------------------------
@@ -1015,16 +1072,22 @@ def _cut_pages(pages: Pages, ocr: Ocr, council: bool) -> FileCut:
         text = pages.text(index)
         if council and text and not re.search(r"urodzon|podpisan", fold(text)):
             continue  # a page drawn from text, and not a form's part A
-        image = pages.image(index)
+        image, rotation, oriented = pages.image(index), 0, False
+        if not text.strip():
+            image, rotation, oriented = stand_upright(image)
         lines = ocr.lines(image)
         result.pages_read += 1
         label_read = label_read or has_label(lines)
-        crop = cut_page(image, lines, text, ocr, index)
+        crop = cut_page(image, lines, text, ocr, index, rotation)
         if crop is not None:
+            if oriented and rotation:
+                crop.notes.append(f"turned {rotation} by OSD")
             result.crops.append(crop)
             if not council:
                 break
-        elif looks_upright(lines):
+        elif oriented or looks_upright(lines):
+            # OSD said how the page stands: turning it other ways finds only
+            # the label read sideways.
             upright.add(index)
     if not result.crops and not council:
         _cut_turned(pages, ocr, upright, result)
