@@ -60,6 +60,14 @@ def test_parse_date(text, born):
         ("15 sty 1979", date(1979, 1, 15)),
         ("15 kwi. 1979", date(1979, 4, 15)),
         ("15 czerwiec 1979", date(1979, 6, 15)),
+        # Month first, where only that reading makes a day.
+        ("01-23-1970", date(1970, 1, 23)),
+        ("03-04-1970", date(1970, 4, 3)),  # day first, as Polish forms are
+        ("styczeń 23 1970", date(1970, 1, 23)),
+        ("stycznia 23, 1970", date(1970, 1, 23)),
+        ("23 STYCZNIA 1970 R.", date(1970, 1, 23)),
+        ("23 września 1970", date(1970, 9, 23)),  # folded diacritics
+        ("23 wrzesnia 1970", date(1970, 9, 23)),
         # A word that only starts like a month is none.
         ("15 marihuana 1979", None),
         ("15 lipcowy 1979", None),

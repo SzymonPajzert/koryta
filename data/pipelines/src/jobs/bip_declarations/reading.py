@@ -97,6 +97,10 @@ ISO = re.compile(
 NAMED = re.compile(
     r"(?<!\d)(\d{1,2})\s?\.?\s?([a-z]{3,12})\s?\.?\s?((?:19|20)\d{2})(?!\d)"
 )
+#: "styczeń 23 1970", "stycznia 23, 1970": the month first.
+MONTH_FIRST = re.compile(
+    r"(?<![a-z])([a-z]{3,12})\s?\.?\s?(\d{1,2})\s?,?\s?((?:19|20)\d{2})(?!\d)"
+)
 #: "01. V. 1979", "01, V, 1979", "01.Vl.1979": OCR reads a Roman I as l.
 ROMAN_DATE = re.compile(
     r"(?<!\d)(\d{1,2})\s?[.,\-/ ]?\s?(?<![a-z])([ivxl]{1,4})(?![a-z])"
@@ -157,6 +161,10 @@ def _dated(window: str, years: tuple[int, int]) -> Iterator[tuple[date, re.Match
     people write one: digits, ISO, a month's name, a Roman month; with where."""
     for match in NUMERIC.finditer(window):
         a, b, c = match.groups()
+        # "01-23-1970" is month first, as only it can be; "03-04-1970" is
+        # day first, as Polish forms are.
+        if int(b) > 12 >= int(a):
+            a, b = b, a
         if found := _valid(int(c), int(b), int(a), years):
             yield found, match
     for match in ISO.finditer(window):
@@ -165,6 +173,10 @@ def _dated(window: str, years: tuple[int, int]) -> Iterator[tuple[date, re.Match
             yield found, match
     for match in NAMED.finditer(window):
         a, b, c = match.groups()
+        if found := _valid(int(c), MONTHS.get(b), int(a), years):
+            yield found, match
+    for match in MONTH_FIRST.finditer(window):
+        b, a, c = match.groups()
         if found := _valid(int(c), MONTHS.get(b), int(a), years):
             yield found, match
     for match in ROMAN_DATE.finditer(window):
