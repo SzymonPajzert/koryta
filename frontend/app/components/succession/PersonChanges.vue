@@ -76,9 +76,10 @@
             </NuxtLink>
             <span v-else>{{ change.from.name }}</span>
             <PartyChip
-              v-for="party in change.from.parties"
-              :key="party"
-              :party
+              v-for="chip in change.from.chips"
+              :key="chip.party"
+              :party="chip.party"
+              :tie="chip.tie"
             />
           </div>
           <div class="succ__when">{{ change.from.when }}</div>
@@ -112,7 +113,12 @@
               {{ change.to.name }}
             </NuxtLink>
             <span v-else>{{ change.to.name }}</span>
-            <PartyChip v-for="party in change.to.parties" :key="party" :party />
+            <PartyChip
+              v-for="chip in change.to.chips"
+              :key="chip.party"
+              :party="chip.party"
+              :tie="chip.tie"
+            />
           </div>
           <div class="succ__when">{{ change.to.when }}</div>
         </div>
@@ -132,14 +138,19 @@ import { generateEntityUrl } from "~~/shared/slugs";
 import { gapLabel } from "~~/shared/succession";
 import { shortDate } from "~~/shared/dates";
 import type { PersonSuccession } from "~~/server/api/edges/successions.get";
+import {
+  listedChips,
+  type ListedChip,
+  type PartyFields,
+} from "~~/shared/mainParty";
 
 const props = defineProps<{
   personId: string;
   personName: string;
-  /** This person's own party chips, for their side of a handover. The endpoint
-   * names the parties of the *other* side only, because that is the half the
-   * page does not already hold. */
-  personParties?: string[];
+  /** This person's own party fields, for their side of a handover. The
+   * endpoint names the parties of the *other* side only, because that is the
+   * half the page does not already hold. */
+  personParties?: PartyFields;
   /** How many relations the history above this section lists, so the coverage
    * line can say "2 z 8" rather than "2". Left out where the caller does not
    * know, and then the line says how many were matched and no more. */
@@ -172,7 +183,7 @@ type SideView = {
    * names the position in the handover, never what the person did. */
   label: string;
   name: string;
-  parties: string[];
+  chips: ListedChip[];
   /** Absent for this person: a link back to the page the reader is on. */
   url?: string;
   self: boolean;
@@ -184,7 +195,7 @@ function selfSide(post: PersonSuccession, label: string): SideView {
   return {
     label,
     name: props.personName,
-    parties: props.personParties ?? [],
+    chips: listedChips(props.personParties),
     self: true,
     when: selfTerm(post),
   };
@@ -230,7 +241,7 @@ const changes = computed<Change[]>(() =>
         ? "Wcześniej na tym stanowisku"
         : "Następnie na tym stanowisku",
       name: neighbour.personName,
-      parties: neighbour.parties,
+      chips: listedChips(neighbour),
       url: generateEntityUrl(
         "person",
         neighbour.personId,

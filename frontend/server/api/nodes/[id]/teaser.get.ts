@@ -95,7 +95,12 @@ export default authCachedEventHandler(async (event): Promise<PersonTeaser> => {
   }
 
   return buildPersonTeaser(
-    { id: personId, name: person.name, parties: person.parties },
+    {
+      id: personId,
+      name: person.name,
+      parties: person.parties,
+      connectedParties: person.connectedParties,
+    },
     edges,
     companies,
     Date.now(),

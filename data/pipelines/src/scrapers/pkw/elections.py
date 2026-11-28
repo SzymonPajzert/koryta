@@ -55,6 +55,16 @@ def party_sort_key(party: str) -> tuple[bool, str]:
     return (party == OTHER_PARTY, party)
 
 
+#: Names the site counts as one party (`partyAliases` in
+#: frontend/shared/misc.ts): SLD was renamed Nowa Lewica in 2021.
+PARTY_ALIASES = {"SLD": "Nowa Lewica"}
+
+
+def party_key(party: str) -> str:
+    """The party a name is counted under."""
+    return PARTY_ALIASES.get(party, party)
+
+
 #: Which national party or parties a committee stands for.
 #:
 #: Exact names, not substrings. Local committees borrow national brands - 'KWW

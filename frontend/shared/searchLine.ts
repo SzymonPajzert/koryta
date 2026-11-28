@@ -32,6 +32,7 @@ import {
   type StoredSearchLines,
 } from "./model";
 import { OTHER_PARTY } from "./misc";
+import { listedChips } from "./mainParty";
 import { mostRecentPost } from "./personTeaser";
 import { splitQualifier } from "./search";
 import { spellDate } from "./succession";
@@ -433,6 +434,8 @@ export type SearchLineNode = {
   type?: string;
   visibility?: boolean;
   parties?: unknown;
+  mainParty?: unknown;
+  connectedParties?: unknown;
   stats?: {
     searchLine?: StoredSearchLines;
     edges?: {
@@ -456,8 +459,10 @@ export type SearchLineNode = {
  * A stored line is as old as the last computeNodes run, and the edge stats
  * beside it are current, so a line whose tie has left the person's ties, or
  * whose election has, is not sent: a namesake's run taken off a page must not
- * go on naming them in the box. The parties are read off the page as it is.
- * All of it from the document the search already holds; no read of its own.
+ * go on naming them in the box. The parties are read off the page as it is:
+ * the main party alone (`listedChips`), one held through somebody else
+ * written like any other (decision on 2026-11-28). All of it from the
+ * document the search already holds; no read of its own.
  */
 export function hitLine(
   node: SearchLineNode,
@@ -486,9 +491,9 @@ export function hitLine(
       ));
   const parties =
     node.visibility === true
-      ? asArray(
-          node.parties as string[] | Record<string, string> | undefined,
-        ).filter((party) => typeof party === "string" && party !== OTHER_PARTY)
+      ? listedChips(node)
+          .map((chip) => chip.party)
+          .filter((party) => party !== OTHER_PARTY)
       : [];
   const line: HitLine = {
     ...(current && said.where ? { where: said.where } : {}),

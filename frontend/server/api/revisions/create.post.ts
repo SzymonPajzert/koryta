@@ -127,9 +127,43 @@ export default defineEventHandler(async (event) => {
     // the next run - SLD came back onto a published page 59 minutes after a
     // reviewer took it off. `undefined` rather than truthiness again: an empty
     // array is somebody saying "no party", and it has to pin the field as
-    // firmly as a list does.
-    if (dataFields.parties !== undefined) {
+    // firmly as a list does. The main and the connected parties are one
+    // answer with it, so either pins all three.
+    if (
+      dataFields.parties !== undefined ||
+      dataFields.mainParty !== undefined ||
+      dataFields.connectedParties !== undefined
+    ) {
       dataFields.partiesSource = "manual";
+
+      // A party held directly is not also a connected one, and the main party
+      // is one of the two lists.
+      const direct = asArray<string>(
+        (dataFields.parties ?? baseFields.parties) as string[] | undefined,
+      );
+      const connected = [
+        ...new Set(
+          asArray<string>(
+            (dataFields.connectedParties ?? baseFields.connectedParties) as
+              string[] | undefined,
+          ),
+        ),
+      ].filter((party) => !direct.includes(party));
+      if (dataFields.connectedParties !== undefined) {
+        dataFields.connectedParties = connected;
+      }
+      const main = dataFields.mainParty;
+      if (
+        typeof main === "string" &&
+        main !== "" &&
+        !direct.includes(main) &&
+        !connected.includes(main)
+      ) {
+        throw createError({
+          statusCode: 400,
+          message: "Partia główna musi być jedną z partii tej osoby.",
+        });
+      }
     }
 
     // A company's name, on the same terms, so that `ingest/company` does not

@@ -149,9 +149,10 @@
                white-ink exceptions with it, so this is one component and not a
                second copy of that map. -->
           <PartyChip
-            v-for="party in item.parties"
-            :key="party"
-            :party
+            v-for="chip in listedChips(item)"
+            :key="chip.party"
+            :party="chip.party"
+            :tie="chip.tie"
             class="party-chip text-caption"
           />
 
@@ -481,6 +482,7 @@ import { longDate, monthYear } from "~~/shared/dates";
 import { generateEntityUrl } from "~~/shared/slugs";
 import { voteMeaning, voteScaleSummary } from "~/composables/votes";
 import type { PersonRich } from "~~/shared/model";
+import { listedChips } from "~~/shared/mainParty";
 
 /** What the arrows mean comes first, then how far they go. The scale was on
  * its own here and answered the wrong question: a reader who has never voted

@@ -15,14 +15,16 @@
     :class="kind"
     :style
     :title
-    v-on="note ? { click: onClick } : {}"
+    v-on="says ? { click: onClick } : {}"
   >
     <!-- What the pale fill says, for the same readers. -->
-    <span v-if="tie === 'backing'" class="d-sr-only">{{ " poparcie" }}</span>
+    <span v-if="tie" class="d-sr-only">{{
+      tie === "backing" ? " poparcie" : " powiązanie"
+    }}</span>
     {{ ` ${party}` }}
     <!-- Below: above, on a phone, it lies over the name the chip is by. -->
     <v-tooltip
-      v-if="note"
+      v-if="says"
       activator="parent"
       location="bottom"
       max-width="280"
@@ -30,7 +32,7 @@
       :open-on-click="touch"
       data-testid="party-chip-note"
     >
-      {{ note }}
+      {{ says }}
     </v-tooltip>
   </span>
 </template>
@@ -53,18 +55,28 @@ const {
   paint?: { background: string; color: string };
   /** How the person is tied to the party, where it is not the plain way. A
    * full chip is a party of the person's own, one whose list they stood on or
-   * that they belong to; a backing PKW recorded is a pale one with the
-   * party's colour down its left edge (decisions on 2026-11-17 and
-   * 2026-12-10). A backer that is no party is a small grey chip. */
-  tie?: "backing";
+   * that they belong to; a backing PKW recorded, or a tie through somebody
+   * else (`Person.connectedParties`), is a pale one with the party's colour
+   * down its left edge (decisions on 2026-11-17, 11-28 and 12-10). A backer
+   * that is no party is a small grey chip. */
+  tie?: "backing" | "connected";
   /** What the chip says when pointed at, focused or tapped. */
   note?: string;
 }>();
 
 const kind = computed(() =>
-  tie === "backing"
-    ? ["chip--backing", { "chip--backer": !partyChipPaint(party) }]
+  tie
+    ? [`chip--${tie}`, { "chip--backer": !partyChipPaint(party) }]
     : undefined,
+);
+
+/** What the chip says of itself, where its look alone does not. */
+const says = computed(
+  () =>
+    note ??
+    (tie === "connected"
+      ? "Powiązanie z partią, np. przez rodzinę"
+      : undefined),
 );
 
 // The ink used to be a three-name map of the parties that get white text, with
@@ -78,14 +90,14 @@ const kind = computed(() =>
 // rather than being overridden with the string "undefined".
 const style = computed(() => {
   if (paint) return paint;
-  if (tie === "backing") return backingChipPaint(party);
+  if (tie) return backingChipPaint(party);
   return partyChipPaint(party) ?? { color: ink.strong };
 });
 
 /** „Inne” names no party, so the chip says what it stands for to whoever
  * stops on it. Every other chip is its own explanation, or has a `note`. */
 const title = computed(() =>
-  !note && party === OTHER_PARTY
+  !says.value && party === OTHER_PARTY
     ? "Powiązanie polityczne spoza głównych partii"
     : undefined,
 );
@@ -126,7 +138,8 @@ function onClick(event: MouseEvent) {
 
 /* As tall as a filled chip: the frame takes its width out of the padding, and
    the stripe all but 2px of its own. */
-.chip--backing {
+.chip--backing,
+.chip--connected {
   border: 1.5px solid;
   border-left-width: 6px;
   padding: calc(0.1rem - 1.5px) calc(0.4rem - 1.5px) calc(0.1rem - 1.5px)

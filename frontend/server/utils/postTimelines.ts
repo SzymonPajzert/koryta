@@ -2,7 +2,7 @@ import { getFirestore, FieldPath } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { fetchEdgeEndpointNodes } from "~~/server/utils/edgeNodes";
 import { asArray, pageIsPublic } from "~~/shared/model";
-import { canonicalParty, partyColors, partyMergedLabels } from "~~/shared/misc";
+import { partyMergedLabels } from "~~/shared/misc";
 import {
   categoryTitle,
   companyCategoryValues,
@@ -105,7 +105,15 @@ const MAX_SCAN = 20000;
  * read count is the same either way. Same argument /api/edges/serviceMilestones
  * makes at greater length.
  */
-const NODE_FIELDS = ["type", "published", "deleted", "parties", "categories"];
+const NODE_FIELDS = [
+  "type",
+  "published",
+  "deleted",
+  "parties",
+  "mainParty",
+  "connectedParties",
+  "categories",
+];
 
 /** The region fields the seat lookup reads.
  *
@@ -287,7 +295,7 @@ export const postTimelines = defineCachedFunction(
         end: effectiveEnd(edge.end_date),
       };
 
-      const bands = partyBands(asArray<string>((person as Person).parties));
+      const bands = partyBands(person as Person);
       const stacked = { ...post, groups: bands };
       for (const into of [
         everything,
@@ -302,19 +310,10 @@ export const postTimelines = defineCachedFunction(
         if (bands.length > 0) tally.held.push(stacked);
       }
 
-      // `asArray`, not `.parties ?? []`: a node written before 2026-07-28 holds
-      // `{"0": "PiS"}` where the array belongs, and reading it as an array loses
-      // the value silently rather than failing.
-      //
-      // Only the parties the site has a colour for. One it has not is stored and
-      // then invisible everywhere else - no chip, no graph legend - and a chart
-      // is the wrong place to start showing them, a line with no colour of its
-      // own being a line nobody can name.
-      const parties = asArray<string>((person as Person).parties)
-        .filter((party) => typeof party === "string" && party in partyColors)
-        .map(canonicalParty);
-      if (parties.length > 0)
-        byGrouping.party.push({ ...post, groups: parties });
+      // On the line of their main party alone (decision on 2026-11-28), and
+      // on each of two only while nobody has chosen between them. A party
+      // with no colour gets no line: a line nobody can name.
+      if (bands.length > 0) byGrouping.party.push({ ...post, groups: bands });
 
       const seat = seats.get(edge.target);
       if (seat) {

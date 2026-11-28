@@ -68,6 +68,7 @@
 import { computed } from "vue";
 import type { Company, PersonRich } from "~~/shared/model";
 import { partyColors } from "~~/shared/misc";
+import { listedChips } from "~~/shared/mainParty";
 import { partyRemainder } from "~/utils/chartTheme";
 
 const props = defineProps<{
@@ -94,12 +95,7 @@ const companies = computed(() => {
     if (person.companies.length === 0) continue;
 
     const hasAffiliation =
-      (Array.isArray(person.parties)
-        ? person.parties.length > 0
-        : Object.keys(
-            (person.parties as unknown as
-              Record<string, unknown> | undefined) || {},
-          ).length > 0) || person.elections.length > 0;
+      listedChips(person).length > 0 || person.elections.length > 0;
 
     for (const companyName of person.companies) {
       if (!companyName) continue;
@@ -135,12 +131,8 @@ const companies = computed(() => {
 
       if (hasAffiliation) {
         company.affiliatedPeople++;
-        let partiesToCount = Array.isArray(person.parties)
-          ? [...person.parties]
-          : Object.keys(
-              (person.parties as unknown as
-                Record<string, unknown> | undefined) || {},
-            );
+        // Under their main party alone (decision on 2026-11-28).
+        let partiesToCount = listedChips(person).map(({ party }) => party);
 
         if (partiesToCount.length === 0) {
           partiesToCount = ["Brak partii"];

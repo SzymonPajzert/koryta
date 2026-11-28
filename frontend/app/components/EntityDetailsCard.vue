@@ -30,6 +30,18 @@
         :node-name="entity?.name"
         @published="emit('published')"
       />
+      <!-- The main party first, in whichever chip its tie takes, and no
+           bigger than the rest (decision on 2026-11-28), then the rest of the
+           person's own. -->
+      <PartyChip
+        v-if="mainChip"
+        :party="mainChip.party"
+        :tie="mainChip.tie"
+        :note="
+          mainChip.tie === 'backing' ? backingNote(mainChip.party) : undefined
+        "
+        data-testid="main-party"
+      />
       <PartyChip v-for="party in listedParties" :key="party" :party="party" />
       <!-- A party only a backing ties the person to comes after the rest, in
            the backing's chip, as the candidacy row draws it (decision on
@@ -43,6 +55,15 @@
         tie="backing"
         :note="backingNote(party)"
         tabindex="0"
+      />
+      <!-- Last, the parties the person is tied to through somebody else, in
+           the backing's chip; the hover says which (decision on 2026-11-28). -->
+      <PartyChip
+        v-for="party in connectedParties"
+        :key="`connected-${party}`"
+        :party="party"
+        tie="connected"
+        data-testid="connected-party"
       />
       <v-spacer />
       <!-- One row of controls, in the order they escalate: the two an admin
@@ -221,6 +242,7 @@ import type {
   PersonRich,
 } from "~~/shared/model";
 import { companyIdentifiers } from "~~/shared/identifiers";
+import { mainPartyOf, partyTies } from "~~/shared/mainParty";
 
 const props = withDefaults(
   defineProps<{
@@ -239,12 +261,27 @@ const props = withDefaults(
   { extraLocations: undefined, backed: undefined },
 );
 
+const ties = computed(() => partyTies(personEntity.value));
+const mainParty = computed(() => mainPartyOf(personEntity.value));
+/** The main party and the chip its tie takes. */
+const mainChip = computed(() => {
+  const party = mainParty.value;
+  if (!party) return undefined;
+  if (ties.value.connected.includes(party))
+    return { party, tie: "connected" as const };
+  return {
+    party,
+    tie: props.backed?.[party] ? ("backing" as const) : undefined,
+  };
+});
+const notMain = (party: string) => party !== mainParty.value;
 const listedParties = computed(() =>
-  (personEntity.value?.parties ?? []).filter((party) => !props.backed?.[party]),
+  ties.value.direct.filter((party) => !props.backed?.[party] && notMain(party)),
 );
 const backedParties = computed(() =>
-  (personEntity.value?.parties ?? []).filter((party) => props.backed?.[party]),
+  ties.value.direct.filter((party) => props.backed?.[party] && notMain(party)),
 );
+const connectedParties = computed(() => ties.value.connected.filter(notMain));
 
 function backingNote(party: string): string | undefined {
   const years = props.backed?.[party];

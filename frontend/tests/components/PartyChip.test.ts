@@ -155,6 +155,21 @@ describe("PartyChip", () => {
     expect(backing(OTHER_PARTY).style.borderColor).toBe(inkOf(OTHER_PARTY));
   });
 
+  /** A party the person is tied to through somebody else is drawn as a
+   * backing is (decision on 2026-11-28), and its note says which. */
+  it("draws a tie through somebody else as a backing", () => {
+    const wrapper = mount(PartyChip, {
+      props: { party: "SLD", tie: "connected" },
+      global: { plugins: [createVuetify({ components, directives })] },
+    });
+    const style = (wrapper.get(".chip").element as HTMLElement).style;
+
+    expect(wrapper.get(".chip").classes()).toContain("chip--connected");
+    expect(style.cssText).toBe(backing("SLD").style.cssText);
+    expect(wrapper.get(".d-sr-only").text()).toBe("powiązanie");
+    expect(wrapper.findComponent(components.VTooltip).exists()).toBe(true);
+  });
+
   it("draws a backer that is no party grey, whatever its name", () => {
     const chip = mount(PartyChip, {
       props: { party: "Mareckie Stowarzyszenie Gospodarcze", tie: "backing" },

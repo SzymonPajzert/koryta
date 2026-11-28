@@ -110,9 +110,10 @@
         <ChipPublicCompany :company="company" />
         <ChipCompanyCategories :company="company" />
         <PartyChip
-          v-for="party in milestone.parties"
-          :key="party"
-          :party
+          v-for="chip in listedChips(milestone)"
+          :key="chip.party"
+          :party="chip.party"
+          :tie="chip.tie"
           class="text-caption"
         />
       </div>
@@ -133,6 +134,7 @@ import { polishCounting } from "~/composables/polish";
 import { longDate } from "~~/shared/dates";
 import type { Company } from "~~/shared/model";
 import type { ServiceMilestone } from "~~/server/api/edges/serviceMilestones.get";
+import { listedChips } from "~~/shared/mainParty";
 
 const props = withDefaults(
   defineProps<{

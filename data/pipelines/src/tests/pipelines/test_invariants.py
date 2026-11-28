@@ -3155,12 +3155,46 @@ def test_a_published_candidate_with_a_paid_post_names_a_party(
         and is_live(node)
         and shown[node["id"]] == {"candidacy", "paid post"}
         and not party_list(node.get("parties"))
+        # A party held through somebody else is a party the page names
+        # (decision on 2026-11-28).
+        and not party_list(node.get("connectedParties"))
     )
 
     assert within_budget(len(without), KNOWN_WITHOUT), (
         f"{len(without)} published pages show a candidacy and a paid public post "
         f"and name no party, up from the {KNOWN_WITHOUT} known: "
         f"{sample(without, 10)}"
+    )
+
+
+def test_a_main_party_is_one_of_the_persons_parties(nodes, within_budget):
+    """A person's `mainParty` is one of their `parties` or `connectedParties`,
+    and no party is both of those (decision on 2026-11-28).
+
+    `mainPartyOf` in frontend/shared/mainParty.ts passes over a main party the
+    lists do not hold, so such a page reads as if nobody had chosen one. The
+    edit form states all three together and `/api/revisions/create` checks
+    them; a stale tab, a merge or a script is what this catches.
+    """
+    # New on 2026-11-28: nothing stores either field yet.
+    KNOWN_BROKEN = 0
+
+    broken = []
+    for node in nodes:
+        if node.get("type") != "person" or not is_live(node):
+            continue
+        direct = party_list(node.get("parties"))
+        connected = party_list(node.get("connectedParties"))
+        main = node.get("mainParty")
+        if (isinstance(main, str) and main and main not in direct + connected) or (
+            set(direct) & set(connected)
+        ):
+            broken.append((node["id"], node.get("name"), main, direct, connected))
+
+    assert within_budget(len(broken), KNOWN_BROKEN), (
+        f"{len(broken)} people have a main party they do not hold, or a party "
+        f"both direct and connected, up from the {KNOWN_BROKEN} known: "
+        f"{sample(broken, 10)}"
     )
 
 

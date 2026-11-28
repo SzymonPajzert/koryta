@@ -38,7 +38,12 @@ from entities.priority_groups import Declared, Group
 from scrapers.koryta.download import KorytaNotes, KorytaPeople
 from scrapers.krs.columns import is_public
 from scrapers.pkw.affiliations import parties_of_statement, unclassified_names
-from scrapers.pkw.elections import parties_of_committee, party_sort_key
+from scrapers.pkw.elections import (
+    OTHER_PARTY,
+    parties_of_committee,
+    party_key,
+    party_sort_key,
+)
 from scrapers.pkw.offices import LOCAL_OFFICES
 from scrapers.stores import Context, Pipeline
 from util.polish import (
@@ -148,6 +153,7 @@ class PeoplePayloads(Pipeline[Person]):
                     "companies",
                     "elections",
                     "parties",
+                    "mainParty",
                     "wikipedia_url",
                     "rejestrIo",
                     "korytaId",
@@ -213,6 +219,8 @@ class PeoplePayloads(Pipeline[Person]):
             if not another_pesels_page(snapshot, payload, pesel_prints(row), prints)
         ]
         report_another_pesel()
+        for payload in kept:
+            payload.mainParty = main_party_on_page(snapshot, payload)
         return kept
 
     def prints_of_register(
@@ -497,6 +505,7 @@ class PeoplePayloads(Pipeline[Person]):
         # membership and backing statements name more - less the candidacies
         # that put the person in two places at once.
         party = parties_from_candidacies(elections)
+        main = main_party(elections, party)
 
         wiki_name = get_scalar("wiki_name")
         wikipedia_url = get_scalar("wikipedia") or get_scalar("wiki_url")
@@ -536,6 +545,7 @@ class PeoplePayloads(Pipeline[Person]):
             elections=elections,
             sources=sources,
             parties=party,
+            mainParty=main,
             wikipedia=wikipedia_url,
             rejestrIo=rejestrIo,
             korytaId=koryta_id,
@@ -1182,6 +1192,96 @@ def parties_from_candidacies(elections: list[Election]) -> list[str]:
             parties.update(election.member_parties or [])
             parties.update(election.backing_parties or [])
     return sorted(parties, key=party_sort_key)
+
+
+def main_party(elections: list[Election], parties: list[str]) -> str | None:
+    """Which of the person's parties the site counts them under, where they
+    hold two or more (decision on 2026-11-28): their newest candidacy's.
+
+    Years are read newest first. A candidacy names the party its candidate
+    declared, or failing that its list's. The first year whose candidacies
+    name exactly one of the person's parties decides. A joint list names two,
+    Trzecia Droga's PSL and Polska 2050, and narrows the choice to those for
+    the older years: a PSL run in 2018 then decides it, a PiS one cannot.
+    Backings are read the same way, last.
+
+    None where the person holds one named party or none, which the site reads
+    off the list itself (`mainPartyOf` in frontend/shared/mainParty.ts), and
+    where nothing settles it: two single-party lists in one year, or a joint
+    list and nothing older between its parties. A person chooses then.
+
+    Not from a candidacy in two places at once, which `parties_from_candidacies`
+    leaves out too.
+    """
+    named = sorted(party for party in parties if party != OTHER_PARTY)
+    keys = {party_key(party) for party in named}
+    if len(keys) < 2:
+        return None
+
+    clashing = in_two_places(elections)
+    by_year: dict[str, list[Election]] = collections.defaultdict(list)
+    for index, election in enumerate(elections):
+        if index not in clashing and election.election_year:
+            by_year[election.election_year].append(election)
+
+    def first_naming(statements: list[set[str]], choice: set[str]) -> set[str]:
+        """What the first statement naming any of `choice` names of it."""
+        for statement in statements:
+            found = {party_key(party) for party in statement} & choice
+            if found:
+                return found
+        return set()
+
+    def narrowed(
+        choice: set[str], says: typing.Callable[[Election], list[set[str]]]
+    ) -> set[str]:
+        """`choice` as the candidacies narrow it, newest year first; empty
+        where one year names two of it apart."""
+        for year in sorted(by_year, reverse=True):
+            named_then = [
+                found
+                for election in by_year[year]
+                if (found := first_naming(says(election), choice))
+            ]
+            if not named_then:
+                continue
+            singles = {next(iter(found)) for found in named_then if len(found) == 1}
+            if singles:
+                return singles if len(singles) == 1 else set()
+            choice = set().union(*named_then)
+        return choice
+
+    choice = narrowed(
+        keys,
+        lambda election: [
+            set(election.member_parties or []),
+            set(parties_of_committee(election.committee)),
+        ],
+    )
+    if len(choice) > 1:
+        choice = narrowed(
+            choice, lambda election: [set(election.backing_parties or [])]
+        )
+    if len(choice) != 1:
+        return None
+    (key,) = choice
+    return next(party for party in named if party_key(party) == key)
+
+
+def main_party_on_page(snapshot: SiteSnapshot, payload: Person) -> str | None:
+    """`main_party` among the parties the page will hold: the ones a person
+    set there, or the stored ones beside the payload's. A press list gave
+    some pages a party no candidacy names, and a reviewer took Polska 2050
+    off some Trzecia Droga candidates' pages, which settles them."""
+    stored = snapshot.person_for(asdict(payload))
+    if stored is None:
+        return payload.mainParty
+    held = [
+        party for party in as_sequence(stored.get("parties")) if isinstance(party, str)
+    ]
+    if stored.get("partiesSource") != "manual":
+        held = [*held, *(payload.parties or [])]
+    return main_party(payload.elections, sorted(set(held), key=party_sort_key))
 
 
 def in_two_places(elections: list[Election]) -> set[int]:
