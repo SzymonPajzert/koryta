@@ -36,6 +36,8 @@ const edges = {
  * if its `latestEmploymentStart` is later. `edit_relation.spec.ts` carries the
  * rule a new queue fixture has to follow, and sits below this one. */
 const QUEUE_SCORE = 900;
+/** The queued page's pipeline vote, keyed as `voteDocId` keys one. */
+const queuedVote = `${ids.queued}_pipeline-facts`;
 
 /** Three pages and three relations of this spec's own.
  *
@@ -122,6 +124,14 @@ async function seed() {
     ...employment,
     latestEmploymentStart: "2030-01-01",
   };
+  // The score a pipeline upload would leave: on Postgres a node's votes are
+  // counted from the votes table into its stats, not read off the node, so
+  // `stats.votes` below stands only for the shape the page used to read.
+  await putDoc("votes", queuedVote, {
+    nodeId: ids.queued,
+    userUid: "pipeline-facts",
+    categoryVotes: { interesting: QUEUE_SCORE },
+  });
   await putDoc("nodes", ids.queued, {
     name: `Kolejkowy Pracownik ${stamp}`,
     type: "person",
@@ -171,6 +181,7 @@ test.describe("Removing a relation", () => {
    * no-op rather than an error.
    */
   test.afterAll(async () => {
+    await deleteDocs("votes", [queuedVote]);
     for (const id of Object.values(ids)) {
       await deleteDocs("nodes", [id]);
     }

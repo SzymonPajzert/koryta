@@ -37,6 +37,8 @@ const edges = {
  * on that date, descending. 899 against `remove_edge`'s 900, and 2030-06-01
  * against its 2030-01-01. */
 const QUEUE_SCORE = 899;
+/** The queued page's pipeline vote, keyed as `voteDocId` keys one. */
+const queuedVote = `${ids.queued}_pipeline-facts`;
 
 /** Its own pages rather than the seeded Jan Kowalski, because this spec writes
  * to the relations it reads and the seed is shared between specs. Written with
@@ -100,6 +102,14 @@ async function seed() {
     ...employment,
     latestEmploymentStart: "2030-06-01",
   };
+  // The score a pipeline upload would leave: on Postgres a node's votes are
+  // counted from the votes table into its stats, not read off the node, so
+  // `stats.votes` below stands only for the shape the page used to read.
+  await putDoc("votes", queuedVote, {
+    nodeId: ids.queued,
+    userUid: "pipeline-facts",
+    categoryVotes: { interesting: QUEUE_SCORE },
+  });
   await putDoc("nodes", ids.queued, {
     name: `Kolejkowy Poprawiany ${stamp}`,
     type: "person",
@@ -151,6 +161,7 @@ test.describe("Correcting a relation", () => {
    * the documents. See the same hook in remove_edge.spec.ts.
    */
   test.afterAll(async () => {
+    await deleteDocs("votes", [queuedVote]);
     for (const id of Object.values(ids)) {
       await deleteDocs("nodes", [id]);
     }
