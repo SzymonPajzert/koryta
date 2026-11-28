@@ -39,6 +39,47 @@ def test_parse_date(text, born):
     assert parse_date(text) == born
 
 
+@pytest.mark.parametrize(
+    ("text", "born"),
+    [
+        # Corpus 1 (Dąbrowa Górnicza), 3 (Ożarowice), 8 (Małopolska 2702307),
+        # 9 (Żnin) of local_artifacts' 2026-11-28 corpus, as OCR gives them.
+        ("11 marca 1972r. w Bedzinie", date(1972, 3, 11)),
+        ("01. V. 1979", date(1979, 5, 1)),
+        ("01, V, 1979", date(1979, 5, 1)),  # commas for dots
+        ("01.Vl.1979", date(1979, 6, 1)),  # l for I
+        ("11. X. 1951", date(1951, 10, 11)),
+        ("01 XII 1979", date(1979, 12, 1)),
+        ("2 sierpnia 1978r.", date(1978, 8, 2)),
+        ("1 grudnia 1975", date(1975, 12, 1)),
+        ("15 lutego 1979", date(1979, 2, 15)),
+        ("1 grudz. 1975", date(1975, 12, 1)),
+        ("15 lis 1979", date(1979, 11, 15)),
+        ("15 paź 1979", date(1979, 10, 15)),
+        ("15 wrz 1979", date(1979, 9, 15)),
+        ("15 sty 1979", date(1979, 1, 15)),
+        ("15 kwi. 1979", date(1979, 4, 15)),
+        ("15 czerwiec 1979", date(1979, 6, 15)),
+        # A word that only starts like a month is none.
+        ("15 marihuana 1979", None),
+        ("15 lipcowy 1979", None),
+        # No year: for readers (corpus 2).
+        ("1 grudnia", None),
+    ],
+)
+def test_months_by_their_names_and_in_roman(text, born):
+    assert date_in(text, reference=date(2024, 4, 30)) == born
+
+
+def test_the_acts_dates_are_left_out_only_where_an_act_is_quoted():
+    assert parse_date("ustawy z dnia 8 marca 1990 r. o samorzadzie") is None
+    assert parse_date("8.03.1990 r. o samorzadzie gminnym") is None
+    # Somebody born on such a day is read.
+    assert parse_date("05.06.1998 w gdansku") == date(1998, 6, 5)
+    born, _ = born_in_text("urodzony(a) 05.06.1998 w Gdańsku (miejsce zatrudnienia")
+    assert born == date(1998, 6, 5)
+
+
 def test_date_in_forgives_what_ocr_does_to_digits():
     assert date_in("urodzony 12 .03 1965 r") == date(1965, 3, 12)
     assert date_in("l2.O3.1965") == date(1965, 3, 12)

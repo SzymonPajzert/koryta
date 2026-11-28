@@ -44,24 +44,36 @@ BORN = re.compile(
 )
 #: Where the date's field ends in a text layer: the next printed label.
 AFTER_BORN = re.compile(r"\(\s*(?:imi|miejsc|nazw)|zatrudnion|po\s*zapoznaniu")
-# Dates of the acts the form quotes, which a window running past its label reads.
+# Dates of the acts the form quotes, which a window running past its label
+# reads: "ustawy z dnia 8 marca 1990 r. o samorządzie gminnym". Somebody born
+# on one of these days is still read where no act is quoted around it.
 LAW_DATES = {date(1990, 3, 8), date(1998, 6, 5), date(1997, 8, 21)}
-MONTHS = {
-    "stycz": 1,
-    "lut": 2,
-    "marz": 3,
-    "marc": 3,
-    "kwiet": 4,
-    "kwiec": 4,
-    "maj": 5,
-    "czerw": 6,
-    "lip": 7,
-    "sierp": 8,
-    "wrzes": 9,
-    "pazdz": 10,
-    "listop": 11,
-    "grud": 12,
-}
+ACT_AFTER = re.compile(r"\s*r\s?\.?\s*o\s|\s*r\s?\.?\s*,?\s*ustaw")
+ACT_BEFORE = re.compile(r"ustaw\w*\s*(?:z\s*)?(?:dnia\s*)?$")
+
+
+def _month_forms() -> dict[str, int]:
+    """Every way a form spells a month, folded: the genitive the date takes,
+    the nominative, and the short forms with or without their dot."""
+    forms = {
+        1: "stycznia styczen sty stycz",
+        2: "lutego luty lut",
+        3: "marca marzec mar",
+        4: "kwietnia kwiecien kwi kwiec kwiet",
+        5: "maja maj",
+        6: "czerwca czerwiec cze czer czerw",
+        7: "lipca lipiec lip",
+        8: "sierpnia sierpien sie sierp",
+        9: "wrzesnia wrzesien wrz wrzes",
+        10: "pazdziernika pazdziernik paz pazdz",
+        11: "listopada listopad lis list listop",
+        12: "grudnia grudzien gru grud grudz",
+    }
+    return {word: month for month, words in forms.items() for word in words.split()}
+
+
+#: A month's word must be one of these whole: "marihuana" is no March.
+MONTHS = _month_forms()
 ROMAN = {
     "i": 1,
     "ii": 2,
@@ -82,10 +94,13 @@ NUMERIC = re.compile(
 ISO = re.compile(
     r"(?<!\d)((?:19|20)\d{2})\s?[.\-/]\s?(\d{1,2})\s?[.\-/]\s?(\d{1,2})(?!\d)"
 )
-NAMED = re.compile(r"(?<!\d)(\d{1,2})\s?\.?\s?([a-z]{3,12})\s?((?:19|20)\d{2})(?!\d)")
+NAMED = re.compile(
+    r"(?<!\d)(\d{1,2})\s?\.?\s?([a-z]{3,12})\s?\.?\s?((?:19|20)\d{2})(?!\d)"
+)
+#: "01. V. 1979", "01, V, 1979", "01.Vl.1979": OCR reads a Roman I as l.
 ROMAN_DATE = re.compile(
-    r"(?<!\d)(\d{1,2})\s?[.\-/ ]?\s?(x{0,1}i{1,3}|iv|vi{0,3}|ix|x|xi|xii)"
-    r"\s?[.\-/ ]\s?((?:19|20)\d{2})(?!\d)"
+    r"(?<!\d)(\d{1,2})\s?[.,\-/ ]?\s?(?<![a-z])([ivxl]{1,4})(?![a-z])"
+    r"\s?[.,\-/ ]\s?((?:19|20)\d{2})(?!\d)"
 )
 #: "02 .11 1962 r": a space where the second dot should be.
 SPACED = re.compile(r"(?<!\d)(\d{1,2})\s?[.\-/]\s?(\d{1,2})\s+((?:19|20)\d{2})(?!\d)")
@@ -130,25 +145,39 @@ def _valid(
         return None
 
 
-def _dates(window: str, years: tuple[int, int]) -> Iterator[date]:
+def _quotes_an_act(window: str, match: re.Match[str]) -> bool:
+    return bool(
+        ACT_AFTER.match(window, match.end())
+        or ACT_BEFORE.search(window[max(0, match.start() - 24) : match.start()])
+    )
+
+
+def _dated(window: str, years: tuple[int, int]) -> Iterator[tuple[date, re.Match[str]]]:
     """Every date in the folded window with its year in `years`, written any way
-    people write one: digits, ISO, a month's name, a Roman month."""
+    people write one: digits, ISO, a month's name, a Roman month; with where."""
     for match in NUMERIC.finditer(window):
         a, b, c = match.groups()
         if found := _valid(int(c), int(b), int(a), years):
-            yield found
+            yield found, match
     for match in ISO.finditer(window):
         a, b, c = match.groups()
         if found := _valid(int(a), int(b), int(c), years):
-            yield found
+            yield found, match
     for match in NAMED.finditer(window):
         a, b, c = match.groups()
-        month = next((v for k, v in MONTHS.items() if b.startswith(k)), None)
-        if found := _valid(int(c), month, int(a), years):
-            yield found
+        if found := _valid(int(c), MONTHS.get(b), int(a), years):
+            yield found, match
     for match in ROMAN_DATE.finditer(window):
         a, b, c = match.groups()
-        if found := _valid(int(c), ROMAN[b], int(a), years):
+        month = ROMAN.get(b.replace("l", "i"))
+        if found := _valid(int(c), month, int(a), years):
+            yield found, match
+
+
+def _dates(window: str, years: tuple[int, int]) -> Iterator[date]:
+    """Every date in the window, but the acts' the form quotes."""
+    for found, match in _dated(window, years):
+        if found not in LAW_DATES or not _quotes_an_act(window, match):
             yield found
 
 
@@ -183,7 +212,7 @@ def parse_date(window: str, reference: date | None = None) -> date | None:
         (
             found
             for found in _dates(window, _birth_years(on))
-            if found not in LAW_DATES and birth_doubt(found, on) is None
+            if birth_doubt(found, on) is None
         ),
         None,
     )
