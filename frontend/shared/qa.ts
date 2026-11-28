@@ -59,6 +59,19 @@ export const qaAreaConfig: Record<QaArea, { title: string; color: string }> = {
  * before the list could be read at all. */
 export const QA_ITEMS: QaItem[] = [
   {
+    id: "oswiadczenia-wiek-niemozliwy",
+    title:
+      "Data urodzenia, której nikt w radzie nie może mieć, ostrzega czytelnika i trafia do sporów",
+    description:
+      "Data wpisana na /oswiadczenia, przy której osoba miałaby mniej niż 18 albo ponad 100 lat w dniu złożenia oświadczenia, dostaje pod polem ostrzeżenie „Osoba miałaby N lat - to na pewno data urodzenia?”; zapisać ją nadal można. Gdy czytelnicy uzgodnią taką datę, wycinek nie idzie do publikacji, tylko na listę sporów w /admin/oswiadczenia, z opisem „Podejrzana data” i datą złożenia odczytaną z dokumentu.",
+    steps: [
+      "Na /oswiadczenia wpisz 23.02.2024: obok daty pojawia się ostrzeżenie z wiekiem, a przycisk „Zapisz” dalej działa.",
+      "Wpisz 15.07.1979: ostrzeżenia nie ma.",
+      "Jako administrator otwórz /admin/oswiadczenia: wycinek, na którym dwie osoby uzgodniły datę sprzed niecałych 18 lat od złożenia, jest w sporach z wierszem „Podejrzana data”.",
+    ],
+    area: "contributor",
+  },
+  {
     id: "admin-procesy-rejestr-zaleglosci-predator",
     title: "Procesy: zaległości rejestru KRS czyta predator",
     description:

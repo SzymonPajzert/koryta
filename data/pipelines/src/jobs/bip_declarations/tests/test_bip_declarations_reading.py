@@ -7,6 +7,8 @@ from datetime import date
 import pytest
 
 from jobs.bip_declarations.reading import (
+    any_date_in,
+    birth_doubt,
     birth_window,
     born_in_text,
     date_in,
@@ -41,6 +43,52 @@ def test_date_in_forgives_what_ocr_does_to_digits():
     assert date_in("urodzony 12 .03 1965 r") == date(1965, 3, 12)
     assert date_in("l2.O3.1965") == date(1965, 3, 12)
     assert date_in("nie dotyczy") is None
+
+
+FILED = date(2024, 2, 29)
+
+
+@pytest.mark.parametrize(
+    ("born", "doubt"),
+    [
+        (date(2006, 3, 1), "too_young"),  # 17 years and 364 days
+        (date(2006, 2, 28), None),  # 18 the day before
+        (date(1924, 2, 29), None),  # 100
+        (date(1923, 2, 28), "too_old"),  # 101
+        (date(2024, 2, 23), "filing_date"),  # Sokółka, 2026-11-28
+        (date(2023, 3, 1), "filing_date"),  # a year before
+        (date(2023, 1, 1), "too_young"),
+    ],
+)
+def test_birth_doubt_holds_a_date_against_the_filing_day(born, doubt):
+    assert birth_doubt(born, FILED) == doubt
+
+
+def test_a_birth_date_is_held_against_the_day_the_declaration_was_filed():
+    # 16 on the day of the 2024 election: an age the fixed 2008 let through.
+    assert date_in("01.01.2008", reference=date(2024, 4, 7)) is None
+    assert date_in("01.01.2006", reference=date(2024, 4, 7)) == date(2006, 1, 1)
+    # The filing date in the birth field is no birth date, but it is a date.
+    assert date_in("23.02.2024", reference=FILED) is None
+    assert any_date_in("23.02.2024") == date(2024, 2, 23)
+    assert date_in("1919-05-05", reference=FILED) is None
+
+
+@pytest.mark.parametrize(
+    ("text", "filed", "born"),
+    [
+        # Małopolska, corpus 6: a year of 50 can only be 1950 for a filing in 2024.
+        ("10.09.50", date(2024, 4, 10), date(1950, 9, 10)),
+        ("12.05.79", date(2024, 4, 10), date(1979, 5, 12)),
+        # 05 is 1905 (119 years old) or 2005 (19): either could be meant.
+        ("10.09.05", date(2024, 4, 10), None),
+        # A two-digit year in 2010 is 19yy whatever it is, if the age fits.
+        ("10.09.70", date(2010, 4, 30), date(1970, 9, 10)),
+        ("10.09.1950", date(2024, 4, 10), date(1950, 9, 10)),
+    ],
+)
+def test_a_two_digit_year_is_read_where_the_century_is_certain(text, filed, born):
+    assert date_in(text, reference=filed) == born
 
 
 def test_born_in_text_reads_the_field_after_the_label():

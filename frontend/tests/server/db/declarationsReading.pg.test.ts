@@ -276,6 +276,29 @@ describe.runIf(PG_TEST_DATABASE_URL)("declarations, the readers' side", () => {
       });
     });
 
+    it("puts a date two voters agree on in dispute when nobody can be born on it", async () => {
+      // Sokółka, 2026-11-28: the filing date written in the birth field.
+      table("declarationExtracts")[cropId(1)] = crop({
+        priority: 1,
+        filedOn: "2024-02-29",
+      });
+      await sync();
+      await answer("anna,verified", { verdict: "date", value: "2024-02-23" });
+      await answer("piotr,verified", { verdict: "date", value: "2024-02-23" });
+      const [extract] = await sql<{ data: Record<string, unknown> }[]>`
+        SELECT data FROM declaration_extracts WHERE id = ${cropId(1)}`;
+      expect(extract!.data).toMatchObject({
+        status: "disputed",
+        agreed: null,
+        doubt: { reason: "filing_date", age: 0, value: "2024-02-23" },
+        answers: { readings: { "2024-02-23": 2 } },
+      });
+      const [typed] = await sql<{ filed_on: string }[]>`
+        SELECT filed_on::text AS filed_on FROM declaration_extracts WHERE id = ${cropId(1)}`;
+      expect(typed!.filed_on).toBe("2024-02-29");
+      expect(await rows("declaration_reader_finds")).toEqual({});
+    });
+
     it("does not let an unconfirmed account vote", async () => {
       await sync();
       await answer("anna", { verdict: "date", value: BORN });

@@ -34,6 +34,7 @@
           :text="dateText"
           :attempted="attempted"
           :stalled="stalled"
+          :reference="reference"
           compact
         />
       </div>
@@ -127,7 +128,12 @@ import {
   type DeclarationAnswer,
   type DeclarationTask,
 } from "~~/shared/declarations";
-import { documentHost, dotTyped, readTyped } from "~/utils/declarationReading";
+import {
+  documentHost,
+  dotTyped,
+  readingReference,
+  readTyped,
+} from "~/utils/declarationReading";
 
 /**
  * The reading card of /oswiadczenia, „jedno pole”: picked over the form-like
@@ -173,7 +179,10 @@ const nameId = useId();
 const readingId = useId();
 const dateInput = useTemplateRef<HTMLInputElement>("dateInput");
 
-const reading = computed(() => readTyped(dateText.value));
+const reference = computed(() => readingReference(props.task.declarationYear));
+const reading = computed(() =>
+  readTyped(dateText.value, new Date(), reference.value),
+);
 /** All eight digits are typed: the button saves the date, or says what is
  * wrong with it, rather than skipping the crop. */
 const whole = computed(

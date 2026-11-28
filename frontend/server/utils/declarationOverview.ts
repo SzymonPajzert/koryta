@@ -148,6 +148,9 @@ export function reviewRow(
           ]
         : [];
     }),
+    // Only where there is one, so a row of a crop from before them is as it was.
+    ...(data.doubt ? { doubt: data.doubt } : {}),
+    ...(typeof data.filedOn === "string" ? { filedOn: data.filedOn } : {}),
     updatedAt: isoOf(data.updatedAt),
   };
 }

@@ -19,6 +19,7 @@ import {
   declarationIngestSchema,
   extractId,
   isPng,
+  birthReference,
   machineSettles,
   MAX_IMAGE_BYTES,
   MAX_REQUEST_IMAGE_BYTES,
@@ -211,17 +212,35 @@ export default defineEventHandler(async (event) => {
     // while nobody has answered it.
     const writeImages =
       imageHash !== null && !answered && existing?.imageHash !== imageHash;
+    const nextUnits = unitsOf(candidacies, existing?.units);
+    const pageBirthDates = personIds.map(
+      (pageId) => pages.get(pageId)?.birthDate,
+    );
+    const reference = birthReference({
+      filedOn: extract.filedOn,
+      units: nextUnits,
+    });
+    // A typed date sent to settle without readers comes without a picture
+    // when it may; one that cannot be a birth date goes to readers, so it
+    // needs one.
+    if (
+      extract.outcome === "read" &&
+      !images?.date &&
+      !machineSettles(extract.machine, pageBirthDates, reference)
+    ) {
+      return skip("no_images");
+    }
     const reading = readingState(
       extract,
       existing,
       now,
-      personIds.map((pageId) => pages.get(pageId)?.birthDate),
+      pageBirthDates,
+      reference,
     );
     const nextPersonIds = unique([
       ...asStrings(existing?.personIds),
       ...personIds,
     ]);
-    const nextUnits = unitsOf(candidacies, existing?.units);
     // A settled crop is compared with the pages it named when it settled, so
     // one sent again for a page or a candidacy more has not met those yet: it
     // is compared again now, and marked uncompared for the sweep in case
@@ -395,14 +414,16 @@ function namesItsPerson(
  * a file cut again may come back from `failed` or go there, and a date the
  * job read settles the crop without readers where `machineSettles` says so,
  * on a crop sent again too. `pageBirthDates` are the birth dates of the
- * crop's pages, which an OCR date has to be one of to settle. */
+ * crop's pages, which an OCR date has to be one of to settle; `reference` the
+ * day a birth date is held against (`birthReference`). */
 function readingState(
   extract: DeclarationExtractInput,
   existing: Record<string, unknown> | undefined,
   now: string,
   pageBirthDates: readonly unknown[],
+  reference: string | null,
 ): Record<string, unknown> {
-  const settled = machineSettles(extract.machine, pageBirthDates);
+  const settled = machineSettles(extract.machine, pageBirthDates, reference);
   const status =
     extract.outcome === "failed" ? "failed" : settled ? "agreed" : "open";
   const agreed = settled

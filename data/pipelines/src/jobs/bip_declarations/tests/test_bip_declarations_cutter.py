@@ -82,6 +82,16 @@ def test_the_day_a_declaration_was_filed_is_read_off_its_page(ocr):
     assert scanned.crops[0].filed_on == "2024-04-29"
 
 
+def test_a_filing_date_in_the_birth_field_is_no_birth_date(ocr):
+    page = scan_page("Jan Testowy", "23.02.2024", filed="29.02.2024")
+
+    [crop] = cut_file(scanned_pdf(page), URL, ocr).crops
+
+    assert crop.filed_on == "2024-02-29"
+    assert (crop.birth_date, crop.sort) == ("", "handwritten")
+    assert "birth looks like the filing date" in crop.notes
+
+
 def test_one_persons_scan_stops_at_its_first_declaration(ocr):
     data = scanned_pdf(
         scan_page("Jan Testowy", "12.03.1965"), scan_page("Ewa Probna", "")

@@ -1,5 +1,10 @@
+import { polishCounting } from "~/composables/polish";
 import { longDate } from "~~/shared/dates";
-import { parseTypedDate, type AnswerVerdict } from "~~/shared/declarations";
+import {
+  birthDoubt,
+  parseTypedDate,
+  type AnswerVerdict,
+} from "~~/shared/declarations";
 
 /**
  * What a reader typed into the date field on /oswiadczenia, said back in
@@ -14,7 +19,15 @@ import { parseTypedDate, type AnswerVerdict } from "~~/shared/declarations";
  */
 export type TypedReading =
   | { state: "empty" }
-  | { state: "ok"; value: string; words: string }
+  | {
+      state: "ok";
+      value: string;
+      words: string;
+      /** The date is a day, but nobody on a council can have been born on
+       * it: said beside it, and the reader may still save it, since what is
+       * on the paper is what they are asked for. */
+      warning?: string;
+    }
   | {
       state: "problem";
       words: string;
@@ -36,9 +49,22 @@ export function readingWords(kind: "date" | "year", value: string): string {
  * no use, so a reading is all eight of them. */
 const DATE_DIGITS = 8;
 
+/** The day a reader's date is held against, for the warning only: the last
+ * day for filing the declaration of `declarationYear` (30 April of the year
+ * after), else today. */
+export function readingReference(
+  declarationYear: number | null | undefined,
+  today: Date = new Date(),
+): string {
+  return declarationYear
+    ? `${declarationYear + 1}-04-30`
+    : today.toISOString().slice(0, 10);
+}
+
 export function readTyped(
   text: string,
   today: Date = new Date(),
+  reference: string = readingReference(null, today),
 ): TypedReading {
   const digits = text.replace(/\D/g, "");
   if (!digits) return { state: "empty" };
@@ -47,7 +73,17 @@ export function readTyped(
   }
   const parsed = parseTypedDate(digits, today);
   if (parsed.kind === "date") {
-    return { state: "ok", value: parsed.value, words: longDate(parsed.value) };
+    const doubt = birthDoubt(parsed.value, reference);
+    return {
+      state: "ok",
+      value: parsed.value,
+      words: longDate(parsed.value),
+      ...(doubt
+        ? {
+            warning: `Osoba miałaby ${polishCounting(doubt.age, "rok", "lata", "lat")} - to na pewno data urodzenia?`,
+          }
+        : {}),
+    };
   }
   const outOfRange = parsed.kind === "invalid" && parsed.reason === "range";
   return {

@@ -54,6 +54,12 @@
           declarationSettledByLabels[row.agreedBy]
         }}</span>
       </AdminRowFact>
+      <AdminRowFact v-if="row.filedOn" label="Data złożenia">
+        {{ declarationDateText(row.filedOn) }}
+      </AdminRowFact>
+      <AdminRowFact v-if="row.doubt" label="Podejrzana data">
+        <span data-birth-doubt>{{ doubtText }}</span>
+      </AdminRowFact>
       <AdminRowFact label="Odczyt maszyny">{{ machineText }}</AdminRowFact>
       <AdminRowFact label="Ostatnia zmiana">
         {{ shortWarsawTime(row.updatedAt, now) }}
@@ -489,6 +495,21 @@ const agreedTag = computed(() => {
   if (props.row.agreedBy === "admin") return "przyjęty";
   if (props.row.agreedBy === "machine") return null;
   return "uzgodniony";
+});
+
+/** Why the date readers agreed on went to the admins rather than to the page:
+ * it cannot be the declarant's birth date, most often the document's error. */
+const doubtText = computed(() => {
+  const doubt = props.row.doubt;
+  if (!doubt) return "";
+  const date = declarationDateText(doubt.value);
+  if (doubt.reason === "filing_date") {
+    return `${date} to prawie data złożenia - błąd w dokumencie?`;
+  }
+  const years = polishCounting(doubt.age, "rok", "lata", "lat");
+  return doubt.reason === "too_young"
+    ? `${date}: składający miałby ${years}, mniej niż 18`
+    : `${date}: składający miałby ${years}, ponad 100`;
 });
 
 const machineText = computed(() => {

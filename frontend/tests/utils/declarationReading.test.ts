@@ -8,6 +8,7 @@ import {
   nextMilestone,
   READING_MILESTONES,
   readingWords,
+  readingReference,
   readTyped,
   typedFromValue,
 } from "~/utils/declarationReading";
@@ -25,9 +26,45 @@ describe("readTyped", () => {
   it.each([
     ["15.07.1979", "1979-07-15", "15 lipca 1979"],
     ["15071979", "1979-07-15", "15 lipca 1979"],
-    ["01.01.1900", "1900-01-01", "1 stycznia 1900"],
+    ["01.01.1950", "1950-01-01", "1 stycznia 1950"],
   ])("says %s back as a day in words", (typed, value, words) => {
     expect(readTyped(typed, TODAY)).toEqual({ state: "ok", value, words });
+  });
+
+  // An age nobody on a council can be is said, never refused: the reader
+  // types what is on the paper (Sokółka's 23.02.2024, 2026-11-28).
+  it.each([
+    [
+      "23.02.2024",
+      "2024-04-30",
+      "Osoba miałaby 0 lat - to na pewno data urodzenia?",
+    ],
+    [
+      "01.05.2007",
+      "2024-04-30",
+      "Osoba miałaby 16 lat - to na pewno data urodzenia?",
+    ],
+    [
+      "01.01.1900",
+      "2026-10-29",
+      "Osoba miałaby 126 lat - to na pewno data urodzenia?",
+    ],
+    [
+      "01.05.2002",
+      "2024-04-30",
+      "Osoba miałaby 21 lat - to na pewno data urodzenia?",
+    ],
+  ])("warns of %s as of %s", (typed, reference, warning) => {
+    const reading = readTyped(typed, TODAY, reference);
+    expect(reading).toMatchObject({ state: "ok" });
+    expect(reading.state === "ok" && reading.warning).toBe(
+      typed === "01.05.2002" ? undefined : warning,
+    );
+  });
+
+  it("holds the date against the filing deadline of the declaration's year", () => {
+    expect(readingReference(2023, TODAY)).toBe("2024-04-30");
+    expect(readingReference(null, TODAY)).toBe("2026-10-29");
   });
 
   it("has nothing to say about an empty field", () => {

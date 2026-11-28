@@ -16,6 +16,7 @@
  */
 import { z } from "zod";
 import { isoDay } from "./dates";
+import { candidacyDay } from "./electionDays";
 import { pageIsPublic } from "./model";
 import { normalizePersonName } from "./names";
 import { isAutomatedUid } from "./stats";
@@ -125,6 +126,11 @@ export type DeclarationCandidacyInput = z.infer<
 
 const confidence = z.enum(["high", "medium", "low"]).nullable().optional();
 
+/** Why a date cannot be the declarant's birth date as of the day it is held
+ * against (`birthDoubt`): the filing date itself, under 18, over 100. */
+export const birthDoubts = ["filing_date", "too_young", "too_old"] as const;
+export type BirthDoubtReason = (typeof birthDoubts)[number];
+
 export const machineReadingSchema = z.object({
   birthDate: readDate.nullable().optional(),
   confidence,
@@ -133,6 +139,8 @@ export const machineReadingSchema = z.object({
   name: z.string().max(200).nullable().optional(),
   nameConfidence: confidence,
   nameMatches: z.boolean().nullable().optional(),
+  /** Why the job's date cannot be a birth date, which made it "low". */
+  doubt: z.enum(birthDoubts).nullable().optional(),
 });
 export type MachineReading = z.infer<typeof machineReadingSchema>;
 
@@ -149,9 +157,11 @@ export type MachineReading = z.infer<typeof machineReadingSchema>;
 export function machineSettles(
   machine: MachineReading | null | undefined,
   pageBirthDates: readonly unknown[] = [],
+  reference: string | null = null,
 ): string | null {
   const day = machine?.birthDate;
   if (!day || readingKind(day) !== "date") return null;
+  if (machine.doubt || birthDoubt(day, reference)) return null;
   if (machine.confidence === "high") return day;
   const ocrInWindow =
     machine.method === "ocr" &&
@@ -444,6 +454,108 @@ export function parseTypedDate(
     return { kind: "invalid", reason: "range" };
   }
   return { kind: "date", value };
+}
+
+/** A councillor, a mayor and a board member are adults, and nobody on PKW's
+ * 2014-2024 lists was over 100. */
+export const DECLARANT_AGE = { youngest: 18, oldest: 100 } as const;
+
+/** A birth date this many days or fewer from the day it is held against is
+ * that day written in the wrong field: 23.02.2024 on a form filed on
+ * 29.02.2024 (2026-11-28). */
+const LIKE_FILING_DAYS = 366;
+
+export type BirthDoubt = { reason: BirthDoubtReason; age: number };
+
+/** Full years between two days, `YYYY-MM-DD` each. */
+export function ageOn(born: string, on: string): number {
+  const [by, bm, bd] = born.split("-").map(Number) as [number, number, number];
+  const [y, m, d] = on.split("-").map(Number) as [number, number, number];
+  return y - by - (m < bm || (m === bm && d < bd) ? 1 : 0);
+}
+
+/**
+ * Why a reading (a day or a year) cannot be the declarant's birth date as of
+ * `reference`, the day the declaration was filed or the candidacy's election
+ * day (`birthReference`), or null when it can be, or there is nothing to hold
+ * it against. A year is doubted only when every day of it would be.
+ *
+ * The same rule as `birth_doubt` in the declarations job
+ * (data/pipelines/src/jobs/bip_declarations/reading.py).
+ */
+export function birthDoubt(
+  value: string,
+  reference: string | null | undefined,
+): BirthDoubt | null {
+  if (!reference || readingKind(reference) !== "date") return null;
+  const kind = readingKind(value);
+  if (kind === "year") {
+    const youngest = ageOn(`${value}-12-31`, reference);
+    const oldest = ageOn(`${value}-01-01`, reference);
+    if (oldest < DECLARANT_AGE.youngest) {
+      return { reason: "too_young", age: Math.max(0, oldest) };
+    }
+    if (youngest > DECLARANT_AGE.oldest) {
+      return { reason: "too_old", age: youngest };
+    }
+    return null;
+  }
+  if (kind !== "date") return null;
+  const days = Math.abs(Date.parse(reference) - Date.parse(value)) / 86_400_000;
+  const age = ageOn(value, reference);
+  if (days <= LIKE_FILING_DAYS) {
+    return { reason: "filing_date", age: Math.max(0, age) };
+  }
+  if (age < DECLARANT_AGE.youngest) {
+    return { reason: "too_young", age: Math.max(0, age) };
+  }
+  if (age > DECLARANT_AGE.oldest) return { reason: "too_old", age };
+  return null;
+}
+
+/** The day a crop's birth date is held against: the day its declaration was
+ * filed, as the job read it, else the first election day of the candidacies
+ * it serves; null when neither is known. */
+export function birthReference(extract: {
+  filedOn?: unknown;
+  units?: unknown;
+}): string | null {
+  if (
+    typeof extract.filedOn === "string" &&
+    readingKind(extract.filedOn) === "date"
+  ) {
+    return extract.filedOn;
+  }
+  const days = (Array.isArray(extract.units) ? extract.units : [])
+    .map((unit: { year?: unknown; office?: unknown } | null) =>
+      typeof unit?.year === "number"
+        ? candidacyDay(
+            String(unit.year),
+            typeof unit.office === "string" ? unit.office : null,
+          )
+        : "",
+    )
+    .filter((day) => readingKind(day) === "date")
+    .sort();
+  return days[0] ?? null;
+}
+
+/** What a settlement comes to once its date is held against the day of the
+ * declaration: an agreed date that cannot be a birth date is `disputed`, for
+ * an admin to look at, with the doubt saying why. Readers read what is on
+ * the paper, so a date they agree on can still be the document's error. */
+export function doubtedSettlement(
+  settlement: Settlement,
+  reference: string | null,
+): { settlement: Settlement; doubt: (BirthDoubt & { value: string }) | null } {
+  if (settlement.status !== "agreed") return { settlement, doubt: null };
+  const doubt = birthDoubt(settlement.value, reference);
+  return doubt
+    ? {
+        settlement: { status: "disputed" },
+        doubt: { ...doubt, value: settlement.value },
+      }
+    : { settlement, doubt: null };
 }
 
 /** One reader's answer, as the settling rule needs it. */
@@ -1297,6 +1409,11 @@ export type DeclarationReviewRow = {
     /** How the job read it: `text_layer`, `ocr` or `handwriting`. */
     method?: string | null;
   } | null;
+  /** Why the date readers agreed on cannot be a birth date, which put the
+   * crop on the disputed list (`doubtedSettlement`); null for none. */
+  doubt?: (BirthDoubt & { value: string }) | null;
+  /** The day the declaration was filed, as the job read it. */
+  filedOn?: string | null;
   /** The pages, with the date each stores: admins compare them. */
   people: {
     id: string;

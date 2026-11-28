@@ -10,6 +10,8 @@ import { warsawDate } from "../../shared/dates";
 import {
   agreedName,
   answerVotes,
+  birthReference,
+  doubtedSettlement,
   FOUND_LIST_LIMIT,
   READ_NAMES,
   settledStatuses,
@@ -358,7 +360,11 @@ async function writeSettlement(
   now: Date,
 ): Promise<Settlement | null> {
   const voting = answers.filter(answerVotes);
-  const settlement = data.status === "open" ? settleReading(voting) : null;
+  // An agreed date that cannot be a birth date goes to the admins.
+  const { settlement, doubt } =
+    data.status === "open"
+      ? doubtedSettlement(settleReading(voting), birthReference(data))
+      : { settlement: null, doubt: null };
   const settled =
     settlement !== null && settlement.status !== "open" ? settlement : null;
   const at = now.toISOString();
@@ -380,6 +386,7 @@ async function writeSettlement(
                 }
               : null,
           agreedName: agreedName(voting),
+          doubt,
         }
       : {}),
   };

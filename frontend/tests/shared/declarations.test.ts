@@ -3,6 +3,9 @@ import {
   agreedName,
   cropPriority,
   machineSettles,
+  birthDoubt,
+  birthReference,
+  doubtedSettlement,
   declarationIngestSchema,
   extractId,
   isPng,
@@ -245,6 +248,71 @@ describe("settleReading", () => {
         ),
       ),
     ).toEqual({ status: "disputed" });
+  });
+});
+
+describe("birthDoubt", () => {
+  const FILED = "2024-02-29";
+  it.each([
+    ["2006-03-01", "too_young", 17], // 17 years and 364 days
+    ["2006-02-28", null, 18],
+    ["1924-02-29", null, 100],
+    ["1923-02-28", "too_old", 101],
+    ["2024-02-23", "filing_date", 0], // Sokółka, 2026-11-28
+    ["2023-03-01", "filing_date", 0],
+    ["2010", "too_young", 14],
+    ["2006", null, 0],
+    ["1922", "too_old", 101],
+    ["1923", null, 0],
+  ] as const)("%s as of the filing day: %s", (value, reason, age) => {
+    expect(birthDoubt(value, FILED)).toEqual(reason ? { reason, age } : null);
+  });
+
+  it("has nothing to hold a date against without a reference", () => {
+    expect(birthDoubt("2024-02-23", null)).toBeNull();
+    expect(birthDoubt("2024-02-23", "2024")).toBeNull();
+  });
+
+  it("holds a crop against its filing day, else its first election day", () => {
+    expect(birthReference({ filedOn: "2024-02-29", units: [] })).toBe(
+      "2024-02-29",
+    );
+    expect(
+      birthReference({
+        units: [
+          { year: 2024, office: "Rada powiatu" },
+          { year: 2018, office: "Rada powiatu" },
+        ],
+      }),
+    ).toBe("2018-10-21");
+    expect(birthReference({ units: [{ office: "Rada gminy" }] })).toBeNull();
+  });
+
+  it("puts an agreed date that cannot be a birth date in dispute", () => {
+    const agreed = {
+      status: "agreed",
+      value: "2024-02-23",
+      kind: "date",
+      readers: 2,
+    } as const;
+    expect(doubtedSettlement(agreed, "2024-02-29")).toEqual({
+      settlement: { status: "disputed" },
+      doubt: { reason: "filing_date", age: 0, value: "2024-02-23" },
+    });
+    expect(doubtedSettlement(agreed, null)).toEqual({
+      settlement: agreed,
+      doubt: null,
+    });
+    expect(
+      doubtedSettlement({ status: "open" }, "2024-02-29").settlement,
+    ).toEqual({ status: "open" });
+  });
+
+  it("keeps the job's doubtful date from settling", () => {
+    const high = { birthDate: "2024-02-23", confidence: "high" } as const;
+    expect(machineSettles(high)).toBe("2024-02-23");
+    expect(machineSettles(high, [], "2024-02-29")).toBeNull();
+    expect(machineSettles({ ...high, doubt: "filing_date" })).toBeNull();
   });
 });
 

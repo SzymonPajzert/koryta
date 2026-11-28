@@ -48,6 +48,7 @@ import subprocess
 import zipfile
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any, TypedDict
 
 import cv2
@@ -56,6 +57,8 @@ from PIL import Image, ImageOps
 
 from jobs.bip_declarations.reading import (
     LABEL,
+    any_date_in,
+    birth_doubt,
     born_in_text,
     date_in,
     declaration_year,
@@ -960,10 +963,15 @@ def _field_strokes(grey: np.ndarray, band: Band) -> int:
 
 
 def _read_field(
-    lines: list[OcrLine], grey: np.ndarray, band: Band, ocr: Ocr
-) -> tuple[str, float, list[str]]:
+    lines: list[OcrLine],
+    grey: np.ndarray,
+    band: Band,
+    ocr: Ocr,
+    reference: date | None = None,
+) -> tuple[str, float, list[str], str]:
     """The date the crop's OCR reads, with the score of the box it is in, else
-    a clean one the page's own OCR read inside the field."""
+    a clean one the page's own OCR read inside the field, and the field's text.
+    A date counts only if it can be a birth date as of `reference`."""
     h = band.height
     x0, top, x1, bottom = band.box
     left, right = band.label[2] + 0.3 * h, band.right - 0.2 * h
@@ -976,22 +984,26 @@ def _read_field(
     pieces = ocr.read(field_piece)
     # The score of the box the date is in: a stray mark beside a typed date
     # reads with a low score and should not make it handwriting.
+    said = " ".join(text for text, _ in pieces)
     dated = [
-        (born, score) for born, score in ((date_in(t), s) for t, s in pieces) if born
+        (born, score)
+        for born, score in ((date_in(t, reference), s) for t, s in pieces)
+        if born
     ]
     if dated:
-        return dated[0][0].isoformat(), dated[0][1], []
-    whole = date_in(" ".join(text for text, _ in pieces))
+        return dated[0][0].isoformat(), dated[0][1], [], said
+    whole = date_in(said, reference)
     score = min((s for _, s in pieces), default=0.0)
     if whole:
-        return whole.isoformat(), score, []
+        return whole.isoformat(), score, [], said
     for line in lines:
         ox0, oy0, ox1, oy1 = bounds(line["box"])
         if ox1 > left and ox0 < right and oy1 > top and oy0 < bottom:
-            found = date_in(line["text"])
+            found = date_in(line["text"], reference)
             if found and line["score"] >= 0.9:
-                return found.isoformat(), line["score"], ["date read in the page's OCR"]
-    return "", score, []
+                notes = ["date read in the page's OCR"]
+                return found.isoformat(), line["score"], notes, said
+    return "", score, [], said
 
 
 def cut_page(
@@ -1011,9 +1023,14 @@ def cut_page(
     crop = PageCrop(page, rotation, "handwritten", date_png=png(image.crop(band.box)))
     if band.baseline is None:
         crop.notes.append("no dotted line found")
-    read, crop.score, notes = _read_field(lines, grey, band, ocr)
+    read_lines = "\n".join(
+        line["text"] for line in sorted(lines, key=lambda line: bounds(line["box"])[1])
+    )
+    filed = (filed_on(text) if text else None) or filed_on(read_lines)
+    crop.filed_on = filed.isoformat() if filed else ""
+    read, crop.score, notes, said = _read_field(lines, grey, band, ocr, filed)
     crop.notes += notes
-    typed, field_text = born_in_text(text) if text else (None, "")
+    typed, field_text = born_in_text(text, filed) if text else (None, "")
     if typed and looks_typed(field_text) and read in ("", typed.isoformat()):
         crop.sort, crop.birth_date, crop.score = "text_layer", typed.isoformat(), 1.0
     elif read and crop.score >= 0.9:
@@ -1022,6 +1039,15 @@ def cut_page(
             crop.notes.append(f"text layer reads {typed.isoformat()}")
     elif _field_strokes(grey, band) == 0:
         crop.sort = "blank"
+    if not crop.birth_date:
+        stray = any_date_in(field_text or said)
+        doubt = stray and birth_doubt(stray, filed or date.today())
+        if stray and doubt:
+            crop.notes.append(
+                "birth looks like the filing date"
+                if doubt == "filing_date"
+                else f"birth date {stray.isoformat()} {doubt.replace('_', ' ')}"
+            )
     names = name_band(lines, width, height)
     if names:
         name_piece = image.crop(names)
@@ -1030,12 +1056,7 @@ def cut_page(
     typed_name = name_in_text(text) if text else ""
     if typed_name:
         crop.name = typed_name
-    read_lines = "\n".join(
-        line["text"] for line in sorted(lines, key=lambda line: bounds(line["box"])[1])
-    )
     crop.declaration_year = declaration_year(text) or declaration_year(read_lines)
-    filed = (filed_on(text) if text else None) or filed_on(read_lines)
-    crop.filed_on = filed.isoformat() if filed else ""
     return crop
 
 
