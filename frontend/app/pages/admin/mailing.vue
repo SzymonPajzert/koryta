@@ -150,11 +150,7 @@
               <v-btn value="html">Wiadomość</v-btn>
               <v-btn value="text">Sam tekst</v-btn>
             </v-btn-toggle>
-            <v-alert
-              v-if="preview.error"
-              type="error"
-              density="compact"
-            >
+            <v-alert v-if="preview.error" type="error" density="compact">
               {{ preview.error }}
             </v-alert>
             <!-- Sandboxed with no scripts; links open in a new tab, which is

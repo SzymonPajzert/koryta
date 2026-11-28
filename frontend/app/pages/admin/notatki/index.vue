@@ -20,12 +20,7 @@
       </v-btn>
     </div>
 
-    <v-alert
-      v-if="singleNote"
-      class="mb-4"
-      type="info"
-      density="compact"
-    >
+    <v-alert v-if="singleNote" class="mb-4" type="info" density="compact">
       <div class="d-flex align-center justify-space-between flex-wrap ga-2">
         <span>Pojedyncza notatka, otwarta z linku.</span>
         <v-btn

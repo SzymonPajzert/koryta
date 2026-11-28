@@ -82,11 +82,7 @@
         </v-btn>
 
         <template v-if="plan">
-          <v-alert
-            type="info"
-            class="mb-2"
-            data-testid="merge-plan"
-          >
+          <v-alert type="info" class="mb-2" data-testid="merge-plan">
             <p class="mb-1">
               <strong>{{ movingCount }}</strong>
               {{ relationsPlural(movingCount) }} przeniesie się na stronę, która

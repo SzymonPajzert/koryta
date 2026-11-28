@@ -121,12 +121,7 @@
           @remove="removeTopic"
           @approve="approveTopic"
         />
-        <v-alert
-          v-if="topicError"
-          type="error"
-          density="compact"
-          class="mt-2"
-        >
+        <v-alert v-if="topicError" type="error" density="compact" class="mt-2">
           {{ topicError }}
         </v-alert>
 

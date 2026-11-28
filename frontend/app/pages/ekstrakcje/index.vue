@@ -12,12 +12,7 @@
       </v-btn>
     </div>
 
-    <v-alert
-      v-if="articleFilter"
-      type="info"
-      density="compact"
-      class="mb-4"
-    >
+    <v-alert v-if="articleFilter" type="info" density="compact" class="mb-4">
       <div class="d-flex align-center justify-space-between flex-wrap ga-2">
         <span class="text-truncate">
           Fakty z jednego artykułu: <strong>{{ articleFilter }}</strong>

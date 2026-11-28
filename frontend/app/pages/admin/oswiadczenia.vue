@@ -36,12 +36,7 @@
       </div>
     </header>
 
-    <v-alert
-      v-if="error"
-      type="error"
-      class="mb-6"
-      data-overview-error
-    >
+    <v-alert v-if="error" type="error" class="mb-6" data-overview-error>
       {{ error }}
       <template #append>
         <v-btn variant="text" size="small" :disabled="loading" @click="load">

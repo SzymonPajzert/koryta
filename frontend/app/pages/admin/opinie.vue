@@ -27,12 +27,7 @@
       Otwartych zgłoszeń jest ponad {{ OPEN_CAP }} - lista i kolejka są
       niepełne.
     </v-alert>
-    <v-alert
-      v-if="missingTarget"
-      type="info"
-      density="compact"
-      class="mb-4"
-    >
+    <v-alert v-if="missingTarget" type="info" density="compact" class="mb-4">
       Nie ma takiego zgłoszenia.
     </v-alert>
 

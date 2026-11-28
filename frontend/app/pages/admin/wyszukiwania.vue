@@ -13,12 +13,7 @@
       </div>
     </div>
 
-    <v-alert
-      v-if="error"
-      type="error"
-      class="mb-4"
-      :text="error"
-    />
+    <v-alert v-if="error" type="error" class="mb-4" :text="error" />
 
     <!-- The window and whose searches: they scope the chart and the list
          under it alike, so they come first, above both. -->

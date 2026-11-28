@@ -70,11 +70,7 @@
         Razem z zastąpionymi - dla bazy to jedno i to samo „zatwierdzone”.
       </div>
 
-      <v-alert
-        v-if="loaded && !anyInteractions"
-        type="info"
-        density="compact"
-      >
+      <v-alert v-if="loaded && !anyInteractions" type="info" density="compact">
         <!-- A pipeline account's newest 300 writes are all automatic, so it
              lands here with nothing to show. Saying "you have never proposed
              anything" would be a guess about the 299th record back. -->

@@ -36,12 +36,7 @@
       />
     </div>
 
-    <v-alert
-      v-if="error"
-      type="error"
-      class="mb-4"
-      :text="error"
-    />
+    <v-alert v-if="error" type="error" class="mb-4" :text="error" />
 
     <v-row>
       <!-- Untriaged feedback -->

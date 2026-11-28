@@ -94,11 +94,7 @@
           </template>
 
           <!-- Asked: where to follow it. -->
-          <v-alert
-            v-else
-            type="success"
-            data-testid="job-request-done"
-          >
+          <v-alert v-else type="success" data-testid="job-request-done">
             <p class="mb-2">
               {{
                 requested.reused

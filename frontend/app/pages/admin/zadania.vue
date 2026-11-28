@@ -32,11 +32,7 @@
       </v-btn>
     </div>
 
-    <v-alert
-      v-if="loadError"
-      type="error"
-      class="tasks-page__note mb-4"
-    >
+    <v-alert v-if="loadError" type="error" class="tasks-page__note mb-4">
       {{ loadError }}
     </v-alert>
     <v-alert

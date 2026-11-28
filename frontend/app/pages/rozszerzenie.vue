@@ -17,11 +17,7 @@
         </template>
       </v-alert>
 
-      <v-alert
-        v-else-if="isDatascience === false"
-        type="warning"
-        class="mb-4"
-      >
+      <v-alert v-else-if="isDatascience === false" type="warning" class="mb-4">
         Twoje konto nie ma uprawnień do wysyłania artykułów. Napisz do nas,
         jeśli chcesz pomagać przy zbieraniu danych.
       </v-alert>

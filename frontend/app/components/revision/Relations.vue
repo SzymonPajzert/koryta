@@ -35,11 +35,7 @@
       class="my-2"
       aria-label="Wczytuję powiązania"
     />
-    <v-alert
-      v-else-if="failed && !data"
-      type="error"
-      density="compact"
-    >
+    <v-alert v-else-if="failed && !data" type="error" density="compact">
       Nie udało się wczytać powiązań.
     </v-alert>
 
