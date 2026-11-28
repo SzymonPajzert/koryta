@@ -96,6 +96,13 @@ vi.mock("../../../../server/utils/auth", () => ({
   requireAdmin: vi.fn().mockResolvedValue({ uid: "admin-uid", admin: true }),
 }));
 
+const { mockFileApprovedParties } = vi.hoisted(() => ({
+  mockFileApprovedParties: vi.fn(async () => [] as string[]),
+}));
+vi.mock("../../../../server/utils/pageParties", () => ({
+  fileApprovedParties: mockFileApprovedParties,
+}));
+
 const { mockReadValidatedBody } = vi.hoisted(() => {
   const mockReadValidatedBody = vi.fn();
   globalThis.readValidatedBody = mockReadValidatedBody;
@@ -169,6 +176,36 @@ describe("api/edges/publish", () => {
     expect(edgeUpdate()).toMatchObject({ published: true });
     expect(mockCommit).toHaveBeenCalled();
     expect(result).toMatchObject({ published: true, edge_ids: ["e1"] });
+  });
+
+  it("files the parties of the candidacies it put up, after their commit", async () => {
+    seedPublishableEdge();
+    stored["edges/e1"] = { ...written, type: "election", party: "PO" };
+
+    await handler({} as never);
+
+    expect(mockFileApprovedParties).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ uid: "admin-uid" }),
+      [
+        {
+          id: "e1",
+          data: expect.objectContaining({ type: "election", party: "PO" }),
+        },
+      ],
+    );
+    expect(mockCommit.mock.invocationCallOrder[0]).toBeLessThan(
+      mockFileApprovedParties.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it("files no parties when it takes relations down", async () => {
+    seedPublishableEdge();
+    request({ edge_ids: ["e1"], published: false });
+
+    await handler({} as never);
+
+    expect(mockFileApprovedParties).not.toHaveBeenCalled();
   });
 
   it("settles the revision the relation was written by, in the same commit", async () => {
