@@ -88,6 +88,58 @@ describe("CardCompanySummary", () => {
     );
   });
 
+  it("names the company's other names under its name, on its own page", async () => {
+    const wrapper = await mountSuspended(CompanySummary, {
+      props: {
+        company: { ...company, aliases: ["PGE GiEK", "GiEK"] } as Company,
+        location: "Powiat Testowy",
+      },
+    });
+
+    expect(
+      wrapper
+        .find("[data-testid='company-aliases']")
+        .text()
+        .replace(/\s+/g, " "),
+    ).toBe("Inne nazwy: PGE GiEK, GiEK");
+  });
+
+  it("says „Inna nazwa” of one", async () => {
+    const wrapper = await mountSuspended(CompanySummary, {
+      props: {
+        company: { ...company, aliases: ["TVP"] } as Company,
+        location: "Powiat Testowy",
+      },
+    });
+
+    expect(
+      wrapper
+        .find("[data-testid='company-aliases']")
+        .text()
+        .replace(/\s+/g, " "),
+    ).toBe("Inna nazwa: TVP");
+  });
+
+  it("says nothing of other names where there are none, or on a list of companies", async () => {
+    const plain = await mountSuspended(CompanySummary, {
+      props: { company, location: "Powiat Testowy" },
+    });
+    expect(plain.find("[data-testid='company-aliases']").exists()).toBe(false);
+
+    const linked = await mountSuspended(CompanySummary, {
+      props: {
+        company: {
+          ...company,
+          id: "ZBcdQ9tUxVyv0o1mnpLH",
+          aliases: ["PGE GiEK"],
+        } as Company,
+        location: "Powiat Testowy",
+        linkToPage: true,
+      },
+    });
+    expect(linked.find("[data-testid='company-aliases']").exists()).toBe(false);
+  });
+
   it("leaves the name as text on the company's own page", async () => {
     // place/DetailView renders this card as the heading of the page it links
     // to, and a heading that links to itself is a dead end.

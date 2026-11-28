@@ -57,9 +57,10 @@ async function open(wrapper: Awaited<ReturnType<typeof mount>>) {
 const overlay = () =>
   document.querySelector<HTMLElement>(".v-overlay-container .v-dialog");
 
-/** The select labelled `label`, the way a reader finds it. */
+/** The select or combobox labelled `label`, the way a reader finds it. */
 function select(label: string) {
-  const input = [...(overlay()?.querySelectorAll(".v-select") ?? [])].find(
+  const fields = overlay()?.querySelectorAll(".v-select, .v-combobox") ?? [];
+  const input = [...fields].find(
     (el) => el.querySelector("label")?.textContent.trim() === label,
   );
   if (!input) throw new Error(`no select labelled ${label}`);
@@ -70,6 +71,15 @@ const chips = (label: string) =>
   [...select(label).querySelectorAll(".v-chip")].map((chip) =>
     chip.textContent.trim(),
   );
+
+/** Types into the field labelled `label`, as a reader does, without Enter. */
+async function type(label: string, text: string) {
+  const input = select(label).querySelector("input");
+  if (!input) throw new Error(`no input in ${label}`);
+  input.value = text;
+  input.dispatchEvent(new Event("input"));
+  await flushPromises();
+}
 
 async function submit() {
   const button = [
@@ -98,6 +108,54 @@ beforeEach(() => {
 });
 
 describe("DialogProposeEditNode on a company", () => {
+  it("shows a company's other names under „Inne nazwy”", async () => {
+    const wrapper = await mount({ ...pge(), aliases: ["PGE", "PGE SA"] });
+    await open(wrapper);
+
+    expect(chips("Inne nazwy")).toEqual(["PGE", "PGE SA"]);
+  });
+
+  it("sends the other names, a name still being typed among them", async () => {
+    const wrapper = await mount({ ...pge(), aliases: ["PGE"] });
+    await open(wrapper);
+    await type("Inne nazwy", "PGE SA");
+
+    await submit();
+
+    expect(sent()).toMatchObject({ aliases: ["PGE", "PGE SA"] });
+  });
+
+  it("makes a chip of each name a comma ends", async () => {
+    const wrapper = await mount(pge());
+    await open(wrapper);
+    await type("Inne nazwy", "PGE, PGE SA,");
+
+    expect(chips("Inne nazwy")).toEqual(["PGE", "PGE SA"]);
+  });
+
+  it("sends no other names for a company that has none", async () => {
+    // Or every proposal would give one an empty list it never had.
+    const wrapper = await mount(pge());
+    await open(wrapper);
+
+    await submit();
+
+    expect(sent()).not.toHaveProperty("aliases");
+  });
+
+  it("sends an emptied list, which takes the names off", async () => {
+    const wrapper = await mount({ ...pge(), aliases: ["PGE"] });
+    await open(wrapper);
+    const close =
+      select("Inne nazwy").querySelector<HTMLElement>(".v-chip__close");
+    close?.click();
+    await flushPromises();
+
+    await submit();
+
+    expect(sent()).toMatchObject({ aliases: [] });
+  });
+
   it("shows the sectors under „Branże”, without the owner", async () => {
     const wrapper = await mount(pge());
     await open(wrapper);

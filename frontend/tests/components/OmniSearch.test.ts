@@ -40,6 +40,7 @@ let searched: {
   published?: boolean;
   query?: Record<string, string>;
   line?: Record<string, unknown>;
+  alias?: string;
 }[] = [];
 /** What the box asked the server, in order. */
 let asked: string[] = [];
@@ -299,6 +300,41 @@ describe("OmniSearch", () => {
     wrapper.unmount();
   });
 
+  it("keeps a company by the other name it was found by", async () => {
+    // „pge giek” is no word of the register's name, so the box's own filter
+    // would take away the hit the server found by the name readers use.
+    const wrapper = mount(
+      defineComponent({
+        render() {
+          return h(Suspense, null, {
+            default: () => h(OmniSearch),
+            fallback: () => h("div", "fallback"),
+          });
+        },
+      }),
+      { global: { plugins: [vuetify, router] } },
+    );
+
+    await flushPromises();
+
+    const filter = wrapper
+      .findComponent({ name: "VAutocomplete" })
+      .props("customFilter") as (
+      value: string,
+      query: string,
+      item?: { raw?: { alias?: string } },
+    ) => boolean;
+
+    const giek = "PGE GÓRNICTWO I ENERGETYKA KONWENCJONALNA (Bełchatów)";
+    expect(filter(giek, "pge giek", { raw: { alias: "PGE GiEK" } })).toBe(true);
+    // Still kept while the reader takes a letter back, or types on.
+    expect(filter(giek, "pge gie", { raw: { alias: "PGE GiEK" } })).toBe(true);
+    expect(filter(giek, "pge giek", { raw: {} })).toBe(false);
+    expect(filter(giek, "pzu", { raw: { alias: "PGE GiEK" } })).toBe(false);
+
+    wrapper.unmount();
+  });
+
   /** The register name that started this: 97 characters, and the search box
    * used to show the first 40 of them. */
   const LONG_NAME =
@@ -524,6 +560,38 @@ describe("OmniSearch", () => {
       "Jelenia Góra · „WODNIK” do 2025",
       null,
     ]);
+
+    wrapper.unmount();
+  });
+
+  it("draws the other name a company was found by under its name", async () => {
+    searched = [
+      {
+        id: "giek",
+        name: "PGE GÓRNICTWO I ENERGETYKA KONWENCJONALNA (Bełchatów)",
+        type: "place",
+        published: true,
+        alias: "PGE GiEK",
+      },
+      { id: "gieksa", name: "GKS GIEKSA KATOWICE", type: "place" },
+    ];
+    const wrapper = mountSearch();
+    await flushPromises();
+    await searchFor(wrapper, "pge giek");
+
+    const row = (name: string) =>
+      rows().find(
+        (el) =>
+          el.querySelector(".v-list-item-title")?.textContent.trim() === name,
+      );
+    const giek = row("PGE GÓRNICTWO I ENERGETYKA KONWENCJONALNA (Bełchatów)");
+    expect(
+      giek
+        ?.querySelector('[data-testid="omni-search-alias"]')
+        ?.textContent.trim(),
+    ).toBe("PGE GiEK");
+    // GKS GIEKSA does not answer „pge giek”, and no other name keeps it.
+    expect(row("GKS GIEKSA KATOWICE")).toBeUndefined();
 
     wrapper.unmount();
   });

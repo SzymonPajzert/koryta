@@ -56,10 +56,20 @@
           <v-list-item-subtitle
             v-if="item.raw?.line"
             opacity="1"
-            class="omni-person-line text-ink-neutral"
+            class="omni-hit-line text-ink-neutral"
             data-testid="omni-search-person-line"
           >
             {{ item.raw.line }}
+          </v-list-item-subtitle>
+          <!-- Under a company found by another of its names: what the reader
+               typed, under what the register calls it. -->
+          <v-list-item-subtitle
+            v-if="item.raw?.alias"
+            opacity="1"
+            class="omni-hit-line text-ink-neutral"
+            data-testid="omni-search-alias"
+          >
+            {{ item.raw.alias }}
           </v-list-item-subtitle>
         </v-list-item>
       </template>
@@ -367,7 +377,8 @@ const resetBox = () => {
  * narrowed by exactly that rule.
  *
  * A company the server found by the KRS number typed is kept by that number,
- * since its name holds no digits for the words to match.
+ * since its name holds no digits for the words to match, and one it found by
+ * another of its names (`alias`) by that name.
  *
  * A category goes by its own rule (`categoryMatchesQuery`), which knows the
  * cases a reader puts it in: „skarbu państwa” is no part of „Skarb Państwa”.
@@ -384,7 +395,10 @@ const matchesTypedWords = (
   if (title.toLowerCase().includes(typed.toLowerCase())) return true;
   const krs = item?.raw?.krsNumber;
   if (krs !== undefined && krs === krsNumberQuery(typed)) return true;
-  return nameMatchesTokens(title, searchTokens(typed));
+  const tokens = searchTokens(typed);
+  const alias = item?.raw?.alias;
+  if (alias !== undefined && nameMatchesTokens(alias, tokens)) return true;
+  return nameMatchesTokens(title, tokens);
 };
 
 type ListItem = {
@@ -407,6 +421,9 @@ type ListItem = {
   /** The KRS number the hit was found by, where `/api/search` found it by
    * the number typed rather than by its name. */
   krsNumber?: string;
+  /** The other name of a company the hit was found by, where `/api/search`
+   * found it by one rather than by its name: „PGE GiEK”. */
+  alias?: string;
   /** Under a person: who they are, where and as what (`shared/searchLine.ts`). */
   line?: string;
   /** On a category's entry: its value, which the filter matches by. */
@@ -490,6 +507,8 @@ type SearchHit = {
   query?: Record<string, string>;
   /** Set on a company found by the KRS number typed. */
   krsNumber?: string;
+  /** Set on a company found by another of its names. */
+  alias?: string;
   /** Set on a person whose line the reader may see. */
   line?: HitLine;
 };
@@ -680,6 +699,7 @@ function hitItem(item: SearchHit): ListItem {
     nodeId: item.id,
     unverified: isUnverifiedPerson(item),
     krsNumber: item.krsNumber,
+    alias: item.alias,
     line: personLine(item),
     ...routing,
   };
@@ -833,8 +853,8 @@ watch(nodeGroupPicked, (value) => {
    board round search-same-name-r1). Its start, the town and the party, is what
    tells two people apart; the rest of a 180-letter register name is on their
    page. At a line height the accents of „ŚWIĘTOKRZYSKI” fit under, as the box
-   clips what overflows it. */
-.omni-person-line {
+   clips what overflows it. A company's other name is drawn the same way. */
+.omni-hit-line {
   display: block;
   overflow: hidden;
   white-space: nowrap;

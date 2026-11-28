@@ -497,6 +497,102 @@ describe("api/revisions/create, place edits", () => {
     expect(writtenRevision().data).not.toHaveProperty("nameSource");
   });
 
+  it("stores a company's other names, each once", async () => {
+    vi.mocked(baseNodeFields).mockResolvedValueOnce({
+      type: "place",
+      name: "PGE GÓRNICTWO I ENERGETYKA KONWENCJONALNA (Bełchatów)",
+    });
+    mockReadBody.mockResolvedValue({
+      node_id: "giek",
+      name: "PGE GÓRNICTWO I ENERGETYKA KONWENCJONALNA (Bełchatów)",
+      aliases: [" PGE GiEK ", "GiEK", "pge giek", ""],
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await handler({} as any);
+
+    expect(writtenRevision().data).toMatchObject({
+      aliases: ["PGE GiEK", "GiEK"],
+    });
+  });
+
+  it("takes a company's other names off with an empty list", async () => {
+    vi.mocked(baseNodeFields).mockResolvedValueOnce({
+      type: "place",
+      name: "TELEWIZJA POLSKA W LIKWIDACJI (Warszawa)",
+      aliases: ["TVP"],
+    });
+    mockReadBody.mockResolvedValue({
+      node_id: "tvp",
+      name: "TELEWIZJA POLSKA W LIKWIDACJI (Warszawa)",
+      aliases: [],
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await handler({} as any);
+
+    expect(writtenRevision().data).toMatchObject({ aliases: [] });
+  });
+
+  it("keeps the other names a proposal does not mention", async () => {
+    vi.mocked(baseNodeFields).mockResolvedValueOnce({
+      type: "place",
+      name: "TELEWIZJA POLSKA W LIKWIDACJI (Warszawa)",
+      aliases: ["TVP"],
+    });
+    mockReadBody.mockResolvedValue({
+      node_id: "tvp",
+      name: "TELEWIZJA POLSKA W LIKWIDACJI (Warszawa)",
+      content: "Nadawca publiczny.",
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await handler({} as any);
+
+    expect(writtenRevision().data).toMatchObject({ aliases: ["TVP"] });
+  });
+
+  it.each([
+    [Array.from({ length: 11 }, (_, i) => `Nazwa ${i}`), "Najwyżej 10 nazw"],
+    [["x".repeat(101)], "Najwyżej 100 znaków na nazwę"],
+  ])("turns down other names past the limits", async (aliases, message) => {
+    vi.mocked(baseNodeFields).mockResolvedValueOnce({
+      type: "place",
+      name: "PGE GÓRNICTWO I ENERGETYKA KONWENCJONALNA (Bełchatów)",
+    });
+    mockReadBody.mockResolvedValue({
+      node_id: "giek",
+      name: "PGE GÓRNICTWO I ENERGETYKA KONWENCJONALNA (Bełchatów)",
+      aliases,
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await expect(handler({} as any)).rejects.toMatchObject({
+      statusCode: 400,
+      message,
+    });
+    expect(mockCommit).not.toHaveBeenCalled();
+  });
+
+  it("does not let a person edit carry other names", async () => {
+    // Whether a person has any is a decision still open.
+    vi.mocked(baseNodeFields).mockResolvedValueOnce({
+      type: "person",
+      name: "Jan Kowalski",
+    });
+    mockReadBody.mockResolvedValue({
+      node_id: "jan",
+      name: "Jan Kowalski",
+      content: "Poseł.",
+      aliases: ["Janek"],
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await handler({} as any);
+
+    expect(writtenRevision().data).not.toHaveProperty("aliases");
+  });
+
   it("does not mark a person's name, which no ingest overwrites", async () => {
     vi.mocked(baseNodeFields).mockResolvedValueOnce({
       type: "person",

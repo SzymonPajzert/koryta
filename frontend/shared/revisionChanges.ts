@@ -93,6 +93,7 @@ export const revisionFieldLabels: Record<string, string> = {
   rejestrIo: "rejestr.io",
   ktomaco: "ktomaco",
   // place
+  aliases: "inne nazwy",
   krsNumber: "KRS",
   regonNumber: "REGON",
   nipNumber: "NIP",

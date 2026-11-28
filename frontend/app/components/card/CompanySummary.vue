@@ -1,35 +1,49 @@
 <template>
   <v-card variant="outlined" data-testid="company-summary">
     <v-card-text class="d-flex flex-wrap align-center ga-4">
-      <div class="d-flex align-center ga-2 mr-auto">
-        <v-icon :icon="mdiOfficeBuildingOutline" class="flex-shrink-0" />
-        <!-- On the company's own page this card is the heading, so the name
-             is the page's h1 there; everywhere else it is the way through to
-             the page. `link-plain` because a heading that is already the
-             largest thing on the card does not also need to be blue. -->
-        <NuxtLink
-          v-if="linkToPage && pageUrl"
-          :to="pageUrl"
-          class="text-h6 text-wrap link-plain"
+      <div class="mr-auto">
+        <div class="d-flex align-center ga-2">
+          <v-icon :icon="mdiOfficeBuildingOutline" class="flex-shrink-0" />
+          <!-- On the company's own page this card is the heading, so the name
+               is the page's h1 there; everywhere else it is the way through to
+               the page. `link-plain` because a heading that is already the
+               largest thing on the card does not also need to be blue. -->
+          <NuxtLink
+            v-if="linkToPage && pageUrl"
+            :to="pageUrl"
+            class="text-h6 text-wrap link-plain"
+          >
+            {{ company.name }}
+            <v-icon :icon="mdiArrowRight" size="small" />
+          </NuxtLink>
+          <h1 v-else-if="!linkToPage" class="text-h6 text-wrap">
+            {{ company.name }}
+          </h1>
+          <span v-else class="text-h6 text-wrap">{{ company.name }}</span>
+          <!-- Only where this card is the page's own heading. Linked, it is one
+               of a list of companies on somebody else's page, and a badge about
+               the state of a page you are not on belongs on the row that leads
+               there rather than on every card in the list. -->
+          <ChipDraftStatus
+            v-if="!linkToPage"
+            :published="company.published"
+            :node-id="company.id"
+            :node-name="company.name"
+            @published="emit('published')"
+          />
+        </div>
+        <!-- The names readers search for it by, where the register's says
+             something longer. Under the name, in line with it past the icon,
+             and on the company's own page only. `text-break`, so a name with
+             no space in it wraps rather than widening the card on a phone. -->
+        <p
+          v-if="!linkToPage && aliases.length > 0"
+          class="text-body-2 text-ink-neutral text-break ps-8 mt-1 mb-0"
+          data-testid="company-aliases"
         >
-          {{ company.name }}
-          <v-icon :icon="mdiArrowRight" size="small" />
-        </NuxtLink>
-        <h1 v-else-if="!linkToPage" class="text-h6 text-wrap">
-          {{ company.name }}
-        </h1>
-        <span v-else class="text-h6 text-wrap">{{ company.name }}</span>
-        <!-- Only where this card is the page's own heading. Linked, it is one
-             of a list of companies on somebody else's page, and a badge about
-             the state of a page you are not on belongs on the row that leads
-             there rather than on every card in the list. -->
-        <ChipDraftStatus
-          v-if="!linkToPage"
-          :published="company.published"
-          :node-id="company.id"
-          :node-name="company.name"
-          @published="emit('published')"
-        />
+          {{ aliases.length === 1 ? "Inna nazwa:" : "Inne nazwy:" }}
+          <span class="text-high-emphasis">{{ aliases.join(", ") }}</span>
+        </p>
       </div>
 
       <div class="d-flex flex-wrap align-center ga-4 text-body-2">
@@ -190,6 +204,7 @@ import { useAuthState } from "~/composables/auth";
 import { useNotes } from "~/composables/notes";
 import { generateEntityUrl } from "~~/shared/slugs";
 import { companyIdentifiers } from "~~/shared/identifiers";
+import { searchAliases } from "~~/shared/search";
 import type { Company } from "~~/shared/model";
 
 const props = defineProps<{
@@ -203,6 +218,8 @@ const props = defineProps<{
 }>();
 
 const identifiers = computed(() => companyIdentifiers(props.company));
+
+const aliases = computed(() => searchAliases(props.company));
 
 // The notes are the tallest thing on the card and most visitors only want to
 // read the company's details, so they stay behind a button.

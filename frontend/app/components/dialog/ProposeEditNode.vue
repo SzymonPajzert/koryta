@@ -127,6 +127,22 @@
               />
             </template>
             <template v-if="type === 'place'">
+              <!-- What readers call the company where its register name says
+                   something longer: the search box finds it by these too. -->
+              <v-combobox
+                v-model="editData.aliases"
+                v-model:search="aliasDraft"
+                label="Inne nazwy"
+                hint="Skróty i nazwy potoczne, np. PGE GiEK. Oddziel je przecinkami."
+                persistent-hint
+                multiple
+                chips
+                closable-chips
+                :delimiters="[',']"
+                :rules="[aliasesRule]"
+                class="mb-2 propose-aliases"
+                data-testid="propose-aliases"
+              />
               <v-text-field
                 v-model="editData.krsNumber"
                 label="Numer KRS"
@@ -242,6 +258,13 @@ import { parties } from "~~/shared/misc";
 import { asArray, publicSectorKnown, type NodeType } from "~~/shared/model";
 import { companyCategories, isSector } from "~~/shared/companyCategories";
 import { isValidNip, isValidRegon } from "~~/shared/identifiers";
+import {
+  ALIAS_TOO_LONG,
+  MAX_ALIAS_LENGTH,
+  MAX_ALIASES,
+  TOO_MANY_ALIASES,
+} from "~~/shared/api";
+import { searchAliases } from "~~/shared/search";
 
 const props = defineProps<{
   /** Omitted when proposing a brand new node instead of an edit. */
@@ -327,6 +350,7 @@ const categoryOptions = companyCategories
 const editData = reactive({
   name: "",
   content: "",
+  aliases: [] as string[],
   parties: [] as string[],
   birthDate: "",
   education: "",
@@ -348,6 +372,18 @@ const editData = reactive({
 const urlRule = (value: string) =>
   !value || URL.canParse(value) || "Podaj pełny adres, razem z https://";
 
+/** A company's other name being typed, not yet a chip. */
+const aliasDraft = ref("");
+
+/** The limits `companyEditSchema` holds the list to, said before the request. */
+const aliasesRule = (value: string[]) => {
+  if (value.length > MAX_ALIASES) return TOO_MANY_ALIASES;
+  if (value.some((alias) => alias.trim().length > MAX_ALIAS_LENGTH)) {
+    return ALIAS_TOO_LONG;
+  }
+  return true;
+};
+
 /** Says so before the request rather than after it, since both numbers carry a
  * check digit and the server rejects a wrong one anyway. */
 const identifierRule =
@@ -365,6 +401,8 @@ watch(dialog, (val) => {
   const entity = props.entity ?? {};
   editData.name = entity.name || props.initialName || "";
   editData.content = entity.content || "";
+  editData.aliases = searchAliases(entity);
+  aliasDraft.value = "";
   editData.parties = Array.isArray(entity.parties) ? [...entity.parties] : [];
   editData.birthDate = entity.birthDate || "";
   editData.education = entity.education || "";
@@ -421,6 +459,15 @@ async function submit() {
     }
 
     if (type.value === "place") {
+      // With a name still being typed, which is one the contributor meant to
+      // add. Sent on the identifiers' terms below: a company with no other
+      // names gains no empty list.
+      const aliases = aliasDraft.value.trim()
+        ? [...editData.aliases, aliasDraft.value]
+        : [...editData.aliases];
+      if (aliases.length > 0 || asArray(props.entity?.aliases).length > 0) {
+        body.aliases = aliases;
+      }
       for (const field of identifierFields) {
         if (editData[field] || props.entity?.[field]) {
           body[field] = editData[field];
@@ -499,3 +546,13 @@ async function submit() {
   }
 }
 </script>
+
+<style scoped>
+/* A name longer than the field ends in an ellipsis on its chip rather than
+   being cut mid-letter, and the button that removes it stays in view. */
+.propose-aliases :deep(.v-chip__content) {
+  display: block;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+</style>

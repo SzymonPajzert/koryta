@@ -16,6 +16,7 @@ import {
 } from "./identifiers";
 import { z } from "zod";
 import { companyCategoryValues } from "./companyCategories";
+import { distinctAliases } from "./search";
 
 export const companyRequestSchema = z.object({
   krs: z.string(),
@@ -461,6 +462,14 @@ function identifierField(
     });
 }
 
+/** How many other names a company may carry, and how long each may be: room
+ * for the shortenings readers type, with every one of them a few hundred
+ * chunks of the search index. */
+export const MAX_ALIASES = 10;
+export const MAX_ALIAS_LENGTH = 100;
+export const TOO_MANY_ALIASES = `Najwyżej ${MAX_ALIASES} nazw`;
+export const ALIAS_TOO_LONG = `Najwyżej ${MAX_ALIAS_LENGTH} znaków na nazwę`;
+
 /** Fields a user may propose for a place node, on the same allowlist terms as
  * `personEditSchema`.
  *
@@ -478,10 +487,18 @@ function identifierField(
  * and a value off the list would file the company under a category no filter
  * can ever reach. An empty array is a legitimate answer meaning "none of
  * these", which is why the field is not `.min(1)`.
+ *
+ * `aliases` are the other names the company is searched by, stored the way
+ * `distinctAliases` writes them. An empty list clears them.
  */
 export const companyEditSchema = z.object({
   name: z.string().min(1, "Nazwa jest wymagana"),
   content: z.string().optional(),
+  aliases: z
+    .array(z.string().trim().max(MAX_ALIAS_LENGTH, ALIAS_TOO_LONG))
+    .transform(distinctAliases)
+    .pipe(z.array(z.string()).max(MAX_ALIASES, TOO_MANY_ALIASES))
+    .optional(),
   krsNumber: z.string().optional(),
   regonNumber: identifierField(normalizeRegon, isValidRegon, "REGON"),
   nipNumber: identifierField(normalizeNip, isValidNip, "NIP"),
@@ -499,6 +516,7 @@ export const companyEditSchema = z.object({
     Company,
     | "name"
     | "content"
+    | "aliases"
     | "krsNumber"
     | "regonNumber"
     | "nipNumber"
