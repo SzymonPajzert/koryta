@@ -74,6 +74,9 @@ class Person:
     sources: list[Source]
     content: str | None = None
     parties: list[str] | None = None
+    #: Which of `parties` the site counts the person under, where they hold
+    #: two named ones (`analysis.payloads.person.main_party`); None otherwise.
+    mainParty: str | None = None
     wikipedia: str | None = None
     rejestrIo: str | None = None
     #: The node id of the page this person is already on, where the pipeline

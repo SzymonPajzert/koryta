@@ -15,6 +15,7 @@ import {
 import { displayRole } from "~~/shared/companyBodies";
 import { withoutRedundantRoleless } from "~~/shared/rolelessSpells";
 import type { H3Event } from "h3";
+import { listedChips, partyFieldsOf } from "~~/shared/mainParty";
 
 /** One end of a handover, named. */
 export type SuccessionSide = {
@@ -22,7 +23,10 @@ export type SuccessionSide = {
   edgeId: string;
   personId: string;
   personName: string;
+  /** With `mainParty` and `connectedParties`, for `listedChips`. */
   parties: string[];
+  mainParty?: string;
+  connectedParties?: string[];
   start: string | null;
   end: string | null;
   /** Whether the relation itself has been published. A handover is derived
@@ -59,7 +63,10 @@ export type CurrentPost = {
   edgeId: string;
   personId: string;
   personName: string;
+  /** With `mainParty` and `connectedParties`, for `listedChips`. */
   parties: string[];
+  mainParty?: string;
+  connectedParties?: string[];
   role: string | null;
   start: string | null;
   /** Whether the holder's page is live. A logged out reader is told about the
@@ -205,7 +212,7 @@ function side(
     edgeId: spell.id,
     personId: spell.personId,
     personName: person.name,
-    parties: person.parties ?? [],
+    ...partyFieldsOf(person),
     start: spell.start,
     end: spell.end,
     published: edge.published === true,
@@ -273,7 +280,7 @@ async function unpublishedHolders(
       role: displayRole(spell.role, company) ?? null,
       start: spell.start,
       published: false,
-      ...((person.parties?.length ?? 0) > 0 ? { partyHidden: true } : {}),
+      ...(listedChips(person).length > 0 ? { partyHidden: true } : {}),
     }));
 }
 
@@ -357,7 +364,7 @@ async function companySuccessions(
       edgeId: spell.id,
       personId: spell.personId,
       personName: person.name,
-      parties: person.parties ?? [],
+      ...partyFieldsOf(person),
       role: displayRole(spell.role, company) ?? null,
       start: spell.start,
       published: pageIsPublic(person),

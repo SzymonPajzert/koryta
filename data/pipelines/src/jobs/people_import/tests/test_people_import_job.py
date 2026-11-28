@@ -1903,6 +1903,18 @@ def test_a_payload_listing_the_same_things_in_another_order_is_one_hash():
     assert job.payload_hash(holding(ended)) != sent
 
 
+def test_a_main_party_does_not_change_the_hash_while_it_is_null():
+    """Every payload gains `mainParty`, null where the person's parties leave
+    no choice. Hashed, the nulls would make every payload new, and the
+    sent-unchanged skip would forget everybody, as the four statement keys
+    made it on 2026-11-18."""
+    sent = job.payload_hash(holding(POSTS))
+
+    assert job.payload_hash({**holding(POSTS), "mainParty": None}) == sent
+    # A payload that names one is a change.
+    assert job.payload_hash({**holding(POSTS), "mainParty": "PSL"}) != sent
+
+
 def test_a_payload_sent_with_its_posts_in_another_order_is_left_out():
     sent = holding(POSTS)
     tonight = build.Candidate(holding(POSTS[::-1]), PUBLISHED, None)
