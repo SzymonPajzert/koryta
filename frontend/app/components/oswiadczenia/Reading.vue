@@ -13,12 +13,14 @@
       size="16"
       class="ow-reading__icon"
     />
-    <span>{{ words }}</span>
+    <span class="ow-reading__words">{{ words }}</span>
+    <!-- The hidden full stop keeps a screen reader from running the date
+         into the hint („2024Osoba”). -->
     <span
       v-if="warning"
       class="ow-reading__warning"
       data-testid="declaration-reading-warning"
-      >{{ warning }}</span
+      ><span class="d-sr-only">. </span>{{ warning }}</span
     >
   </p>
 </template>
@@ -86,10 +88,17 @@ const words = computed(() => {
   color: rgb(var(--v-theme-ink-neutral));
   display: flex;
   font-size: 0.875rem;
-  gap: 6px;
+  flex-wrap: wrap;
+  gap: 2px 6px;
   line-height: 1.25rem;
   margin: 0;
   min-height: 1.25rem;
+}
+
+/* The date stays on one line; on a phone the hint goes under it whole
+   rather than squeezing it into a column. */
+.ow-reading__words {
+  white-space: nowrap;
 }
 
 .ow-reading--compact {

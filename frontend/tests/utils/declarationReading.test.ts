@@ -37,22 +37,22 @@ describe("readTyped", () => {
     [
       "23.02.2024",
       "2024-04-30",
-      "Osoba miałaby 0 lat - to na pewno data urodzenia?",
+      "Wygląda na datę złożenia oświadczenia. Jeśli tak jest na wycinku, zapisz.",
     ],
     [
       "01.05.2007",
       "2024-04-30",
-      "Osoba miałaby 16 lat - to na pewno data urodzenia?",
+      "Osoba miałaby 16 lat. Jeśli tak jest na wycinku, zapisz.",
     ],
     [
       "01.01.1900",
       "2026-10-29",
-      "Osoba miałaby 126 lat - to na pewno data urodzenia?",
+      "Osoba miałaby 126 lat. Jeśli tak jest na wycinku, zapisz.",
     ],
     [
       "01.05.2002",
       "2024-04-30",
-      "Osoba miałaby 21 lat - to na pewno data urodzenia?",
+      "Osoba miałaby 21 lat. Jeśli tak jest na wycinku, zapisz.",
     ],
   ])("warns of %s as of %s", (typed, reference, warning) => {
     const reading = readTyped(typed, TODAY, reference);

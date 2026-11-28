@@ -4,6 +4,7 @@ import {
   birthDoubt,
   parseTypedDate,
   type AnswerVerdict,
+  type BirthDoubt,
 } from "~~/shared/declarations";
 
 /**
@@ -78,11 +79,7 @@ export function readTyped(
       state: "ok",
       value: parsed.value,
       words: longDate(parsed.value),
-      ...(doubt
-        ? {
-            warning: `Osoba miałaby ${polishCounting(doubt.age, "rok", "lata", "lat")} - to na pewno data urodzenia?`,
-          }
-        : {}),
+      ...(doubt ? { warning: doubtWords(doubt) } : {}),
     };
   }
   const outOfRange = parsed.kind === "invalid" && parsed.reason === "range";
@@ -91,6 +88,18 @@ export function readTyped(
     whole: true,
     words: dayProblem(digits, outOfRange),
   };
+}
+
+/** The hint beside a date nobody on a council can have been born on. It
+ * ends in leave to save, since the reader types what the line says. Within a
+ * year of the reference it is most often the filing date, where an age of
+ * „0 lat” would say nothing. */
+function doubtWords(doubt: BirthDoubt): string {
+  const lead =
+    doubt.reason === "filing_date"
+      ? "Wygląda na datę złożenia oświadczenia."
+      : `Osoba miałaby ${polishCounting(doubt.age, "rok", "lata", "lat")}.`;
+  return `${lead} Jeśli tak jest na wycinku, zapisz.`;
 }
 
 /** Why the digits typed are not a day, in the reader's terms. `outOfRange`
