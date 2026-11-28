@@ -1,6 +1,7 @@
 // Fails when a Postgres test file of a vitest run ran none of its tests: the
-// pg tests skip themselves without PG_TEST_DATABASE_URL (describe.runIf), so
-// a CI job that lost its database would otherwise pass in silence.
+// pg tests skip themselves when the global setup found no database (no
+// PG_TEST_DATABASE_URL and no Docker), so a CI job that lost its database
+// would otherwise pass in silence.
 //
 //   npx vitest run --reporter=default --reporter=json --outputFile.json=vitest.json
 //   node scripts/ci/check-pg-ran.mjs vitest.json

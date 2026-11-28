@@ -15,8 +15,9 @@ permissions:
 
 jobs:
   # The whole suite, the Postgres tests included: they run against the
-  # service below (PG_TEST_DATABASE_URL; each file makes databases of its
-  # own on it) and the job fails if a Postgres test file ran nothing.
+  # service below (PG_TEST_DATABASE_URL: the global setup migrates a template
+  # database on it once and each file gets a copy) and the job fails if a
+  # Postgres test file ran nothing.
   vitest:
     runs-on: ubuntu-latest
     services:
