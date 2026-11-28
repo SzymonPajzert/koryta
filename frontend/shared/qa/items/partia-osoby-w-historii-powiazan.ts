@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 136;
-
 export default {
   id: "partia-osoby-w-historii-powiazan",
   title: "Partia osoby, z którą ktoś jest powiązany",

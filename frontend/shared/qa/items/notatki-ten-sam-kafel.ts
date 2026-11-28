@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 91;
-
 export default {
   id: "notatki-ten-sam-kafel",
   title: "Notatki są takimi samymi kafelkami jak reszta strony",

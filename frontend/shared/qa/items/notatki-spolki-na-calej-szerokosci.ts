@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 75;
-
 export default {
   id: "notatki-spolki-na-calej-szerokosci",
   title: "Notatki spółki otwierają się pod kartą, nie obok niej",

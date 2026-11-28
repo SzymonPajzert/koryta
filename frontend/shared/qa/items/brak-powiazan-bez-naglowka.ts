@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 131;
-
 export default {
   id: "brak-powiazan-bez-naglowka",
   title: "Pusta „Historia powiązań” znika zamiast stać nad niczym",

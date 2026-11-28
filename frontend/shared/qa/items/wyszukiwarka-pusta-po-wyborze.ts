@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 267;
-
 export default {
   id: "wyszukiwarka-pusta-po-wyborze",
   title: "Wyszukiwarka jest pusta po wybraniu wyniku",

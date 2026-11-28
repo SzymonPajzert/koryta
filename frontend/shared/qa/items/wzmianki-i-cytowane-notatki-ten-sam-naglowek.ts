@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 92;
-
 export default {
   id: "wzmianki-i-cytowane-notatki-ten-sam-naglowek",
   title:

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 255;
-
 export default {
   id: "fundator-wsrod-wlascicieli",
   title:

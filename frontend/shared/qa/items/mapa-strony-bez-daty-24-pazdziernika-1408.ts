@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 259;
-
 export default {
   id: "mapa-strony-bez-daty-24-pazdziernika-1408",
   title: "Mapa strony nie podaje już jednej daty dla tysięcy stron",

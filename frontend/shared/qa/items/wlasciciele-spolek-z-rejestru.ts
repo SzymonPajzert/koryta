@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 47;
-
 export default {
   id: "wlasciciele-spolek-z-rejestru",
   title: "Spółki mają wreszcie właścicieli",

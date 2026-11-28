@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 312;
-
 export default {
   id: "autograf-lzejsza-strona",
   title: "Wizualizacje na /eksploruj/autograf otwierają się szybciej",

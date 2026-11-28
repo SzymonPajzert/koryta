@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 72;
-
 export default {
   id: "szpitale-prowadza-do-kolejki",
   title: "Strona szpitali prowadzi do kolejki, w której można pomóc",

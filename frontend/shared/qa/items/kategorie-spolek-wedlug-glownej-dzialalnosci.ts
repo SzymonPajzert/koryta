@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 46;
-
 export default {
   id: "kategorie-spolek-wedlug-glownej-dzialalnosci",
   title: "Więcej kategorii spółek, i trafniejszych",

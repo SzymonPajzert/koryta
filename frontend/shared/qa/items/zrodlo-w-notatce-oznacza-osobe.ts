@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 88;
-
 export default {
   id: "zrodlo-w-notatce-oznacza-osobe",
   title: "Źródło dopisane do notatki oznacza osobę jako wspomnianą w artykule",

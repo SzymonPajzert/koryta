@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 38;
-
 export default {
   id: "wyszukiwarka-szersza-na-komputerze",
   title: "Wyszukiwarka na głównej znów szeroka na komputerze",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 166;
-
 export default {
   id: "zadania-cele",
   title: "Zadania: cele, które grupują zadania",

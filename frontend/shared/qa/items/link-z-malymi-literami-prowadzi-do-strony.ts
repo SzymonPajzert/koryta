@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 218;
-
 export default {
   id: "link-z-malymi-literami-prowadzi-do-strony",
   title: "Stary link pisany małymi literami prowadzi do strony",

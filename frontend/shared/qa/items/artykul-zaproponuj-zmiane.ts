@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 225;
-
 export default {
   id: "artykul-zaproponuj-zmiane",
   title: "Poprawianie tytułu i adresu artykułu",

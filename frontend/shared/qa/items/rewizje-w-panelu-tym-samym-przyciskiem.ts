@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 80;
-
 export default {
   id: "rewizje-w-panelu-tym-samym-przyciskiem",
   title: "„Rewizje” w panelu bocznym wygląda jak na stronie osoby",

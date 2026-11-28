@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 153;
-
 export default {
   id: "tabela-bez-opcji-wszystkie",
   title: "Tabela nie proponuje już pokazania wszystkich wierszy naraz",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 298;
-
 export default {
   id: "kategoria-w-likwidacji",
   title: "Spółki w likwidacji i w upadłości w filtrze kategorii",

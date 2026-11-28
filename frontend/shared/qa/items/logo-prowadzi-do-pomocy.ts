@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 106;
-
 export default {
   id: "logo-prowadzi-do-pomocy",
   title: "Logo na stronie głównej prowadzi do „Pomóż nam”",

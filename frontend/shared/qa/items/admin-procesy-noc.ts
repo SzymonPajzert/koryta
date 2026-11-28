@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 176;
-
 export default {
   id: "admin-procesy-noc",
   title: "Procesy: noc na maszynie koryta-nightly",

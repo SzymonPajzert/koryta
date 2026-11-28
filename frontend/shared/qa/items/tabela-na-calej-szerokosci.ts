@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 107;
-
 export default {
   id: "tabela-na-calej-szerokosci",
   title: "Tabela zajmuje całe okno, a nie lewą połowę",

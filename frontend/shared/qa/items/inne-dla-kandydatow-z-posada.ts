@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 281;
-
 export default {
   id: "inne-dla-kandydatow-z-posada",
   title: "Kandydaci z płatną posadą mają co najmniej „Inne”",

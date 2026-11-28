@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 274;
-
 export default {
   id: "procesy-odpisy-krokiem-nocy",
   title: "Procesy: odpisy pełne jako krok nocy",

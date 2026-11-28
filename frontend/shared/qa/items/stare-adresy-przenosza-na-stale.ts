@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 219;
-
 export default {
   id: "stare-adresy-przenosza-na-stale",
   title: "Stare adresy stron przenoszą na stałe (301)",

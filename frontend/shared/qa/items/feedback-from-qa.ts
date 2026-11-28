@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 13;
-
 export default {
   id: "feedback-from-qa",
   title: "Uwaga z listy QA idzie prosto do zespołu",

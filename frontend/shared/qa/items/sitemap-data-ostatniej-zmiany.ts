@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 220;
-
 export default {
   id: "sitemap-data-ostatniej-zmiany",
   title: "Mapa strony mówi wyszukiwarkom, kiedy strona się zmieniła",

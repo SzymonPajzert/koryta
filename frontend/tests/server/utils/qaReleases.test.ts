@@ -5,6 +5,7 @@ import {
   historyDates,
   recordQaReleases,
   releaseBackend,
+  releaseOrder,
   type QaReleaseRecord,
 } from "../../../server/utils/qaReleases";
 
@@ -139,6 +140,41 @@ describe("historyDates", () => {
     expect(dates.get("d")).toBe("2026-09-25T13:45:39.000Z");
     expect(dates.get("f")).toBeNull();
     expect(dates.has("a")).toBe(false);
+  });
+});
+
+describe("releaseOrder", () => {
+  // c and d went live on 09-25, e on 09-18, f and g under the floor; a and b
+  // are the record's to date.
+  const changelog = ids("a", "b", "c", "d", "e", "f", "g");
+  const history = historyDates(changelog, [
+    { newest: "c", at: "2026-09-25T13:45:39.000Z" },
+    { newest: "e", at: "2026-09-18T21:30:20.000Z" },
+    { newest: "f", at: null },
+  ]);
+  const start = "2026-11-28T17:00:00.000Z";
+
+  it("lists newest first, the floor last, a rollout's entries in the changelog's order", () => {
+    const recorded = {
+      a: "2026-11-20T10:00:00.000Z",
+      b: "2026-11-27T10:00:00.000Z",
+    };
+
+    expect(releaseOrder(changelog, recorded, start, history)).toEqual([
+      "b",
+      "a",
+      "c",
+      "d",
+      "e",
+      "f",
+      "g",
+    ]);
+  });
+
+  it("puts an entry nothing has dated yet under this process's start", () => {
+    const recorded = { b: "2026-11-27T10:00:00.000Z" };
+
+    expect(releaseOrder(changelog, recorded, start, history)[0]).toBe("a");
   });
 });
 

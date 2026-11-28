@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 260;
-
 export default {
   id: "statystyki-kafelki",
   title: "Statystyki: trzy kafelki pod tytułem",

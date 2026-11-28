@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 85;
-
 export default {
   id: "rada-spoleczna-takze-na-stronie-szpitala",
   title: "Rada społeczna nazwana tak samo na stronie szpitala",

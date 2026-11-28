@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 111;
-
 export default {
   id: "link-do-cytatu-w-artykule",
   title: "Link z cytatu częściej trafia w podświetlony fragment artykułu",

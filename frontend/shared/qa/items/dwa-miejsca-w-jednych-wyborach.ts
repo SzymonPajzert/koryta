@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 202;
-
 export default {
   id: "dwa-miejsca-w-jednych-wyborach",
   title: "Ostrzeżenie przed kandydaturami w dwóch miejscach naraz",

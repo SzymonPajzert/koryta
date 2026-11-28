@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 280;
-
 export default {
   id: "sama-rada-spoleczna-ponizej-progu-kolejki",
   title: "Osoby tylko z radą społeczną poniżej progu kolejki",

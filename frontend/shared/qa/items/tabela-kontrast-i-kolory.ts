@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 58;
-
 export default {
   id: "tabela-kontrast-i-kolory",
   title:

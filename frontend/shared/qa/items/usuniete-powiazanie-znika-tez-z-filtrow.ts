@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 49;
-
 export default {
   id: "usuniete-powiazanie-znika-tez-z-filtrow",
   title: "Usunięte powiązanie znika też z filtrów i ze statystyk",

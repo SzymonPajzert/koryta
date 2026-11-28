@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 304;
-
 export default {
   id: "eksploruj-bez-karty-grafu",
   title: "Na /eksploruj nie ma już karty „Graf połączeń”",

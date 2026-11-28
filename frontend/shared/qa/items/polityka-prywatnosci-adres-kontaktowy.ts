@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 217;
-
 export default {
   id: "polityka-prywatnosci-adres-kontaktowy",
   title: "Adres kontaktowy w polityce prywatności",

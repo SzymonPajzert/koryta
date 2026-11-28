@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 50;
-
 export default {
   id: "spolki-skarbu-panstwa-maja-wlasciciela",
   title: "Spółki Skarbu Państwa mają wreszcie wpisanego właściciela",

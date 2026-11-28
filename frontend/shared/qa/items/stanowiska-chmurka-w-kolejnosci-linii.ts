@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 266;
-
 export default {
   id: "stanowiska-chmurka-w-kolejnosci-linii",
   title: "Chmurka wykresu „Stanowiska” w kolejności linii",

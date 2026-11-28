@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 54;
-
 export default {
   id: "publikacja-strony-bez-powiazan-mowi-o-tym",
   title: "Nieudana publikacja powiązań mówi, że strona i tak poszła na żywo",

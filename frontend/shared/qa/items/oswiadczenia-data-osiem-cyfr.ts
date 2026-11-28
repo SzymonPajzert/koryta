@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 247;
-
 export default {
   id: "oswiadczenia-data-osiem-cyfr",
   title: "Pole daty na /oswiadczenia samo wstawia kropki i czeka na 8 cyfr",

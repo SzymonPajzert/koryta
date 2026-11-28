@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 272;
-
 export default {
   id: "poparcie-pkw-na-kandydaturach",
   title: "Poparcie i członkostwo z PKW na kandydaturach",

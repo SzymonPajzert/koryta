@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 273;
-
 export default {
   id: "procesy-kroki-nocy-w-harmonogramie",
   title: "Procesy: „Import firm” i „Oceny modeli” w „Według harmonogramu”",

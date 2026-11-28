@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 82;
-
 export default {
   id: "statystyki-powiazan-duzych-wezlow",
   title: "Statystyki powiązań największych instytucji znów się przeliczają",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 57;
-
 export default {
   id: "tabela-kolory-partii-i-szkic",
   title:

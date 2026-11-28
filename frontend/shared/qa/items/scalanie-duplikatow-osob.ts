@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 68;
-
 export default {
   id: "scalanie-duplikatow-osob",
   title: "Duplikat osoby można scalić z właściwą stroną",

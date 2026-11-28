@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 6;
-
 export default {
   id: "person-places-map",
   title: "Mapa miejsc osoby w panelu bocznym",

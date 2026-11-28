@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 109;
-
 export default {
   id: "spolka-nie-wypisana-dwa-razy",
   title: "Spółka nie jest wypisana dwa razy na jednej stronie",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 258;
-
 export default {
   id: "postep-oswiadczen-w-osobach",
   title:

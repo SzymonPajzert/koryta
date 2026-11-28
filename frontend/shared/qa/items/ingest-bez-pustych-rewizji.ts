@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 65;
-
 export default {
   id: "ingest-bez-pustych-rewizji",
   title: "Upload z pipeline'ów nie dopisuje rewizji, które nic nie zmieniają",

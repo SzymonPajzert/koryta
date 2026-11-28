@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 311;
-
 export default {
   id: "admin-procesy-rejestr-zaleglosci-predator",
   title: "Procesy: zaległości rejestru KRS czyta predator",

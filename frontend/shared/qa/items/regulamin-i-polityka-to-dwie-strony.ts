@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 110;
-
 export default {
   id: "regulamin-i-polityka-to-dwie-strony",
   title: "„Polityka prywatności” pokazuje politykę, a nie regulamin",

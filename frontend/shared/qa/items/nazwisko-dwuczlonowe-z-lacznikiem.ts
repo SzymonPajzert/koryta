@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 193;
-
 export default {
   id: "nazwisko-dwuczlonowe-z-lacznikiem",
   title: "Nazwisko dwuczłonowe z łącznikiem, jak w PKW i na Wikipedii",

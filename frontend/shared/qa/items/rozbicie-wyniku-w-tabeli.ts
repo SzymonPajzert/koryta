@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 84;
-
 export default {
   id: "rozbicie-wyniku-w-tabeli",
   title: "Wynik w tabeli mówi, skąd się wziął",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 288;
-
 export default {
   id: "oswiadczenie-z-data-administratora",
   title: "Oświadczenie na stronie także z datą ustaloną przez administratora",

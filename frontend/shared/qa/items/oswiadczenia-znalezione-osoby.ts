@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 242;
-
 export default {
   id: "oswiadczenia-znalezione-osoby",
   title: "Lista osób, które znaleziono dzięki Twoim odczytom",

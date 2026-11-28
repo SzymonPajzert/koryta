@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 189;
-
 export default {
   id: "import-zapisuje-koniec-zatrudnienia",
   title: "Import zapisuje koniec zatrudnienia",

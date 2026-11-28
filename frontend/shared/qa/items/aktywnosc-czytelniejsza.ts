@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 149;
-
 export default {
   id: "aktywnosc-czytelniejsza",
   title: "Aktywność: każda strona osobno, rodzaj akcji na ikonie",

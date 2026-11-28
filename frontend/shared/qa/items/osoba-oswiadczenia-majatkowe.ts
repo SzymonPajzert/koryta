@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 240;
-
 export default {
   id: "osoba-oswiadczenia-majatkowe",
   title: "Strona osoby pokazuje jej oświadczenia majątkowe z BIP",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 42;
-
 export default {
   id: "notatki-do-poprawy-wymagaja-dzialania",
   title: "Zgłoszone poprawki i braki od razu trafiają na listę do zrobienia",

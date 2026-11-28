@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 222;
-
 export default {
   id: "sklad-spolki-z-osobami-bez-strony",
   title: "Strona spółki pokazuje cały obecny skład, a partie po zalogowaniu",

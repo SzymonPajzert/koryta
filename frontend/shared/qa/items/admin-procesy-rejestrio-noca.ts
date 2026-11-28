@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 178;
-
 export default {
   id: "admin-procesy-rejestrio-noca",
   title: "Procesy: rejestr.io co noc, z dziennym limitem",

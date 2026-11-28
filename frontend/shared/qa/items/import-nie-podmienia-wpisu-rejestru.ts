@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 203;
-
 export default {
   id: "import-nie-podmienia-wpisu-rejestru",
   title: "Import nie podmienia wpisu rejestr.io na stronie osoby",

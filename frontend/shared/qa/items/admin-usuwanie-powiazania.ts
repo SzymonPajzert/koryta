@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 45;
-
 export default {
   id: "admin-usuwanie-powiazania",
   title: "Admin może usunąć powiązanie ze strony podmiotu",

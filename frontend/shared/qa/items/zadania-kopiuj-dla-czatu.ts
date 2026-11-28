@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 168;
-
 export default {
   id: "zadania-kopiuj-dla-czatu",
   title: "Zadania: „Kopiuj dla czatu”",

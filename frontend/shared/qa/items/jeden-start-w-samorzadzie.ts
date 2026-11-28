@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 213;
-
 export default {
   id: "jeden-start-w-samorzadzie",
   title: "Start w wyborach samorządowych nie powtarza się jako „Samorząd”",

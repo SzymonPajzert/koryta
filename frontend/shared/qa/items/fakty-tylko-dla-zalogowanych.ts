@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 129;
-
 export default {
   id: "fakty-tylko-dla-zalogowanych",
   title: "Wydobyte fakty widzi tylko zalogowany czytelnik",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 256;
-
 export default {
   id: "ocr-zgodny-ze-strona-bez-czytelnikow",
   title:

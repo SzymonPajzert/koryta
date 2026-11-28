@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 205;
-
 export default {
   id: "noc-dodaje-firmy-przed-osobami",
   title: "Noc dodaje brakujące firmy, zanim wyśle osoby",

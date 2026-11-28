@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 128;
-
 export default {
   id: "pokaz-wiecej-od-pierwszej-strony",
   title: "Feed na stronie głównej dokłada wpisy dopiero po kliknięciu",

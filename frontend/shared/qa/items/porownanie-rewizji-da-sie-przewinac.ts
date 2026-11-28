@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 77;
-
 export default {
   id: "porownanie-rewizji-da-sie-przewinac",
   title: "Porównanie rewizji da się przewinąć i zawęzić",

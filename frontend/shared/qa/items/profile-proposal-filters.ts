@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 17;
-
 export default {
   id: "profile-proposal-filters",
   title: "Filtrowanie własnych propozycji, mniej niebieskiego",

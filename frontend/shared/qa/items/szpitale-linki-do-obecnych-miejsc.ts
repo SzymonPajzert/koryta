@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 90;
-
 export default {
   id: "szpitale-linki-do-obecnych-miejsc",
   title: "Linki ze strony szpitali prowadzą do obecnych członków rad",

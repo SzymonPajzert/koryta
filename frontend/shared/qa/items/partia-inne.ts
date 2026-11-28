@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 163;
-
 export default {
   id: "partia-inne",
   title: "Partia „Inne” dla powiązań politycznych spoza głównych partii",

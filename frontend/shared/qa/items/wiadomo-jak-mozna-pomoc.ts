@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 142;
-
 export default {
   id: "wiadomo-jak-mozna-pomoc",
   title: "Strona główna i pomoc mówią wprost, co jest do zrobienia",

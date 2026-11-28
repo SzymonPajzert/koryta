@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 286;
-
 export default {
   id: "partia-imiennika-w-oknie-publikacji",
   title: "Okno publikacji pokazuje partię kandydatury w dwóch miejscach",

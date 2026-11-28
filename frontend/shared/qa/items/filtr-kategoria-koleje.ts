@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 30;
-
 export default {
   id: "filtr-kategoria-koleje",
   title: "Filtr kategorii firm: koleje",

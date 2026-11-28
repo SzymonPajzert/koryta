@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 150;
-
 export default {
   id: "wezwanie-do-pomocy-dwa-panele",
   title: "Wezwanie do sprawdzania osób na stronie głównej ma nowy wygląd",

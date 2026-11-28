@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 27;
-
 export default {
   id: "home-intro-and-no-cta-on-phone",
   title: "Strona główna na telefonie: zdanie, wyszukiwarka, mapa",

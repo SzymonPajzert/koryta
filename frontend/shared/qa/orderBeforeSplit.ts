@@ -1,4 +1,10 @@
-[
+/** The order of the single QA_ITEMS array when it was split into a file per
+ * entry on 2026-11-28, newest first. Frozen: `historyDates` in
+ * server/utils/qaReleases.ts reads koryta.pl's rollouts from before the
+ * release record off this order, so an id here is never moved or removed. */
+export const QA_ORDER_BEFORE_SPLIT: readonly string[] = [
+  "autograf-lzejsza-strona",
+  "admin-procesy-rejestr-zaleglosci-predator",
   "wyszukiwarka-kategorie",
   "karta-osoby-jak-strona",
   "miniatury-dla-botow-podgladu",
@@ -308,5 +314,5 @@
   "my-contributions",
   "reviewer-queue",
   "cite-existing-relation",
-  "person-search-by-city"
-]
+  "person-search-by-city",
+];

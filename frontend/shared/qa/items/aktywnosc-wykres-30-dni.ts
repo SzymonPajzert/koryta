@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 154;
-
 export default {
   id: "aktywnosc-wykres-30-dni",
   title: "Na górze Aktywności jest wykres ostatnich 30 dni",

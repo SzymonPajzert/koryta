@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 233;
-
 export default {
   id: "kategoria-skarb-panstwa",
   title: "Spółki Skarbu Państwa da się wybrać w filtrze kategorii",

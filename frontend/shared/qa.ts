@@ -1,5 +1,5 @@
-/** The QA changelog: every user visible change, newest first, with what to do
- * to convince yourself it works.
+/** The QA changelog: every user visible change, with what to do to convince
+ * yourself it works.
  *
  * Adding a feature means adding an entry (`npm run qa:new -- <id>`), in the
  * same commit. The list is
@@ -19,6 +19,11 @@
  */
 
 import * as entries from "./qa/items";
+import { QA_ORDER_BEFORE_SPLIT } from "./qa/orderBeforeSplit";
+import type { QaCheckStatus } from "./qaStatus";
+
+export type { QaCheckStatus } from "./qaStatus";
+export { qaStatusLabels } from "./qaStatus";
 
 /** Where in the site a change is visible, which decides who can check it. */
 export type QaArea = "public" | "contributor" | "admin";
@@ -51,31 +56,38 @@ export const qaAreaConfig: Record<QaArea, { title: string; color: string }> = {
   admin: { title: "Panel admina", color: "warning" },
 };
 
-/** Newest first. Each entry is its own file in `shared/qa/items/`, created
- * with `npm run qa:new -- <id>`, and its `order` is what puts it in place:
- * larger is newer.
- *
- * `order` is a sort key, not a date, and nothing shows it. A date was worse
- * than nothing here: it was written by hand, so it recorded when the entry was
- * typed rather than when the change reached anybody, and it disagreed with the
- * order often enough that the two had to be reconciled before the list could
- * be read at all. When an entry went live is `server/utils/qaReleases.ts`'s
- * business. `qa:new` writes the Unix time in seconds, so two branches never
- * pick the same key and neither edits a line the other touches; the entries
- * from before the split are numbered 1 (oldest) to 310 in the order the single
- * array had, which `tests/shared/qaItems.test.ts` keeps. A sequence counter
- * would collide between branches, and a shared list of ids is the conflict
- * this replaces.
+const BEFORE_SPLIT = new Map(
+  QA_ORDER_BEFORE_SPLIT.map((id, index) => [id, index]),
+);
+
+/** Every entry, each its own file in `shared/qa/items/`, and none says where it
+ * goes: the ones added since the single array was split come first, by id,
+ * then the array's own in its order. Newest first is when a change went live,
+ * which only the server knows (`server/utils/qaReleases.ts`); /qa and
+ * /aktywnosc both order by that, decision on 2026-11-28. An entry carries no
+ * date: one typed by hand said when the entry was written, not when the change
+ * reached anybody.
  *
  * The files are listed in `shared/qa/items.ts` (`npm run qa:index`) rather
  * than found with `import.meta.glob`, because this module also runs where Vite
  * does not: in Nitro, under tsx (`scripts/mcp`) and in Playwright specs. */
-export const QA_ITEMS: QaItem[] = Object.values(entries)
-  .sort((a, b) => b.order - a.order || a.default.id.localeCompare(b.default.id))
-  .map((entry) => entry.default);
+export const QA_ITEMS: QaItem[] = Object.values(entries).sort(
+  (a, b) =>
+    (BEFORE_SPLIT.get(a.id) ?? -1) - (BEFORE_SPLIT.get(b.id) ?? -1) ||
+    (a.id < b.id ? -1 : a.id > b.id ? 1 : 0),
+);
 
-/** What a reader concluded about one entry. */
-export type QaCheckStatus = "ok" | "issue";
+/** `items` in the order of `ids`, the server's newest first; an entry the
+ * server did not list keeps its place, ahead of the rest. */
+export function orderByRelease<T extends Pick<QaItem, "id">>(
+  items: readonly T[],
+  ids: readonly string[],
+): T[] {
+  const rank = new Map(ids.map((id, index) => [id, index]));
+  return [...items].sort(
+    (a, b) => (rank.get(a.id) ?? -1) - (rank.get(b.id) ?? -1),
+  );
+}
 
 /** One reader's verdict on one changelog entry.
  *
@@ -159,13 +171,6 @@ export function qaReportedByOthers(
       check.userUid !== userUid,
   );
 }
-
-/** How a verdict reads in prose - on a card in Slack, in the admin queue, and
- * under "Co napisali inni". */
-export const qaStatusLabels: Record<QaCheckStatus, string> = {
-  ok: "Działa",
-  issue: "Coś nie działa",
-};
 
 /** Whether a verdict is worth putting in front of the team, and not just
  * recording as this reader's own tick.

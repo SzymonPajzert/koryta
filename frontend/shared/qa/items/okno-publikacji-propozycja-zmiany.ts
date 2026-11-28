@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 287;
-
 export default {
   id: "okno-publikacji-propozycja-zmiany",
   title: "Okno publikacji mówi, gdy pokaże czyjąś propozycję zmiany",

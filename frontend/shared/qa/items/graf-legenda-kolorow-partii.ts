@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 44;
-
 export default {
   id: "graf-legenda-kolorow-partii",
   title: "Legenda grafu mówi, co znaczą kolory osób",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 144;
-
 export default {
   id: "poziomy-trudnosci-kolejki",
   title: "Kolejka ma trzy poziomy trudności, z liczbą osób do zrobienia",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 104;
-
 export default {
   id: "graf-opisy-powiazan",
   title: "Graf może podpisać każdą linię",

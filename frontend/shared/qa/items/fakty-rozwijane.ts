@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 172;
-
 export default {
   id: "fakty-rozwijane",
   title: "Fakty z artykułów jako wiersze, które się rozwija",

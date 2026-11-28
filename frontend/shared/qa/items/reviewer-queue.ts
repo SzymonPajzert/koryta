@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 3;
-
 export default {
   id: "reviewer-queue",
   title: "Jeden ekran do przeglądania kolejki rewizji",

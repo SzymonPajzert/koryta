@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 294;
-
 export default {
   id: "staz-liczony-raz-dziennie",
   title: "Okrągłe staże liczone raz dziennie",

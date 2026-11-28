@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 114;
-
 export default {
   id: "ocena-faktow-na-stronie-osoby",
   title: "Fakty można oceniać od razu na stronie osoby",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 26;
-
 export default {
   id: "tabela-starts-at-the-table",
   title: "Tabela na telefonie zaczyna się od tabeli",

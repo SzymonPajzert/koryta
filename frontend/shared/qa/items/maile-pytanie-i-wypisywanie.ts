@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 214;
-
 export default {
   id: "maile-pytanie-i-wypisywanie",
   title: "Maile od koryta.pl: pytanie o zgodę i wypisywanie się",

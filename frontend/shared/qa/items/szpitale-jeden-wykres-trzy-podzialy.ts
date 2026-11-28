@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 61;
-
 export default {
   id: "szpitale-jeden-wykres-trzy-podzialy",
   title:

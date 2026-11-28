@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 123;
-
 export default {
   id: "krotsze-wiersze-powiazan-na-telefonie",
   title: "Krótsze wiersze „Historii powiązań” na telefonie",

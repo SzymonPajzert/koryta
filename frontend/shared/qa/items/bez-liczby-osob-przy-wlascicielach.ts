@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 257;
-
 export default {
   id: "bez-liczby-osob-przy-wlascicielach",
   title: "Bez liczby w nawiasie przy właścicielach i spółkach zależnych",

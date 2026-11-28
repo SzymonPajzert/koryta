@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 141;
-
 export default {
   id: "publish-relation-from-the-row",
   title: "Powiązanie można opublikować z wiersza, na którym stoi",

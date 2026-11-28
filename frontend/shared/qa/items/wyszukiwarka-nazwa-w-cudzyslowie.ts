@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 234;
-
 export default {
   id: "wyszukiwarka-nazwa-w-cudzyslowie",
   title:

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 252;
-
 export default {
   id: "dzialaj-z-nami-na-telefonie",
   title: "„Działaj z nami” wraca na stronę główną na telefonie",

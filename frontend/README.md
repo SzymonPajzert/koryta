@@ -131,8 +131,6 @@ npm run qa:new -- person-places-map   # --area contributor|admin, default public
 ```
 
 ```ts
-export const order = 1795874400; // written by qa:new; larger is newer
-
 export default {
   id: "person-places-map", // never renamed or reused - stored verdicts point at it
   title: "Mapa miejsc osoby w panelu bocznym",
@@ -144,11 +142,12 @@ export default {
 } satisfies QaItem;
 ```
 
-There is no date on an entry. `order` is a sort key: `qa:new` writes the Unix
-time in seconds, so two branches never pick the same one and a new entry sorts
-above everything already on main. `shared/qa.ts` assembles `QA_ITEMS` from
-`shared/qa/items.ts`, a generated list of the files, one line per entry sorted
-by id; if a merge conflicts there, run `npm run qa:index`.
+There is no date or position on an entry. Which change is newest is when it
+went live, which the server records per backend (`server/utils/qaReleases.ts`):
+`/qa` and `/aktywnosc` both list entries in that order. `shared/qa.ts`
+assembles `QA_ITEMS` from `shared/qa/items.ts`, a generated list of the files,
+one line per entry sorted by id; if a merge conflicts there, run
+`npm run qa:index`.
 
 Logged in users work through that list at `/qa`: an entry they have not been
 through shows up under "Do sprawdzenia" with its instructions open, and they

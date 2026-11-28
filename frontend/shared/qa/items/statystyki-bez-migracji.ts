@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 70;
-
 export default {
   id: "statystyki-bez-migracji",
   title: "Statystyki nie liczą migracji jako czyjejś pracy",

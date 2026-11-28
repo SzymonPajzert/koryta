@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 179;
-
 export default {
   id: "rewizje-filtry-bez-przesuwania",
   title: "Rewizje: filtr nie przesuwa strony pod lewą krawędź",

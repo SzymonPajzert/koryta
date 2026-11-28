@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 237;
-
 export default {
   id: "tabela-dopasowane-firmy",
   title: "Tabela wyróżnia firmy, przez które osoba pasuje do filtrów",

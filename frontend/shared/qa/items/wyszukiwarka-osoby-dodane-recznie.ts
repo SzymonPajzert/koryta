@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 209;
-
 export default {
   id: "wyszukiwarka-osoby-dodane-recznie",
   title: "Wyszukiwarka podpowiada niezalogowanym także osoby dodane ręcznie",

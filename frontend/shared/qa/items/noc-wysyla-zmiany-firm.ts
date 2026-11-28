@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 262;
-
 export default {
   id: "noc-wysyla-zmiany-firm",
   title: "Noc sama wysyła zmiany firm, które strona już ma",

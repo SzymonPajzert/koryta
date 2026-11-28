@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 300;
-
 export default {
   id: "wynik-modeli-to-szansa-publikacji",
   title: "Wynik modeli to szansa publikacji",

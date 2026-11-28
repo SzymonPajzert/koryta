@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 210;
-
 export default {
   id: "kategoria-obronnosc",
   title: "Kategoria „Obronność” w filtrach",

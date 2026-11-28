@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 232;
-
 export default {
   id: "wyszukiwania-jak-sie-koncza",
   title: "Wykres: jak kończą się wyszukiwania",

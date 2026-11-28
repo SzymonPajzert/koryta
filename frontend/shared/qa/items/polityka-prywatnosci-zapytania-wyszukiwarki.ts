@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 275;
-
 export default {
   id: "polityka-prywatnosci-zapytania-wyszukiwarki",
   title: "Polityka prywatności o zapytaniach z wyszukiwarki",

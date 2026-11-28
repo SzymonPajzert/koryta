@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 119;
-
 export default {
   id: "eksploruj-nowe-kroki-w-kolumnach",
   title: "„Jak to działa?” w trzech kolumnach, w kolejności kroków",

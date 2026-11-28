@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 124;
-
 export default {
   id: "partie-nowoczesna-i-bezpartyjni-samorzadowcy",
   title: "Nowoczesna i Bezpartyjni Samorządowcy do wyboru",

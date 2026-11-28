@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 293;
-
 export default {
   id: "linia-postepu-pod-licznikiem",
   title: "Linia postępu na dole licznika na /oswiadczenia",

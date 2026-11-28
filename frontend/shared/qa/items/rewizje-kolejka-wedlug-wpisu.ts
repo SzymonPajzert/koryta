@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 180;
-
 export default {
   id: "rewizje-kolejka-wedlug-wpisu",
   title: "Kolejka zmian: opublikowane strony i jeden wiersz na wpis",

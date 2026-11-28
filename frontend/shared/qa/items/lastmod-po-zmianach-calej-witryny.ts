@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 224;
-
 export default {
   id: "lastmod-po-zmianach-calej-witryny",
   title: "Mapa strony odnotowuje zmiany całej witryny i zmiany składu spółek",

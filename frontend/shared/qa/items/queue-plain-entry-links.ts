@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 18;
-
 export default {
   id: "queue-plain-entry-links",
   title: "Nazwy wpisów w kolejce bez niebieskiego",

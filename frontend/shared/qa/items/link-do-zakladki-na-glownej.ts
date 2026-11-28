@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 263;
-
 export default {
   id: "link-do-zakladki-na-glownej",
   title: "Link do zakładki na głównej",

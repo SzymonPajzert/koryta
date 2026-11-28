@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 307;
-
 export default {
   id: "partie-w-czasie-karta",
   title: "Link do „Partie w czasie” ma w podglądzie sam wykres",

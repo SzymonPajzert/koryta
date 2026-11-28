@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 24;
-
 export default {
   id: "drawer-admin-revisions-link",
   title: "Skrót do rewizji także w panelu bocznym",

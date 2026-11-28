@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 245;
-
 export default {
   id: "oswiadczenia-czerwone-zaloguj-sie",
   title: "Czerwony przycisk „Zaloguj się” na /oswiadczenia",

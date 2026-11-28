@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 43;
-
 export default {
   id: "osoba-fakty-z-artykulow",
   title: "Na stronie osoby widać fakty, które model przypisał właśnie jej",

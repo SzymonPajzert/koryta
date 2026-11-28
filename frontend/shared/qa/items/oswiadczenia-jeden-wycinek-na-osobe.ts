@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 276;
-
 export default {
   id: "oswiadczenia-jeden-wycinek-na-osobe",
   title: "Na /oswiadczenia jeden wycinek na osobę",

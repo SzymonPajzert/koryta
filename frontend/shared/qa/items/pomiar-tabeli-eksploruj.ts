@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 95;
-
 export default {
   id: "pomiar-tabeli-eksploruj",
   title: "Wiemy, co ludzie robią w tabeli",

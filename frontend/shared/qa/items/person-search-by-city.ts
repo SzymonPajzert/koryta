@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 1;
-
 export default {
   id: "person-search-by-city",
   title: "Szukanie osoby po mieście, w którym pracowała",

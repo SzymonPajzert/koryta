@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 268;
-
 export default {
   id: "lista-wszystkich-osob-zdejmuje-filtry",
   title: "„Lista wszystkich osób” zdejmuje filtry tabeli",

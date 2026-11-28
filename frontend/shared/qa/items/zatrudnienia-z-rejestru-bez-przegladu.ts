@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 183;
-
 export default {
   id: "zatrudnienia-z-rejestru-bez-przegladu",
   title: "Nowe zatrudnienia opublikowanych osób publikują się same",

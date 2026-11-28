@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 7;
-
 export default {
   id: "qa-changelog",
   title: "Lista zmian do sprawdzenia",

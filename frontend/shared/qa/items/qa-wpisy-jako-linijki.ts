@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 157;
-
 export default {
   id: "qa-wpisy-jako-linijki",
   title: "Wpisy na tej liście to linijki, które rozwijają się po kliknięciu",

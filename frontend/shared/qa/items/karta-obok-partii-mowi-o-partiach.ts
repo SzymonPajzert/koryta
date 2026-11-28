@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 108;
-
 export default {
   id: "karta-obok-partii-mowi-o-partiach",
   title: "Karta obok wykresu partii nie odsyła już do mapy",

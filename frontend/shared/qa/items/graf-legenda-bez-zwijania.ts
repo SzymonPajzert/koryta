@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 103;
-
 export default {
   id: "graf-legenda-bez-zwijania",
   title: "Legenda grafu stoi na pasku na stałe",

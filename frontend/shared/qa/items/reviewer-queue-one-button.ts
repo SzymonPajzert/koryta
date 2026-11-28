@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 25;
-
 export default {
   id: "reviewer-queue-one-button",
   title: "Kolejka rewizji: jeden przycisk zamiast pięciu",

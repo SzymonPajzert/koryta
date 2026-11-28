@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 197;
-
 export default {
   id: "zadania-priorytet-i-cele",
   title: "Zadania: pilne i ważne, także całe cele",

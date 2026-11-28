@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 261;
-
 export default {
   id: "jedna-nazwa-w-tytule-obrazek-podgladu",
   title: "Jedno „Koryta.pl” w tytule karty, obrazek w podglądzie linku",

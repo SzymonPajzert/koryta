@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 173;
-
 export default {
   id: "admin-procesy",
   title: "Procesy: postęp wszystkich jobów na jednej stronie",

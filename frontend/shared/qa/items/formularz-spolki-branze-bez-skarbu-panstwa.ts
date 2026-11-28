@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 238;
-
 export default {
   id: "formularz-spolki-branze-bez-skarbu-panstwa",
   title: "Formularz spółki pyta o branże, a „Skarb Państwa” idzie za wykazem",

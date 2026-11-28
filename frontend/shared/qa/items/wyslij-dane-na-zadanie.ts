@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 181;
-
 export default {
   id: "wyslij-dane-na-zadanie",
   title: "Wysyłka danych firmy albo osoby na żądanie",

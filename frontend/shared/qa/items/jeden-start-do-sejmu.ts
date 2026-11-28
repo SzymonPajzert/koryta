@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 212;
-
 export default {
   id: "jeden-start-do-sejmu",
   title: "Start do Sejmu albo Senatu nie powtarza się na stronie osoby",

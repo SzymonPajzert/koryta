@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 191;
-
 export default {
   id: "procesy-import-liczy-nowe-zatrudnienia",
   title: "Procesy: import osób liczy nowe zatrudnienia i kandydatury",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 254;
-
 export default {
   id: "mapa-strony-osobno-dla-kazdego-typu",
   title: "Mapa strony ma osobny plik dla osób, instytucji, artykułów i reszty",

@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 52;
-
 export default {
   id: "tabela-osoba-i-historia",
   title: "Tabela: osoba i jej historia w dwóch kolumnach",

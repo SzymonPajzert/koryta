@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 291;
-
 export default {
   id: "strona-eksploruj",
   title: "Strona /eksploruj ze wszystkimi sposobami przeglądania",

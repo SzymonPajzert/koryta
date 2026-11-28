@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 9;
-
 export default {
   id: "elections-column-narrower",
   title: "Węższa kolumna wyborów i przewijanie tabeli w bok",

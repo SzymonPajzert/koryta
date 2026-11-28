@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 56;
-
 export default {
   id: "tabela-pasek-zapytania",
   title: "Tabela eksploracji: jeden pasek zamiast ekranu filtrów",

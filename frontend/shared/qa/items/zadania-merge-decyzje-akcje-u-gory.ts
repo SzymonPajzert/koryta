@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 289;
-
 export default {
   id: "zadania-merge-decyzje-akcje-u-gory",
   title: "Zadania: merge z gałęzią, decyzje z przyciskami odpowiedzi",

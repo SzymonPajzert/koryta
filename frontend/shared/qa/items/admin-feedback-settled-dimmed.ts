@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 23;
-
 export default {
   id: "admin-feedback-settled-dimmed",
   title: "Załatwione zgłoszenia schodzą na drugi plan",

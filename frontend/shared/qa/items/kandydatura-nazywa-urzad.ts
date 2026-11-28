@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 196;
-
 export default {
   id: "kandydatura-nazywa-urzad",
   title: "Kandydatura samorządowa mówi, o jaki urząd chodziło",

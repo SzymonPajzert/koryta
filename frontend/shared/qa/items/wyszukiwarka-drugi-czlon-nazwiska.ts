@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 194;
-
 export default {
   id: "wyszukiwarka-drugi-czlon-nazwiska",
   title: "Wyszukiwarka znajduje nazwisko dwuczłonowe po drugim członie",

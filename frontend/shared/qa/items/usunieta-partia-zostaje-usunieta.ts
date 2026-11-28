@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 133;
-
 export default {
   id: "usunieta-partia-zostaje-usunieta",
   title: "Usunięta partia nie wraca po nocnym imporcie",

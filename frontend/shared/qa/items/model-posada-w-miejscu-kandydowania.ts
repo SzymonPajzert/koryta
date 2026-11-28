@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 299;
-
 export default {
   id: "model-posada-w-miejscu-kandydowania",
   title: "Model: posada w miejscu kandydowania",

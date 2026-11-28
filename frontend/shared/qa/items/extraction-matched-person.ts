@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 28;
-
 export default {
   id: "extraction-matched-person",
   title: "Fakt z artykułu pokazuje, do kogo z bazy został przypisany",

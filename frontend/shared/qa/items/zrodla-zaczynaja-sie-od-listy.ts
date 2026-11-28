@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 79;
-
 export default {
   id: "zrodla-zaczynaja-sie-od-listy",
   title: "„Źródła” zaczynają się od źródeł",

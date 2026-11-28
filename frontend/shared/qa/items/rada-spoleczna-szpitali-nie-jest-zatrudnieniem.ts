@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 48;
-
 export default {
   id: "rada-spoleczna-szpitali-nie-jest-zatrudnieniem",
   title: "Rada społeczna szpitala nie liczy się jako zatrudnienie",

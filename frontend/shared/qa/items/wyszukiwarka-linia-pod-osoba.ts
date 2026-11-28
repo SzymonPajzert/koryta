@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 282;
-
 export default {
   id: "wyszukiwarka-linia-pod-osoba",
   title: "Linijka pod osobą w wyszukiwarce",

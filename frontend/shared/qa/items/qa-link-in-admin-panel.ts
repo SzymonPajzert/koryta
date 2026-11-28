@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 16;
-
 export default {
   id: "qa-link-in-admin-panel",
   title: "Lista QA schodzi z paska na panel",

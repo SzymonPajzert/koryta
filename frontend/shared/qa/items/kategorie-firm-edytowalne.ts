@@ -1,7 +1,5 @@
 import type { QaItem } from "../../qa";
 
-export const order = 34;
-
 export default {
   id: "kategorie-firm-edytowalne",
   title: "Kategorie firmy można poprawić",
