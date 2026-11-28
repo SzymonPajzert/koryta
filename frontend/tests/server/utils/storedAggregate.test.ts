@@ -231,6 +231,36 @@ describe("storedAggregate", () => {
     expect(docs.size).toBe(0);
   });
 
+  it("passes a stored copy through recheck, and a fresh compute not", async () => {
+    const recheck = vi.fn(async (value: typeof census) => ({
+      ...value,
+      people: 2,
+    }));
+
+    expect(await stored("2026-11-23T12", { recheck })).toEqual(census);
+    expect(recheck).not.toHaveBeenCalled();
+
+    expect(await stored("2026-11-23T12", { recheck })).toEqual({
+      ...census,
+      people: 2,
+    });
+    expect(recheck).toHaveBeenCalledTimes(1);
+    expect(compute).toHaveBeenCalledTimes(1);
+  });
+
+  it("does not compute again when a recheck fails", async () => {
+    await stored();
+    const recheck = vi.fn(async () => {
+      throw new Error("UNAVAILABLE");
+    });
+
+    await expect(stored("2026-11-23T12", { recheck })).rejects.toThrow(
+      "UNAVAILABLE",
+    );
+    expect(compute).toHaveBeenCalledTimes(1);
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
   it("stores no undefined values, which Firestore refuses", async () => {
     const value = {
       people: 3,

@@ -13,9 +13,8 @@ import { warsawDate, warsawHour } from "~~/shared/dates";
  * stored copy at most once per its maxAge.
  *
  * One document per backend, overwritten in place, in `stats` rather than a
- * collection of its own (decision on 2026-11-20). The build is in the key, as
- * in `storedMilestones.ts`: a rollout computes again rather than serving what
- * an older build computed.
+ * collection of its own (decision on 2026-11-20). The build is in the key, so a
+ * rollout computes again rather than serving what an older build computed.
  *
  * The value is stored as JSON text. Firestore refuses undefined and nested
  * arrays, and indexes one text field once where a list of rows would be
@@ -57,6 +56,9 @@ export interface StoredAggregateOptions<T> {
    * computes again. */
   period: string;
   compute: () => Promise<T>;
+  /** What a stored copy goes through before it is served, for a value that
+   * can go out of date within its period. A fresh compute does not. */
+  recheck?: (stored: T) => Promise<T>;
   /** The site's database unless given. */
   db?: Firestore;
 }
@@ -180,20 +182,23 @@ export async function writeStoredAggregate(
 export async function storedAggregate<T>(
   options: StoredAggregateOptions<T>,
 ): Promise<T> {
-  const { name, period, compute } = options;
+  const { name, period, compute, recheck } = options;
   const where = storedAggregateKey(name, period);
   if (!where) return compute();
   const db = options.db ?? getFirestore("koryta-pl");
 
+  let stored: T | undefined;
   try {
-    const stored = await readStoredAggregate<T>(db, where);
-    if (stored !== undefined) return stored;
+    stored = await readStoredAggregate<T>(db, where);
   } catch (error) {
     logger.error(`[storedAggregate] ${name} could not be read`, {
       key: where.key,
       error: error instanceof Error ? error.message : String(error),
     });
   }
+  // Outside the try: a failed recheck fails this reader rather than computing
+  // the whole aggregate again.
+  if (stored !== undefined) return recheck ? recheck(stored) : stored;
 
   const value = await compute();
   // A failed write costs the next instance a compute, not this reader an answer.

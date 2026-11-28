@@ -83,16 +83,29 @@ const mockDb = {
         exists: collection === "stats" && stats[id] !== undefined,
         data: () => (collection === "stats" ? stats[id] : undefined),
       })),
-      set: vi.fn(async (data: Record<string, unknown>) => {
-        if (collection !== "stats") throw new Error(`write to ${collection}`);
-        if (failStatsWrite) throw new Error("UNAVAILABLE");
-        stats[id] = data;
-      }),
     })),
     where: vi.fn((field: string, op: string, value: unknown) =>
       edgeQuery().where(field, op, value),
     ),
   })),
+  batch: vi.fn(() => {
+    const writes: [string, Record<string, unknown>][] = [];
+    return {
+      set: (
+        ref: { id: string; path: string },
+        data: Record<string, unknown>,
+      ) => {
+        if (!ref.path.startsWith("stats/")) {
+          throw new Error(`write to ${ref.path}`);
+        }
+        writes.push([ref.id, data]);
+      },
+      commit: async () => {
+        if (failStatsWrite) throw new Error("UNAVAILABLE");
+        for (const [id, data] of writes) stats[id] = data;
+      },
+    };
+  }),
   getAll: vi.fn(async (...args: unknown[]) => {
     const last = args[args.length - 1] as { fieldMask?: string[] } | undefined;
     const hasOptions = !!last && !("id" in last);
@@ -112,6 +125,11 @@ vi.mock("firebase-admin/firestore", () => ({
 }));
 
 vi.mock("firebase-admin/app", () => ({ getApp: vi.fn() }));
+
+const { logger } = vi.hoisted(() => ({
+  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+}));
+vi.mock("firebase-functions/logger", () => ({ logger }));
 
 vi.mock("../../../../server/utils/handlers", () => ({
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -502,7 +520,8 @@ describe("api/edges/serviceMilestones", () => {
 
       const first = await call();
       expect(stats.serviceMilestones_prod).toMatchObject({
-        type: "serviceMilestones",
+        type: "storedAggregate",
+        name: "serviceMilestones",
         key: "prod-build-2026-09-09-001|2026-09-09",
       });
 
@@ -549,34 +568,19 @@ describe("api/edges/serviceMilestones", () => {
       expect(total).toBe(1);
     });
 
-    it("stores no undefined values, which Firestore refuses", async () => {
-      onCloudRun();
-      // No `isPublicSource`, so the row leaves `companyIsPublicSource` undefined.
-      edges.e1 = employment();
-
-      await call();
-
-      const [row] = stats.serviceMilestones_prod!.milestones as Record<
-        string,
-        unknown
-      >[];
-      expect(row).toBeDefined();
-      expect(Object.values(row!)).not.toContain(undefined);
-      expect("companyIsPublicSource" in row!).toBe(false);
-    });
-
     it("still answers when the window cannot be stored", async () => {
       onCloudRun();
       failStatsWrite = true;
       edges.e1 = employment();
-      const error = vi.spyOn(console, "error").mockImplementation(() => {});
 
       const { milestones } = await call();
 
       expect(milestones).toHaveLength(1);
       expect(stats).toEqual({});
-      expect(error).toHaveBeenCalled();
-      error.mockRestore();
+      expect(logger.error).toHaveBeenCalledWith(
+        "[storedAggregate] serviceMilestones could not be stored",
+        expect.objectContaining({ error: "UNAVAILABLE" }),
+      );
     });
   });
 });
