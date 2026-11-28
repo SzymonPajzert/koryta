@@ -50,7 +50,9 @@ import { reportRemaining } from "../remaining";
  * Use the other.
  *
  * Archived on 2026-10-29 with the other, once it had run on production. Its
- * dry run counts by the same rule, so the two come back together.
+ * dry run counts by the same rule, so the two come back together: each name
+ * with Polish letters, too, until `reindex-polish-letters.ts` has run (the
+ * index holds their plain spelling since 2026-11-28).
  *
  * Each write is the field alone, conditional on the node being as it was
  * read: a rename landing in between fails the run rather than being answered
