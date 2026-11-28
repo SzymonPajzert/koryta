@@ -110,6 +110,53 @@ describe("onNodeWritten, the search index", () => {
     expect(chunks).not.toContain("lubawka");
   });
 
+  it("indexes a company's other names beside its name", async () => {
+    // „pge giek” is no word of the register's name (decision on 2026-11-28).
+    const name = "PGE GÓRNICTWO I ENERGETYKA KONWENCJONALNA (Bełchatów)";
+    const company = {
+      type: "place",
+      name,
+      published: true,
+      stats: { isApproved: true },
+      nameChunksLower: generateChunksLower(name, "place"),
+    };
+
+    const update = await write(company, {
+      ...company,
+      aliases: ["PGE GiEK", "GiEK"],
+    });
+
+    expect(update).toHaveBeenCalledWith({
+      nameChunksLower: generateChunksLower(name, "place", ["PGE GiEK", "GiEK"]),
+    });
+    const chunks = update.mock.calls[0]![0].nameChunksLower as string[];
+    expect(chunks).toContain("pge giek");
+  });
+
+  it("writes nothing over a company's index that holds its other names", async () => {
+    const name = "PGE GÓRNICTWO I ENERGETYKA KONWENCJONALNA (Bełchatów)";
+    const company = {
+      type: "place",
+      name,
+      published: true,
+      stats: { isApproved: true },
+      aliases: ["PGE GiEK"],
+      nameChunksLower: generateChunksLower(name, "place", ["PGE GiEK"]),
+    };
+
+    expect(await write(company, company)).not.toHaveBeenCalled();
+  });
+
+  it("indexes no other names of a person's", async () => {
+    // A person's are a decision still open: the field indexes nothing yet.
+    const stored = person("Anna Nowak", {
+      aliases: ["Ania"],
+      nameChunksLower: generateChunksLower("Anna Nowak"),
+    });
+
+    expect(await write(stored, stored)).not.toHaveBeenCalled();
+  });
+
   it("leaves the kinds search does not read alone", async () => {
     const update = await write(null, {
       type: "article",

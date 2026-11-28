@@ -88,6 +88,36 @@ describe("plan", () => {
     ).toEqual([]);
   });
 
+  it("reads a company's other names as part of the index it should have", () => {
+    // Indexed beside the name since 2026-11-28 (`searchAliases`): a count of
+    // them here would be every company carrying one.
+    const name = "PGE GÓRNICTWO I ENERGETYKA KONWENCJONALNA (Bełchatów)";
+    const aliases = ["PGE GiEK", "GiEK"];
+    const indexed = generateChunksLower(name, "place", aliases);
+
+    expect(
+      plan([
+        {
+          id: "giek",
+          data: { type: "place", name, aliases, nameChunksLower: indexed },
+        },
+      ]),
+    ).toEqual([]);
+    expect(
+      plan([
+        {
+          id: "giek",
+          data: {
+            type: "place",
+            name,
+            aliases,
+            nameChunksLower: generateChunksLower(name, "place"),
+          },
+        },
+      ]),
+    ).toMatchObject([{ id: "giek", chunks: indexed }]);
+  });
+
   it("finds nothing left once its own rewrites are stored", () => {
     // What the re-run after --commit has to report.
     const nodes = [

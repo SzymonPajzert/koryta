@@ -88,7 +88,12 @@ export async function nearSearch(
     },
   });
   if (!answer) return [];
+  // Drawn as a plain row, a near hit has no use for the other name that
+  // answered (`matchedAlias`).
   return answer.hits
     .slice(0, MOST_HITS)
-    .map((node) => ({ ...searchHit(node, includeDrafts), near: answer.near }));
+    .map(({ matchedAlias: _alias, ...node }) => ({
+      ...searchHit(node, includeDrafts),
+      near: answer.near,
+    }));
 }

@@ -489,6 +489,13 @@ export interface Company extends Omit<Node, "type"> {
    * does. Names people gave before the marker existed were stamped after the
    * fact by `scripts/migrate/backfill-name-source.ts`. */
   nameSource?: "manual";
+  /** Other names readers search for the company by, which its register name
+   * does not hold: „PGE GiEK”, „PZU Życie”, „PKP PLK” (decision on
+   * 2026-11-28). Indexed with the name (`searchAliases` in shared/search.ts),
+   * shown under it on the company's page, and edited from there like any
+   * other field. Only people write it: no payload of the pipelines carries
+   * one, and `ingest/company` keeps what is stored. */
+  aliases?: string[];
   krsNumber?: string;
   /** REGON, from the statistical register: nine digits, or fourteen for a
    * local unit of an entity.

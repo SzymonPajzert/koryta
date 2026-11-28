@@ -1,7 +1,9 @@
 import { describe, it, expect } from "vitest";
 import {
+  aliasMatch,
   anchorChunk,
   anchorToken,
+  distinctAliases,
   generateChunksLower,
   holdsLegalForm,
   indexedWords,
@@ -11,6 +13,7 @@ import {
   nameChunksToWrite,
   nameMatchesTokens,
   nameWords,
+  searchAliases,
   searchableText,
   searchTokens,
   townChunk,
@@ -346,6 +349,135 @@ describe("nameChunksToWrite", () => {
     expect(nameChunksToWrite("Anna Nowak", [...chunks].reverse())).toEqual(
       chunks,
     );
+  });
+});
+
+describe("a place's other names", () => {
+  const giek = "PGE GÓRNICTWO I ENERGETYKA KONWENCJONALNA (Bełchatów)";
+
+  it("indexes them as a name is cut, whole and word by word", () => {
+    const chunks = generateChunksLower(giek, "place", ["PGE GiEK", "GiEK"]);
+
+    expect(chunks).toContain("pge giek");
+    expect(chunks).toContain("pge gi");
+    expect(chunks).toContain("giek");
+    expect(chunks).toContain("gie");
+  });
+
+  it("puts them after everything the name gives, so a name without any keeps its index", () => {
+    const name = generateChunksLower(giek, "place");
+    const both = generateChunksLower(giek, "place", ["PGE GiEK"]);
+
+    expect(both.slice(0, name.length)).toEqual(name);
+    // What the name already holds, „pge g” of „pge górnictwo” among it, once.
+    expect(both.slice(name.length)).toEqual([
+      "pge gi",
+      "pge gie",
+      "pge giek",
+      "gi",
+      "gie",
+      "giek",
+    ]);
+    expect(generateChunksLower(giek, "place", [])).toEqual(name);
+  });
+
+  it("cuts one at its punctuation and hyphens, as a name is cut", () => {
+    const chunks = generateChunksLower("ORLEN (Płock)", "place", [
+      "PKN-Orlen",
+      '"Pekao"',
+    ]);
+
+    expect(chunks).toContain("pkn-orlen");
+    expect(chunks).toContain("orlen");
+    expect(chunks).toContain("pekao");
+    expect(chunks).not.toContain('"pekao"');
+  });
+
+  it("has the trigger rewrite an index without them, and nothing once it has them", () => {
+    const stored = generateChunksLower(giek, "place");
+    const aliases = ["PGE GiEK"];
+
+    expect(nameChunksToWrite(giek, stored, "place", aliases)).toEqual(
+      generateChunksLower(giek, "place", aliases),
+    );
+    expect(
+      nameChunksToWrite(
+        giek,
+        generateChunksLower(giek, "place", aliases),
+        "place",
+        aliases,
+      ),
+    ).toBeUndefined();
+    // Taken off again, the index goes back to the name's own.
+    expect(
+      nameChunksToWrite(
+        giek,
+        generateChunksLower(giek, "place", aliases),
+        "place",
+        [],
+      ),
+    ).toEqual(stored);
+  });
+
+  it("reads a place's, and nobody else's", () => {
+    expect(
+      searchAliases({ type: "place", aliases: [" PGE GiEK ", "GiEK"] }),
+    ).toEqual(["PGE GiEK", "GiEK"]);
+    // A person's are a decision of their own, still open.
+    expect(searchAliases({ type: "person", aliases: ["Jan"] })).toEqual([]);
+    expect(searchAliases({ type: "region", aliases: ["Trójmiasto"] })).toEqual(
+      [],
+    );
+    expect(searchAliases({ type: "place" })).toEqual([]);
+  });
+
+  it("reads them tolerantly, as every list is read", () => {
+    // A numbered-key map is how a nested list was stored until 2026-07-28.
+    expect(
+      searchAliases({ type: "place", aliases: { 0: "PZU", 1: "PZU SA" } }),
+    ).toEqual(["PZU", "PZU SA"]);
+    expect(
+      searchAliases({
+        type: "place",
+        aliases: ["", " ", "...", 7, null, "PZU"],
+      }),
+    ).toEqual(["PZU"]);
+    expect(searchAliases({ type: "place", aliases: "PZU" })).toEqual([]);
+  });
+
+  it("keeps each once, as first written", () => {
+    expect(
+      distinctAliases(["PGE GiEK", "pge giek", " GiEK ", "giek", "", "„”"]),
+    ).toEqual(["PGE GiEK", "GiEK"]);
+  });
+
+  it("says which one answers what was typed, and whether it is all of it", () => {
+    const aliases = ["PGE GiEK", "GiEK"];
+
+    expect(aliasMatch(aliases, ["pge", "giek"])).toEqual({
+      alias: "PGE GiEK",
+      whole: true,
+    });
+    // The whole one wins over the first one begun.
+    expect(aliasMatch(aliases, ["giek"])).toEqual({
+      alias: "GiEK",
+      whole: true,
+    });
+    expect(aliasMatch(aliases, ["pge", "gi"])).toEqual({
+      alias: "PGE GiEK",
+      whole: false,
+    });
+    expect(aliasMatch(aliases, ["gi"])).toEqual({
+      alias: "PGE GiEK",
+      whole: false,
+    });
+    expect(aliasMatch(aliases, ["pge"])).toEqual({
+      alias: "PGE GiEK",
+      whole: false,
+    });
+    expect(aliasMatch(aliases, ["bełchatów"])).toBeUndefined();
+    expect(aliasMatch(aliases, [])).toBeUndefined();
+    expect(aliasMatch([], ["pge"])).toBeUndefined();
   });
 });
 

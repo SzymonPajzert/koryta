@@ -797,6 +797,138 @@ describe("/api/search", () => {
     });
   });
 
+  describe("a company's other names", () => {
+    /** PGE GiEK under its register name, with the names readers type. */
+    const giek = (extra: Record<string, unknown> = {}) =>
+      doc("giek", "PGE GÓRNICTWO I ENERGETYKA KONWENCJONALNA (Bełchatów)", {
+        type: "place",
+        aliases: ["PGE GiEK", "GiEK"],
+        ...extra,
+      });
+
+    it("finds a company by another of its names, and says which", async () => {
+      // On 11-23 „pge giek” found nothing three times, and readers went on to
+      // propose adding the company.
+      respondWith({ "pge giek": [giek()] });
+
+      const results = await search("pge giek");
+
+      expect(results).toEqual([
+        expect.objectContaining({ id: "giek", alias: "PGE GiEK" }),
+      ]);
+    });
+
+    it("puts a company first whose other name is the whole query", async () => {
+      // „giek” is a word of GKS GIEKSA KATOWICE too, whose group is larger.
+      respondWith({
+        giek: [doc("gieksa", "GKS GIEKSA KATOWICE", { type: "place" }), giek()],
+      });
+
+      const results = await search("giek");
+
+      expect(results.map((r: any) => [r.id, r.alias])).toEqual([
+        ["giek", "GiEK"],
+        ["gieksa", undefined],
+      ]);
+    });
+
+    it("ranks a query that only begins another name with the names", async () => {
+      // On the way to „pge giek”: in the index's order, not ahead of it.
+      respondWith({
+        "pge gi": [
+          doc("gielda", "PGE GIEŁDA ENERGII", { type: "place" }),
+          giek(),
+        ],
+      });
+
+      const results = await search("pge gi");
+
+      expect(results.map((r: any) => [r.id, r.alias])).toEqual([
+        ["gielda", undefined],
+        ["giek", "PGE GiEK"],
+      ]);
+    });
+
+    it("keeps the largest group first for a word every PGE company begins with", async () => {
+      // PGE GiEK's other names begin with „pge” too, which is no reason to
+      // put it ahead of the group's parent.
+      respondWith({
+        pge: [
+          doc("pge", "PGE POLSKA GRUPA ENERGETYCZNA (Warszawa)", {
+            type: "place",
+          }),
+          giek(),
+        ],
+      });
+
+      const results = await search("pge");
+
+      expect(results.map((r: any) => r.id)).toEqual(["pge", "giek"]);
+      // Its name answers „pge”, so the box needs no other name to keep it.
+      expect(results[1]).not.toHaveProperty("alias");
+    });
+
+    it("puts a whole other name first even where the name answers too", async () => {
+      respondWith({
+        orlen: [
+          doc("serwis", "ORLEN SERWIS (Kraków)", { type: "place" }),
+          doc("orlen", "ORLEN (Płock)", { type: "place", aliases: ["Orlen"] }),
+        ],
+      });
+
+      const results = await search("orlen");
+
+      expect(results.map((r: any) => r.id)).toEqual(["orlen", "serwis"]);
+      expect(results[0]).not.toHaveProperty("alias");
+    });
+
+    it("offers no page that was removed by another of its names", async () => {
+      respondWith({ "pge giek": [giek({ deleted: true })] });
+
+      expect(await search("pge giek")).toEqual([]);
+    });
+
+    it("keeps a company nobody published from a logged out reader, by another name too", async () => {
+      respondWith({ "pge giek": [giek({ published: false })] });
+
+      expect(await search("pge giek")).toEqual([]);
+      vi.clearAllMocks();
+      respondWith({ "pge giek": [giek({ published: false })] });
+      expect((await searchSignedIn("pge giek")).map((r: any) => r.id)).toEqual([
+        "giek",
+      ]);
+    });
+
+    it("reads no other names off a person", async () => {
+      respondWith({
+        ania: [doc("anna", "Anna Nowak", { aliases: ["Ania"] })],
+      });
+
+      expect(await search("ania")).toEqual([]);
+    });
+
+    it("keeps a company reached through its town by another of its names", async () => {
+      // „mpk kraków” anchors on the town, and only the town pass brings the
+      // company back here. Every word typed begins its other name, so it is
+      // no hit of the town alone (`reachesBeyondTown`).
+      respondWith({
+        "@kraków": [
+          doc("mpk", "MIEJSKIE PRZEDSIĘBIORSTWO KOMUNIKACYJNE (Kraków)", {
+            type: "place",
+            aliases: ["MPK Kraków"],
+          }),
+          doc("arena", "ARENA (Kraków)", { type: "place" }),
+        ],
+      });
+
+      const results = await search("mpk kraków");
+
+      expect(results.map((r: any) => [r.id, r.alias])).toEqual([
+        ["mpk", "MPK Kraków"],
+      ]);
+    });
+  });
+
   describe("the line under a person", () => {
     /** Robert Wójcik with every scope of his line stored by computeNodes,
      * and edge stats that still hold every tie the lines name unless

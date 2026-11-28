@@ -1,5 +1,6 @@
 import { parseNodeDoc } from "~~/server/utils/fetch";
 import {
+  aliasMatch,
   anchorChunk,
   holdsLegalForm,
   krsNumberQuery,
@@ -7,6 +8,7 @@ import {
   nameWords,
   nextAnchorChunk,
   reachesBeyondTown,
+  searchAliases,
   searchableText,
   searchTokens,
   townChunk,
@@ -22,6 +24,10 @@ export type SearchNode = {
   revision_id?: unknown;
   /** The KRS number the query was, on a hit found by it rather than by name. */
   matchedKrs?: string;
+  /** A place's other names (`searchAliases`). */
+  aliases?: unknown;
+  /** The other name that answered the query, on a hit whose name did not. */
+  matchedAlias?: string;
   /** A person's, for the line under their name (`hitLine`). */
   parties?: unknown;
   stats?: SearchLineNode["stats"];
@@ -160,13 +166,20 @@ export async function searchNodes(
     anchor === undefined ? undefined : byWord(anchor),
   ]);
 
-  // The hits in three groups, ranked in this order: what the KRS number
-  // found, what the words of a name found, and what only its town found - each
-  // in the order the index gave it. Town hits last, because they answer the
-  // town typed: while a reader is still typing „piotr w” on the way to a
-  // surname, the companies of Piotrków Trybunalski in liquidation („W
-  // LIKWIDACJI”) answer it too, and would otherwise go ahead of the people.
+  // The hits in four groups, ranked in this order: what the KRS number
+  // found, the places one of whose other names is the whole query, what the
+  // words of a name found, and what only its town found - each in the order
+  // the index gave it. Town hits last, because they answer the town typed:
+  // while a reader is still typing „piotr w” on the way to a surname, the
+  // companies of Piotrków Trybunalski in liquidation („W LIKWIDACJI”) answer it
+  // too, and would otherwise go ahead of the people.
+  //
+  // A whole other name first, as a KRS number is: „pge giek” is what readers
+  // call one company, however small its group. A query that only begins one
+  // ranks with the names, so „pge” keeps PGE POLSKA GRUPA ENERGETYCZNA, the
+  // largest group, on top of PGE GiEK.
   const byNumber: SearchNode[] = [];
+  const byWholeAlias: SearchNode[] = [];
   const byName: SearchNode[] = [];
   const byTown: SearchNode[] = [];
   const seen = new Set<string>();
@@ -208,13 +221,23 @@ export async function searchNodes(
       if (!includeDrafts && !node.visibility && node.type !== "person") {
         continue;
       }
-      if (!nameMatchesTokens(node.name, tokens)) continue;
+      // By its name, or by one of a place's other names, which the index
+      // holds beside it (`searchAliases`): „pge giek” is no word of PGE
+      // GÓRNICTWO I ENERGETYKA KONWENCJONALNA.
+      const named = nameMatchesTokens(node.name, tokens);
+      const alias = aliasMatch(searchAliases(node), tokens);
+      if (!named && !alias) continue;
       // Reached through its town, a hit has to answer something besides the
       // town: „jelenia góra” is two words, and every company based there
-      // answers both (`reachesBeyondTown`).
-      if (town && !reachesBeyondTown(node.name, node.type, tokens)) continue;
+      // answers both (`reachesBeyondTown`). A place whose other name holds
+      // every word typed answers more than its town.
+      if (town && !alias && !reachesBeyondTown(node.name, node.type, tokens)) {
+        continue;
+      }
       seen.add(node.id);
-      (town ? byTown : byName).push(node);
+      const hit =
+        named || !alias ? node : { ...node, matchedAlias: alias.alias };
+      (alias?.whole ? byWholeAlias : town ? byTown : byName).push(hit);
     }
   };
   take(wholeSnapshot, false);
@@ -266,6 +289,7 @@ export async function searchNodes(
         ];
   const ranked = [
     ...byNumber,
+    ...publishedFirst(byWholeAlias),
     ...publishedFirst(formFirst(byName)),
     ...publishedFirst(formFirst(byTown)),
   ];
@@ -298,6 +322,9 @@ export function searchHit(node: SearchNode, includeDrafts: boolean) {
     // So the search box keeps the hit: its own filter matches what was
     // typed against the name, and no name holds the number.
     ...(node.matchedKrs ? { krsNumber: node.matchedKrs } : {}),
+    // The same for a hit whose name holds none of the words typed, and so
+    // the box can say which of its names answered.
+    ...(node.matchedAlias ? { alias: node.matchedAlias } : {}),
     ...(line ? { line } : {}),
   };
 }
