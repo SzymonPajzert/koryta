@@ -675,12 +675,11 @@ describe("the filter panel's groups", () => {
     expect(contrastRatio(ink, background)).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
-  /** Several of the parties the filter offers have no colour in
-   * `shared/misc` - Razem's is commented out - and a flat chip with no
-   * background of its own falls back to Vuetify's `surface-variant`, #424242
-   * in the light theme, under near-black ink. */
+  /** A party from the URL can have no colour in `shared/misc`, and a flat chip
+   * with no background of its own falls back to Vuetify's `surface-variant`,
+   * #424242 in the light theme, under near-black ink. */
   it("keeps a party with no colour of its own readable", async () => {
-    const wrapper = await mount({ party: ["Razem"] });
+    const wrapper = await mount({ party: ["Kukiz'15"] });
 
     await toggle(wrapper).trigger("click");
     await nextTick();
@@ -688,7 +687,7 @@ describe("the filter panel's groups", () => {
     const chip = document.querySelector(
       ".v-overlay--active .v-autocomplete .v-chip",
     );
-    expect(partyColors.Razem).toBeUndefined();
+    expect(partyColors["Kukiz'15"]).toBeUndefined();
     const [ink, background] = painted({
       classes: () => [...chip!.classList],
       element: chip!,

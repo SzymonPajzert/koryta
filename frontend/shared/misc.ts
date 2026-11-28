@@ -115,9 +115,7 @@ export function partyAliasesOf(canonical: string): string[] {
  * The keys are kept in the order `parties` uses. Nothing now pairs the two by
  * index - `chart/TreemapParty.vue` did, and went with the home page's party
  * panel - so a fill out of order no longer puts one party's name on another's
- * colour. It stays a lookup keyed by name, and the order stays tidy: that is
- * why the two names below sit after Razem's commented-out line rather than in
- * front of it.
+ * colour. It stays a lookup keyed by name, and the order stays tidy.
  *
  * `OTHER_PARTY` is the one entry whose chip is not its fill - see
  * `partyChipPaint`. */
@@ -129,16 +127,16 @@ export const partyColors: Record<string, string> = {
   "Nowa Lewica": "#D40E20",
   SLD: "#D40E20",
   Konfederacja: "#102440",
-  // Razem: "#871057",
+  // Razem's own wine. White on it: 9.37:1.
+  Razem: "#871057",
   // Nowoczesna's own turquoise, a step darker than the brand cyan: PSL's mint
   // is the only other colour on this side of the wheel, and at graph-dot size
   // the two have to stay tellable apart. Black on it: 6.90:1.
   Nowoczesna: "#00A9B7",
   // A committee people describe themselves by rather than a party with a
   // palette to be faithful to, so the violet is chosen for separation: every
-  // other fill here is orange, yellow, red, green or navy, and it stays clear
-  // of Razem's wine above should that line ever be uncommented. White on it:
-  // 7.64:1.
+  // other fill here is orange, yellow, red, green, navy or Razem's wine, and it
+  // stays clear of the wine. White on it: 7.64:1.
   "Bezpartyjni Samorządowcy": "#6A3D9A",
   // The chart palette's axis grey (`ink.axis` in app/utils/chartTheme.ts), the
   // colour /eksploruj/szpitale already gave a party the site has no colour
@@ -181,8 +179,8 @@ export function partyChipPaint(
  * picked by hand is stored in the order they picked it, so „Inne” can still
  * come ahead of PiS - and a named party says more than the remainder does.
  * Failing that `OTHER_PARTY` - also for a party with no colour of its own,
- * Razem among them, because from the reader's side that is exactly what it
- * is: a tie to a party the site does not paint. Undefined only for somebody
+ * because from the reader's side that is exactly what it is: a tie to a party
+ * the site does not paint. Undefined only for somebody
  * with no party at all, who is then the plain person grey and nothing else. */
 export function paintedParty(
   held: string[] | Record<string, string> | undefined | null,

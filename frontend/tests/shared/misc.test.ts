@@ -118,7 +118,7 @@ describe("partyChipPaint", () => {
   });
 
   it("leaves a party with no colour to the caller", () => {
-    expect(partyChipPaint("Razem")).toBeUndefined();
+    expect(partyChipPaint("Kukiz'15")).toBeUndefined();
   });
 });
 
@@ -131,7 +131,7 @@ describe("paintedParty", () => {
 
   it("is the first party with a colour", () => {
     expect(paintedParty(["PiS", "PO"])).toBe("PiS");
-    expect(paintedParty(["Razem", "PO"])).toBe("PO");
+    expect(paintedParty(["Kukiz'15", "PO"])).toBe("PO");
   });
 
   /** Parties are stored in the order they were picked, or sorted by name by
@@ -143,7 +143,7 @@ describe("paintedParty", () => {
 
   it("is „Inne” for „Inne”, and for a party the site has no colour for", () => {
     expect(paintedParty(["Inne"])).toBe(OTHER_PARTY);
-    expect(paintedParty(["Razem"])).toBe(OTHER_PARTY);
+    expect(paintedParty(["Kukiz'15"])).toBe(OTHER_PARTY);
   });
 
   it("reads parties stored as a numbered-key object", () => {
