@@ -21,6 +21,30 @@
    - `npm run quick-check` to identify any issues. If there are some, address them first.
    - After it passes run e2e tests using `npm run test:e2e`.
 
+1. **Test time budget** (decision on 2026-11-27), next to the performance
+   budgets of `server/db/CLAUDE.md`:
+   - `npm test` (every vitest project, Postgres included) ≤ 30 s on a laptop;
+   - `npm run test:changed` (`vitest run --changed`) ≤ 10 s;
+   - no test file over 5 s: split a file by subject before it gets there;
+   - `npm run typecheck:cached` (`vue-tsc` per tsconfig of `.nuxt/`, in
+     parallel, incremental in `.cache/tsc`) and `npm run lint` with their
+     caches warm ≤ 10 s; `npm run typecheck` (`nuxt typecheck`) stays the
+     full check of quick-check and CI.
+
+   `npm run test:budget` measures all four and lists what is over. A test
+   never sleeps through real time: fake timers, or the wait made short for the
+   test (as `app/utils/searchTiming.ts`). Coverage only on request:
+   `npm run test:coverage`.
+
+   The projects (`vitest.config.ts`): `unit` (Node, no Nuxt app: `shared`,
+   `utils`, `scripts`, `server` without a database), `nuxt` (components, pages,
+   composables, layouts, middleware, plugins) and `pg` (`*.pg.test.ts`).
+   `npx vitest run --project unit` is the quickest loop. The `pg` project
+   starts the container `koryta-test-pg` itself (tmpfs, no fsync; reused while
+   it runs, `npm run test:pg:down` removes it), migrates once into a template
+   database and gives every file a clone. `PG_TEST_DATABASE_URL` points it at
+   another server instead.
+
 1. **Changelog for QA**:
    Every change a user can see gets an entry at the top of `shared/qa.ts`, in
    the same commit as the change. Entries carry no date - the order of the array

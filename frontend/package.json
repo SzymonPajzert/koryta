@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "typecheck": "nuxt typecheck",
+    "typecheck:cached": "concurrently --group --raw -n app,server,shared,node \"vue-tsc -p .nuxt/tsconfig.app.json --incremental --tsBuildInfoFile .cache/tsc/app.tsbuildinfo\" \"vue-tsc -p .nuxt/tsconfig.server.json --incremental --tsBuildInfoFile .cache/tsc/server.tsbuildinfo\" \"vue-tsc -p .nuxt/tsconfig.shared.json --incremental --tsBuildInfoFile .cache/tsc/shared.tsbuildinfo\" \"vue-tsc -p .nuxt/tsconfig.node.json --incremental --tsBuildInfoFile .cache/tsc/node.tsbuildinfo\"",
     "build": "nuxt build",
     "stop": "npx kill-port --port 8080,9099,5001,8085,3000,5002,4000",
     "emulators": "firebase emulators:start --project demo-koryta-pl --only auth",
@@ -42,11 +43,13 @@
     "test:unit": "vitest run --project unit",
     "test:changed": "vitest run --changed",
     "test:coverage": "vitest run --coverage",
+    "test:budget": "npx tsx scripts/test-budget.ts",
     "test:pg:down": "docker rm -f koryta-test-pg",
+    "lint": "eslint --cache --cache-location .cache/eslint/",
     "check:duplication": "jscpd app server --ignore app/coverage",
     "check:archived-migrations": "bash scripts/check-db-export.sh && firebase emulators:exec --project koryta-pl --import=.firebase/firestore_export --only firestore \"npx tsx scripts/migrate/check-archive.ts\"",
-    "quick-check": "npx prettier --write . && npx prettier --check . && npm run test:ci && npm run typecheck && npx eslint && npm run check:duplication && npm run test:playwright:ci",
-    "quick-check:failsafe": "npx prettier --write . || true && npx prettier --check . || true && npm run test:ci || true && npm run typecheck || true && npx eslint || true && npm run check:duplication || true && npm run test:playwright:ci || true"
+    "quick-check": "npx prettier --write --cache --cache-location .cache/prettier . && npx prettier --check --cache --cache-location .cache/prettier . && npm run test:ci && npm run typecheck && npm run lint && npm run check:duplication && npm run test:playwright:ci",
+    "quick-check:failsafe": "npx prettier --write --cache --cache-location .cache/prettier . || true && npx prettier --check --cache --cache-location .cache/prettier . || true && npm run test:ci || true && npm run typecheck || true && npm run lint || true && npm run check:duplication || true && npm run test:playwright:ci || true"
   },
   "dependencies": {
     "@dagrejs/dagre": "^3.1.1",
