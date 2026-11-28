@@ -3,11 +3,13 @@ import {
   checkVerdict,
   plan,
 } from "../../scripts/migrate/archive/reindex-punctuated-names";
-import { generateChunksLower, townChunk } from "~~/shared/search";
+import { generateChunksLower, plainLetters, townChunk } from "~~/shared/search";
 
 /** A node as stored before 2026-10-28: its index cut by trimming, flattening
  * and lowercasing alone, which is what `generateChunksLower` did with a
- * hyphen-free name before `searchableText`. */
+ * hyphen-free name before `searchableText`. With the plain spelling of its
+ * chunks after them, which the index holds since 2026-11-28 (`plainLetters`)
+ * and this plan, the trigger's own rule, therefore asks for. */
 function stored(
   id: string,
   name: string,
@@ -23,6 +25,7 @@ function stored(
       for (let i = 1; i <= word.length; i++) old.add(word.slice(0, i));
     }
   }
+  for (const chunk of [...old]) old.add(plainLetters(chunk));
   return {
     id,
     data: { type, name, nameChunksLower: [...old], ...extra },

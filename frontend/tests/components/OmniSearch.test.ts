@@ -335,6 +335,36 @@ describe("OmniSearch", () => {
     wrapper.unmount();
   });
 
+  it("keeps a hit typed without its Polish letters, and narrows the parties alike", async () => {
+    // The server finds „bialystok” by the plain spelling it indexes, and the
+    // box's filter is the rule it searches by (`nameMatchesTokens`).
+    const wrapper = mount(
+      defineComponent({
+        render() {
+          return h(Suspense, null, {
+            default: () => h(OmniSearch),
+            fallback: () => h("div", "fallback"),
+          });
+        },
+      }),
+      { global: { plugins: [vuetify, router] } },
+    );
+
+    await flushPromises();
+
+    const filter = wrapper
+      .findComponent({ name: "VAutocomplete" })
+      .props("customFilter") as (value: string, query: string) => boolean;
+
+    expect(filter("Białystok", "bialystok")).toBe(true);
+    expect(filter("Gmina Jelenia Góra", "jelenia gora")).toBe(true);
+    expect(filter("Prawo i Sprawiedliwość", "sprawiedliwosc")).toBe(true);
+    // A word typed with them asks for them.
+    expect(filter("Jan Malecki", "małecki")).toBe(false);
+
+    wrapper.unmount();
+  });
+
   /** The register name that started this: 97 characters, and the search box
    * used to show the first 40 of them. */
   const LONG_NAME =

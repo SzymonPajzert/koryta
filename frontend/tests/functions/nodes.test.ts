@@ -49,7 +49,9 @@ describe("onNodeWritten, the search index", () => {
     // 2026-10-11. The trigger used to look only at a rename, so a vote or an
     // ingest update left the page unfindable by "kamysz".
     const name = "Władysław Kosiniak-Kamysz";
-    const old = generateChunksLower(name).slice(0, -5);
+    const old = generateChunksLower(name).filter(
+      (chunk) => !chunk.startsWith("ka"),
+    );
     const before = person(name, { nameChunksLower: old });
 
     const update = await write(before, { ...before, votes: 1 });
@@ -57,6 +59,22 @@ describe("onNodeWritten, the search index", () => {
     expect(update).toHaveBeenCalledWith({
       nameChunksLower: generateChunksLower(name),
     });
+  });
+
+  it("adds the plain spelling of a name with Polish letters on a write that keeps the name", async () => {
+    // Every such page stored before 2026-11-28 carries the chunks as written
+    // alone, the first 13 of „Łucja Kot”.
+    const name = "Łucja Kot";
+    const before = person(name, {
+      nameChunksLower: generateChunksLower(name).slice(0, 13),
+    });
+
+    const update = await write(before, { ...before, votes: 1 });
+
+    expect(update).toHaveBeenCalledWith({
+      nameChunksLower: generateChunksLower(name),
+    });
+    expect(update.mock.calls[0]![0].nameChunksLower).toContain("lucja kot");
   });
 
   it("writes nothing over an index that is up to date", async () => {

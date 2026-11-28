@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import handler from "../../../server/api/search.get";
+import { generateChunksLower, searchAliases } from "~~/shared/search";
 
 const { mockCollection, mockWhere, mockOrderBy, mockLimit, mockGet, cached } =
   vi.hoisted(() => {
@@ -926,6 +927,108 @@ describe("/api/search", () => {
       expect(results.map((r: any) => [r.id, r.alias])).toEqual([
         ["mpk", "MPK Kraków"],
       ]);
+    });
+  });
+
+  describe("a name typed without its Polish letters", () => {
+    /** Each chunk answered by the docs whose own index holds it, cut by
+     * `generateChunksLower` as the trigger cuts it, in the order given: the
+     * index and the check of a hit against the words typed, together. */
+    const indexed = (...docs: ReturnType<typeof doc>[]) => {
+      const byChunk: Record<string, ReturnType<typeof doc>[]> = {};
+      for (const one of docs) {
+        const data = one.data();
+        const chunks = generateChunksLower(
+          data.name,
+          data.type,
+          searchAliases(data),
+        );
+        for (const chunk of chunks) (byChunk[chunk] ??= []).push(one);
+      }
+      respondWith(byChunk);
+    };
+
+    it("finds a person by the whole name typed without them", async () => {
+      indexed(doc("p1", "Łucja Żelazna"), doc("p2", "Anna Nowak"));
+
+      expect((await search("lucja zelazna")).map((r) => r.id)).toEqual(["p1"]);
+    });
+
+    it("finds a person past a middle name, each word typed either way", async () => {
+      indexed(doc("p1", "Łucja Maria Żelazna"));
+
+      expect((await search("lucja zelazna")).map((r) => r.id)).toEqual(["p1"]);
+      expect((await search("łucja zelazna")).map((r) => r.id)).toEqual(["p1"]);
+    });
+
+    it("finds a city typed without them", async () => {
+      indexed(
+        doc("city", "Białystok", { type: "region" }),
+        doc("gmina", "Gmina Białystok", { type: "region" }),
+      );
+
+      expect((await search("bialystok")).map((r) => r.id)).toEqual([
+        "city",
+        "gmina",
+      ]);
+    });
+
+    it("offers a word typed with them only the names written with them", async () => {
+      // „małecki” is a reader who means Małecki; „malecki” may be either.
+      indexed(doc("plain", "Jan Malecki"), doc("polish", "Jan Małecki"));
+
+      expect((await search("małecki")).map((r) => r.id)).toEqual(["polish"]);
+      expect((await search("malecki")).map((r) => r.id)).toEqual([
+        "plain",
+        "polish",
+      ]);
+    });
+
+    it("reaches a company through its town typed without them", async () => {
+      // Anchored on the town, which only the town pass answers, and kept
+      // there by the word of its own name typed beside it.
+      indexed(
+        doc("w", "MIEJSKIE WODOCIĄGI (Myślibórz)", { type: "place" }),
+        doc("t", "TAURON EKOENERGIA (Myślibórz)", { type: "place" }),
+      );
+
+      expect((await search("wodociagi mysliborz")).map((r) => r.id)).toEqual([
+        "w",
+      ]);
+    });
+
+    it("finds a company by another of its names typed without them, first", async () => {
+      indexed(
+        doc("zycie", "POWSZECHNY ZAKŁAD UBEZPIECZEŃ NA ŻYCIE (Warszawa)", {
+          type: "place",
+          aliases: ["PZU Życie"],
+        }),
+        doc("pzu", "PZU ZDROWIE (Warszawa)", { type: "place" }),
+      );
+
+      const results = await search("pzu zycie");
+
+      expect(results.map((r: any) => [r.id, r.alias])).toEqual([
+        ["zycie", "PZU Życie"],
+      ]);
+    });
+
+    it("drops a legal form typed without them, and puts the name written with it first", async () => {
+      indexed(
+        doc("lowicz", "ZAKŁAD ENERGETYKI CIEPLNEJ (Łowicz)", { type: "place" }),
+        doc("written", "Zakład Energetyki Cieplnej Spółka z o.o.", {
+          type: "place",
+        }),
+      );
+
+      expect(
+        (await search("zaklad energetyki cieplnej spolka z o.o.")).map(
+          (r: any) => r.id,
+        ),
+      ).toEqual(["written", "lowicz"]);
+      expect(
+        (await search("zaklad energetyki cieplnej")).map((r: any) => r.id),
+      ).toEqual(["lowicz", "written"]);
     });
   });
 

@@ -34,6 +34,30 @@ export function searchableText(text: string): string {
     .trim();
 }
 
+/** Lowercased text with its Polish letters written plain, as readers type a
+ * name without them: „Łódź” is „lodz”. ł becomes l, which has no mark to
+ * drop; every other letter loses its marks, ą ć ę ń ó ś ź ż as much as the é
+ * of a foreign name. Composed again after, as `searchableText` reads text.
+ *
+ * One way only (decision on 2026-11-28): the index holds a name's chunks this
+ * way beside its own (`generateChunksLower`), and a typed word begins a word
+ * of a name either way (`beginsWord`), but what was typed is never folded. So
+ * „lukasz” finds Łukasz, and „małecki” does not find Malecki. */
+export function plainLetters(text: string): string {
+  return text
+    .toLowerCase()
+    .replace(/ł/g, "l")
+    .normalize("NFD")
+    .replace(/\p{Mn}/gu, "")
+    .normalize("NFC");
+}
+
+/** Whether a typed word begins a word of a name: as written, or with the
+ * name's Polish letters written plain (`plainLetters`). */
+export function beginsWord(word: string, typed: string): boolean {
+  return word.startsWith(typed) || plainLetters(word).startsWith(typed);
+}
+
 /** The bracket a company or a region name ends in when it says where the
  * thing is rather than what it is called: the town the pipeline appends to a
  * company's register name (`display_name`), the seat that tells two powiats of
@@ -139,8 +163,14 @@ export function indexedWords(name: string, type?: string): string[] {
  * bracket a company or region name ends in is cut the same way, but its words
  * come last and marked (`QUALIFIER`), which is why the index needs `type`.
  *
- * A place's other names (`searchAliases`) are cut as its name is, and come
- * after everything else: a node with none keeps the index it had.
+ * After them, each of those chunks with its Polish letters written plain
+ * (`plainLetters`), where that changes it: „jozef pilsudski” finds Józef
+ * Piłsudski and „slask” Śląsk, a town's marked chunks included (decision on
+ * 2026-11-28). A name with no such letter keeps the index it had, in order.
+ *
+ * A place's other names (`searchAliases`) are cut as its name is, plain
+ * letters too, and come after everything else: a node with none keeps the
+ * index it had.
  */
 export function generateChunksLower(
   name: string,
@@ -148,17 +178,21 @@ export function generateChunksLower(
   aliases: readonly string[] = [],
 ): string[] {
   const [called, town] = splitQualifier(name, type);
-  const chunks = ["", ...phraseChunks(name, called)];
+  const named = ["", ...phraseChunks(name, called)];
 
   for (const word of searchableText(town).split(" ")) {
     for (const part of [word, ...word.split("-").slice(1)]) {
       for (let i = 1; i <= part.length; i++) {
-        chunks.push(townChunk(part.substring(0, i)));
+        named.push(townChunk(part.substring(0, i)));
       }
     }
   }
 
-  for (const alias of aliases) chunks.push(...phraseChunks(alias));
+  const chunks = [...named, ...named.map(plainLetters)];
+  for (const alias of aliases) {
+    const cut = phraseChunks(alias);
+    chunks.push(...cut, ...cut.map(plainLetters));
+  }
 
   return Array.from(new Set(chunks));
 }
@@ -256,14 +290,18 @@ export function distinctAliases(aliases: readonly string[]): string[] {
 /** Which of a node's other names answers what was typed: the one the query
  * is the whole of (`whole`), where there is one, or else the first whose
  * words the typed words begin, as a name's do (`nameMatchesTokens`).
- * Undefined where none does, and for a query of no words. */
+ * Undefined where none does, and for a query of no words. Typed without its
+ * Polish letters, „pzu zycie” is the whole of „PZU Życie” (`plainLetters`). */
 export function aliasMatch(
   aliases: readonly string[],
   tokens: string[],
 ): { alias: string; whole: boolean } | undefined {
   if (tokens.length === 0) return undefined;
   const typed = tokens.join(" ");
-  const whole = aliases.find((alias) => searchableText(alias) === typed);
+  const whole = aliases.find((alias) => {
+    const text = searchableText(alias);
+    return text === typed || plainLetters(text) === typed;
+  });
   if (whole !== undefined) return { alias: whole, whole: true };
   const begun = aliases.find((alias) => nameMatchesTokens(alias, tokens));
   return begun === undefined ? undefined : { alias: begun, whole: false };
@@ -462,7 +500,7 @@ export function reachesBeyondTown(
   const own = indexedWords(name, type);
   return tokens
     .flatMap(nameWords)
-    .some((typed) => own.some((word) => word.startsWith(typed)));
+    .some((typed) => own.some((word) => beginsWord(word, typed)));
 }
 
 /** Whether `name` answers every word the searcher typed.
@@ -485,6 +523,10 @@ export function reachesBeyondTown(
  * two typed with the hyphen - whichever of the two spellings the page has.
  * Nothing that matched stops matching: a typed word that prefixed a
  * hyphenated one, cut at the same hyphens, prefixes it part by part.
+ *
+ * A word of the name is also begun by a typed word without its Polish
+ * letters (`beginsWord`), as the index finds it: „jozef pilsudski” is kept
+ * for Józef Klemens Piłsudski, „małecki” is not for Malecki.
  */
 export function nameMatchesTokens(name: string, tokens: string[]): boolean {
   const wanted = tokens.flatMap(nameWords);
@@ -492,6 +534,7 @@ export function nameMatchesTokens(name: string, tokens: string[]): boolean {
 
   const words = nameWords(name);
   if (wanted.length > words.length) return false;
+  const plain = words.map(plainLetters);
 
   const ordered = [...wanted].sort((a, b) => b.length - a.length);
   const taken = words.map(() => false);
@@ -500,7 +543,10 @@ export function nameMatchesTokens(name: string, tokens: string[]): boolean {
     const token = ordered[i];
     if (token === undefined) return true;
     for (let w = 0; w < words.length; w++) {
-      if (taken[w] || !words[w]!.startsWith(token)) continue;
+      if (taken[w]) continue;
+      if (!words[w]!.startsWith(token) && !plain[w]!.startsWith(token)) {
+        continue;
+      }
       taken[w] = true;
       if (assign(i + 1)) return true;
       taken[w] = false;

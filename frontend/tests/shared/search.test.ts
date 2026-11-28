@@ -3,12 +3,14 @@ import {
   aliasMatch,
   anchorChunk,
   anchorToken,
+  beginsWord,
   distinctAliases,
   generateChunksLower,
   holdsLegalForm,
   indexedWords,
   krsNumberQuery,
   nextAnchorChunk,
+  plainLetters,
   reachesBeyondTown,
   nameChunksToWrite,
   nameMatchesTokens,
@@ -146,13 +148,15 @@ describe("generateChunksLower", () => {
     expect(chunks).not.toContain("kowalski-rudnik");
 
     // A hyphen standing for a dash, between two spaces, adds nothing: every
-    // chunk is a prefix of the name or of one of its words, as before.
+    // chunk is a prefix of the name or of one of its words, as before, as
+    // written or with its Polish letters written plain.
     const dashed = "ewa kukulska - zając";
-    const words = dashed.split(" ");
+    const spellings = [dashed, plainLetters(dashed)];
+    const words = spellings.flatMap((spelling) => spelling.split(" "));
     expect(
       generateChunksLower("Ewa Kukulska - Zając").every(
         (chunk) =>
-          dashed.startsWith(chunk) ||
+          spellings.some((spelling) => spelling.startsWith(chunk)) ||
           words.some((word) => word.startsWith(chunk)),
       ),
     ).toBe(true);
@@ -328,10 +332,12 @@ describe("nameChunksToWrite", () => {
 
   it("rewrites an index cut the old way, though the name has not changed", () => {
     // What every hyphenated name stored before carries: no chunk past its
-    // first hyphen. "ka" to "kamysz" are the five appended for it - "k" was
+    // first hyphen. "ka" to "kamysz" are the five added for it - "k" was
     // there already, off "kosiniak-kamysz".
     const name = "Władysław Kosiniak-Kamysz";
-    const old = generateChunksLower(name).slice(0, -5);
+    const old = generateChunksLower(name).filter(
+      (chunk) => !chunk.startsWith("ka"),
+    );
     expect(old).toContain("k");
     expect(old).not.toContain("ka");
     expect(nameChunksToWrite(name, old)).toContain("kamysz");
@@ -478,6 +484,145 @@ describe("a place's other names", () => {
     expect(aliasMatch(aliases, ["bełchatów"])).toBeUndefined();
     expect(aliasMatch(aliases, [])).toBeUndefined();
     expect(aliasMatch([], ["pge"])).toBeUndefined();
+  });
+});
+
+describe("a name typed without its Polish letters", () => {
+  it("writes the Polish letters plain, and takes every other mark off", () => {
+    expect(plainLetters("ąćęłńóśźż")).toBe("acelnoszz");
+    expect(plainLetters("ŁÓDŹ")).toBe("lodz");
+    expect(plainLetters("Müller")).toBe("muller");
+    // A letter stored with its accent as a separate mark.
+    expect(plainLetters("świecie")).toBe("swiecie");
+    expect(plainLetters("anna nowak-rudnik 2")).toBe("anna nowak-rudnik 2");
+  });
+
+  it("indexes the plain spelling beside the written one", () => {
+    const chunks = generateChunksLower("Józef Piłsudski");
+
+    expect(chunks).toContain("józef piłsudski");
+    expect(chunks).toContain("jozef pilsudski");
+    expect(chunks).toContain("jozef p");
+    expect(chunks).toContain("pilsudski");
+    expect(chunks).toContain("pil");
+    // One spelling or the other, never the two mixed in one chunk.
+    expect(chunks).not.toContain("jozef piłsudski");
+  });
+
+  it("puts the plain chunks after everything the name gave before, each once", () => {
+    expect(generateChunksLower("Łucja Kot")).toEqual([
+      "",
+      "ł",
+      "łu",
+      "łuc",
+      "łucj",
+      "łucja",
+      "łucja ",
+      "łucja k",
+      "łucja ko",
+      "łucja kot",
+      "k",
+      "ko",
+      "kot",
+      "l",
+      "lu",
+      "luc",
+      "lucj",
+      "lucja",
+      "lucja ",
+      "lucja k",
+      "lucja ko",
+      "lucja kot",
+    ]);
+  });
+
+  it("marks the plain spelling of a town as the town's", () => {
+    const chunks = generateChunksLower(
+      "PRZEDSIĘBIORSTWO WODOCIĄGÓW (Myślibórz)",
+      "place",
+    );
+
+    expect(chunks).toContain(townChunk("myślibórz"));
+    expect(chunks).toContain(townChunk("mysliborz"));
+    expect(chunks).toContain("przedsiebiorstwo wodociagow mysliborz");
+    expect(chunks).not.toContain("mysliborz");
+  });
+
+  it("cuts a place's other names the same way, after the name's", () => {
+    const name = "POWSZECHNY ZAKŁAD UBEZPIECZEŃ NA ŻYCIE (Warszawa)";
+    const own = generateChunksLower(name, "place");
+    const both = generateChunksLower(name, "place", ["PZU Życie"]);
+
+    expect(both.slice(0, own.length)).toEqual(own);
+    expect(both).toContain("pzu życie");
+    expect(both).toContain("pzu zycie");
+  });
+
+  it("has the trigger rewrite an index without the plain chunks, and nothing once it has them", () => {
+    const name = "Łucja Kot";
+    const before = generateChunksLower(name).slice(0, 13);
+
+    expect(before.at(-1)).toBe("kot");
+    expect(nameChunksToWrite(name, before)).toEqual(generateChunksLower(name));
+    expect(nameChunksToWrite(name, generateChunksLower(name))).toBeUndefined();
+  });
+
+  it("begins a word with Polish letters by its plain spelling, never the other way", () => {
+    expect(beginsWord("łódź", "lod")).toBe(true);
+    expect(beginsWord("łódź", "łód")).toBe(true);
+    expect(beginsWord("lodz", "łód")).toBe(false);
+    // Half of one spelling and half of the other is neither.
+    expect(beginsWord("łódź", "łodz")).toBe(false);
+  });
+
+  it("keeps a name for words typed without its Polish letters", () => {
+    const name = "Józef Klemens Piłsudski";
+
+    expect(nameMatchesTokens(name, searchTokens("jozef pilsudski"))).toBe(true);
+    expect(nameMatchesTokens(name, ["pil"])).toBe(true);
+    // Each word by its own spelling: readers type a first name with them and
+    // the surname without.
+    expect(nameMatchesTokens(name, searchTokens("józef pilsudski"))).toBe(true);
+  });
+
+  it("does not offer a name without them for a word typed with them", () => {
+    expect(nameMatchesTokens("Jan Malecki", ["małecki"])).toBe(false);
+    expect(nameMatchesTokens("Jan Malecki", ["malecki"])).toBe(true);
+    expect(nameMatchesTokens("Jan Małecki", ["malecki"])).toBe(true);
+  });
+
+  it("still needs a different word for each typed word", () => {
+    expect(nameMatchesTokens("Łucja Kot", ["lucja", "lucja"])).toBe(false);
+    expect(nameMatchesTokens("Łucja Kot", ["kot", "lucja"])).toBe(true);
+  });
+
+  it("finds another name of a place typed without its Polish letters, whole", () => {
+    expect(aliasMatch(["PZU Życie"], ["pzu", "zycie"])).toEqual({
+      alias: "PZU Życie",
+      whole: true,
+    });
+    expect(aliasMatch(["PZU Życie"], ["pzu", "zy"])).toEqual({
+      alias: "PZU Życie",
+      whole: false,
+    });
+    expect(aliasMatch(["PZU Zycie"], ["pzu", "życie"])).toBeUndefined();
+  });
+
+  it("reaches a company past its town by a word typed without them", () => {
+    expect(
+      reachesBeyondTown(
+        "PRZEDSIĘBIORSTWO WODOCIĄGÓW I KANALIZACJI (Myślibórz)",
+        "place",
+        searchTokens("wodociagow mysliborz"),
+      ),
+    ).toBe(true);
+    expect(
+      reachesBeyondTown(
+        "TAURON EKOENERGIA (Jelenia Góra)",
+        "place",
+        searchTokens("jelenia gora"),
+      ),
+    ).toBe(false);
   });
 });
 
