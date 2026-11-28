@@ -1043,4 +1043,6 @@ export const scenario: Step[] = [
     path: "/api/stats/partyStack",
     query: { category: "kasyna" },
   },
+  // The search box's people per menu entry, as the seed's recount stored them.
+  { name: "stats searchEntries", path: "/api/stats/searchEntries" },
 ];
