@@ -110,6 +110,9 @@ ROMAN_DATE = re.compile(
 SPACES_ONLY = re.compile(r"(?<![\d.])(\d{1,2})\s+(\d{1,2})\s+((?:19|20)\d{2})(?!\d)")
 #: "23101962": eight digits with no separator, day first.
 PACKED = re.compile(r"(?<!\d)(\d{2})(\d{2})((?:19|20)\d{2})(?!\d)")
+#: "0.3.1.0.1.9.5.0": a date written on the dotted line, its dots and the
+#: guide's run together between every digit.
+DOTTED = re.compile(r"(?<![\d.])\d(?:\s?[.…·]\s?\d){5,7}(?![\d])")
 #: "02 .11 1962 r": a space where the second dot should be.
 SPACED = re.compile(r"(?<!\d)(\d{1,2})\s?[.\-/]\s?(\d{1,2})\s+((?:19|20)\d{2})(?!\d)")
 #: Letters OCR reads in place of digits, next to digits.
@@ -273,10 +276,19 @@ def date_in(text: str, reference: date | None = None) -> date | None:
         if found and birth_doubt(found, on) is None:
             return found
     misread = _misread(folded)
+    # Digits one by one between dots: the date with the dots taken out.
+    undotted = DOTTED.sub(lambda m: re.sub(r"\D", "", m.group()), misread)
+    if undotted != misread:
+        for match in PACKED.finditer(undotted):
+            day, month, year = (int(g) for g in match.groups())
+            found = _valid(year, month, day, _birth_years(on))
+            if found and birth_doubt(found, on) is None:
+                return found
     return (
         parse_date(misread, on)
         or short_year_date(folded, on)
         or short_year_date(misread, on)
+        or short_year_date(undotted, on)
     )
 
 

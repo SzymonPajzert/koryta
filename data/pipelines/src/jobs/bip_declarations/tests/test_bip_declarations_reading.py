@@ -76,6 +76,11 @@ def test_parse_date(text, born):
         ("23 PAŹDZIERNIKA 1962", date(1962, 10, 23)),
         ("23 pazdziernika 1962", date(1962, 10, 23)),
         ("231062", date(1962, 10, 23)),  # a two-digit year, filed in 2024
+        # Corpus 16: written on the dotted line, its dots and the guide's merged.
+        ("03101950", date(1950, 10, 3)),
+        ("0.3.1.0.1.9.5.0", date(1950, 10, 3)),
+        ("0 . 3 . 1 . 0 . 1 . 9 . 5 . 0", date(1950, 10, 3)),
+        (".1.9.49", None),  # Ożarowice's "01. V. 1979" as RapidOCR read it
         ("230106", None),  # 1906 or 2006: either could be meant
         ("302202", None),  # Sokółka's 23.02.2024 as RapidOCR read it
         ("32101962", None),  # no such day
