@@ -34,6 +34,8 @@ type node = {
   matchedKrs?: string;
   /** A person's, for the line under their name (`hitLine`). */
   parties?: unknown;
+  mainParty?: unknown;
+  connectedParties?: unknown;
   stats?: SearchLineNode["stats"];
 };
 

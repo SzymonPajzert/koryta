@@ -53,13 +53,14 @@
                the arrow stays where every other row has it. -->
           <div class="d-flex align-center ga-1">
             <div
-              v-if="person.parties?.length"
+              v-if="listedChips(person).length"
               class="d-flex flex-wrap justify-end ga-1 party-chips"
             >
               <party-chip
-                v-for="party in person.parties"
-                :key="party"
-                :party="party"
+                v-for="chip in listedChips(person)"
+                :key="chip.party"
+                :party="chip.party"
+                :tie="chip.tie"
                 class="party-chip"
               />
             </div>
@@ -102,6 +103,7 @@ import { useListWithStats } from "~/composables/entity/listWithStats";
 import { polishCounting } from "~/composables/polish";
 import type { Query } from "~~/server/api/nodes/index.get";
 import { generateEntityUrl } from "~~/shared/slugs";
+import { listedChips } from "~~/shared/mainParty";
 
 const props = defineProps<{
   region: Powiat | undefined;

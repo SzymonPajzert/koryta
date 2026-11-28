@@ -196,6 +196,19 @@ describe("personPageCardProps", () => {
     expect([none.party1, none.party2, none.party3]).toEqual(["", "", ""]);
   });
 
+  it("puts the main party first, and leaves a connected one off", () => {
+    const props = card([], {
+      parties: ["PiS", "PSL"],
+      mainParty: "PSL",
+      connectedParties: ["PO"],
+    });
+    expect([props.party1, props.party2, props.party3]).toEqual([
+      "PSL",
+      "PiS",
+      "",
+    ]);
+  });
+
   it("sizes the name so it shares a line with its chips", () => {
     expect(card([], { name: "Damian Pilarz" }).nameSize).toBe(56);
     expect(card([], { name: "Tadeusz Leszek Bałchanowski" }).nameSize).toBe(48);

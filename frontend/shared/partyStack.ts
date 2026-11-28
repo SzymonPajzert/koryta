@@ -5,6 +5,7 @@ import {
   type Timeline,
   type TimelineSeries,
 } from "./homeTimeline";
+import { mainPartyOf, partyTies, type PartyFields } from "./mainParty";
 import {
   canonicalParty,
   OTHER_PARTY,
@@ -21,12 +22,22 @@ const MIN_BAND_SHARE = 0.02;
 
 /** The parties a person is stacked under, each taking an equal part of them.
  *
- * A stack has to add up to a headcount, so unlike the home page's lines each
- * person counts once in all: somebody with two parties is half in each
- * (decision on 2026-11-25). A named party outranks „Inne”, which says there is
- * a tie but not whose. Empty for a person with no party the site has a colour
- * for, who is left out as on the home page. */
-export function partyBands(held: readonly unknown[]): string[] {
+ * A stack has to add up to a headcount, so each person counts once in all:
+ * under their main party (decision on 2026-11-28), and half in each of two
+ * only while nobody has chosen between them (decision on 2026-11-25). Empty
+ * for a person with no party the site has a colour for, who is left out as on
+ * the home page. */
+export function partyBands(person: PartyFields | null | undefined): string[] {
+  const main = mainPartyOf(person);
+  if (main !== undefined)
+    return main in partyColors ? [canonicalParty(main)] : [];
+  const { direct, connected } = partyTies(person);
+  return sharedBands(direct.length > 0 ? direct : connected);
+}
+
+/** Every party with a colour, a named one outranking „Inne”, which says there
+ * is a tie but not whose. */
+function sharedBands(held: readonly unknown[]): string[] {
   const known = new Set(
     held
       .filter(

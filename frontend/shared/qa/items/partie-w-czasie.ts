@@ -4,7 +4,7 @@ export default {
   id: "partie-w-czasie",
   title: "„Partie w czasie”: stanowiska wg partii, warstwa na partię",
   description:
-    "Nowa wizualizacja na /eksploruj/autograf: ile osób z każdej partii było na stanowisku w danym miesiącu, we wszystkich instytucjach albo w jednym typie podmiotu. Osoby z kilkoma partiami dzielimy po równo, więc w tabeli bywają ułamki.",
+    "Nowa wizualizacja na /eksploruj/autograf: ile osób z każdej partii było na stanowisku w danym miesiącu, we wszystkich instytucjach albo w jednym typie podmiotu. Osoba liczy się raz, pod partią główną; tylko osoby bez wybranej partii głównej dzielimy po równo, więc w tabeli bywają ułamki.",
   steps: [
     "Otwórz /eksploruj/autograf/partie-w-czasie: warstwy razem dają liczbę osób w danym miesiącu.",
     "Wybierz „Skarb Państwa” w „Typ podmiotu”: tytuł karty to „Stanowiska wg partii: Skarb Państwa”, a PiS rośnie od 2016 i spada w 2024.",

@@ -83,9 +83,10 @@
                         >{{ post.personName }}</NuxtLink
                       >
                       <PartyChip
-                        v-for="party in post.parties"
-                        :key="party"
-                        :party
+                        v-for="chip in listedChips(post)"
+                        :key="chip.party"
+                        :party="chip.party"
+                        :tie="chip.tie"
                       />
                       <!-- The party of an unpublished holder, which a logged
                            out reader is told is there and not what it is. -->
@@ -126,9 +127,10 @@
                         >{{ ` ${predecessor.personName}` }}</NuxtLink
                       >
                       <PartyChip
-                        v-for="party in predecessor.parties"
-                        :key="party"
-                        :party
+                        v-for="chip in listedChips(predecessor)"
+                        :key="chip.party"
+                        :party="chip.party"
+                        :tie="chip.tie"
                       />
                     </div>
                   </div>
@@ -271,9 +273,10 @@
                           >{{ pair.left.personName }}</NuxtLink
                         >
                         <PartyChip
-                          v-for="party in pair.left.parties"
-                          :key="party"
-                          :party
+                          v-for="chip in listedChips(pair.left)"
+                          :key="chip.party"
+                          :party="chip.party"
+                          :tie="chip.tie"
                         />
                       </div>
                       <div class="rl-meta">{{ spell(pair.left) }}</div>
@@ -310,9 +313,10 @@
                           >{{ pair.joined.personName }}</NuxtLink
                         >
                         <PartyChip
-                          v-for="party in pair.joined.parties"
-                          :key="party"
-                          :party
+                          v-for="chip in listedChips(pair.joined)"
+                          :key="chip.party"
+                          :party="chip.party"
+                          :tie="chip.tie"
                         />
                       </div>
                       <div class="rl-meta">{{ spell(pair.joined) }}</div>
@@ -374,6 +378,8 @@ import { teaserArrival, watchTeaserExit } from "~/composables/teaserJourney";
 import { createSlug, generateEntityUrl } from "~~/shared/slugs";
 import { gapLabel, MAX_GAP_DAYS, MAX_OVERLAP_DAYS } from "~~/shared/succession";
 import { isoDay, longDate, shortDate } from "~~/shared/dates";
+import { listedChips, mainPartyOf } from "~~/shared/mainParty";
+import { canonicalParty } from "~~/shared/misc";
 import type {
   CompanySuccessions,
   CurrentPost,
@@ -576,13 +582,18 @@ function personUrl(who: { personId: string; personName: string }): string {
   return generateEntityUrl("person", who.personId, who.personName);
 }
 
-/** Whether the seat changed party with its holder. Only claimed when both
- * sides are known: an empty `parties` means "not recorded", not
- * "bezpartyjny", and reading it as a swing would invent one. */
+/** Whether the seat changed party with its holder, main party to main party
+ * (decision on 2026-11-28). Only claimed when both sides are known: no party
+ * means "not recorded", not "bezpartyjny", and reading it as a swing would
+ * invent one. */
 function switchesParty(pair: Succession): boolean {
-  const left = pair.left.parties;
-  const joined = pair.joined.parties;
-  return left.length > 0 && joined.length > 0 && left[0] !== joined[0];
+  const left = mainPartyOf(pair.left);
+  const joined = mainPartyOf(pair.joined);
+  return (
+    left !== undefined &&
+    joined !== undefined &&
+    canonicalParty(left) !== canonicalParty(joined)
+  );
 }
 
 /* ---------- grouping ---------- */
@@ -711,7 +722,7 @@ const roleSections = computed(() => {
     for (const batch of batches) {
       const tally = new Map<string, number>();
       for (const pair of batch.pairs) {
-        for (const party of pair.left.parties) {
+        for (const { party } of listedChips(pair.left)) {
           tally.set(party, (tally.get(party) ?? 0) + 1);
         }
       }

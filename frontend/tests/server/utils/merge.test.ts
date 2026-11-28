@@ -785,6 +785,37 @@ describe("carriedFields", () => {
     ).toEqual({ parties: ["PSL", "Polska 2050", "SLD"] });
   });
 
+  it("unions the connected parties, less those the survivor holds directly", () => {
+    expect(
+      carriedFields(
+        { parties: ["PiS"], connectedParties: ["PO"], type: "person" },
+        { parties: ["PSL"], connectedParties: ["PiS"], type: "person" },
+      ),
+    ).toEqual({ parties: ["PSL", "PiS"], connectedParties: ["PO"] });
+
+    expect(
+      carriedFields(
+        { parties: ["PSL"], type: "person" },
+        { parties: ["PSL"], connectedParties: ["PiS"], type: "person" },
+      ),
+    ).toEqual({});
+  });
+
+  it("keeps the survivor's main party, and takes the duplicate's where it has none", () => {
+    expect(
+      carriedFields(
+        { parties: ["PO", "PiS"], mainParty: "PO", type: "person" },
+        { parties: ["PO", "PiS"], mainParty: "PiS", type: "person" },
+      ),
+    ).toEqual({});
+    expect(
+      carriedFields(
+        { parties: ["PO", "PiS"], mainParty: "PO", type: "person" },
+        { parties: ["PO", "PiS"], type: "person" },
+      ),
+    ).toEqual({ mainParty: "PO" });
+  });
+
   it("reads a party list stored as a numbered-key map", () => {
     // Nodes written through `sanitizeFirestoreData` before 2026-07-28 hold
     // `{"0": "PiS"}` where an array belongs, and `array-contains` matches

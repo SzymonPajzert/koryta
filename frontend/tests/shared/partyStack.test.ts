@@ -5,9 +5,13 @@ import { buildPartyStack, partyBands } from "../../shared/partyStack";
 const TODAY = "2026-11-25";
 
 /** A post held from January 2026 on, in the bands its person's parties give. */
-const post = (personId: string, parties: string[]): HeldPost => ({
+const post = (
+  personId: string,
+  parties: string[],
+  mainParty?: string,
+): HeldPost => ({
   personId,
-  groups: partyBands(parties),
+  groups: partyBands({ parties, mainParty }),
   start: "2026-01-10",
   end: null,
 });
@@ -24,31 +28,71 @@ const at = (stack: ReturnType<typeof buildPartyStack>, key: string) =>
 
 describe("partyBands", () => {
   it("takes every named party, so the person can be shared out", () => {
-    expect(partyBands(["PSL", "Polska 2050"])).toEqual(["PSL", "Polska 2050"]);
+    expect(partyBands({ parties: ["PSL", "Polska 2050"] })).toEqual([
+      "PSL",
+      "Polska 2050",
+    ]);
   });
 
   it("lets a named party outrank „Inne”", () => {
     // „Inne” says there is a tie but not whose.
-    expect(partyBands(["Inne", "PiS"])).toEqual(["PiS"]);
+    expect(partyBands({ parties: ["Inne", "PiS"] })).toEqual(["PiS"]);
   });
 
   it("keeps „Inne” for a person who has nothing else", () => {
-    expect(partyBands(["Inne"])).toEqual(["Inne"]);
+    expect(partyBands({ parties: ["Inne"] })).toEqual(["Inne"]);
   });
 
   it("counts SLD and Nowa Lewica as one party", () => {
-    expect(partyBands(["SLD", "Nowa Lewica"])).toEqual(["Nowa Lewica"]);
+    expect(partyBands({ parties: ["SLD", "Nowa Lewica"] })).toEqual([
+      "Nowa Lewica",
+    ]);
+  });
+
+  it("puts a person under their main party alone (decision on 2026-11-28)", () => {
+    expect(
+      partyBands({ parties: ["PSL", "Polska 2050"], mainParty: "PSL" }),
+    ).toEqual(["PSL"]);
+    expect(partyBands({ parties: ["SLD", "PO"], mainParty: "SLD" })).toEqual([
+      "Nowa Lewica",
+    ]);
+  });
+
+  it("puts somebody tied only through another person under that party", () => {
+    expect(partyBands({ parties: [], connectedParties: ["PiS"] })).toEqual([
+      "PiS",
+    ]);
+    expect(
+      partyBands({ parties: ["Inne"], connectedParties: ["PiS"] }),
+    ).toEqual(["PiS"]);
+  });
+
+  it("passes over a main party the person no longer holds", () => {
+    expect(
+      partyBands({ parties: ["PSL", "Polska 2050"], mainParty: "PiS" }),
+    ).toEqual(["PSL", "Polska 2050"]);
   });
 
   it("leaves out a party the site has no colour for, and a person with none", () => {
-    expect(partyBands(["Kukiz'15", "PO"])).toEqual(["PO"]);
-    expect(partyBands(["Kukiz'15"])).toEqual([]);
-    expect(partyBands([])).toEqual([]);
+    expect(partyBands({ parties: ["Kukiz'15", "PO"] })).toEqual(["PO"]);
+    expect(partyBands({ parties: ["Kukiz'15"] })).toEqual([]);
+    expect(partyBands({ parties: [] })).toEqual([]);
   });
 });
 
 describe("buildPartyStack", () => {
-  it("shares a person with two parties evenly, so the bands add up to the people", () => {
+  it("counts a person with a main party under it, whole", () => {
+    const stack = buildPartyStack(
+      [post("a", ["PSL", "Polska 2050"], "Polska 2050"), post("b", ["PSL"])],
+      TODAY,
+    );
+
+    expect(at(stack, "PSL")).toBe(1);
+    expect(at(stack, "Polska 2050")).toBe(1);
+    expect(tops(stack).every((top) => top === 2)).toBe(true);
+  });
+
+  it("shares a person with two parties and no main one evenly, so the bands add up to the people", () => {
     const stack = buildPartyStack(
       [
         post("a", ["PSL", "Polska 2050"]),

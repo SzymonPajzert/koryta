@@ -348,6 +348,54 @@ def test_the_marker_survives_the_trip_through_the_export(tmp_path, marker, expec
     assert snapshot.changes(payload(parties=["PiS", "PSL"])) == expected
 
 
+def test_a_main_party_the_lists_settle_already_is_dropped():
+    """One named party is its own main party (`mainPartyOf`), so a payload
+    naming it writes nothing, and keeps nobody in the night's plan."""
+    snapshot = SiteSnapshot(nodes(person={"parties": ["Inne", "PiS"]}), edges())
+
+    assert snapshot.changes(payload(parties=["PiS"], mainParty="PiS")) == []
+
+
+def test_a_main_party_between_two_is_kept():
+    snapshot = SiteSnapshot(nodes(person={"parties": ["PSL", "PiS"]}), edges())
+
+    assert snapshot.changes(payload(parties=["PSL"], mainParty="PSL")) == [
+        PERSON_FIELDS
+    ]
+
+
+def test_a_main_party_the_page_holds_is_dropped():
+    stored = {"parties": ["PSL", "PiS"], "mainParty": "PSL"}
+    snapshot = SiteSnapshot(nodes(person=stored), edges())
+
+    assert snapshot.changes(payload(parties=["PSL"], mainParty="PSL")) == []
+
+
+def test_a_main_party_a_person_chose_is_left_alone():
+    stored = {"parties": ["PSL", "PiS"], "mainParty": "PiS", "partiesSource": "manual"}
+    snapshot = SiteSnapshot(nodes(person=stored), edges())
+
+    assert snapshot.changes(payload(parties=["PSL"], mainParty="PSL")) == []
+
+
+def test_a_pinned_page_without_a_main_party_takes_one():
+    """A person set the list before there was a main party to choose."""
+    stored = {"parties": ["PSL", "PiS"], "partiesSource": "manual"}
+    snapshot = SiteSnapshot(nodes(person=stored), edges())
+
+    assert snapshot.changes(payload(parties=["PSL"], mainParty="PSL")) == [
+        PERSON_FIELDS
+    ]
+
+
+def test_a_main_party_the_page_does_not_hold_is_dropped():
+    """A pinned list keeps out a party the payload names, main or not."""
+    stored = {"parties": ["PO", "PiS"], "partiesSource": "manual"}
+    snapshot = SiteSnapshot(nodes(person=stored), edges())
+
+    assert snapshot.changes(payload(parties=["PSL"], mainParty="PSL")) == []
+
+
 def test_a_rejestr_io_link_the_node_lacks_is_kept():
     """Also the fallback match: 880 people predate the pipeline sending a
     register entry, and the name is the only thing left to find them by. The

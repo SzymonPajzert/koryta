@@ -382,6 +382,23 @@ describe("hitLine", () => {
     expect(hitLine(old, false)).toMatchObject({ where: "Mielec" });
   });
 
+  it("names the main party alone, a connected one like any other (decision on 2026-11-28)", () => {
+    const parties = (fields: Partial<SearchLineNode>) =>
+      hitLine(person(fields), false)?.parties;
+
+    expect(parties({ parties: ["PO", "PiS"], mainParty: "PiS" })).toEqual([
+      "PiS",
+    ]);
+    // Nobody has chosen between the two yet.
+    expect(parties({ parties: ["PSL", "Polska 2050"] })).toEqual([
+      "PSL",
+      "Polska 2050",
+    ]);
+    expect(parties({ parties: [], connectedParties: ["SLD"] })).toEqual([
+      "SLD",
+    ]);
+  });
+
   it("says nothing of a person with no line and no party, or of a company", () => {
     expect(
       hitLine({ type: "person", visibility: true, stats: {} }, false),

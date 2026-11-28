@@ -17,6 +17,9 @@ export interface Node {
   sizeMult?: number;
   hide?: boolean;
   parties?: string[];
+  /** See `Person.mainParty` and `Person.connectedParties`. */
+  mainParty?: string;
+  connectedParties?: string[];
   visibility?: boolean;
   entityType?: string;
   /** Only on company nodes, see `Company.isPublic`. */
