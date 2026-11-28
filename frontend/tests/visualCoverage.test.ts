@@ -39,7 +39,6 @@ const notYetPhotographed: Record<string, string> = {
   "admin/notatki/index": "admin; the seed has notes on Jan Kowalski",
   "admin/notatki/kategoryzacja": "admin",
   "cli-login": "signed in, with a `callback` for the CLI",
-  "edit/node/[[id]]": "signed in",
   "eksploruj/staz":
     "tenure is counted to today, so the figures move daily unless stubbed",
   "ekstrakcje/index": "signed in; the seed has extractions",
