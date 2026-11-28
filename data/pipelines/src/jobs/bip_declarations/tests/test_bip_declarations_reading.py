@@ -157,6 +157,8 @@ def test_a_birth_date_is_held_against_the_day_the_declaration_was_filed():
         # Małopolska, corpus 6: a year of 50 can only be 1950 for a filing in 2024.
         ("10.09.50", date(2024, 4, 10), date(1950, 9, 10)),
         ("12.05.79", date(2024, 4, 10), date(1979, 5, 12)),
+        # The guide line's dots run into the date (corpus 6 read with more contrast).
+        (".10.09.50", date(2024, 4, 10), date(1950, 9, 10)),
         # 05 is 1905 (119 years old) or 2005 (19): either could be meant.
         ("10.09.05", date(2024, 4, 10), None),
         # A two-digit year in 2010 is 19yy whatever it is, if the age fits.

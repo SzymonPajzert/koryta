@@ -137,9 +137,11 @@ YOUNGEST_AGE, OLDEST_AGE = 18, 100
 #: A birth date this close to the reference day is the filing date written
 #: into the wrong field (23.02.2024 on a form filed 29.02.2024, 2026-11-28).
 LIKE_FILING_DAYS = 366
-#: "10.09.50": a two-digit year, read only once the century is certain.
+#: "10.09.50": a two-digit year, read only once the century is certain, and
+#: only with two digits for the day and the month too: ".1.9.49" is OCR's
+#: noise of "01. V. 1979", not 1 September 1949.
 SHORT_YEAR = re.compile(
-    r"(?<![\d.])(\d{1,2})\s?[.\-/,]\s?(\d{1,2})\s?[.\-/,]\s?(\d{2})(?![\d.])"
+    r"(?<!\d)(\d{2})\s?[.\-/,]\s?(\d{2})\s?[.\-/,]\s?(\d{2})(?![\d.])"
 )
 #: "231062": six digits, a two-digit year at the end.
 SHORT_PACKED = re.compile(r"(?<!\d)(\d{2})(\d{2})(\d{2})(?!\d)")
