@@ -41,6 +41,7 @@
     "test:visual": "cross-env PLAYWRIGHT_NO_REUSE=1 PLAYWRIGHT_SERVER_COMMAND='npm run dev:build' playwright test --project=visual-desktop --project=visual-mobile",
     "test:visual:update": "cross-env PLAYWRIGHT_NO_REUSE=1 PLAYWRIGHT_SERVER_COMMAND='npm run dev:build' playwright test --project=visual-desktop --project=visual-mobile --update-snapshots",
     "test:playwright": "cross-env PLAYWRIGHT_SERVER_COMMAND='npm run dev:prod-data' playwright test --project=chromium",
+    "test:qa": "playwright test --project=chromium tests/e2e/qa tests/e2e/known_bugs.spec.ts tests/e2e/explore_nowe_history.spec.ts tests/e2e/qa.spec.ts",
     "test:playwright:ci": "node -e \"fs.rmSync('.nuxt/cache/nitro',{recursive:true,force:true})\" && cross-env PLAYWRIGHT_SERVER_COMMAND='npm run dev:build' playwright test --project=chromium",
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
