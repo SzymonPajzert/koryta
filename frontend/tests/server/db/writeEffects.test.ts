@@ -103,4 +103,44 @@ describe("touchedBy", () => {
       ]).wide,
     ).toEqual(["place"]);
   });
+
+  it("recounts a person whose facts count moved, and nothing around them", () => {
+    expect(
+      sets([
+        {
+          collection: "extractions",
+          id: "fact",
+          before: undefined,
+          after: { personNodeId: "person" },
+        },
+        {
+          collection: "nodes",
+          id: "person",
+          before: { type: "person", name: "Jan", stats: { factsCount: 1 } },
+          after: { type: "person", name: "Jan", stats: { factsCount: 2 } },
+        },
+      ]),
+    ).toEqual({
+      nodes: ["person"],
+      wide: [],
+      ends: [],
+      changed: [],
+      docs: [],
+    });
+  });
+
+  it("still reads a new node, or a renamed one, as a changed document", () => {
+    const person = { type: "person", name: "Jan", stats: { factsCount: 1 } };
+    expect(
+      sets([
+        { collection: "nodes", id: "new", before: undefined, after: person },
+        {
+          collection: "nodes",
+          id: "renamed",
+          before: person,
+          after: { ...person, name: "Jan Nowak" },
+        },
+      ]).docs,
+    ).toEqual(["new", "renamed"]);
+  });
 });

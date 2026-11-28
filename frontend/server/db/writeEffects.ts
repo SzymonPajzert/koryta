@@ -17,6 +17,7 @@
  *   (`refresh_queue_tiers`), so the queue does not wait for the night.
  *
  * `editorialTx` (editorial.ts) runs this before every commit. */
+import { isDeepStrictEqual } from "node:util";
 import type postgres from "postgres";
 import { textArray } from "./textArray";
 import type { Doc } from "./normalize";
@@ -35,6 +36,14 @@ export type WrittenDoc = {
 
 /** `!!value`, as getNodeGroups reads `hide`. */
 const truthy = (value: unknown) => !!value;
+
+/** Both documents exist and differ in `stats` alone. */
+function onlyStatsDiffer(before: Doc | undefined, after: Doc | undefined) {
+  if (!before || !after) return false;
+  const { stats: _before, ...restBefore } = before;
+  const { stats: _after, ...restAfter } = after;
+  return isDeepStrictEqual(restBefore, restAfter);
+}
 
 /** Edge types whose writes move the ownership tree (place_ancestors). */
 const TREE_EDGES = new Set(["owns", "seat"]);
@@ -107,7 +116,8 @@ export function touchedBy(changes: WrittenDoc[]): Touched {
     }
     if (collection === "nodes") {
       touched.nodes.add(id);
-      touched.docs.add(id);
+      // `stats` is what the server derives, not what a search line reads.
+      if (!onlyStatsDiffer(before, after)) touched.docs.add(id);
       if (
         before?.type !== after?.type ||
         before?.isPublic !== after?.isPublic ||

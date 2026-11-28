@@ -55,19 +55,31 @@ export async function insertFactsPg(
       ),
     ];
     if (people.length === 0) return 0;
-    const updated = await tx<{ id: string; data: Record<string, unknown> }[]>`
+    // The document before the write goes to the log too: without it every
+    // person read as a new node, and the write recounted their group sizes
+    // and the ownership tree around them (writeEffects.ts, touchedBy).
+    const updated = await tx<
+      {
+        id: string;
+        before: Record<string, unknown>;
+        data: Record<string, unknown>;
+      }[]
+    >`
+      WITH c AS (
+        SELECT n.id, n.data AS before,
+          (SELECT count(*) FROM extractions x WHERE x.person_node_id = n.id) AS n
+        FROM nodes n WHERE n.id = ANY(${textArray(people)}::text[])
+        FOR UPDATE
+      )
       UPDATE nodes n SET
         data = jsonb_set(n.data, '{stats}',
           (CASE WHEN jsonb_typeof(n.data -> 'stats') = 'object' THEN n.data -> 'stats' ELSE '{}'::jsonb END)
             || jsonb_build_object('factsCount', c.n)),
         updated_at = clock_timestamp()
-      FROM (
-        SELECT p.id, (SELECT count(*) FROM extractions x WHERE x.person_node_id = p.id) AS n
-        FROM unnest(${textArray(people)}::text[]) AS p(id)
-      ) c
+      FROM c
       WHERE n.id = c.id
-      RETURNING n.id, n.data`;
-    for (const row of updated) log.add("nodes", row.id, undefined, row.data);
+      RETURNING n.id, c.before, n.data`;
+    for (const row of updated) log.add("nodes", row.id, row.before, row.data);
     return updated.length;
   });
 }

@@ -10,6 +10,7 @@ import {
 import type postgres from "postgres";
 import handler from "~~/server/api/ingest/extraction.post";
 import { insertFactsPg, peopleByIdPg } from "~~/server/db/extractionIngest";
+import { touchedBy } from "~~/server/db/writeEffects";
 import {
   callAs,
   closeTestDatabase,
@@ -47,6 +48,23 @@ vi.mock("~~/server/utils/auth", async (importOriginal) => {
       const [uid, ...claims] = header.split(",");
       return { uid, ...Object.fromEntries(claims.map((c) => [c, true])) };
     },
+  };
+});
+
+// The write log of each transaction, to see what the batch has recounted.
+const { logs } = vi.hoisted(() => ({
+  logs: [] as import("~~/server/db/writeEffects").WrittenDoc[][],
+}));
+vi.mock("~~/server/db/editorial", async (importOriginal) => {
+  const actual =
+    await importOriginal<typeof import("~~/server/db/editorial")>();
+  return {
+    ...actual,
+    editorialTx: <T>(fn: Parameters<typeof actual.editorialTx<T>>[0]) =>
+      actual.editorialTx<T>((tx, log) => {
+        logs.push(log.changes);
+        return fn(tx, log);
+      }),
   };
 });
 
@@ -395,6 +413,62 @@ describe.runIf(PG_TEST_DATABASE_URL)("POST /api/ingest/extraction", () => {
       expect((await facts()).get("Piotr Gajda")).toMatchObject({
         personNodeId: "gone",
       });
+    });
+  });
+
+  describe("a pipeline run's batch", () => {
+    it("recounts the stats and tier of the people it names, not their graph", async () => {
+      const people = Array.from({ length: 200 }, (_, i) => `osoba-${i}`);
+      for (const [i, id] of people.entries()) {
+        table("nodes")[id] = person(`Osoba Numer${i} Testowa`);
+      }
+      table("nodes")["firma"] = { type: "place", name: "Firma" };
+      for (const id of people.slice(0, 20)) {
+        table("edges")[`job-${id}`] = {
+          type: "employed",
+          source: id,
+          target: "firma",
+        };
+      }
+      const articles = Array.from({ length: 50 }, (_, a) => {
+        const named = people.slice(a * 4, a * 4 + 4);
+        return batch(
+          named.map((id) => ({
+            person: `Osoba Numer${people.indexOf(id)} Testowa`,
+          })),
+          { koryta_ids: named },
+          `example.com/${a}`,
+        ).articles[0];
+      });
+      logs.length = 0;
+
+      const started = performance.now();
+      expect(await ingest({ articles })).toEqual({
+        status: "ok",
+        count: 200,
+        peopleUpdated: 200,
+      });
+      // A guard against a recount of the whole graph, not a benchmark.
+      expect(performance.now() - started).toBeLessThan(10_000);
+
+      expect(logs).toHaveLength(1);
+      const touched = touchedBy(logs[0]!);
+      expect([...touched.nodes].sort()).toEqual([...people].sort());
+      expect(touched.wide.size).toBe(0);
+      expect(touched.changed.size).toBe(0);
+      expect(touched.ends.size).toBe(0);
+      expect(touched.docs.size).toBe(0);
+      const [stats] = await sql<{ n: number }[]>`
+        SELECT count(*)::int AS n FROM node_stats
+        WHERE id = ANY(${people}) AND (stats ->> 'factsCount')::int = 1`;
+      expect(stats!.n).toBe(200);
+    });
+
+    it("recounts without JIT, which compiled longer than the recount ran", async () => {
+      const [fn] = await sql<{ config: string[] }[]>`
+        SELECT proconfig AS config FROM pg_proc
+        WHERE proname = 'refresh_node_stats_for'`;
+      expect(fn!.config).toContain("jit=off");
     });
   });
 });
