@@ -83,6 +83,16 @@ export default defineNuxtConfig({
 
   devtools: { enabled: true },
 
+  // A link prefetches its page when the reader points at it or focuses it,
+  // not as soon as it scrolls into view. Seen, the logo's link to / fetched
+  // the home page's 250 KB payload on every page, twice on a desktop, and a
+  // link to /eksploruj (swr too) did the same for its own.
+  experimental: {
+    defaults: {
+      nuxtLink: { prefetchOn: { visibility: false, interaction: true } },
+    },
+  },
+
   ssr,
 
   components: [

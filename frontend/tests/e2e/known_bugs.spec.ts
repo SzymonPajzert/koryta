@@ -7,13 +7,9 @@ import {
 import { serveDesk } from "./helpers/readingDesk";
 
 /** Bugs found on 2026-11-28, each pinned by the behaviour that is expected.
- * Every test here is `test.fail()` while the bug is in the code, so the suite
- * stays green; once a fix lands its test passes, Playwright reports the
- * `test.fail()` as broken, and the marker comes off.
- *
- * KNOWN_BUGS_STRICT=1 runs them as ordinary tests, to see how each fails. */
-
-const known = !process.env.KNOWN_BUGS_STRICT;
+ * A bug's test was `test.fail()` while the bug was in the code; all four are
+ * fixed, so these are ordinary tests now. A new bug found the same way goes
+ * here as `test.fail()` until its fix lands. */
 
 /** The API and payload requests the page sends from now on, as
  * `pathname?search`. */
@@ -138,10 +134,6 @@ test.describe("Known bugs (2026-11-28)", () => {
   test("visiting a page other than the home page does not fetch the home page's payload", async ({
     page,
   }) => {
-    test.fail(
-      known,
-      "the app bar's NuxtLinks to / prefetch /_payload.json once they are visible",
-    );
     test.setTimeout(120_000);
 
     const requests = recordRequests(page);
