@@ -105,6 +105,43 @@ def test_orientation_of_an_upright_page():
     assert confidence >= cutter.OSD_MIN_CONFIDENCE
 
 
+@pytest.mark.parametrize(("turned", "back"), [(90, 270), (270, 90)])
+def test_without_osd_a_sideways_scan_is_turned_a_quarter(
+    ocr, monkeypatch, turned, back
+):
+    # RapidOCR reads a sideways page by turning its tall boxes, so the page
+    # "has the label" upright or upside down; those lines are not taken.
+    monkeypatch.setattr(cutter, "orientation", lambda _: None)
+    page = scan_page("Jan Testowy", "12.03.1965").rotate(turned, expand=True)
+
+    result = cut_file(scanned_pdf(page), URL, ocr)
+
+    [crop] = result.crops
+    assert (crop.rotation, crop.birth_date) == (back, "1965-03-12")
+
+
+def _line(box: tuple[int, int, int, int], text: str = "urodzony(a) ....") -> dict:
+    x0, y0, x1, y1 = box
+    return {
+        "box": [[x0, y0], [x1, y0], [x1, y1], [x0, y1]],
+        "text": text,
+        "score": 0.99,
+        "words": None,
+    }
+
+
+def test_lines_running_down_the_page_are_not_read_as_its_lines():
+    across = [_line((0, 10 * i, 500, 10 * i + 30), "x" * 20) for i in range(12)]
+    down = [_line((40 * i, 0, 40 * i + 36, 502), "x" * 20) for i in range(12)]
+    label_down = _line((0, 0, 36, 502))
+
+    assert cutter.looks_upright(across)
+    assert not cutter.looks_sideways(across)
+    assert cutter.looks_sideways(down) and not cutter.looks_upright(down)
+    assert not cutter.has_label([*across, label_down])
+    assert cutter.has_label([*across, _line((0, 0, 502, 36))])
+
+
 def test_without_tesseract_the_page_is_read_as_it_is(monkeypatch):
     monkeypatch.setattr(cutter.shutil, "which", lambda _: None)
     page = scan_page("Jan Testowy", "12.03.1965")

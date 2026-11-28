@@ -390,8 +390,11 @@ def label_end(folded: str, end: int) -> int:
 def find_label(
     lines: list[OcrLine], pattern: re.Pattern[str]
 ) -> tuple[int, int, int] | None:
-    """(line index, label start, label end) of the first line the pattern matches."""
+    """(line index, label start, label end) of the first line the pattern
+    matches, of the lines that run across the page."""
     for index, line in enumerate(lines):
+        if is_vertical(line):
+            continue
         folded = fold(line["text"])
         match = pattern.search(folded)
         if match:
@@ -402,14 +405,39 @@ def find_label(
     return None
 
 
+#: A line's box this many times taller than wide runs down the page: RapidOCR
+#: turns such a box and reads it, but the geometry here wants lines across.
+TALL_BOX = 1.5
+
+
+def is_vertical(line: OcrLine) -> bool:
+    x0, y0, x1, y1 = bounds(line["box"])
+    return y1 - y0 > TALL_BOX * (x1 - x0)
+
+
+def looks_sideways(lines: list[OcrLine]) -> bool:
+    """Most of the page's lines of a few letters run down it: it lies on its
+    side. On 2026-11-28 a page turned 90 degrees had 43 of its 47 lines so."""
+    worded = [line for line in lines if len(line["text"].strip()) >= 4]
+    return bool(worded) and 2 * sum(map(is_vertical, worded)) > len(worded)
+
+
 def has_label(lines: list[OcrLine]) -> bool:
-    return find_label(lines, LABEL) is not None
+    return not looks_sideways(lines) and find_label(lines, LABEL) is not None
 
 
 def looks_upright(lines: list[OcrLine]) -> bool:
-    """Ten or more long lines read with confidence: the page is the right way up."""
+    """Ten or more long lines across the page read with confidence: the page is
+    the right way up."""
+    if looks_sideways(lines):
+        return False
     return (
-        sum(1 for line in lines if line["score"] > 0.9 and len(line["text"]) > 15) >= 10
+        sum(
+            1
+            for line in lines
+            if line["score"] > 0.9 and len(line["text"]) > 15 and not is_vertical(line)
+        )
+        >= 10
     )
 
 
@@ -1067,6 +1095,7 @@ def _cut_pages(pages: Pages, ocr: Ocr, council: bool) -> FileCut:
     if pages.count == 0:
         return result
     upright: set[int] = set()
+    sideways: set[int] = set()
     label_read = False
     for index in _upright(pages, council):
         text = pages.text(index)
@@ -1078,6 +1107,9 @@ def _cut_pages(pages: Pages, ocr: Ocr, council: bool) -> FileCut:
         lines = ocr.lines(image)
         result.pages_read += 1
         label_read = label_read or has_label(lines)
+        if looks_sideways(lines):
+            sideways.add(index)
+            continue
         crop = cut_page(image, lines, text, ocr, index, rotation)
         if crop is not None:
             if oriented and rotation:
@@ -1090,7 +1122,7 @@ def _cut_pages(pages: Pages, ocr: Ocr, council: bool) -> FileCut:
             # the label read sideways.
             upright.add(index)
     if not result.crops and not council:
-        _cut_turned(pages, ocr, upright, result)
+        _cut_turned(pages, ocr, upright, result, sideways)
     if result.crops:
         result.status = "cut"
     elif label_read:
@@ -1098,15 +1130,22 @@ def _cut_pages(pages: Pages, ocr: Ocr, council: bool) -> FileCut:
     return result
 
 
-def _cut_turned(pages: Pages, ocr: Ocr, upright: set[int], result: FileCut) -> None:
+def _cut_turned(
+    pages: Pages,
+    ocr: Ocr,
+    upright: set[int],
+    result: FileCut,
+    sideways: set[int] = frozenset(),  # type: ignore[assignment]
+) -> None:
     """Pages 1-2 turned 180, 90 and 270 degrees, where a scan was fed sideways.
 
     Only the label read as such counts on a turned page: on 10-29 eight pages
     "found" it at 270 degrees in sideways noise. A page that reads fine upright
-    is not turned at all."""
+    is not turned at all, and one whose lines run down it is not turned 180:
+    that only reads it sideways again."""
     for rotation in (180, 90, 270):
         for index in range(min(PAGES_TURNED, pages.count)):
-            if index in upright:
+            if index in upright or (rotation == 180 and index in sideways):
                 continue
             image = pages.image(index).rotate(rotation, expand=True)
             lines = ocr.lines(image)
