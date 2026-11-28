@@ -17,6 +17,7 @@ import edges from "./edges.json";
 import revisions from "./revisions.json";
 import extractions from "./extractions.json";
 import { SEEDED_DECLARATION_PEOPLE as declarationPeople } from "./declarationPeople";
+import { SEEDED_SEARCH_ENTRY_PEOPLE as searchEntryPeople } from "./searchEntryPeople";
 
 const projectId =
   process.env.USE_PROD_PROJECT === "true" ? "koryta-pl" : "demo-koryta-pl";
@@ -182,6 +183,10 @@ async function seedDatabase() {
     // The derived statistics the writes keep (node_stats, nodeGroupSize,
     // searchLine, the queue tiers), which the fixtures carry none of.
     await recountBatch(sql);
+    // Production's people per party and category in place of the recount's,
+    // which orders them on the search box's menu (scripts/searchEntryPeople.ts).
+    await sql`UPDATE search_entry_counts
+      SET counts = ${sql.json(searchEntryPeople as never)}, at = '2026-11-28T03:00:00Z'`;
     console.log("Database seeded successfully!");
   } finally {
     await sql.end();

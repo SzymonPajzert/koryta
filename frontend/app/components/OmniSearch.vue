@@ -110,7 +110,7 @@ import {
   mdiMagnify,
   mdiMapMarkerRadiusOutline,
 } from "@mdi/js";
-import { parties } from "~~/shared/misc";
+import { OTHER_PARTY, parties } from "~~/shared/misc";
 import {
   categoryMatchesQuery,
   companyCategories,
@@ -310,6 +310,9 @@ type ListItem = {
   line?: string;
   /** On a category's entry: its value, which the filter matches by. */
   category?: string;
+  /** On a party's or category's entry: how many people it finds, which is
+   * what orders them on the menu. */
+  people?: number;
   path?: string;
   query?: Record<string, string>;
 };
@@ -460,6 +463,13 @@ function isUnverifiedPerson(hit: { type: string; published?: boolean }) {
   return hit.type === "person" && hit.published === false;
 }
 
+/** How many people each party and category finds, as the night's recount
+ * stored them. Fetched with the page, so the menu is in its order from the
+ * first click rather than reordering under it. */
+const { data: entryPeople } = useFetch("/api/stats/searchEntries", {
+  key: "search-entry-people",
+});
+
 // Not sure what it does
 // watch(autocompleteFocus, (focused) => {
 //   if (focused) {
@@ -477,8 +487,11 @@ const items = computed<ListItem[]>(() => {
     analyticsKind: "list",
   });
 
+  const counts = entryPeople.value?.counts;
+  const filters: ListItem[] = [];
+
   parties.forEach((item) => {
-    result.push({
+    filters.push({
       id: `party-${item}`,
       title: item,
       icon: mdiFlag,
@@ -488,15 +501,15 @@ const items = computed<ListItem[]>(() => {
         party: item,
       },
       analyticsKind: "party",
+      people: counts?.parties[item],
     });
   });
 
   // Every category the table filters by, owner and statuses included: what a
   // reader typing „skarbu państwa” wants is the people of those companies.
-  // On the menu of an empty box too, after the parties (decision on
-  // 2026-11-28).
+  // On the menu of an empty box too (decision on 2026-11-28).
   companyCategories.forEach((item) => {
-    result.push({
+    filters.push({
       id: `category-${item.value}`,
       title: item.title,
       icon: categoryIcon(item.value),
@@ -505,8 +518,17 @@ const items = computed<ListItem[]>(() => {
       query: { category: item.value },
       category: item.value,
       analyticsKind: "category",
+      people: counts?.categories[item.value],
     });
   });
+
+  // Parties and categories as one list, the one finding the most people
+  // first, and „Inne” last as on every list of parties (decisions on
+  // 2026-11-28). In the order written above until a recount has counted
+  // them, and wherever two find as many.
+  const rank = (item: ListItem) =>
+    item.id === `party-${OTHER_PARTY}` ? -1 : (item.people ?? 0);
+  result.push(...filters.sort((a, b) => rank(b) - rank(a)));
 
   if (searchData.value) {
     searchData.value.forEach((item) => {
