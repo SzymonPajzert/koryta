@@ -16,6 +16,7 @@ import { describeFeedBatch, type RawFeedBatch } from "~~/shared/activityFeed";
 import { DECLARATION_ACTOR } from "~~/shared/declarations";
 import {
   closeTestDatabase,
+  emptyTables,
   openTestDatabase,
   PG_TEST_DATABASE_URL,
 } from "./pgHarness";
@@ -50,7 +51,7 @@ let sql: postgres.Sql;
 
 /** Every table emptied, then `seed` written to it in one statement each. */
 async function store(seed: Record<string, Record<string, Doc>>) {
-  await sql.unsafe(`TRUNCATE ${Object.values(collectionTables).join(", ")}`);
+  await emptyTables(sql);
   for (const [name, docs] of Object.entries(seed)) {
     const table = collectionTables[name as keyof typeof collectionTables];
     const rows = Object.entries(docs).map(([id, data]) => ({ id, data }));

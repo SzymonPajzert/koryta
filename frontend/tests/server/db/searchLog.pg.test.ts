@@ -12,6 +12,7 @@ import logHandler from "~~/server/api/search/log.post";
 import { searchesSincePg } from "~~/server/db/ops";
 import {
   closeTestDatabase,
+  emptyTables,
   openTestDatabase,
   PG_TEST_DATABASE_URL,
 } from "./pgHarness";
@@ -71,7 +72,7 @@ describe.runIf(PG_TEST_DATABASE_URL)("POST /api/search/log on Postgres", () => {
     await closeTestDatabase(sql);
   });
   beforeEach(async () => {
-    await sql`TRUNCATE ops.search_queries`;
+    await emptyTables(sql, ["ops.search_queries"]);
   });
 
   it("keeps the search, normalised, in the ops schema", async () => {

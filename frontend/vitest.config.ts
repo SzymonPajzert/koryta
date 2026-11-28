@@ -8,7 +8,8 @@ const NUXT = [
   "tests/{components,pages,layouts,plugins,composables,middleware}/**/*.{test,spec}.ts",
   "app/**/*.{test,spec}.ts",
 ];
-/** Tests that run SQL, on the server of PG_TEST_DATABASE_URL. */
+/** Tests that run SQL: each file gets its own copy of a migrated template
+ * database (tests/server/db/pgGlobalSetup.ts). */
 const PG = ["tests/server/db/**/*.pg.test.ts"];
 const EXCLUDE = [
   "node_modules",
@@ -92,6 +93,7 @@ export default async () => {
       name: "pg",
       include: PG,
       exclude: EXCLUDE,
+      globalSetup: ["./tests/server/db/pgGlobalSetup.ts"],
     },
   };
   config.test.projects = [unit, nuxt, pg];

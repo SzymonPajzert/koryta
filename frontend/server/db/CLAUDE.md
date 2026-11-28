@@ -70,6 +70,11 @@
 - Test against real Postgres through `tests/server/db/pgHarness.ts` (`openTestDatabase`),
   one database per test file; no mocked database client.
   Why: files run in parallel without wiping each other, and the SQL is actually executed.
+- `openTestDatabase` clones the run's template (`tests/server/db/pgGlobalSetup.ts`,
+  migrated once per migrations hash); between tests empty tables with `emptyTables`
+  (one round trip of `DELETE`s), not `TRUNCATE`.
+  Why: a clone takes tens of milliseconds where migrating took seconds, and a truncate of
+  32 small tables tens of milliseconds where the deletes take one.
 - Each endpoint family has auth cases: anonymous, signed-in user, admin, and the
   revision-vs-direct-apply split where it applies.
   Why: permission bugs are the most expensive bugs on a public-records site.

@@ -7,9 +7,7 @@ import {
   it,
   vi,
 } from "vitest";
-import postgres from "postgres";
-import { migrate } from "~~/server/db/migrate";
-import { closeDb } from "~~/server/db/client";
+import type postgres from "postgres";
 import putVote from "~~/server/api/votes/[target].put";
 import deleteVote from "~~/server/api/votes/[target].delete";
 import mineVotes from "~~/server/api/votes/mine.get";
@@ -24,6 +22,12 @@ import mePatch from "~~/server/api/me/index.patch";
 import qaGet from "~~/server/api/qa/checks/index.get";
 import qaPut from "~~/server/api/qa/checks/[itemId].put";
 import { normalizeUrl } from "~~/shared/url";
+import {
+  closeTestDatabase,
+  emptyTables,
+  openTestDatabase,
+  PG_TEST_DATABASE_URL,
+} from "./pgHarness";
 
 /** What firestore.rules enforced on the collections the browser wrote,
  * checked as the API's behaviour on Postgres: one test per rule. Needs a
@@ -83,7 +87,6 @@ vi.mock("~~/server/utils/auth", async (importOriginal) => {
   };
 });
 
-const DATABASE_URL = process.env.PG_TEST_DATABASE_URL;
 type Handler = (event: Event) => Promise<Record<string, unknown>>;
 const call = (handler: unknown, event: Partial<Event> & { as?: string }) =>
   (handler as Handler)({
@@ -103,18 +106,20 @@ const status = async (promise: Promise<unknown>) => {
 
 let sql: postgres.Sql;
 
-describe.runIf(DATABASE_URL)("client writes on Postgres", () => {
+describe.runIf(PG_TEST_DATABASE_URL)("client writes on Postgres", () => {
   beforeAll(async () => {
-    process.env.DATABASE_URL = DATABASE_URL;
-    sql = postgres(DATABASE_URL!, { max: 2, onnotice: () => {} });
-    await sql`DROP SCHEMA IF EXISTS public CASCADE`;
-    await sql`DROP SCHEMA IF EXISTS ops CASCADE`;
-    await sql`CREATE SCHEMA public`;
-    await migrate(sql);
+    sql = await openTestDatabase("client_writes");
   }, 120_000);
 
   beforeEach(async () => {
-    await sql`TRUNCATE votes, notes, users, qa_checks, nodes, extractions`;
+    await emptyTables(sql, [
+      "votes",
+      "notes",
+      "users",
+      "qa_checks",
+      "nodes",
+      "extractions",
+    ]);
     await sql`INSERT INTO nodes (id, data) VALUES
       ('person1', ${sql.json({ type: "person", name: "Anna Nowak", published: true })}),
       ('place1', ${sql.json({ type: "place", name: "Wodociągi", published: true })})`;
@@ -123,8 +128,7 @@ describe.runIf(DATABASE_URL)("client writes on Postgres", () => {
   });
 
   afterAll(async () => {
-    await sql.end();
-    await closeDb();
+    await closeTestDatabase(sql);
   });
 
   const vote = (as: string | undefined, target: string, body: unknown) =>

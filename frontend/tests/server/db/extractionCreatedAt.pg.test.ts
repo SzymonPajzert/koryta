@@ -2,11 +2,14 @@ import { mkdtempSync, readdirSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import postgres from "postgres";
+import type postgres from "postgres";
 import { migrate } from "~~/server/db/migrate";
 import { TableLoader } from "~~/server/db/load";
-import { closeDb } from "~~/server/db/client";
-import { PG_TEST_DATABASE_URL } from "./pgHarness";
+import {
+  closeTestDatabase,
+  openTestDatabase,
+  PG_TEST_DATABASE_URL,
+} from "./pgHarness";
 
 /** 0901_extraction_created_at.sql: every fact gets a `createdAt`, from its
  * extraction run, its article's date, else its row's load time, and keeps it.
@@ -47,18 +50,7 @@ async function createdAt(id: string) {
 
 describe.runIf(PG_TEST_DATABASE_URL)("extraction facts' createdAt", () => {
   beforeAll(async () => {
-    const url = new URL(PG_TEST_DATABASE_URL!);
-    const database = `${url.pathname.slice(1)}_created_at`;
-    const admin = postgres(PG_TEST_DATABASE_URL!, {
-      max: 1,
-      onnotice: () => {},
-    });
-    await admin.unsafe(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
-    await admin.unsafe(`CREATE DATABASE "${database}"`);
-    await admin.end();
-    url.pathname = `/${database}`;
-    process.env.DATABASE_URL = url.toString();
-    sql = postgres(url.toString(), { max: 2, onnotice: () => {} });
+    sql = await openTestDatabase("created_at", { empty: true });
     await migrate(sql, migrationsBefore(MIGRATION));
 
     // As production holds them before the migration.
@@ -94,8 +86,7 @@ describe.runIf(PG_TEST_DATABASE_URL)("extraction facts' createdAt", () => {
   }, 120_000);
 
   afterAll(async () => {
-    await sql.end();
-    await closeDb();
+    await closeTestDatabase(sql);
   });
 
   it("backfills from the run, then the article, then the load time", async () => {

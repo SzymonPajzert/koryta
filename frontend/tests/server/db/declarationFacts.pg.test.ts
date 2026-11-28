@@ -11,6 +11,7 @@ import type postgres from "postgres";
 import handler from "~~/server/api/ingest/declarations/facts.post";
 import {
   closeTestDatabase,
+  emptyTables,
   openTestDatabase,
   PG_TEST_DATABASE_URL,
 } from "./pgHarness";
@@ -67,7 +68,7 @@ let sql: postgres.Sql;
 
 /** What `declaration_people` row `meta` holds. */
 async function meta(data: Record<string, unknown> | undefined) {
-  await sql`TRUNCATE declaration_people`;
+  await emptyTables(sql, ["declaration_people"]);
   if (data)
     await sql`INSERT INTO declaration_people (id, data) VALUES ('meta', ${sql.json(data as never)})`;
 }

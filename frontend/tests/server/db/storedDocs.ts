@@ -1,5 +1,6 @@
 import type postgres from "postgres";
 import { collectionTables } from "~~/server/db/collections";
+import { emptyTables } from "./pgHarness";
 
 /** Documents keyed by path (`<collection>/<id>`, `undefined` for none), as
  * the handler tests arrange them. */
@@ -11,7 +12,7 @@ export async function syncStored(
   sql: postgres.Sql,
   stored: StoredDocs,
 ): Promise<void> {
-  await sql.unsafe(`TRUNCATE ${Object.values(collectionTables).join(", ")}`);
+  await emptyTables(sql);
   for (const [path, data] of Object.entries(stored)) {
     if (data === undefined) continue;
     const at = path.indexOf("/");

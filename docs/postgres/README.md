@@ -58,6 +58,7 @@ Migracje uruchamia `npm run db:migrate` (`scripts/pg/migrate.ts` → `server/db/
 - **Typy end-to-end:** wejście waliduje zod (zapytania już dziś, dokumenty z `shared/documents.ts` przy zapisie), wynik ma typ podany w `sql<Row[]>`. Dokumenty z bazy są tym samym kształtem, który definiuje zod, bo każdy zapis przechodzi przez schemat.
 
 Pula (`server/db/client.ts`):
+
 - `max: 5` na instancję (`PG_POOL_MAX`). Przy 1 vCPU i współbieżności 80 Node i tak przetwarza wyniki po jednym, a 10 instancji × 5 mieści się w 100 połączeniach najmniejszego Cloud SQL.
 - `idle_timeout` 30 s, `max_lifetime` 30 min.
 - `plan_cache_mode = force_custom_plan`: plan generyczny po piątym wykonaniu sortował wszystkie 27 509 osób dla strony 10 [Z: 115 ms zamiast 4,5 ms].
@@ -90,16 +91,16 @@ Pula (`server/db/client.ts`):
 
 Zmierzone dawnym `tests/parity/writes.parity.test.ts`, seed 0,1, emulator Firestore'a kontra Postgres 17 w Dockerze na tym samym Macu. [Z] Mediana na wywołanie, a dla ingestu suma 100 żądań:
 
-| Operacja | Firestore (emulator) | Postgres |
-|---|---|---|
-| `POST /api/revisions/create` | 7,2 ms | 3,0 ms |
-| `POST /api/revisions/approve` | 15,5 ms | 7,8 ms |
-| `POST /api/nodes/publish` | 114,6 ms | 34,1 ms |
-| `POST /api/edges/publish` | 20,4 ms | 4,7 ms |
-| `POST /api/nodes/merge` | 115,7 ms | 16,8 ms |
+| Operacja                                    | Firestore (emulator)  | Postgres             |
+| ------------------------------------------- | --------------------- | -------------------- |
+| `POST /api/revisions/create`                | 7,2 ms                | 3,0 ms               |
+| `POST /api/revisions/approve`               | 15,5 ms               | 7,8 ms               |
+| `POST /api/nodes/publish`                   | 114,6 ms              | 34,1 ms              |
+| `POST /api/edges/publish`                   | 20,4 ms               | 4,7 ms               |
+| `POST /api/nodes/merge`                     | 115,7 ms              | 16,8 ms              |
 | `POST /api/ingest/person` × 100 nowych osób | 42,4 s (424,7 ms/os.) | 2,10 s (19,0 ms/os.) |
-| ten sam ingest drugi raz (nic nowego) | 14,7 s | 0,59 s |
-| `GET /api/revisions/queue` | 128,8 ms | 57,0 ms |
+| ten sam ingest drugi raz (nic nowego)       | 14,7 s                | 0,59 s               |
+| `GET /api/revisions/queue`                  | 128,8 ms              | 57,0 ms              |
 
 Emulator to nie produkcja: wyszukiwanie imienników (`nameChunksLower array-contains-any`) skanuje w nim całą kolekcję, stąd 0,4 s na osobę. Liczby Postgresa obejmują transakcję, efekty triggerów i walidację zod. Zmierzone na magazynie pakietu B, przed przejściem na jawny SQL.
 
@@ -139,6 +140,7 @@ Emulator to nie produkcja: wyszukiwanie imienników (`nameChunksLower array-cont
 5. **Firestore** zostaje tylko do odczytu jako kopia, potem eksport archiwalny i wyłączenie.
 
 **Kształty legacy, które migracja naprawia** (`server/db/normalize.ts`, wspólne dla migracji i loadera seeda):
+
 - listy zapisane jako mapy `{"0": …}` w znanych polach list (`parties`, `categories`, `activity`, `references`, `member_parties`, `backing_parties`, `sources`, `stats.edges.*.{targetNodeIds,…}` i inne) zamieniane na tablice;
 - `revision_id` jako `DocumentReference` / `{_path:{segments}}` zamieniany na ścieżkę `revisions/<id>` (to, co API zwraca już dziś);
 - Timestamp i `{_seconds,_nanoseconds}` zamieniane na ISO 8601;
@@ -154,17 +156,17 @@ Każdy port to jeden handler albo jedna rodzina, w osobnym commicie.
 1. **Zapytanie w `server/db/<obszar>.ts`**, nie w handlerze. Jedna ścieżka: bez flag i bez gałęzi Firestore'a.
 2. **SQL nad jsonb tłumaczy operatory Firestore'a 1:1:**
 
-   | Firestore | Postgres |
-   |---|---|
-   | `where(f, "==", v)` | `data->'f' = to_jsonb(v)` albo kolumna generowana |
-   | `array-contains` / `-any` | `data->'f' ? v` / `?| array[…]` (GIN) |
-   | `in` | `= ANY(${textArray(x)}::text[])` (`server/db/textArray.ts`; `sql.array` w postgres.js 3.4.9 psuje pierwsze zapytanie połączenia: „malformed array literal”) |
-   | `orderBy` | `ORDER BY …, id` w tym samym kierunku (Firestore dokłada `__name__` w kierunku ostatniego `orderBy`) |
-   | `orderBy` na polu z `>=` | to pole sortuje przed `id` (`compared` w `listNodes`) |
-   | `count()` | `count(*)` tym samym `WHERE` |
-   | `offset/limit` | `LIMIT/OFFSET`; najpierw ids strony, potem dokumenty (CTE `page`) |
-   | `getAll(ids)` | `WHERE id = ANY(...)` |
-   | `doc.data()` z `stats` | `servedDoc`: `data` + `node_stats.stats` |
+   | Firestore                 | Postgres                                                                                                                                                    |
+   | ------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------- |
+   | `where(f, "==", v)`       | `data->'f' = to_jsonb(v)` albo kolumna generowana                                                                                                           |
+   | `array-contains` / `-any` | `data->'f' ? v` / `?                                                                                                                                        | array[…]` (GIN) |
+   | `in`                      | `= ANY(${textArray(x)}::text[])` (`server/db/textArray.ts`; `sql.array` w postgres.js 3.4.9 psuje pierwsze zapytanie połączenia: „malformed array literal”) |
+   | `orderBy`                 | `ORDER BY …, id` w tym samym kierunku (Firestore dokłada `__name__` w kierunku ostatniego `orderBy`)                                                        |
+   | `orderBy` na polu z `>=`  | to pole sortuje przed `id` (`compared` w `listNodes`)                                                                                                       |
+   | `count()`                 | `count(*)` tym samym `WHERE`                                                                                                                                |
+   | `offset/limit`            | `LIMIT/OFFSET`; najpierw ids strony, potem dokumenty (CTE `page`)                                                                                           |
+   | `getAll(ids)`             | `WHERE id = ANY(...)`                                                                                                                                       |
+   | `doc.data()` z `stats`    | `servedDoc`: `data` + `node_stats.stats`                                                                                                                    |
 
 3. **Bez fallbacków w pamięci** i bez memo list. Brakujący indeks to nowa migracja z `CREATE INDEX`.
 4. **Pochodne statystyki tylko z tabel pochodnych.** Endpoint, który zapisuje węzeł, krawędź, głos, notatkę albo ekstrakcję, robi to w `editorialTx` albo woła `afterWrites`/`refreshTouched` z `writeEffects.ts` w swojej transakcji. Nie liczymy statystyk w TS w handlerze ani nie zapisujemy ich do dokumentu.
@@ -176,27 +178,27 @@ Każdy port to jeden handler albo jedna rodzina, w osobnym commicie.
 
 ## `firestore.rules` → API
 
-| Kolekcja | Reguła dziś | W API |
-|---|---|---|
-| `nodes` | odczyt opublikowanych | `is_approved` w każdym zapytaniu dla anonima (już w `listNodes`) |
-| `notes` | odczyt: zalogowany albo nie-osoba; zapis: właściciel, id `nodeId_uid` | `GET /api/notes?nodeId=`, `PUT /api/notes/:nodeId` z uid z tokenu |
-| `users/{uid}` | tylko właściciel, bez walidacji | `GET/PATCH /api/me`, zod z listą pól |
-| `qaChecks` | zalogowany; id `itemId_uid` | `GET /api/qa/checks`, `PUT /api/qa/checks/:itemId` |
-| `votes` | odczyt publiczny; zapis właściciel, -5..5, ≤40 kategorii | `PUT /api/votes/:target` (uid z tokenu, zod), `PUT /api/votes/pipeline` z `requireDatascience`; odczyt cudzych głosów do decyzji |
-| `extractions`, `articlePages` | claim `datascience` | `requireDatascience` (już tak jest) |
-| reszta, `agent-tasks` | nikt | tylko serwer; `ops` bez dostępu z zewnątrz |
+| Kolekcja                      | Reguła dziś                                                           | W API                                                                                                                            |
+| ----------------------------- | --------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
+| `nodes`                       | odczyt opublikowanych                                                 | `is_approved` w każdym zapytaniu dla anonima (już w `listNodes`)                                                                 |
+| `notes`                       | odczyt: zalogowany albo nie-osoba; zapis: właściciel, id `nodeId_uid` | `GET /api/notes?nodeId=`, `PUT /api/notes/:nodeId` z uid z tokenu                                                                |
+| `users/{uid}`                 | tylko właściciel, bez walidacji                                       | `GET/PATCH /api/me`, zod z listą pól                                                                                             |
+| `qaChecks`                    | zalogowany; id `itemId_uid`                                           | `GET /api/qa/checks`, `PUT /api/qa/checks/:itemId`                                                                               |
+| `votes`                       | odczyt publiczny; zapis właściciel, -5..5, ≤40 kategorii              | `PUT /api/votes/:target` (uid z tokenu, zod), `PUT /api/votes/pipeline` z `requireDatascience`; odczyt cudzych głosów do decyzji |
+| `extractions`, `articlePages` | claim `datascience`                                                   | `requireDatascience` (już tak jest)                                                                                              |
+| reszta, `agent-tasks`         | nikt                                                                  | tylko serwer; `ops` bez dostępu z zewnątrz                                                                                       |
 
 Przepływ rewizji, publikacji i ingestu (pakiet B). Reguła klienta zawsze brzmiała „nikt”, a decyzje podejmowały handlery na Admin SDK. Port zostawia te same sprawdzenia w tych samych handlerach, dla obu backendów, i niczego nie otwiera:
 
-| Reguła w `firestore.rules` | Endpointy | Sprawdzenie w API |
-|---|---|---|
-| `nodes`: `allow write: if false` (wkład czytelnika idzie przez rewizję) | `POST /api/revisions/create` (propozycja, także nowej strony) | `getUser`; uid z tokenu; pola przez `editSchemas` (bez `revision_id`, `published`, `stats`) |
-| j.w.: o tym, co widzi publiczność, decyduje admin | `POST /api/revisions/{approve,reject}`, `/api/nodes/{publish,merge,split}`, `/api/edges/{publish,delete}`, `/api/topics/:id/approve` | `requireAdmin`; wpis w `audit` w tej samej transakcji |
-| `revisions`: `allow read: if false; allow create: if false` | `GET /api/revisions/{queue,node,byNode,mine,pendingEdges,:id}`, `/api/nodes/{pending,revisions}`, `/api/edges/pending` | `getUser` (tylko zalogowani); `relations` i `/api/edges/unpublished` z `requireAdmin` |
-| `edges`: brak `match` (domyślnie nikt) | `POST /api/edges/{create,update}`, `/api/edges/:id/references` | `getUser`; zapis admina od razu, reszta jako propozycja (`proposeRevisionTransaction`) |
-| `extractions`, `articlePages`: tylko claim `datascience` | `POST /api/ingest/{person,company,page,extraction}` | `requireDatascience` na tokenie; przez Cloudflare Access z service tokenem (`cfAccess.ts`, bez zmian) |
-| j.w. | `POST /api/ingest/article` | `getUser` (bez claimu, jak dziś; tworzy tylko szkic artykułu i `mentions`) |
-| `audit`: brak `match` | każdy zapis wyżej | tylko serwer, `recordAudit` w batchu zapisu |
+| Reguła w `firestore.rules`                                              | Endpointy                                                                                                                            | Sprawdzenie w API                                                                                     |
+| ----------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------------------------------------- |
+| `nodes`: `allow write: if false` (wkład czytelnika idzie przez rewizję) | `POST /api/revisions/create` (propozycja, także nowej strony)                                                                        | `getUser`; uid z tokenu; pola przez `editSchemas` (bez `revision_id`, `published`, `stats`)           |
+| j.w.: o tym, co widzi publiczność, decyduje admin                       | `POST /api/revisions/{approve,reject}`, `/api/nodes/{publish,merge,split}`, `/api/edges/{publish,delete}`, `/api/topics/:id/approve` | `requireAdmin`; wpis w `audit` w tej samej transakcji                                                 |
+| `revisions`: `allow read: if false; allow create: if false`             | `GET /api/revisions/{queue,node,byNode,mine,pendingEdges,:id}`, `/api/nodes/{pending,revisions}`, `/api/edges/pending`               | `getUser` (tylko zalogowani); `relations` i `/api/edges/unpublished` z `requireAdmin`                 |
+| `edges`: brak `match` (domyślnie nikt)                                  | `POST /api/edges/{create,update}`, `/api/edges/:id/references`                                                                       | `getUser`; zapis admina od razu, reszta jako propozycja (`proposeRevisionTransaction`)                |
+| `extractions`, `articlePages`: tylko claim `datascience`                | `POST /api/ingest/{person,company,page,extraction}`                                                                                  | `requireDatascience` na tokenie; przez Cloudflare Access z service tokenem (`cfAccess.ts`, bez zmian) |
+| j.w.                                                                    | `POST /api/ingest/article`                                                                                                           | `getUser` (bez claimu, jak dziś; tworzy tylko szkic artykułu i `mentions`)                            |
+| `audit`: brak `match`                                                   | każdy zapis wyżej                                                                                                                    | tylko serwer, `recordAudit` w batchu zapisu                                                           |
 
 ## Środowiska
 
@@ -209,7 +211,7 @@ Przepływ rewizji, publikacji i ingestu (pakiet B). Reguła klienta zawsze brzmi
   ```
   `db:seed` to `seed-large --out .data/seed` plus `scripts/pg/load-seed.ts`: dev, demo i benchmarki dostają te same deterministyczne dane co emulator.
 - **Prodlike:** `compose.prodlike.yaml` ma `postgres` z 2 GiB i 1 CPU: `shared_buffers=512MB`, `effective_cache_size=1400MB`, `work_mem=32MB`, `log_temp_files=0`.
-- **Testy pg:** `PG_TEST_DATABASE_URL=postgres://postgres:dev@127.0.0.1:5432/koryta_test npx vitest run tests/server/db/`; każdy plik zakłada własną bazę `koryta_test_<nazwa>`. Równoważność statystyk na załadowanym seedzie: `STATS_TEST_DATABASE_URL=… npx vitest run tests/server/db/statsSql.pg.test.ts`.
+- **Testy pg:** `npm test` albo `npx vitest run --project pg`. Projekt `pg` sam podnosi kontener `koryta-test-pg` (port 55432, dane na tmpfs, `fsync=off`) albo używa działającego, migruje raz do bazy-szablonu `koryta_test_tpl_<hash migracji>`, a każdy plik dostaje jej kopię `koryta_test_<nazwa>_<przebieg>` (`CREATE DATABASE … TEMPLATE`). `PG_TEST_DATABASE_URL=postgres://…/koryta_test` kieruje testy na inny serwer. `npm run test:pg:down` usuwa kontener. Równoważność statystyk na załadowanym seedzie: `STATS_TEST_DATABASE_URL=… npx vitest run tests/server/db/statsSql.pg.test.ts`.
 - **Wzorzec HTTP:** `npm run test:golden` przeciw buildowi produkcyjnemu na świeżym seedzie 0,1 (`tests/golden/README.md`, jeśli istnieje, i `scripts/golden/run.ts`).
 
 ## Demo na własnym serwerze / Coolify
@@ -217,12 +219,14 @@ Przepływ rewizji, publikacji i ingestu (pakiet B). Reguła klienta zawsze brzmi
 Cel: prywatna instancja bez Firestore w czasie działania. Postgres w Dockerze plus produkcyjny build Nuxta; tożsamość z własnego projektu Firebase (plan Spark: Google + e-mail); dostęp przez Cloudflare Zero Trust.
 
 **Pliki:**
+
 - `compose.coolify.yaml`: zasób „Docker Compose” w Coolify.
 - `docker/app/Dockerfile`, cele:
   - `app`: build produkcyjny, `USER node`, healthcheck przez Postgresa;
   - `tools`: migracje i loadery, `USER node`.
 
 **Usługi:**
+
 - `postgres`: `postgres:17.7-bookworm`, `user: postgres`, wolumen `pgdata`, healthcheck `pg_isready`.
   - Strojenie z env z domyślnymi wartościami dla współdzielonego hosta 64 GB: `PG_SHARED_BUFFERS=4GB`, `PG_EFFECTIVE_CACHE_SIZE=12GB`, `PG_WORK_MEM=64MB`, `PG_MAINTENANCE_WORK_MEM=1GB`, `PG_MAX_CONNECTIONS=100`, `PG_MEM_LIMIT=16g`, `PG_SHM_SIZE=1g`.
   - Profil 2 GiB do pomiarów „jak App Hosting” jest osobno, w `compose.prodlike.yaml`.
@@ -234,26 +238,29 @@ Cel: prywatna instancja bez Firestore w czasie działania. Postgres w Dockerze p
 - `pipelines`: profil `pipelines`, nie startuje domyślnie (niżej).
 
 **Kroki w Coolify:**
+
 1. New Resource → Docker Compose → repozytorium, gałąź `postgres`, plik `compose.coolify.yaml`.
 2. Usłudze `app` ustawić domenę (port 3000). Coolify ustawia `SERVICE_FQDN_APP_3000` i kieruje ruch przez swój Traefik. `SERVICE_PASSWORD_POSTGRES` Coolify generuje sam.
 3. Zmienne zasobu:
 
-   | Zmienna | Wartość |
-   |---|---|
+   | Zmienna                                                                        | Wartość                                                                                                      |
+   | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------ |
    | `NUXT_PUBLIC_VUEFIRE_CONFIG_API_KEY`, `_AUTH_DOMAIN`, `_PROJECT_ID`, `_APP_ID` | konfiguracja web aplikacji z konsoli Firebase (placeholdery w pliku; wartości dostarcza właściciel projektu) |
-   | `SEED_MODE`, `SEED_SCALE`, `SEED_PUBLIC_HOST_DIR` | dane startowe |
-   | `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD` | weryfikacja Cloudflare Access (niżej) |
-   | `KORYTA_NOINDEX` | domyślnie `true` |
+   | `SEED_MODE`, `SEED_SCALE`, `SEED_PUBLIC_HOST_DIR`                              | dane startowe                                                                                                |
+   | `CF_ACCESS_TEAM_DOMAIN`, `CF_ACCESS_AUD`                                       | weryfikacja Cloudflare Access (niżej)                                                                        |
+   | `KORYTA_NOINDEX`                                                               | domyślnie `true`                                                                                             |
 
 4. W Firebase Auth dodać domenę demo do „Authorized domains”. Włączyć dostawców Google i e-mail.
 5. Deploy. `migrate` kończy się kodem 0, `app` przechodzi healthcheck (`/api/nodes?type=region&limit=1` przez Postgresa).
 
 **Konfiguracja Firebase w czasie działania:**
+
 - `nuxt.config.ts` zostawia obecne wartości jako domyślne (emulator w dev, `koryta-pl` w produkcji). Wdrożenie z innym projektem nadpisuje je zmiennymi `NUXT_PUBLIC_VUEFIRE_CONFIG_*`, bez przebudowy.
 - Serwer inicjalizuje `firebase-admin` tym samym `projectId` (`server/plugins/firebase.server.ts`). Weryfikacja tokenu potrzebuje tylko kluczy publicznych Google, bez konta serwisowego.
 - App Check jest wyłączony w buildzie demo (`FIREBASE_APP_CHECK=false`, argument builda), bo projekt Spark go nie ma.
 
 **Prywatność i Cloudflare:**
+
 - Host przyjmuje ruch tylko z zakresów IP Cloudflare (ustawione na hoście).
 - Cloudflare Access wpuszcza listę e-maili.
 - Automaty (skrypty, uploady pipeline'ów, CI, agent) używają **service tokenu** Access w nagłówkach `CF-Access-Client-Id` i `CF-Access-Client-Secret`:
@@ -268,12 +275,14 @@ Cel: prywatna instancja bez Firestore w czasie działania. Postgres w Dockerze p
 - Sentry jest wyłączony (`SENTRY_ENABLED=false`; serwer włącza go tylko na Cloud Run).
 
 **Obrazy:** `linux/amd64` przez `docker buildx build --platform linux/amd64`.
+
 - `nuxt build` biegnie na platformie maszyny budującej (`--platform=$BUILDPLATFORM`). Pod emulacją amd64 na Macu Node działa bez JIT-a (`--no-opt` pod Rosettą) i build nie skończył się w godzinę [Z].
 - Wynik to JavaScript z wyjątkiem binariów `sharp` i `better-sqlite3`. Etap `natives` instaluje je w tych samych wersjach dla platformy docelowej, podmienia w `.output/server/node_modules` i ładuje próbnie.
 - `tools` instaluje zależności na platformie docelowej, bo `tsx` uruchamia binarny `esbuild`.
 - `postgres.js` jest czystym JS.
 
 **Pipeline'y na demo:**
+
 - Usługa `pipelines` (profil) buduje `data/pipelines/Dockerfile`. Harmonogram: Coolify Scheduled Tasks na tym kontenerze. Uploady idą na publiczną domenę z service tokenem.
 - **Czego brakuje:**
   - Po stronie zapisów nic: `/api/ingest/*` piszą do Postgresa, a głosy modeli idą przez `ApiVotes` i `/api/votes/pipeline` (pakiet C; `RestVotes` usunięte).
@@ -282,6 +291,7 @@ Cel: prywatna instancja bez Firestore w czasie działania. Postgres w Dockerze p
 ## Co działa, co zostaje
 
 **Na Postgresie:**
+
 - `GET /api/nodes`: wszystkie filtry, oba rodzaje czytelników, ścieżka paginowana i cały typ;
 - `fetchNodes` i przez nie każdy jego czytelnik;
 - statystyki pochodne;
@@ -294,11 +304,13 @@ Cel: prywatna instancja bez Firestore w czasie działania. Postgres w Dockerze p
 - kandydatury PKW w `pkw_raw`/`pkw.candidacy` (pakiet F, `data/pipelines/src/jobs/pkw_postgres`).
 
 **Zamierzone różnice zapisów wobec Firestore'a** (z czasów testów zgodności):
+
 - `revisions` i `content_changed_at` na węzłach pisze Postgres w transakcji zapisu. Emulator nie uruchamia funkcji, więc po stronie Firestore'a ich brak.
 - Daty zapisane przez API wychodzą jako ISO, nie jako Timestamp (jak w migracji).
 - Zapis niezgodny ze schematem z `shared/documents.ts` dostaje 400; Firestore przyjmował wszystko. Data, której `new Date` nie czyta, zapisuje się jako `null` (`normalizeDocument`).
 
 **Zamierzone różnice odczytów wobec Firestore'a:**
+
 - `total` liczy wiersze, które strona serwuje. Indeksowana ścieżka Firestore'a liczy też scalone strony, które potem wyrzuca (`notMergedAway`): 19 z 2 766 osób na seedzie 0,1.
 - `parties` bez pola liczy się jak `[]` dla `__NONE__`, tak jak w filtrze w pamięci. Indeksowany Firestore pyta o `== []`.
 - Mapy z numerowanymi kluczami i Timestampy wychodzą jako tablice i ISO.
@@ -315,10 +327,10 @@ Cel: prywatna instancja bez Firestore w czasie działania. Postgres w Dockerze p
 
 Pięć pakietów na równoległych agentów, każdy od `pg-base`. Wszystkie są scalone w `postgres-full`; tabela zostaje jako mapa tego, kto czego dotknął. Ścieżki: `S/` = `frontend/server/`, `A/` = `frontend/app/`, `P/` = `data/pipelines/src/`.
 
-| | Pakiet | Endpointy i pliki | Zależy od |
-|---|---|---|---|
-| **A** | **Odczyty publiczne i agregaty** | `S/api/stats/*` GET (`database`, `progress`, `homeTimeline`, `hospitals`, `regions`, `declaration_people`), `S/api/_sitemap-urls`, `S/api/search` (tsvector/trigram zamiast `nameChunksLower`; reguły z `shared/search.ts`), `S/api/graph/{local,topic,article}`, `S/api/nodes/[id]/*` GET, `S/api/nodes/articles/*`, `S/api/articles/*`, `S/api/edges/serviceMilestones`; w `S/utils/`: `fetch.ts` (`fetchEdges`, `fetchEdgesClose`, `fetchNodesByIds`), `nodeFilters.ts` dla `stats/progress`, `regionStats.ts`, `nodeScan.ts` (usunięty na `pg-rewrite`) | fundament |
-| **B** | **Rewizje, publikacja, ingest** | `S/utils/{revisions,edges,edgePublication,audit,merge,provenance}.ts` jako transakcje SQL; `S/api/revisions/*`, `S/api/nodes/{publish,merge,split,…}.post`, `S/api/edges/*` POST, `S/api/topics/*`, `S/api/ingest/{person,company,article,page,extraction}`; schematy zod `audit`, `articlePages`; odświeżanie statystyk po zapisie. Po nim pipeline'y piszą na demo | fundament |
-| **C** | **Zapisy z klienta i dane użytkownika** (faza 0 audytu) | `PUT /api/votes/:target` i `/api/votes/pipeline` (zamiast zapisów z `A/composables/votes.ts` i `P/util/firestore.py` `RestVotes`), `GET/PUT /api/notes`, `GET/PATCH /api/me` (`A/pages/profil.vue`, `A/composables/newsletter.ts`), `/api/qa/checks` (`A/composables/qa.ts`); odejście od VueFire (`A/composables/{auth,votes,notes}.ts`, `stats/useMyContributions.ts`, `A/pages/ekstrakcje/kategoryzacja.vue`); `S/api/{comments,feedback,interactions,activity,users}`, `S/utils/activityRollup.ts`, `qaReleases.ts`; schematy `users`, `qaChecks`, `comments`, `feedback*` | fundament; `refresh_node_stats` po głosie i notatce |
-| **D** | **Deklaracje, maile, ops** | `S/utils/declaration*.ts` (`declarationPublish.ts` 2 152 linii), `S/api/declarations/**`, `S/api/ingest/declarations`; `S/utils/{mailCampaigns,mailTokens,newsletterSubscribers,notifications,mailAudience}.ts`, `S/api/{admin/mail,mail,newsletter}/*`; kolejka `mail`: worker SMTP zamiast rozszerzenia Trigger Email; `S/utils/{opsTasks,jobs,jobRequests}.ts`, `S/api/ops/**`, `S/api/search/log.post.ts` w schemacie `ops`; liczniki dzienne jako `UPDATE … RETURNING`; schematy zod tych kolekcji (część już jest w `shared/declarations.ts`, zod 3) | fundament; publikacja deklaracji używa rewizji z **B** |
-| **E** | **Wsad, nocka, sprzątanie** | port pól wsadowych `computeNodes` (`nodeGroupSize`, `queueTier`, `searchLine`, `revisions{}`, `stats/region_people`) jako job piszący do `nodes.data.stats`; nocny eksport z PG (`pg_dump` do GCS) zamiast `scheduledFirestoreExport`; `P/scrapers/koryta/snapshot.py` czyta eksport PG/jsonl; wyłączenie triggerów `frontend/functions`; typy `shared/model.ts` z `z.infer` (`shared/documents.ts`); `USER` w `data/pipelines/Dockerfile` | fundament; usuwanie triggerów po **B** i **C** |
+|       | Pakiet                                                  | Endpointy i pliki                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | Zależy od                                              |
+| ----- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| **A** | **Odczyty publiczne i agregaty**                        | `S/api/stats/*` GET (`database`, `progress`, `homeTimeline`, `hospitals`, `regions`, `declaration_people`), `S/api/_sitemap-urls`, `S/api/search` (tsvector/trigram zamiast `nameChunksLower`; reguły z `shared/search.ts`), `S/api/graph/{local,topic,article}`, `S/api/nodes/[id]/*` GET, `S/api/nodes/articles/*`, `S/api/articles/*`, `S/api/edges/serviceMilestones`; w `S/utils/`: `fetch.ts` (`fetchEdges`, `fetchEdgesClose`, `fetchNodesByIds`), `nodeFilters.ts` dla `stats/progress`, `regionStats.ts`, `nodeScan.ts` (usunięty na `pg-rewrite`)                    | fundament                                              |
+| **B** | **Rewizje, publikacja, ingest**                         | `S/utils/{revisions,edges,edgePublication,audit,merge,provenance}.ts` jako transakcje SQL; `S/api/revisions/*`, `S/api/nodes/{publish,merge,split,…}.post`, `S/api/edges/*` POST, `S/api/topics/*`, `S/api/ingest/{person,company,article,page,extraction}`; schematy zod `audit`, `articlePages`; odświeżanie statystyk po zapisie. Po nim pipeline'y piszą na demo                                                                                                                                                                                                           | fundament                                              |
+| **C** | **Zapisy z klienta i dane użytkownika** (faza 0 audytu) | `PUT /api/votes/:target` i `/api/votes/pipeline` (zamiast zapisów z `A/composables/votes.ts` i `P/util/firestore.py` `RestVotes`), `GET/PUT /api/notes`, `GET/PATCH /api/me` (`A/pages/profil.vue`, `A/composables/newsletter.ts`), `/api/qa/checks` (`A/composables/qa.ts`); odejście od VueFire (`A/composables/{auth,votes,notes}.ts`, `stats/useMyContributions.ts`, `A/pages/ekstrakcje/kategoryzacja.vue`); `S/api/{comments,feedback,interactions,activity,users}`, `S/utils/activityRollup.ts`, `qaReleases.ts`; schematy `users`, `qaChecks`, `comments`, `feedback*` | fundament; `refresh_node_stats` po głosie i notatce    |
+| **D** | **Deklaracje, maile, ops**                              | `S/utils/declaration*.ts` (`declarationPublish.ts` 2 152 linii), `S/api/declarations/**`, `S/api/ingest/declarations`; `S/utils/{mailCampaigns,mailTokens,newsletterSubscribers,notifications,mailAudience}.ts`, `S/api/{admin/mail,mail,newsletter}/*`; kolejka `mail`: worker SMTP zamiast rozszerzenia Trigger Email; `S/utils/{opsTasks,jobs,jobRequests}.ts`, `S/api/ops/**`, `S/api/search/log.post.ts` w schemacie `ops`; liczniki dzienne jako `UPDATE … RETURNING`; schematy zod tych kolekcji (część już jest w `shared/declarations.ts`, zod 3)                     | fundament; publikacja deklaracji używa rewizji z **B** |
+| **E** | **Wsad, nocka, sprzątanie**                             | port pól wsadowych `computeNodes` (`nodeGroupSize`, `queueTier`, `searchLine`, `revisions{}`, `stats/region_people`) jako job piszący do `nodes.data.stats`; nocny eksport z PG (`pg_dump` do GCS) zamiast `scheduledFirestoreExport`; `P/scrapers/koryta/snapshot.py` czyta eksport PG/jsonl; wyłączenie triggerów `frontend/functions`; typy `shared/model.ts` z `z.infer` (`shared/documents.ts`); `USER` w `data/pipelines/Dockerfile`                                                                                                                                     | fundament; usuwanie triggerów po **B** i **C**         |

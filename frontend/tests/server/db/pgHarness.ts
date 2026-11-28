@@ -3,10 +3,11 @@ import { migrate } from "~~/server/db/migrate";
 import { closeDb } from "~~/server/db/client";
 import { collectionTables } from "~~/server/db/collections";
 
-/** A database of the test file's own, migrated from nothing, for the
- * handlers that read Postgres alone: `PG_TEST_DATABASE_URL` with `_<name>`
- * after its database name, made afresh, so that files running side by side
- * do not wipe each other's. */
+/** A database of the test file's own for the handlers that read Postgres
+ * alone: a clone of the run's migrated template (tests/server/db/
+ * pgGlobalSetup.ts), named `<database of PG_TEST_DATABASE_URL>_<name>_<run>`,
+ * so that files running side by side, and two runs on one server, never
+ * touch each other's. */
 
 export const PG_TEST_DATABASE_URL = process.env.PG_TEST_DATABASE_URL;
 
@@ -20,23 +21,67 @@ export type TestEvent = {
   context: Record<string, unknown>;
 };
 
-export async function openTestDatabase(name: string): Promise<postgres.Sql> {
+const open = new Map<postgres.Sql, string>();
+
+function maintenanceUrl(): string {
   const url = new URL(PG_TEST_DATABASE_URL!);
-  const database = `${url.pathname.slice(1)}_${name}`;
-  const admin = postgres(PG_TEST_DATABASE_URL!, { max: 1, onnotice: () => {} });
-  await admin.unsafe(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
-  await admin.unsafe(`CREATE DATABASE "${database}"`);
-  await admin.end();
+  url.pathname = "/postgres";
+  return url.toString();
+}
+
+/** `empty`: a database without the migrations, for a test that runs them
+ * itself. */
+export async function openTestDatabase(
+  name: string,
+  options: { empty?: boolean } = {},
+): Promise<postgres.Sql> {
+  const url = new URL(PG_TEST_DATABASE_URL!);
+  const run = process.env.PG_TEST_RUN ?? String(process.pid);
+  const database = `${url.pathname.slice(1)}_${name}_${run}`;
+  const template = process.env.PG_TEST_TEMPLATE;
+  const admin = postgres(maintenanceUrl(), { max: 1, onnotice: () => {} });
+  try {
+    await admin.unsafe(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
+    await admin.unsafe(
+      options.empty || !template
+        ? `CREATE DATABASE "${database}"`
+        : `CREATE DATABASE "${database}" TEMPLATE "${template}"`,
+    );
+  } finally {
+    await admin.end();
+  }
   url.pathname = `/${database}`;
   process.env.DATABASE_URL = url.toString();
   const sql = postgres(url.toString(), { max: 2, onnotice: () => {} });
-  await migrate(sql);
+  // Without the global setup (a server given by URL to a single file run
+  // some other way) the clone is empty and migrates here.
+  if (!options.empty && !template) await migrate(sql);
+  open.set(sql, database);
   return sql;
 }
 
 export async function closeTestDatabase(sql: postgres.Sql): Promise<void> {
   await sql.end();
   await closeDb();
+  const database = open.get(sql);
+  if (!database) return;
+  open.delete(sql);
+  const admin = postgres(maintenanceUrl(), { max: 1, onnotice: () => {} });
+  try {
+    await admin.unsafe(`DROP DATABASE IF EXISTS "${database}" WITH (FORCE)`);
+  } finally {
+    await admin.end();
+  }
+}
+
+/** Every table of the documents emptied in one round trip. `DELETE` and not
+ * `TRUNCATE`: on tables of a few rows a truncate costs tens of
+ * milliseconds (new files for every table and index), a delete under one. */
+export async function emptyTables(
+  sql: postgres.Sql,
+  tables: readonly string[] = Object.values(collectionTables),
+): Promise<void> {
+  await sql.unsafe(tables.map((table) => `DELETE FROM ${table};`).join("\n"));
 }
 
 type Doc = Record<string, unknown>;
@@ -57,7 +102,7 @@ export class Collections {
 
   /** Every table emptied, then filled with what is arranged now. */
   async sync(sql: postgres.Sql) {
-    await sql.unsafe(`TRUNCATE ${Object.values(collectionTables).join(", ")}`);
+    await emptyTables(sql);
     // In the loaders' order: a fact takes a missing `createdAt` from its
     // article (0901).
     for (const name of Object.keys(collectionTables)) {

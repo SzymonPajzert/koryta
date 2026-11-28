@@ -1,5 +1,6 @@
 import type postgres from "postgres";
 import { collectionTables } from "~~/server/db/collections";
+import { emptyTables } from "./pgHarness";
 
 type Data = Record<string, unknown>;
 
@@ -24,8 +25,10 @@ export class PathMirror {
 
   async push(jobRuns: Record<string, Data> = {}) {
     const sql = this.sql();
-    const tables = Object.values(collectionTables);
-    await sql.unsafe(`TRUNCATE ${tables.join(", ")}, ops.job_runs`);
+    await emptyTables(sql, [
+      ...Object.values(collectionTables),
+      "ops.job_runs",
+    ]);
     const byTable = new Map<string, { id: string; data: Data }[]>();
     for (const [path, data] of this.stored) {
       const at = path.indexOf("/");
@@ -47,32 +50,38 @@ export class PathMirror {
     }
   }
 
-  /** Every table read back into the map, the audit rows in the order they
-   * were filed; returns the rows written since `since`. */
+  /** Every table read back into the map in one query, the audit rows in
+   * the order they were filed; returns the rows written since `since`. */
   async pull(since: string): Promise<number> {
     const sql = this.sql();
     this.stored.clear();
     let written = 0;
     this.lastWritten = [];
-    for (const [collection, table] of Object.entries(collectionTables)) {
-      const order =
-        table === "audit" ? "data ->> 'at', created_at, id" : "created_at, id";
-      // `since` goes as text: typed timestamptz, postgres.js would send it
-      // through a JS Date, which drops the microseconds, and a row the push
-      // wrote in the same millisecond would count as written by the call.
-      const rows = await sql.unsafe<
-        { id: string; data: Data; fresh: boolean }[]
-      >(
-        `SELECT id, data, updated_at > $1::text::timestamptz AS fresh
-         FROM ${table} ORDER BY ${order}`,
-        [since],
-      );
-      for (const row of rows) {
-        this.stored.set(`${collection}/${row.id}`, row.data);
-        if (row.fresh) {
-          written += 1;
-          this.lastWritten.push(`${collection}/${row.id}`);
-        }
+    const collections = Object.entries(collectionTables);
+    // `since` goes as text: typed timestamptz, postgres.js would send it
+    // through a JS Date, which drops the microseconds, and a row the push
+    // wrote in the same millisecond would count as written by the call.
+    const union = collections
+      .map(
+        ([, table], at) =>
+          `SELECT ${at} AS at, id, data, updated_at > $1::text::timestamptz AS fresh,
+             ${table === "audit" ? "data ->> 'at'" : "NULL::text"} AS filed, created_at
+           FROM ${table}`,
+      )
+      .join(" UNION ALL ");
+    const rows = await sql.unsafe<
+      { at: number; id: string; data: Data; fresh: boolean }[]
+    >(
+      `SELECT at, id, data, fresh FROM (${union}) AS t
+       ORDER BY at, filed, created_at, id`,
+      [since],
+    );
+    for (const row of rows) {
+      const path = `${collections[row.at]![0]}/${row.id}`;
+      this.stored.set(path, row.data);
+      if (row.fresh) {
+        written += 1;
+        this.lastWritten.push(path);
       }
     }
     return written;

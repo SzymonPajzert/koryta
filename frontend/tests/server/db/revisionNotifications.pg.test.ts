@@ -14,6 +14,7 @@ import type { NotificationEvent } from "~~/shared/notifications";
 import {
   closeTestDatabase,
   Collections,
+  emptyTables,
   openTestDatabase,
   PG_TEST_DATABASE_URL,
 } from "./pgHarness";
@@ -208,7 +209,7 @@ describe.runIf(PG_TEST_DATABASE_URL)("review notifications on Postgres", () => {
       // Published: nothing about the page not being visible yet.
       expect(row.data.message.text).not.toContain("nie jest jeszcze widoczna");
       // The reviewer approving their own edit hears nothing.
-      await sql`TRUNCATE mail`;
+      await emptyTables(sql, ["mail"]);
       expect(
         await notifyRevisionReviewed({
           decision: "approved",
@@ -299,7 +300,7 @@ describe.runIf(PG_TEST_DATABASE_URL)("review notifications on Postgres", () => {
         "/osoba/jan-kowalski-person-1",
       );
 
-      await sql`TRUNCATE mail`;
+      await emptyTables(sql, ["mail"]);
       await approve(
         { update_user: "author-uid", data: { end_date: "2024-01-01" } },
         { collection: "edges", id: "edge-1" },

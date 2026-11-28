@@ -26,6 +26,7 @@ import { DECLARATION_ACTOR, publishLimitOf } from "~~/shared/declarations";
 import { approvedRevisionId } from "~~/shared/model";
 import {
   closeTestDatabase,
+  emptyTables,
   openTestDatabase,
   PG_TEST_DATABASE_URL,
 } from "./pgHarness";
@@ -322,7 +323,7 @@ describe.runIf(PG_TEST_DATABASE_URL)(
     });
 
     beforeEach(async () => {
-      await sql`TRUNCATE test_flags`;
+      await emptyTables(sql, ["test_flags"]);
       stored.clear();
       writes = 0;
       peopleImport = "idle";

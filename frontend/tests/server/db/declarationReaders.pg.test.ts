@@ -32,6 +32,7 @@ import { FOUND_LIST_LIMIT } from "~~/shared/declarations";
 import { collectionTables } from "~~/server/db/collections";
 import {
   closeTestDatabase,
+  emptyTables,
   openTestDatabase,
   PG_TEST_DATABASE_URL,
 } from "./pgHarness";
@@ -216,9 +217,10 @@ describe.runIf(PG_TEST_DATABASE_URL)("declarations, the readers' rules", () => {
   beforeEach(async () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOW);
-    await sql.unsafe(
-      `TRUNCATE ${Object.values(collectionTables).join(", ")}, test_failing`,
-    );
+    await emptyTables(sql, [
+      ...Object.values(collectionTables),
+      "test_failing",
+    ]);
   });
   afterEach(() => {
     vi.useRealTimers();

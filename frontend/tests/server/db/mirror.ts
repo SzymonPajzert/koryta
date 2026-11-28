@@ -1,4 +1,5 @@
 import type postgres from "postgres";
+import { emptyTables } from "./pgHarness";
 
 type Doc = Record<string, unknown>;
 
@@ -28,8 +29,8 @@ export class Mirror {
 
   async push() {
     const sql = this.sql();
+    await emptyTables(sql, this.tables);
     for (const [table, docs] of this.maps) {
-      await sql.unsafe(`TRUNCATE ${table}`);
       const rows = [...docs].map(([id, data]) => ({
         id,
         data: JSON.parse(JSON.stringify(data)) as Doc,

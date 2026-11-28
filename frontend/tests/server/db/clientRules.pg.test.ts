@@ -19,6 +19,7 @@ import { putOwnVotePg } from "~~/server/db/votes";
 import {
   callAs,
   closeTestDatabase,
+  emptyTables,
   openTestDatabase,
   PG_TEST_DATABASE_URL,
   statusOf,
@@ -81,7 +82,7 @@ describe.runIf(PG_TEST_DATABASE_URL)(
     });
 
     beforeEach(async () => {
-      await sql`TRUNCATE nodes, notes, users, votes, revisions`;
+      await emptyTables(sql, ["nodes", "notes", "users", "votes", "revisions"]);
       await sql`INSERT INTO nodes (id, data) VALUES
       ('published', ${sql.json({ type: "person", name: "Anna Nowak", published: true })}),
       ('draft', ${sql.json({ type: "person", name: "Jan Szkic", published: false })}),

@@ -35,6 +35,7 @@ import { DECLARATION_ACTOR } from "~~/shared/declarations";
 import { approvedRevisionId } from "~~/shared/model";
 import {
   closeTestDatabase,
+  emptyTables,
   openTestDatabase,
   PG_TEST_DATABASE_URL,
 } from "./pgHarness";
@@ -291,9 +292,11 @@ describe.runIf(PG_TEST_DATABASE_URL)("declarations, a settled reading", () => {
     vi.useFakeTimers({ toFake: ["Date"] });
     vi.setSystemTime(NOON);
     vi.spyOn(console, "info").mockImplementation(() => {});
-    await sql.unsafe(
-      `TRUNCATE ${Object.values(collectionTables).join(", ")}, ops.job_runs, test_broken`,
-    );
+    await emptyTables(sql, [
+      ...Object.values(collectionTables),
+      "ops.job_runs",
+      "test_broken",
+    ]);
     for (const [id, name] of [
       ["teryt0217", "powiat strzeliński"],
       ["teryt0401", "powiat aleksandrowski"],

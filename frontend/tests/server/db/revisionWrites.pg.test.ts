@@ -16,6 +16,7 @@ import {
   callAs,
   closeTestDatabase,
   Collections,
+  emptyTables,
   openTestDatabase,
   PG_TEST_DATABASE_URL,
   statusOf,
@@ -323,7 +324,7 @@ describe.runIf(PG_TEST_DATABASE_URL)("revision writes on Postgres", () => {
           nipNumber: "PL 526-025-02-74",
         }),
       ).toMatchObject({ regonNumber: "123456785", nipNumber: "5260250274" });
-      await sql`TRUNCATE revisions`;
+      await emptyTables(sql, ["revisions"]);
       store.clear();
       table("nodes").wfos = { type: "place", name: "WFOŚiGW Zielona Góra" };
       await refused(
@@ -399,7 +400,7 @@ describe.runIf(PG_TEST_DATABASE_URL)("revision writes on Postgres", () => {
         sourceURL: "https://wiadomosci.wp.pl/lubelskie-koleje",
         shortName: "WP",
       });
-      await sql`TRUNCATE revisions, nodes`;
+      await emptyTables(sql, ["revisions", "nodes"]);
       store.clear();
       await refused({
         type: "article",
@@ -507,7 +508,7 @@ describe.runIf(PG_TEST_DATABASE_URL)("revision writes on Postgres", () => {
         "nie jest jeszcze widoczna",
       );
 
-      await sql`TRUNCATE mail`;
+      await emptyTables(sql, ["mail"]);
       table("revisions").r2 = revision("n", {
         type: "person",
         name: "Jan Kowalski",

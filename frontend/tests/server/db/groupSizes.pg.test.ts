@@ -10,6 +10,7 @@ import {
 import { touchedBy } from "~~/server/db/writeEffects";
 import {
   closeTestDatabase,
+  emptyTables,
   openTestDatabase,
   PG_TEST_DATABASE_URL,
 } from "./pgHarness";
@@ -160,7 +161,7 @@ const EXPECTED: Record<string, number> = {
 };
 
 async function load(sql: postgres.Sql, nodes: Row[], edges: EdgeRow[]) {
-  await sql`TRUNCATE nodes, edges, node_derived`;
+  await emptyTables(sql, ["nodes", "edges", "node_derived"]);
   for (const [id, type, data] of nodes)
     await sql`INSERT INTO nodes (id, data) VALUES (${id}, ${sql.json({ type, name: id, ...data })})`;
   for (const [id, type, source, target, extra] of edges)

@@ -17,6 +17,7 @@ import { readNodesByIds } from "~~/server/db/nodes";
 import {
   closeTestDatabase,
   Collections,
+  emptyTables,
   openTestDatabase,
   PG_TEST_DATABASE_URL,
   statusOf,
@@ -152,7 +153,7 @@ describe.runIf(PG_TEST_DATABASE_URL)("stats endpoints on Postgres", () => {
     it("recounts nothing when it refuses", async () => {
       verifyIdToken.fn = async () => ({ uid: "reader-1" });
       await store.sync(sql);
-      await sql`TRUNCATE node_stats`;
+      await emptyTables(sql, ["node_stats"]);
       expect(await statusOf(recount())).toBe(403);
       const [row] = await sql`SELECT count(*)::int AS n FROM node_stats`;
       expect(row!.n).toBe(0);

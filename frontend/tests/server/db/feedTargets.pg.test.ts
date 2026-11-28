@@ -18,6 +18,7 @@ import * as feedDb from "~~/server/db/activityFeed";
 import { collectionTables } from "~~/server/db/collections";
 import {
   closeTestDatabase,
+  emptyTables,
   openTestDatabase,
   PG_TEST_DATABASE_URL,
 } from "./pgHarness";
@@ -56,7 +57,7 @@ async function stored(
   seed: Record<string, Record<string, Doc>>,
   failReads?: (collection: string, ids: string[]) => boolean,
 ) {
-  await sql.unsafe(`TRUNCATE ${Object.values(collectionTables).join(", ")}`);
+  await emptyTables(sql);
   for (const [name, docs] of Object.entries(seed)) {
     const table = collectionTables[name as keyof typeof collectionTables];
     for (const [id, data] of Object.entries(docs)) {

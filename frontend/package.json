@@ -42,6 +42,7 @@
     "test:unit": "vitest run --project unit",
     "test:changed": "vitest run --changed",
     "test:coverage": "vitest run --coverage",
+    "test:pg:down": "docker rm -f koryta-test-pg",
     "check:duplication": "jscpd app server --ignore app/coverage",
     "check:archived-migrations": "bash scripts/check-db-export.sh && firebase emulators:exec --project koryta-pl --import=.firebase/firestore_export --only firestore \"npx tsx scripts/migrate/check-archive.ts\"",
     "quick-check": "npx prettier --write . && npx prettier --check . && npm run test:ci && npm run typecheck && npx eslint && npm run check:duplication && npm run test:playwright:ci",
