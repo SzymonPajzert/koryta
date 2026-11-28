@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { mount } from "@vue/test-utils";
-import VisualisationCompanies from "../../../../app/components/explore/VisualisationCompanies.vue";
+import VisualisationCompanies from "~/components/explore/VisualisationCompanies.vue";
 import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";

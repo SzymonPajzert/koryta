@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
-import AutografPage from "../../../../app/pages/eksploruj/autograf/[type].vue";
+import AutografPage from "~/pages/eksploruj/autograf/[type].vue";
 import { ref } from "vue";
 import type { Query } from "~~/server/api/nodes/index.get";
 import { createVuetify } from "vuetify";
