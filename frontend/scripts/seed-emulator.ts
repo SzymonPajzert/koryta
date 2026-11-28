@@ -12,6 +12,7 @@ import { emptyReport } from "../server/db/normalize";
 
 import { nodeIdFitsUrl } from "../shared/slugs";
 import nodes from "./nodes.json";
+import { seededVotes } from "./seedVotes";
 import edges from "./edges.json";
 import revisions from "./revisions.json";
 import extractions from "./extractions.json";
@@ -145,6 +146,7 @@ async function seedDatabase() {
         ]),
       ),
       revisions,
+      votes: seededVotes(nodes),
       notes: seededNotes,
       extractions,
       // The seeded reader has answered the mail question already - no to both
