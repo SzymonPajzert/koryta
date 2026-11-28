@@ -36,6 +36,7 @@ export const FAILED_REASONS = [
   "scan_in_word",
   "no_label",
   "blank_field",
+  "redacted_field",
   "no_date_line",
   "not_fetched",
   "unreadable",

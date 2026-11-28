@@ -92,6 +92,22 @@ def test_a_filing_date_in_the_birth_field_is_no_birth_date(ocr):
     assert "birth looks like the filing date" in crop.notes
 
 
+def test_a_blacked_out_field_is_redacted_and_not_read(ocr):
+    page = scan_page("Jan Testowy", "12.03.1965", redacted=True)
+
+    [crop] = cut_file(scanned_pdf(page), URL, ocr).crops
+
+    assert (crop.sort, crop.birth_date) == ("redacted", "")
+    assert "Testowy" in crop.name  # whose it is still shows
+
+
+def test_a_handwritten_date_is_not_taken_for_a_blacking_out(ocr):
+    [crop] = cut_file(
+        scanned_pdf(scan_page("Jan Testowy", "12.03.1965")), URL, ocr
+    ).crops
+    assert crop.sort != "redacted"
+
+
 def test_one_persons_scan_stops_at_its_first_declaration(ocr):
     data = scanned_pdf(
         scan_page("Jan Testowy", "12.03.1965"), scan_page("Ewa Probna", "")

@@ -21,7 +21,9 @@ Then the date is read, if anybody can read it but a person:
   typed text mostly, and neat handwriting (6 of 24 checked on 10-29, all read
   right);
 - `handwritten`: pen strokes taller than the dotted line's dots, but no clean date;
-- `blank`: nothing on the line but the printed dots.
+- `blank`: nothing on the line but the printed dots;
+- `redacted`: a solid dark box over the field, the office's own blacking-out:
+  nothing for a reader to read.
 
 A page without a text layer is first turned the way Tesseract's orientation
 detection (`tesseract --psm 0`) says, when it is sure enough, and read once.
@@ -913,7 +915,7 @@ class PageCrop:
 
     page: int
     rotation: int
-    #: text_layer, ocr, handwritten or blank (see the module doc).
+    #: text_layer, ocr, handwritten, blank or redacted (see the module doc).
     sort: str
     #: The date as read, YYYY-MM-DD, or "" when only a person can read it.
     birth_date: str = ""
@@ -941,6 +943,38 @@ def png(image: Image.Image) -> bytes:
         image = image.resize(
             (int(image.width * 0.8), int(image.height * 0.8)), Image.Resampling.LANCZOS
         )
+
+
+#: A blacking-out: one dark component at least this many label heights wide
+#: and this much of a label height tall, filling this much of its box. A
+#: handwritten date fills a fifth of its box at most; the box over Zelów's
+#: field on 2026-11-28 (a grey X on black), most of it.
+REDACTED_WIDTH, REDACTED_HEIGHT, REDACTED_FILL = 3.0, 0.8, 0.7
+#: Grey levels under this are a box's black, not a pen's.
+REDACTED_DARK = 90
+
+
+def _redacted(grey: np.ndarray, band: Band) -> bool:
+    """Whether a solid dark box covers the field between the label and the "w"."""
+    h = band.height
+    _, top, _, bottom = band.box
+    x0, x1 = int(band.label[2]), int(band.right)
+    piece = grey[max(0, int(top)) : int(bottom), max(0, x0) : x1]
+    if piece.size == 0:
+        return False
+    dark = (piece < REDACTED_DARK).astype(np.uint8)
+    # Close the lines drawn across a box (an X, a scanner's streak).
+    closed = cv2.morphologyEx(dark, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    count, _, stats, _ = cv2.connectedComponentsWithStats(closed, connectivity=8)
+    for label in range(1, count):
+        _, _, wide, tall, area = stats[label]
+        if (
+            wide >= REDACTED_WIDTH * h
+            and tall >= REDACTED_HEIGHT * h
+            and area >= REDACTED_FILL * wide * tall
+        ):
+            return True
+    return False
 
 
 def _field_strokes(grey: np.ndarray, band: Band) -> int:
@@ -1028,10 +1062,15 @@ def cut_page(
     )
     filed = (filed_on(text) if text else None) or filed_on(read_lines)
     crop.filed_on = filed.isoformat() if filed else ""
-    read, crop.score, notes, said = _read_field(lines, grey, band, ocr, filed)
+    redacted = _redacted(grey, band)
+    read, crop.score, notes, said = (
+        ("", 0.0, [], "") if redacted else _read_field(lines, grey, band, ocr, filed)
+    )
     crop.notes += notes
     typed, field_text = born_in_text(text, filed) if text else (None, "")
-    if typed and looks_typed(field_text) and read in ("", typed.isoformat()):
+    if redacted:
+        crop.sort = "redacted"
+    elif typed and looks_typed(field_text) and read in ("", typed.isoformat()):
         crop.sort, crop.birth_date, crop.score = "text_layer", typed.isoformat(), 1.0
     elif read and crop.score >= 0.9:
         crop.sort, crop.birth_date = "ocr", read

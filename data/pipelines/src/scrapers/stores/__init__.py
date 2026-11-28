@@ -1560,7 +1560,7 @@ class DeclarationCropRow:
     sha256: str
     page: int
     rotation: int = 0
-    #: text_layer, ocr, handwritten or blank.
+    #: text_layer, ocr, handwritten, blank or redacted.
     sort: str = ""
     birth_date: str = ""
     score: float = 0.0

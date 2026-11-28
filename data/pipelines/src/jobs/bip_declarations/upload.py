@@ -322,8 +322,10 @@ def _crop_extract(
     if crop.filed_on:
         record["filedOn"] = crop.filed_on
     machine = _machine(crop, [people[k] for k in keys], name_match)
-    if crop.sort == "blank":
-        record.update(outcome="failed", reason="blank_field", machine=machine)
+    if crop.sort in ("blank", "redacted"):
+        # Nothing for a reader to read: an empty field, or one blacked out.
+        reason = "blank_field" if crop.sort == "blank" else "redacted_field"
+        record.update(outcome="failed", reason=reason, machine=machine)
         return Extract(extract_id(file.sha256, crop.page), record, digest(record))
     if not crop.date_png_hash:
         record.update(outcome="failed", reason="no_date_line", machine=machine)

@@ -36,10 +36,15 @@ def _font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
 
 
 def scan_page(
-    name: str, born: str, place: str = "Testowie", filed: str = ""
+    name: str,
+    born: str,
+    place: str = "Testowie",
+    filed: str = "",
+    redacted: bool = False,
 ) -> Image.Image:
     """Part A of a declaration, filled in, as a scanned page; `filed` the day
-    on its "Testowo, dnia ..." line, which is left out without one."""
+    on its "Testowo, dnia ..." line, which is left out without one;
+    `redacted` blacks the birth date out, a grey X over it, as offices do."""
     image = Image.new("L", (WIDTH, HEIGHT), 250)
     draw = ImageDraw.Draw(image)
     if filed:
@@ -68,6 +73,10 @@ def scan_page(
         fill=30,
     )
     draw.text((420, 985), born, font=_font(44), fill=50)
+    if redacted:
+        draw.rectangle((380, 975, 860, 1050), fill=10)
+        draw.line((380, 975, 860, 1050), fill=120, width=3)
+        draw.line((380, 1050, 860, 975), fill=120, width=3)
     draw.text((1020, 985), place, font=_font(44), fill=50)
     draw.text((140, 1120), "." * 95, font=_font(30), fill=30)
     draw.text(
