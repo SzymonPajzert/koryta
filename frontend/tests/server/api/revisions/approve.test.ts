@@ -69,6 +69,13 @@ vi.mock("../../../../server/utils/declarationDecisions", () => ({
   afterHandPublication: vi.fn(async () => {}),
 }));
 
+const { mockFileApprovedParties } = vi.hoisted(() => ({
+  mockFileApprovedParties: vi.fn(async () => [] as string[]),
+}));
+vi.mock("../../../../server/utils/pageParties", () => ({
+  fileApprovedParties: mockFileApprovedParties,
+}));
+
 const { mockReadValidatedBody } = vi.hoisted(() => {
   const mockReadValidatedBody = vi.fn();
   globalThis.readValidatedBody = mockReadValidatedBody;
@@ -348,6 +355,35 @@ describe("api/revisions/approve", () => {
     const result = await handler({} as never);
 
     expect(result).toMatchObject({ id: "edge-1", collection: "edges" });
+  });
+
+  it("files the parties of a live candidacy it approves", async () => {
+    stored["nodes/a"] = { name: "Anna", type: "person", published: true };
+    stored["nodes/b"] = { name: "Strzelin", type: "region", published: true };
+    const run = { source: "a", target: "b", type: "election", party: "PO" };
+    storeEdgeRevision(run, { ...run, published: true });
+
+    await handler({} as never);
+
+    expect(mockFileApprovedParties).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ uid: "admin-uid" }),
+      [
+        {
+          id: "edge-1",
+          data: expect.objectContaining({ type: "election", party: "PO" }),
+        },
+      ],
+    );
+  });
+
+  it("files no parties for a relation that stays a draft", async () => {
+    const run = { source: "a", target: "b", type: "election", party: "PO" };
+    storeEdgeRevision(run);
+
+    await handler({} as never);
+
+    expect(mockFileApprovedParties).not.toHaveBeenCalled();
   });
 
   it("infers the collection for revisions written before it was recorded", async () => {

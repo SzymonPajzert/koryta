@@ -7,6 +7,7 @@ import { applyRevision, revisionTargetRef } from "~~/server/utils/revisions";
 import { notifyRevisionReviewed } from "~~/server/utils/revisionNotifications";
 import { resolveEdgeEndpoints } from "~~/server/utils/edgePublication";
 import { forgetQueued } from "~~/server/utils/queueScan";
+import { fileApprovedParties } from "~~/server/utils/pageParties";
 import type { Edge, Revision } from "~~/shared/model";
 import { z } from "zod";
 
@@ -130,6 +131,17 @@ export default defineEventHandler(async (event) => {
     targetRef.parent.id === "nodes"
   ) {
     await afterHandPublication(db, targetRef.id, user.uid, true);
+  }
+
+  // A live candidacy's parties join its page's (decision on 2026-11-28), as
+  // when /api/edges/publish puts one up.
+  if (published && targetRef.parent.id === "edges") {
+    const edge = await targetRef.get();
+    if (edge.exists) {
+      await fileApprovedParties(db, user, [
+        { id: targetRef.id, data: edge.data() as Edge },
+      ]);
+    }
   }
 
   await notifyRevisionReviewed(db, {

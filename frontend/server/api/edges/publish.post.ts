@@ -8,6 +8,7 @@ import {
   resolveEdgeEndpoints,
   unpublishEdgeInBatch,
 } from "~~/server/utils/edgePublication";
+import { fileApprovedParties } from "~~/server/utils/pageParties";
 import type { Edge } from "~~/shared/model";
 import { z } from "zod";
 
@@ -121,6 +122,15 @@ export default defineEventHandler(async (event) => {
     if (result.approvedRevision) approved.push(result.approvedRevision);
   });
   await batch.commit();
+
+  // A page's parties follow the candidacies put up on it (decision on
+  // 2026-11-28), and a page published by hand gets the „Inne” floor here, once
+  // its relations are live.
+  await fileApprovedParties(
+    db,
+    user,
+    edges.map(({ id, ...data }) => ({ id, data: data as Edge })),
+  );
 
   // The graph and entity endpoints are cached per handler, so a relation
   // published now would otherwise stay missing for another six hours.
