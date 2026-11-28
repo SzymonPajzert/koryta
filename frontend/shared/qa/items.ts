@@ -181,6 +181,7 @@ export { default as polityka_prywatnosci_adres_kontaktowy } from "./items/polity
 export { default as polityka_prywatnosci_zapytania_wyszukiwarki } from "./items/polityka-prywatnosci-zapytania-wyszukiwarki";
 export { default as pomiar_tabeli_eksploruj } from "./items/pomiar-tabeli-eksploruj";
 export { default as pomiar_uzycia_strony } from "./items/pomiar-uzycia-strony";
+export { default as pomoc_i_slack_w_stopce_i_menu } from "./items/pomoc-i-slack-w-stopce-i-menu";
 export { default as poparcie_pkw_na_kandydaturach } from "./items/poparcie-pkw-na-kandydaturach";
 export { default as poprawianie_powiazan } from "./items/poprawianie-powiazan";
 export { default as porownanie_rewizji_da_sie_przewinac } from "./items/porownanie-rewizji-da-sie-przewinac";
