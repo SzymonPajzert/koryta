@@ -199,14 +199,86 @@ export function nameChunksToWrite(
 /** The words a typed query is matched by: cut the way a name is
  * (`searchableText`), so quotes or a bracket typed around a word are dropped
  * as the index drops them. A hyphen typed stays inside its word here, which
- * is what the index holds whole; `nameWords` is where it cuts one.
+ * is what the index holds whole; `nameWords` is where it cuts one. Without a
+ * legal form typed after the name (`withoutLegalForm`).
  *
  * An empty query yields no tokens, which every name answers - that is what
  * makes `/api/search` with no `q` the top of the collection rather than
  * nothing. So does a query of punctuation alone.
  */
 export function searchTokens(query: string): string[] {
-  return searchableText(query).split(" ").filter(Boolean);
+  return withoutLegalForm(searchableText(query).split(" ").filter(Boolean));
+}
+
+/** The legal forms of a company as `searchableText` leaves them, with the
+ * accents off: „S.A.”, „sp. z o.o.” and the words they stand for. The longest
+ * first, so „sp z o o” is taken whole before any shorter form in it. */
+const LEGAL_FORMS = [
+  "s a",
+  "s c",
+  "s k a",
+  "sp j",
+  "sp k",
+  "sp p",
+  "sp z o o",
+  "sp z oo",
+  "sp zoo",
+  "spk",
+  "spzoo",
+  "spolka akcyjna",
+  "spolka cywilna",
+  "spolka jawna",
+  "spolka komandytowa",
+  "spolka komandytowo akcyjna",
+  "spolka komandytowo-akcyjna",
+  "spolka partnerska",
+  "spolka z o o",
+  "spolka z oo",
+  "spolka z ograniczona odpowiedzialnoscia",
+]
+  .map((form) => form.split(" "))
+  .sort((a, b) => b.length - a.length);
+
+/** A word as a legal form is compared: with its accents off. */
+const withoutAccents = (word: string) =>
+  word.normalize("NFD").replace(/\p{M}/gu, "").replace(/ł/g, "l");
+
+/** `tokens` without the legal forms among them, unless nothing else is left.
+ *
+ * Readers type the form after the name, „pkp s.a.” or „grupa przemysłowa
+ * baltic sp. z o.o.”, and a name here seldom holds one: of the 12,838 places
+ * of 2026-11-27, 272 do, 211 of them with „spółka z ograniczoną
+ * odpowiedzialnością” spelled out inside a longer name, and 17 end in one.
+ * Dropped from a query, a form only widens it, so a name holding one is still
+ * found by the words beside it, and put first where it holds the form typed
+ * (`searchNodes`). Kept, it left a logged out reader with nothing eight times
+ * from 2026-11-01 to 11-28.
+ *
+ * A bare „sa” only with a word typed after it: at the end of a query it is as
+ * often a surname on its way, „jan sa”. Never „spółka” alone, a word of
+ * names like POLSKA SPÓŁKA GAZOWNICTWA.
+ */
+export function withoutLegalForm(tokens: string[]): string[] {
+  const plain = tokens.map(withoutAccents);
+  const kept: string[] = [];
+  for (let i = 0; i < tokens.length; i++) {
+    const form = LEGAL_FORMS.find((words) =>
+      words.every((word, at) => plain[i + at] === word),
+    );
+    if (form) {
+      i += form.length - 1;
+      continue;
+    }
+    const bareSa = tokens[i] === "sa" && i < tokens.length - 1;
+    if (!bareSa) kept.push(tokens[i]!);
+  }
+  return kept.length > 0 ? kept : tokens;
+}
+
+/** Whether a legal form is among the words of `name` (`withoutLegalForm`). */
+export function holdsLegalForm(name: string): boolean {
+  const words = searchableText(name).split(" ").filter(Boolean);
+  return withoutLegalForm(words).length < words.length;
 }
 
 /** The words of a name, or of what was typed, as `nameMatchesTokens` pairs

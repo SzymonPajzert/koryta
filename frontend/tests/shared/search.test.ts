@@ -3,6 +3,7 @@ import {
   anchorChunk,
   anchorToken,
   generateChunksLower,
+  holdsLegalForm,
   indexedWords,
   krsNumberQuery,
   nextAnchorChunk,
@@ -376,6 +377,71 @@ describe("searchTokens", () => {
 
   it("keeps a typed hyphen inside its word", () => {
     expect(searchTokens("Kupczak-Wiśniowska")).toEqual(["kupczak-wiśniowska"]);
+  });
+
+  it.each([
+    "huta łabędy s.a.",
+    "huta łabędy S.A",
+    "huta łabędy s. a.",
+    "huta łabędy sp. z o.o.",
+    "huta łabędy sp.z o.o",
+    "huta łabędy sp. z oo",
+    "huta łabędy sp. zoo",
+    "huta łabędy spzoo",
+    "huta łabędy spółka z o.o.",
+    "huta łabędy spółka z ograniczoną odpowiedzialnością",
+    "huta łabędy spolka z ograniczona odpowiedzialnoscia",
+    "huta łabędy spółka akcyjna",
+    "huta łabędy spolka akcyjna",
+    "huta łabędy sp. j.",
+    "huta łabędy sp.k.",
+    "huta łabędy spk",
+    "huta łabędy s.k.a.",
+    "huta łabędy spółka komandytowo-akcyjna",
+    "huta łabędy s.c.",
+    "s.a. huta łabędy",
+    "huta sa łabędy",
+  ])("drops the legal form of %s", (typed) => {
+    expect(searchTokens(typed)).toEqual(["huta", "łabędy"]);
+  });
+
+  it("keeps „sa” at the end, where a surname may be on its way", () => {
+    expect(searchTokens("jan sa")).toEqual(["jan", "sa"]);
+    expect(searchTokens("nowy są")).toEqual(["nowy", "są"]);
+  });
+
+  it("keeps the words of a name that only begin a legal form", () => {
+    expect(searchTokens("polska spółka gazownictwa")).toEqual([
+      "polska",
+      "spółka",
+      "gazownictwa",
+    ]);
+    expect(searchTokens("zoo wrocław")).toEqual(["zoo", "wrocław"]);
+  });
+
+  it("keeps a legal form where nothing else was typed", () => {
+    expect(searchTokens("S.A.")).toEqual(["s", "a"]);
+    expect(searchTokens("sp. z o.o.")).toEqual(["sp", "z", "o", "o"]);
+  });
+
+  it("lets a name without its legal form answer a query with one", () => {
+    expect(nameMatchesTokens("PKP CARGO", searchTokens("pkp cargo s.a."))).toBe(
+      true,
+    );
+  });
+});
+
+describe("holdsLegalForm", () => {
+  it("tells a name written with a legal form", () => {
+    expect(holdsLegalForm("Zakład Energetyki Cieplnej Sp. z o.o.")).toBe(true);
+    expect(
+      holdsLegalForm("KRAKOWSKI HOLDING KOMUNALNY SPÓŁKA AKCYJNA W KRAKOWIE"),
+    ).toBe(true);
+    expect(holdsLegalForm("ZAKŁAD ENERGETYKI CIEPLNEJ (Łowicz)")).toBe(false);
+    expect(holdsLegalForm("POLSKA SPÓŁKA GAZOWNICTWA (Tarnów)")).toBe(false);
+    expect(holdsLegalForm("AGENCJA INWESTYCYJNA CORP-SA (Warszawa)")).toBe(
+      false,
+    );
   });
 });
 
