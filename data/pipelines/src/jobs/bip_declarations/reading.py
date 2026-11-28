@@ -143,6 +143,10 @@ SHORT_YEAR = re.compile(
 )
 #: "231062": six digits, a two-digit year at the end.
 SHORT_PACKED = re.compile(r"(?<!\d)(\d{2})(\d{2})(\d{2})(?!\d)")
+#: "31.12.1(76": a year with one glyph OCR could not make a digit of.
+GLYPH_YEAR = re.compile(
+    r"(?<!\d)(\d{1,2})\s?[.\-/,]\s?(\d{1,2})\s?[.\-/,]\s?([^\s.,]{4})(?![^\s.,])"
+)
 #: Any year a declaration can hold a date in, for what is not a birth date.
 ANY_YEARS = (1900, 2100)
 
@@ -257,6 +261,33 @@ def short_year_date(folded: str, reference: date) -> date | None:
     return None
 
 
+def glyph_year_date(folded: str, reference: date) -> date | None:
+    """A birth date whose year has one character that is no digit ("1(76"):
+    read only when one digit in its place makes a plausible birth date."""
+    for match in GLYPH_YEAR.finditer(folded):
+        day, month, year = match.groups()
+        unknown = [i for i, ch in enumerate(year) if not ch.isdigit()]
+        if len(unknown) != 1:
+            continue
+        at = unknown[0]
+        fits = {
+            found
+            for digit in "0123456789"
+            if (
+                found := _valid(
+                    int(year[:at] + digit + year[at + 1 :]),
+                    int(month),
+                    int(day),
+                    ANY_YEARS,
+                )
+            )
+            and birth_doubt(found, reference) is None
+        }
+        if len(fits) == 1:
+            return fits.pop()
+    return None
+
+
 def date_in(text: str, reference: date | None = None) -> date | None:
     """A birth date in a piece of OCR, the label's own letters left out, with
     spaces for dots or no separator at all, letters misread for digits and a
@@ -289,6 +320,7 @@ def date_in(text: str, reference: date | None = None) -> date | None:
         or short_year_date(folded, on)
         or short_year_date(misread, on)
         or short_year_date(undotted, on)
+        or glyph_year_date(folded, on)
     )
 
 

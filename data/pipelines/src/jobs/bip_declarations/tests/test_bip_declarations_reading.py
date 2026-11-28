@@ -80,6 +80,11 @@ def test_parse_date(text, born):
         ("03101950", date(1950, 10, 3)),
         ("0.3.1.0.1.9.5.0", date(1950, 10, 3)),
         ("0 . 3 . 1 . 0 . 1 . 9 . 5 . 0", date(1950, 10, 3)),
+        # Corpus 22: one glyph of the year no digit; one digit in its place
+        # makes an adult's birth date, so it is read.
+        ("31.12.1(76", date(1976, 12, 31)),
+        ("31.12.1C76", date(1976, 12, 31)),
+        ("31.12.19(6", None),  # 1926 to 1996 all fit: for readers
         (".1.9.49", None),  # Ożarowice's "01. V. 1979" as RapidOCR read it
         ("230106", None),  # 1906 or 2006: either could be meant
         ("302202", None),  # Sokółka's 23.02.2024 as RapidOCR read it
