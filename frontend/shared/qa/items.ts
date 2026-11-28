@@ -357,6 +357,7 @@ export { default as wyszukiwania_jak_sie_koncza } from "./items/wyszukiwania-jak
 export { default as wyszukiwania_podpowiedz_udzialy } from "./items/wyszukiwania-podpowiedz-udzialy";
 export { default as wyszukiwarka_bez_formy_prawnej } from "./items/wyszukiwarka-bez-formy-prawnej";
 export { default as wyszukiwarka_drugi_czlon_nazwiska } from "./items/wyszukiwarka-drugi-czlon-nazwiska";
+export { default as wyszukiwarka_gdy_nic_nie_znalazla } from "./items/wyszukiwarka-gdy-nic-nie-znalazla";
 export { default as wyszukiwarka_kategorie } from "./items/wyszukiwarka-kategorie";
 export { default as wyszukiwarka_kliknieta_od_razu } from "./items/wyszukiwarka-kliknieta-od-razu";
 export { default as wyszukiwarka_kolejnosc_wedlug_liczby_osob } from "./items/wyszukiwarka-kolejnosc-wedlug-liczby-osob";

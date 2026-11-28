@@ -46,7 +46,7 @@ export function omniSearchTarget(
   // to the next profile, which then rendered the previous person's proposal on
   // top of it, so the search looked like it had not navigated at all. An entry
   // that names the page open and adds nothing to it narrows nothing, and opens
-  // it as from anywhere else: on a filtered table „Lista wszystkich osób” kept
+  // it as from anywhere else: on a filtered table „Lista osób” kept
   // the filters, so a reader looking at „Brak danych” went on looking at it.
   const narrowsPage =
     !pick.path || (pick.path === current.path && !!pick.query);

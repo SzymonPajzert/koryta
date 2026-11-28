@@ -27,6 +27,14 @@ const PHONE_SCREEN = 600;
 /** With no `width`, the field's own. */
 export type SearchMenuSize = { maxHeight: number; width: number | undefined };
 
+/** The room under the field, as `searchMenuSize` is told of it. */
+export function searchMenuRoom(
+  fieldBottom: number,
+  seenBottom: number,
+): number {
+  return Math.floor(seenBottom - fieldBottom - SEARCH_MENU_MARGIN);
+}
+
 /**
  * @param fieldBottom where the field ends, from the top of the window
  * @param seenBottom where what the reader can see ends, which on a phone is the
@@ -38,7 +46,7 @@ export function searchMenuSize(
   seenBottom: number,
   screenWidth: number,
 ): SearchMenuSize {
-  const room = Math.floor(seenBottom - fieldBottom - SEARCH_MENU_MARGIN);
+  const room = searchMenuRoom(fieldBottom, seenBottom);
   const maxHeight =
     room < SEARCH_MENU_MIN_HEIGHT
       ? SEARCH_MENU_MAX_HEIGHT

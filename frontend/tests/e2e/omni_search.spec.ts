@@ -156,17 +156,16 @@ test.describe("OmniSearch", () => {
   }) => {
     // The table is where the box is not replaced by a pick: its own entries
     // lead back to the page already open, and a person's page has the same
-    // layout. Two readers picked „Lista wszystkich osób” here and went on to
-    // type a name at the caret inside the label it left behind, „Lista
-    // wszystkich ospaób”, so they found nobody.
+    // layout. Two readers picked „Lista osób” here and went on to type a name at
+    // the caret inside the label it left behind, so they found nobody.
     await page.goto("/eksploruj/tabela", { waitUntil: "domcontentloaded" });
     const input = page.locator("input#omni-search");
     const selection = page.locator(".v-autocomplete__selection-text");
     const row = (name: string) =>
       page.locator(".v-overlay--active .v-list-item", { hasText: name });
 
-    await openOmniSearch(page, row("Lista wszystkich osób"));
-    await row("Lista wszystkich osób").click();
+    await openOmniSearch(page, row("Lista osób"));
+    await row("Lista osób").click();
     await expect(input).toHaveValue("");
     await expect(selection).toHaveCount(0);
 
@@ -203,7 +202,7 @@ test.describe("OmniSearch", () => {
       hasText: "Konfederacja",
     });
     const list = page.locator(".v-overlay--active .v-list-item", {
-      hasText: "Lista wszystkich osób",
+      hasText: "Lista osób",
     });
     await expect(chip).toBeVisible();
 

@@ -61,8 +61,8 @@ export type SearchQuerySummary = {
  *
  * An offer to add what was missing counts by what the search had found: it
  * says the reader did not get what they came for, which is what the other two
- * failures say. A shortcut opened from the list („Lista wszystkich osób”, a
- * party) is a result opened, whatever the server answered. */
+ * failures say. A shortcut opened from the list („Lista osób”, a party) is a
+ * result opened, whatever the server answered. */
 export const SEARCH_ENDINGS = ["opened", "notOpened", "nothing"] as const;
 export type SearchEnding = (typeof SEARCH_ENDINGS)[number];
 

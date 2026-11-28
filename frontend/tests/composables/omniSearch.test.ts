@@ -27,10 +27,10 @@ describe("omniSearchTarget", () => {
     });
   });
 
-  // „Lista wszystkich osób” leads to the table and asks for nothing narrower, so
-  // on a filtered table the filters are what stands between the reader and the
-  // list it promises. They stayed, and on a table showing „Brak danych” the pick
-  // changed nothing a reader could see.
+  // „Lista osób” leads to the table and asks for nothing narrower, so on a
+  // filtered table the filters are what stands between the reader and the list it
+  // promises. They stayed, and on a table showing „Brak danych” the pick changed
+  // nothing a reader could see.
   it("drops the filters of the page open for an entry with no query of its own", () => {
     expect(
       omniSearchTarget(

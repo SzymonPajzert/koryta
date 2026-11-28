@@ -2,9 +2,9 @@ import { test, expect } from "./test";
 import { readyForElementShot } from "./elementShot";
 import { pageTag } from "./pageTags";
 
-/** The search box's menu with nothing typed: „Lista wszystkich osób”, then
- * the parties and categories as one list, the one finding the most people
- * first (decision on 2026-11-28). The counts are production's of 2026-11-28,
+/** The search box's menu with nothing typed: „Lista osób”, then the parties
+ * and categories as one list, the one finding the most people first (decision
+ * on 2026-11-28). The counts are production's of 2026-11-28,
  * which the seed stores as the night's recount would
  * (scripts/searchEntryPeople.ts). The box sits in the app bar, which every
  * visual test hides, so the shot is of the menu alone. */
@@ -19,7 +19,7 @@ test("wyszukiwarka-pusta", { tag: pageTag("o-nas") }, async ({ page }) => {
 
   const menu = page.locator(".v-overlay--active .v-overlay__content");
   const titles = menu.locator(".v-list-item-title");
-  await expect(titles.first()).toHaveText("Lista wszystkich osób", {
+  await expect(titles.first()).toHaveText("Lista osób", {
     timeout: 30_000,
   });
   await expect(titles.nth(1)).toHaveText("Skarb Państwa");

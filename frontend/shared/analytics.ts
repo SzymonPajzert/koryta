@@ -119,7 +119,7 @@ export const GOALS = {
   },
   "search:pick": {
     description:
-      "Reader opened something from the search results. `kind` separates a real hit from „Lista wszystkich osób” and the party shortcuts - one is a reader with a name in mind, the other is a reader giving up on typing one.",
+      "Reader opened something from the search results. `kind` separates a real hit from „Lista osób” and the party shortcuts - one is a reader with a name in mind, the other is a reader giving up on typing one.",
     props: ["kind"],
   },
   "search:propose": {
@@ -380,9 +380,9 @@ export type HelpTask = (typeof HELP_TASKS)[number];
 
 /** What a search result can be, for `search:pick`'s `kind`.
  *
- * Wider than the node types the endpoint returns: „Lista wszystkich osób”, the
- * parties and the company categories are entries OmniSearch builds itself and
- * never asks the server about. */
+ * Wider than the node types the endpoint returns: „Lista osób”, the parties
+ * and the company categories are entries OmniSearch builds itself and never
+ * asks the server about. */
 export const SEARCH_PICK_KINDS = [
   "person",
   "place",
