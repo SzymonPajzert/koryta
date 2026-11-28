@@ -2,7 +2,9 @@ import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { searchTiming } from "~/utils/searchTiming";
 import { mount, flushPromises } from "@vue/test-utils";
 import { registerEndpoint } from "@nuxt/test-utils/runtime";
+import { clearNuxtData } from "#app";
 import OmniSearch from "../../app/components/OmniSearch.vue";
+import type { SearchEntryCounts } from "../../server/utils/searchEntryStats";
 import { defineComponent, h, Suspense, nextTick } from "vue";
 import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
@@ -63,6 +65,11 @@ registerEndpoint("/api/search", async (event) => {
   if (failing.includes(query)) throw new Error("the search failed");
   return searched;
 });
+
+/** How many people each party and category finds, as the night's recount
+ * stored them: none until a test sets them, as before the first recount. */
+let entryCounts: SearchEntryCounts | null = null;
+registerEndpoint("/api/stats/searchEntries", () => ({ counts: entryCounts }));
 
 /** What the box sent to the site's own log, in order, and the token each went
  * with - the server works out from it whether somebody was signed in. Read
@@ -147,6 +154,9 @@ describe("OmniSearch", () => {
     held = {};
     failing = [];
     logged = [];
+    entryCounts = null;
+    // The box keeps the counts under their key between mounts.
+    clearNuxtData("search-entry-people");
     reader.value = null;
     vi.mocked(trackGoal).mockClear();
     vi.mocked(noteSearchPick).mockClear();
@@ -427,21 +437,53 @@ describe("OmniSearch", () => {
     wrapper.unmount();
   });
 
-  it("lists the categories after the parties on the menu of an empty box", async () => {
-    const wrapper = mountSearch();
-    await flushPromises();
+  /** The titles on the menu of an empty box, top to bottom. */
+  const emptyMenuTitles = async (wrapper: ReturnType<typeof mountSearch>) => {
     // A press on the field is what opens the menu with nothing typed.
     await wrapper.find("input").trigger("focus");
     await wrapper.find(".v-field").trigger("mousedown");
     await flushPromises();
-
-    const titles = rows().map((el) =>
+    return rows().map((el) =>
       el.querySelector(".v-list-item-title")?.textContent.trim(),
     );
+  };
+
+  it("lists the parties, then the categories, until a recount has counted them", async () => {
+    const wrapper = mountSearch();
+    await flushPromises();
+
+    const titles = await emptyMenuTitles(wrapper);
     expect(titles.slice(0, 2)).toEqual(["Lista wszystkich osób", "PO"]);
-    expect(titles.slice(-companyCategories.length)).toEqual(
+    expect(titles.slice(-companyCategories.length - 1, -1)).toEqual(
       companyCategories.map((c) => c.title),
     );
+    expect(titles.at(-1)).toBe("Inne");
+
+    wrapper.unmount();
+  });
+
+  it("lists the parties and categories by how many people each finds", async () => {
+    // As one list, the one finding the most people first, and „Inne” last
+    // whatever it finds (decisions on 2026-11-28). One the recount has not
+    // counted goes after the counted ones, in the order the code writes.
+    entryCounts = {
+      parties: { PiS: 1507, PO: 1439, Inne: 1219, Razem: 1 },
+      categories: { "skarb-panstwa": 1656, szpitale: 1271 },
+    };
+    const wrapper = mountSearch();
+    await flushPromises();
+
+    const titles = await emptyMenuTitles(wrapper);
+    expect(titles.slice(0, 7)).toEqual([
+      "Lista wszystkich osób",
+      "Skarb Państwa",
+      "PiS",
+      "PO",
+      "Szpitale",
+      "Razem",
+      "PSL",
+    ]);
+    expect(titles.slice(-2)).toEqual(["W upadłości", "Inne"]);
 
     wrapper.unmount();
   });
