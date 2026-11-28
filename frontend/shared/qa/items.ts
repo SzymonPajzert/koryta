@@ -270,6 +270,7 @@ export { default as tabela_podpis_ostatnie_zatrudnienie } from "./items/tabela-p
 export { default as tabela_sortowanie_po_liczbie_faktow } from "./items/tabela-sortowanie-po-liczbie-faktow";
 export { default as tabela_starts_at_the_table } from "./items/tabela-starts-at-the-table";
 export { default as tabela_wynik_wyborow } from "./items/tabela-wynik-wyborow";
+export { default as tabela_z_wyszukiwarki_od_razu } from "./items/tabela-z-wyszukiwarki-od-razu";
 export { default as tansze_liczniki_postepu } from "./items/tansze-liczniki-postepu";
 export { default as telefon_bez_przewijania_w_bok } from "./items/telefon-bez-przewijania-w-bok";
 export { default as typ_wyborow_przy_kandydaturze } from "./items/typ-wyborow-przy-kandydaturze";

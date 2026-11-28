@@ -7,6 +7,7 @@ import * as directives from "vuetify/directives";
 import type { Query } from "~~/server/api/nodes/index.get";
 import TabelaPage from "../../../app/pages/eksploruj/tabela.vue";
 import ExploreTable from "../../../app/components/explore/Table.vue";
+import { useListWithStats } from "~/composables/entity/listWithStats";
 
 const vuetify = createVuetify({ components, directives });
 
@@ -340,5 +341,17 @@ describe("/eksploruj/tabela's columns", () => {
     expect(routerPush.mock.calls[0]![0].query).toEqual({
       category: "szpitale",
     });
+  });
+
+  /** Without `lazy` a client-side navigation stays on the page the reader
+   * came from until the rows are back. */
+  it("asks for its rows lazily, so a pick from the search box opens it at once", async () => {
+    await mountPage({ category: "szpitale" });
+
+    expect(vi.mocked(useListWithStats)).toHaveBeenCalledWith(
+      expect.anything(),
+      "eksploruj-tabela-data",
+      expect.objectContaining({ lazy: true, server: false }),
+    );
   });
 });
