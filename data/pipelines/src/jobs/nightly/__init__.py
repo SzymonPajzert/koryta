@@ -1483,6 +1483,10 @@ class Night:
         return self.run_check(
             step,
             [
+                # The `data` tests are what this step is for; the default
+                # run of pyproject.toml leaves them out.
+                "-m",
+                "not e2e",
                 "src/tests/pipelines",
                 "--ignore=src/tests/pipelines/test_scrape_rejestr_io.py",
             ],
@@ -1682,7 +1686,7 @@ class Night:
             "krs_paid": "koryta_scrape_krs_paid --scope fallback --max-calls "
             f"{self.args.paid_max_calls} (the key from {REJESTR_SECRET})",
             "reprocess": "koryta " + " ".join(reprocess_argv()[1:]),
-            "tests": "pytest src/tests/pipelines",
+            "tests": "pytest -m 'not e2e' src/tests/pipelines",
             "outputs": "pytest -m e2e src/tests/e2e",
             "invariants": "pytest -m e2e src/tests/pipelines (tonight's export)",
             "companies": f"{people} --companies-only: the companies the people "

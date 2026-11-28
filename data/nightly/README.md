@@ -4,16 +4,16 @@ Every night one small VM in `koryta-pl` boots, runs everything that keeps the
 data current, and switches itself off. It runs after the site's 02:00 export,
 when nobody is still editing, and compares tonight's people with that copy:
 
-| Warsaw time | What                                                                                                   |
-| ----------- | ------------------------------------------------------------------------------------------------------ |
+| Warsaw time | What                                                                                                  |
+| ----------- | ----------------------------------------------------------------------------------------------------- |
 | 02:00       | `scheduledFirestoreExport` copies the site to `gs://koryta-pl-crawled/hostname=koryta.pl/date=<UTC>/` |
-| 02:15       | the instance schedule boots `koryta-nightly` (up to 15 minutes late, the docs say)                     |
-| 02:30       | `koryta-nightly.timer` starts `koryta-nightly.service`: `night.sh`, then `koryta_nightly`              |
-| ~04:30      | `declarations`: the site counts the declarations in people from predator's newest facts                |
-| ~04:30      | `compute_nodes`: autopush recounts every page's stats, the search lines among them                     |
-| ~04:30      | the night is over; `poweroff.sh` switches the VM off                                                   |
-| 06:30       | `--stop-by`: no step but `compress` and `tidy` starts after this                                       |
-| 07:00       | the instance schedule stops the VM, if a night hung                                                    |
+| 02:15       | the instance schedule boots `koryta-nightly` (up to 15 minutes late, the docs say)                    |
+| 02:30       | `koryta-nightly.timer` starts `koryta-nightly.service`: `night.sh`, then `koryta_nightly`             |
+| ~04:30      | `declarations`: the site counts the declarations in people from predator's newest facts               |
+| ~04:30      | `compute_nodes`: autopush recounts every page's stats, the search lines among them                    |
+| ~04:30      | the night is over; `poweroff.sh` switches the VM off                                                  |
+| 06:30       | `--stop-by`: no step but `compress` and `tidy` starts after this                                      |
+| 07:00       | the instance schedule stops the VM, if a night hung                                                   |
 
 The night is over before the working morning (decision on 2026-11-20). On
 the last Sunday of March the clocks skip
@@ -36,7 +36,7 @@ order, each with a time limit and its output in the night's log:
 | `krs_paid`        | `koryta_scrape_krs_paid --scope fallback --max-calls 50`: rejestr.io for what the free sources could not give                                      |
 | `rebuild_held`    | `koryta <Name> --refresh <Name>` for each held pipeline whose code changed since this VM last built it (below)                                     |
 | `reprocess`       | `koryta --all-pipelines --refresh all`, as the CI nightly, less the article branch, the BIP documents and the slow static sources (`HELD`)         |
-| `tests`           | `pytest src/tests/pipelines` over the night's outputs                                                                                              |
+| `tests`           | `pytest -m 'not e2e' src/tests/pipelines` over the night's outputs                                                                                 |
 | `outputs`         | `pytest -m e2e src/tests/e2e`: the outputs against `baseline.json`                                                                                 |
 | `invariants`      | `pytest -m e2e src/tests/pipelines`: the database invariants, over tonight's export                                                                |
 | `companies`       | the `people` command and `--companies-only`: the companies its people name that tonight's export has no page for                                   |
@@ -201,10 +201,11 @@ has to download them first.
 A rebuild that fails, or does not fit the step's 30 minutes, puts back the
 copy that was on disk before it and records nothing, so the next night tries
 again. The step is then partial - "nie przebudowano: PeoplePKW (kod wyjścia 1)
+
 - zostają kopie z dysku" - which neither fails the night nor holds the people.
-The night's summary lists what was rebuilt and why (`rebuilt`) and what was
-due and was not (`not_rebuilt`); /admin/procesy counts the rebuilds
-(`przebudowane`) and shows a partial step among the run's errors.
+  The night's summary lists what was rebuilt and why (`rebuilt`) and what was
+  due and was not (`not_rebuilt`); /admin/procesy counts the rebuilds
+  (`przebudowane`) and shows a partial step among the run's errors.
 
 A rebuilt pipeline can change what the checks find, and a test that newly
 fails holds the people as any other would: that is the change somebody has to
@@ -405,8 +406,8 @@ database nobody updates. Two steps change, and nothing else does:
 | Step            | Firestore (today)                                                          | Postgres                                                                                                                                         |
 | --------------- | -------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 02:00 export    | `scheduledFirestoreExport` to `gs://koryta-pl-crawled/hostname=koryta.pl/` | `npx tsx scripts/pg/export-jsonl.ts --out <dir>` on the site's side (a Cloud Scheduler job, or a Coolify scheduled task on `tools`), then copied |
-| `export`        | waits for the newest folder with `.overall_export_metadata`               | with `KORYTA_EXPORT` set, waits for that export's `export.json`                                                                                   |
-| `compute_nodes` | the site reads every document and writes every node (93-146 s at scale 1) | the same request: the site refreshes its views and writes the batch fields (15 s at scale 1)                                                     |
+| `export`        | waits for the newest folder with `.overall_export_metadata`                | with `KORYTA_EXPORT` set, waits for that export's `export.json`                                                                                  |
+| `compute_nodes` | the site reads every document and writes every node (93-146 s at scale 1)  | the same request: the site refreshes its views and writes the batch fields (15 s at scale 1)                                                     |
 
 The export is `date=<ISO timestamp>/` with one `<collection>.jsonl.zst` per
 collection the Firestore export takes, each line `{"id", "data"}`, read in one
@@ -579,8 +580,8 @@ way, and the timer runs the night on a VM that is already up too.
   night is lost: the export's `schedule` in `frontend/functions/src/index.ts`
   (deployed by hand: `firebase deploy --only functions:scheduledFirestoreExport`),
   the instance schedule (`gcloud compute resource-policies update
-  instance-schedule koryta-nightly --region=europe-central2
-  --vm-start-schedule=... --vm-stop-schedule=...`, or `create-vm.sh` again),
+instance-schedule koryta-nightly --region=europe-central2
+--vm-start-schedule=... --vm-stop-schedule=...`, or `create-vm.sh` again),
   the timer and the units (`setup-vm.sh` again: systemd reads its own copy, and
   night.sh runs the night before's copy of itself), and the hours in the code
   (`EXPORT_HOUR`, the window and `--stop-by` above, the worker's `--keep-up`,

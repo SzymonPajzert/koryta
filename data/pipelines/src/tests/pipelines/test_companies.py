@@ -5,6 +5,10 @@ from koryta import setup_context
 from pipelines import Companies
 from scrapers.krs.data import REGON_PUBLIC_OWNERSHIP
 
+#: Reads the output of a pipeline (`read_or_process`): `data`, out of the
+#: default run.
+pytestmark = pytest.mark.data
+
 
 @pytest.fixture(scope="module")
 def ctx():
