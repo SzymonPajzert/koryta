@@ -1025,4 +1025,22 @@ export const scenario: Step[] = [
   // end so the steps before them keep their numbers).
   { name: "sitemap index xml", path: "/sitemap.xml" },
   { name: "sitemap place page xml", path: "/sitemap-instytucje.xml" },
+  // „Partie w czasie” on /eksploruj/autograf: every institution, a sector,
+  // an ownership category, and a category the site does not offer.
+  { name: "party stack", path: "/api/stats/partyStack" },
+  {
+    name: "party stack szpitale",
+    path: "/api/stats/partyStack",
+    query: { category: "szpitale" },
+  },
+  {
+    name: "party stack skarb-panstwa",
+    path: "/api/stats/partyStack",
+    query: { category: "skarb-panstwa" },
+  },
+  {
+    name: "party stack unknown category",
+    path: "/api/stats/partyStack",
+    query: { category: "kasyna" },
+  },
 ];
