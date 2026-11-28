@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
+import { mockNuxtImport } from "@nuxt/test-utils/runtime";
 import AutografPage from "../../../../app/pages/eksploruj/autograf/[type].vue";
 import { ref } from "vue";
 import type { Query } from "~~/server/api/nodes/index.get";
@@ -15,14 +16,28 @@ const vuetify = createVuetify({
 // Live boxes, the way tests/pages/eksploruj/tabela.test.ts keeps them: `vi.mock`
 // is hoisted above every declaration in this file, so a factory can only reach
 // something hoisted with it.
-const { routeQuery, routeType, lastQuery, lastOptions, routerReplace } =
-  vi.hoisted(() => ({
-    routerReplace: vi.fn(),
-    routeQuery: { value: {} as Record<string, string> },
-    routeType: { value: "spolki-partie" },
-    lastQuery: { value: null as { value: Query } | null },
-    lastOptions: { value: null as { enabled?: () => boolean } | null },
-  }));
+const {
+  routeQuery,
+  routeType,
+  lastQuery,
+  lastOptions,
+  routerReplace,
+  entityCalls,
+} = vi.hoisted(() => ({
+  routerReplace: vi.fn(),
+  routeQuery: { value: {} as Record<string, string> },
+  routeType: { value: "spolki-partie" },
+  lastQuery: { value: null as { value: Query } | null },
+  lastOptions: {
+    value: null as { enabled?: () => boolean; server?: boolean } | null,
+  },
+  entityCalls: {
+    value: [] as {
+      type: string;
+      options: { server?: boolean; enabled?: () => boolean; key?: string };
+    }[],
+  },
+}));
 
 // Mock vue-router explicitly since it's imported
 vi.mock("vue-router", async (importOriginal) => {
@@ -92,15 +107,20 @@ vi.mock("firebase/firestore", async (importOriginal) => {
   return { ...actual, getFirestore: vi.fn(() => ({})) };
 });
 
-vi.stubGlobal("useEntities", (type: string) => {
-  if (type === "place") {
-    return { entities: ref({}) };
-  }
-  if (type === "region") {
-    return { entities: ref({}) };
-  }
-  return { entities: ref({}) };
-});
+// The page asks for its place and region lists through the auto-import, which
+// resolves through #imports: a global stub never reaches it.
+mockNuxtImport(
+  "useEntities",
+  () =>
+    (
+      type: string,
+      _filters = {},
+      options: { server?: boolean; enabled?: () => boolean; key?: string } = {},
+    ) => {
+      entityCalls.value.push({ type, options });
+      return { entities: ref({}) };
+    },
+);
 
 // Mock NuxtLink component
 const NuxtLinkStub = {
@@ -115,6 +135,7 @@ async function mountPage(
   routeType.value = type;
   lastQuery.value = null;
   lastOptions.value = null;
+  entityCalls.value = [];
 
   const wrapper = mount(
     {
@@ -232,5 +253,38 @@ describe("AutografPage", () => {
     await mountPage();
 
     expect(lastOptions.value?.enabled?.()).toBe(true);
+  });
+
+  // Everything on the page renders behind <ClientOnly>: whatever the server
+  // render fetches only goes into the payload, and every place and region made
+  // it 14 MB of html (2026-11-28).
+  it("keeps the people out of the server render", async () => {
+    await mountPage();
+
+    expect(lastOptions.value?.server).toBe(false);
+  });
+
+  it("asks for the places and regions in the browser, on the companies view", async () => {
+    await mountPage();
+
+    const asked = Object.fromEntries(
+      entityCalls.value.map(({ type, options }) => [type, options]),
+    );
+    for (const type of ["place", "region"]) {
+      expect(asked[type]?.server).toBe(false);
+      expect(asked[type]?.enabled?.()).toBe(true);
+    }
+  });
+
+  it("asks for neither on „Partie w czasie”, which reads neither", async () => {
+    await mountPage({}, "partie-w-czasie");
+
+    expect(entityCalls.value.map(({ type }) => type).sort()).toEqual([
+      "place",
+      "region",
+    ]);
+    for (const { options } of entityCalls.value) {
+      expect(options.enabled?.()).toBe(false);
+    }
   });
 });

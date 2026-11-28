@@ -66,15 +66,16 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import type { PersonRich } from "~~/shared/model";
+import type { Company, PersonRich } from "~~/shared/model";
 import { partyColors } from "~~/shared/misc";
 import { partyRemainder } from "~/utils/chartTheme";
-
-const { entities: places } = useEntities("place");
 
 const props = defineProps<{
   people: PersonRich[];
   allowedCompanies?: string[] | null;
+  /** The page's place list, which it fetches anyway: fetched here as well, it
+   * was a second request for every place the site holds. */
+  places?: Record<string, Company>;
 }>();
 
 interface CompanyData {
@@ -111,8 +112,8 @@ const companies = computed(() => {
       }
       if (!stats.has(companyName)) {
         let placeId: string | undefined = undefined;
-        if (places.value) {
-          for (const [id, place] of Object.entries(places.value)) {
+        if (props.places) {
+          for (const [id, place] of Object.entries(props.places)) {
             if (place.name === companyName) {
               placeId = id;
               break;
