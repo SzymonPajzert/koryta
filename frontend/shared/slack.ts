@@ -1,6 +1,6 @@
 import type { Feedback } from "./model";
 import { feedbackKindLabels } from "./model";
-import { qaStatusLabels } from "./qa";
+import { qaStatusLabels } from "./qaStatus";
 
 /** Block Kit is structural JSON; typing it properly would mean pulling
  * @slack/web-api into the frontend's dependency tree for no benefit, since the

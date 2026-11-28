@@ -2,7 +2,7 @@
   <!-- `data-qa-loaded` is what the e2e spec waits on: the verdicts arriving is
        both the page becoming truthful and the proof that it has hydrated, so
        a filter clicked before that would silently do nothing. -->
-  <div class="w-100 pa-2" :data-qa-loaded="loaded">
+  <div class="w-100 pa-2" :data-qa-loaded="ready">
     <h1 class="text-h5 text-sm-h4 mb-2">QA - zmiany do sprawdzenia</h1>
     <p class="text-body-2 text-medium-emphasis mb-4">
       Lista zmian na stronie, od najnowszej. Przejdź krokami z wpisu, a potem
@@ -40,7 +40,7 @@
       class="mb-4"
     />
 
-    <v-progress-linear v-if="!loaded" indeterminate class="mb-4" />
+    <v-progress-linear v-if="!ready" indeterminate class="mb-4" />
 
     <template v-else>
       <!-- An admin gets the team's side of the tab above their own: on "Do
@@ -156,7 +156,7 @@
 
 <script lang="ts" setup>
 import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
-import { useQaChecks } from "~/composables/qa";
+import { useQaChecks, useQaReleaseOrder } from "~/composables/qa";
 import { useAuthState } from "~/composables/auth";
 import { useFeedbackAdmin } from "~/composables/feedbackAdmin";
 import { useQueryFilters } from "~/composables/queryFilters";
@@ -173,7 +173,6 @@ useHead({ title: "QA - zmiany do sprawdzenia" });
 
 const { user, isAdmin } = useAuthState();
 const {
-  items,
   load,
   loaded,
   stateOf,
@@ -183,6 +182,10 @@ const {
   myCheck,
   saveCheck,
 } = useQaChecks();
+const { items, ready: orderReady } = useQaReleaseOrder();
+/** The verdicts and the order both in: rows drawn before the order would all
+ * move a moment later. */
+const ready = computed(() => loaded.value && orderReady.value);
 
 /** /admin/opinie's reports, for an admin: the ones this build says it fixes,
  * on the first tab, and the ones sent from this list, on "Problemy". The list
@@ -308,7 +311,7 @@ const reportedByMe = computed(
  * while they still say the entry does not work, or it never reached the
  * team. Those stay entries, below the reports. */
 const unreportedIssues = computed(() =>
-  items.filter(
+  items.value.filter(
     (item) => stateOf(item.id) === "issue" && !reportedByMe.value.has(item.id),
   ),
 );
@@ -417,7 +420,7 @@ const matches = (state: QaItemState) =>
  * first and taking most of them away a moment later would be a flicker. */
 const visibleItems = computed(() => {
   if (!ownProblemsAsReports.value) {
-    return items.filter((item) => matches(stateOf(item.id)));
+    return items.value.filter((item) => matches(stateOf(item.id)));
   }
   return reportsReady.value ? unreportedIssues.value : [];
 });
@@ -438,7 +441,9 @@ const emptyText = computed(
  * opened too: the link was followed to read it. */
 async function focusHashItem() {
   const id = /^#qa-(.+)$/.exec(route.hash)?.[1];
-  if (!id || !loaded.value || !items.some((item) => item.id === id)) return;
+  if (!id || !ready.value || !items.value.some((item) => item.id === id)) {
+    return;
+  }
   // Not rendered is not only another tab's: on an admin's "Problemy" their own
   // problem is the report it went out as, and the entry is not listed.
   if (!visibleItems.value.some((item) => item.id === id)) {
@@ -454,7 +459,7 @@ async function focusHashItem() {
   document.getElementById(`qa-${id}`)?.scrollIntoView({ block: "start" });
 }
 
-watch([loaded, () => route.hash], focusHashItem, { immediate: true });
+watch([ready, () => route.hash], focusHashItem, { immediate: true });
 
 /** Somebody else's verdicts on an entry - this reader's own is already shown
  * on the buttons, so repeating it below them says nothing. */
