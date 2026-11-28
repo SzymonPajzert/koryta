@@ -9,7 +9,7 @@ export default {
     "Wpisz w wyszukiwarkę „skarbu państwa”: jest wynik „Skarb Państwa” z podpisem „Kategoria”.",
     "Kliknij go: tabela pokazuje osoby ze spółek Skarbu Państwa, a na pasku filtrów jest „Skarb Państwa”.",
     "Wpisz „spolkach skarbu panstwa”, „szpitali” albo „kolejowe”: każde daje swoją kategorię.",
-    "Kliknij puste pole wyszukiwarki: kategorie są na liście za partiami.",
+    "Kliknij puste pole wyszukiwarki: kategorie też są na liście.",
   ],
   link: "/",
   area: "public",
