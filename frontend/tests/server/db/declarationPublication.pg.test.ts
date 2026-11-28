@@ -1272,11 +1272,13 @@ describe.runIf(PG_TEST_DATABASE_URL)("declarations, a settled reading", () => {
 
       it("refuses what no longer stands in the state it was decided from", async () => {
         await queued();
-        for (const decided of [
-          declinePublicationPg("kowalska", ADMIN, NOON),
-          restorePublicationPg("kowalska", NOON),
+        // One at a time: started together, the second refusal lands while
+        // the first is awaited, with nothing yet waiting for it.
+        for (const decide of [
+          () => declinePublicationPg("kowalska", ADMIN, NOON),
+          () => restorePublicationPg("kowalska", NOON),
         ]) {
-          expect((await failure(decided)).statusCode).toBe(409);
+          expect((await failure(decide())).statusCode).toBe(409);
         }
         expect(
           (await failure(declinePublicationPg("nobody", ADMIN))).statusCode,
