@@ -115,7 +115,7 @@ Emulator to nie produkcja: wyszukiwanie imienników (`nameChunksLower array-cont
 
 - Przeglądarka trzyma już tylko Firebase Auth. Głosy, notatki, `users/{uid}` i oceny QA idą przez API (`/api/votes/*`, `/api/notes/*`, `/api/me`, `/api/qa/checks`), a reguły z `firestore.rules` są w `server/utils/{voteRules,noteRules,meRules,qaChecks}.ts` (tabela niżej). Jawny SQL leży w `server/db/{votes,notes,users,feedback}.ts`, indeksy w `0301_c_user_activity.sql`.
 - Pipeline'y wysyłają głosy modeli przez `ApiVotes` (`GET/POST /api/votes/pipeline`, nagłówki Cloudflare Access z `site_session`).
-- Feedback zapisany na Postgresie nie trafia na Slacka (`onFeedbackCreated` to trigger Firestore'a). Do zrobienia w handlerze albo w jobie.
+- Feedback trafia na Slacka z `POST /api/feedback/create`: po commicie zadanie w tle (`event.waitUntil`, `server/utils/feedbackSlack.ts`) z claimem wiersza, zamiast triggera `onFeedbackCreated`.
 
 ## Plan przełączenia
 
