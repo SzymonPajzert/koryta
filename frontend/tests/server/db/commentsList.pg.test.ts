@@ -139,7 +139,10 @@ describe.runIf(PG_TEST_DATABASE_URL)("/api/comments/list on Postgres", () => {
   });
 
   it("lists the leads, or an edge's comments", async () => {
-    stored["comments/lead"] = { ...comment("", "2026-09-01T08:00:00Z"), nodeId: null };
+    stored["comments/lead"] = {
+      ...comment("", "2026-09-01T08:00:00Z"),
+      nodeId: null,
+    };
     stored["comments/on-edge"] = {
       ...comment("", "2026-09-02T08:00:00Z"),
       nodeId: null,

@@ -520,9 +520,9 @@ describe.runIf(PG_TEST_DATABASE_URL)("declarations, the endpoints", () => {
         { count: "2.5" },
         { exclude: "x".repeat(2001) },
       ]) {
-        expect(
-          await statusOf(call(nextGet, "anna,verified", { query })),
-        ).toBe(400);
+        expect(await statusOf(call(nextGet, "anna,verified", { query }))).toBe(
+          400,
+        );
       }
     });
 
