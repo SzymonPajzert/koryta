@@ -189,6 +189,19 @@ def test_a_turned_pages_rotation_goes_with_its_crop(store):
     assert "rotation" not in by_id(extracts)[f"{SHA_ONE}-p0"]
 
 
+def test_the_day_a_declaration_was_filed_goes_with_its_crop(store):
+    filed = replace(
+        crop(SHA_ONE, 0, "text_layer", "1965-03-12", "Jan Testowy"),
+        filed_on="2024-04-29",
+    )
+    store.record_cut(DeclarationCutRow(SHA_ONE, 1, "cut"), [filed])
+
+    _, extracts = plan(store)
+
+    assert by_id(extracts)[f"{SHA_ONE}-p0"]["filedOn"] == "2024-04-29"
+    assert "filedOn" not in by_id(extracts)[f"{SHA_COUNCIL}-p0"]
+
+
 def test_a_typed_date_outside_a_window_goes_to_readers(store):
     store.people[1] = replace(JAN_2018, person={**JAN_2018.person, "pkw_age": 40})
 

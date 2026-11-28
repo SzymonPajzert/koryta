@@ -282,6 +282,8 @@ def _crop_extract(
         record["rotation"] = crop.rotation
     if crop.declaration_year:
         record["declarationYear"] = crop.declaration_year
+    if crop.filed_on:
+        record["filedOn"] = crop.filed_on
     machine = _machine(crop, [people[k] for k in keys], name_match)
     if crop.sort == "blank":
         record.update(outcome="failed", reason="blank_field", machine=machine)

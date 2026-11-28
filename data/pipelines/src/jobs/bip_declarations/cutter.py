@@ -59,6 +59,7 @@ from jobs.bip_declarations.reading import (
     born_in_text,
     date_in,
     declaration_year,
+    filed_on,
     fold,
     looks_typed,
     name_in_text,
@@ -919,6 +920,8 @@ class PageCrop:
     name: str = ""
     #: "według stanu na dzień": the year the declaration is for.
     declaration_year: int | None = None
+    #: "..., dnia 29.02.2024 r.": the day the declaration was filed, or "".
+    filed_on: str = ""
     date_png: bytes = b""
     name_png: bytes = b""
     notes: list[str] = field(default_factory=list)
@@ -1027,9 +1030,12 @@ def cut_page(
     typed_name = name_in_text(text) if text else ""
     if typed_name:
         crop.name = typed_name
-    crop.declaration_year = declaration_year(text) or declaration_year(
-        " ".join(line["text"] for line in lines)
+    read_lines = "\n".join(
+        line["text"] for line in sorted(lines, key=lambda line: bounds(line["box"])[1])
     )
+    crop.declaration_year = declaration_year(text) or declaration_year(read_lines)
+    filed = (filed_on(text) if text else None) or filed_on(read_lines)
+    crop.filed_on = filed.isoformat() if filed else ""
     return crop
 
 

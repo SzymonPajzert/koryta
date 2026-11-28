@@ -68,6 +68,20 @@ def test_a_councils_file_gives_a_crop_per_declaration(ocr):
     assert first.name_png.startswith(b"\x89PNG")
 
 
+def test_the_day_a_declaration_was_filed_is_read_off_its_page(ocr):
+    typed = cut_file(
+        typed_pdf("Jan Testowy", "12.03.1965", filed="29.04.2024"), URL, ocr
+    )
+    scanned = cut_file(
+        scanned_pdf(scan_page("Jan Testowy", "12.03.1965", filed="29.04.2024")),
+        URL,
+        ocr,
+    )
+
+    assert typed.crops[0].filed_on == "2024-04-29"
+    assert scanned.crops[0].filed_on == "2024-04-29"
+
+
 def test_one_persons_scan_stops_at_its_first_declaration(ocr):
     data = scanned_pdf(
         scan_page("Jan Testowy", "12.03.1965"), scan_page("Ewa Probna", "")

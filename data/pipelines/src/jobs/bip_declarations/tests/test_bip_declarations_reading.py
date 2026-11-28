@@ -11,6 +11,7 @@ from jobs.bip_declarations.reading import (
     born_in_text,
     date_in,
     declaration_year,
+    filed_on,
     in_windows,
     name_in_text,
     name_matches,
@@ -97,6 +98,24 @@ def test_in_windows_wants_every_window():
 )
 def test_name_matches(read, first, last, matches):
     assert name_matches(read, first, last) is matches
+
+
+@pytest.mark.parametrize(
+    ("text", "filed"),
+    [
+        ("Testowo, dnia 23.10.2025 r.", date(2025, 10, 23)),
+        ("Testowo, dnia 14.IV.2023", date(2023, 4, 14)),  # a Roman month
+        ("Testowo, dnia 29.02.2024r", date(2024, 2, 29)),
+        ("dnia 30 kwietnia 2025 r.", date(2025, 4, 30)),
+        ("Testowo, dnia 3O.O4.2025", date(2025, 4, 30)),  # O for 0
+        # The act the form quotes, and a day not come yet.
+        ("ustawy z dnia 8 marca 1990 r. o samorzadzie gminnym", None),
+        ("Testowo, dnia 01.01.2031", None),
+        ("OSWIADCZENIE MAJATKOWE", None),
+    ],
+)
+def test_filed_on(text, filed):
+    assert filed_on(text, today=date(2026, 11, 28)) == filed
 
 
 def test_declaration_year():

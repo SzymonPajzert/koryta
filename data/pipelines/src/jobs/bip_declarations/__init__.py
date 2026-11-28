@@ -178,6 +178,7 @@ def cut_one(
             c.date_png,
             c.name_png,
             notes="; ".join(c.notes),
+            filed_on=c.filed_on,
         )
         for c in result.crops
     ]

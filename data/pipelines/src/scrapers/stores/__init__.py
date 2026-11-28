@@ -1571,6 +1571,8 @@ class DeclarationCropRow:
     date_png_hash: str = ""
     name_png_hash: str = ""
     notes: str = ""
+    #: The day the declaration was filed, YYYY-MM-DD, or "" when not read.
+    filed_on: str = ""
 
 
 @dataclass(frozen=True)

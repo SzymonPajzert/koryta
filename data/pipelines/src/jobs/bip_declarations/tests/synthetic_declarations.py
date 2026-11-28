@@ -35,10 +35,15 @@ def _font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default(size=size)
 
 
-def scan_page(name: str, born: str, place: str = "Testowie") -> Image.Image:
-    """Part A of a declaration, filled in, as a scanned page."""
+def scan_page(
+    name: str, born: str, place: str = "Testowie", filed: str = ""
+) -> Image.Image:
+    """Part A of a declaration, filled in, as a scanned page; `filed` the day
+    on its "Testowo, dnia ..." line, which is left out without one."""
     image = Image.new("L", (WIDTH, HEIGHT), 250)
     draw = ImageDraw.Draw(image)
+    if filed:
+        draw.text((1000, 80), f"Testowo, dnia {filed} r.", font=_font(30), fill=20)
     draw.text((560, 160), "OSWIADCZENIE MAJATKOWE", font=_font(40), fill=20)
     draw.text((700, 220), "radnego gminy", font=_font(30), fill=20)
     draw.text(
@@ -92,9 +97,10 @@ def _escape(text: str) -> str:
     return text.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
 
 
-def typed_pdf(name: str, born: str, place: str = "Testowie") -> bytes:
+def typed_pdf(name: str, born: str, place: str = "Testowie", filed: str = "") -> bytes:
     """Part A as a PDF drawn from text, in Helvetica: one page, no pictures."""
     lines = [
+        *([(380, 810, 11, f"Testowo, dnia {filed} r.")] if filed else []),
         (200, 780, 14, "OSWIADCZENIE MAJATKOWE"),
         (250, 760, 11, "radnego gminy"),
         (200, 742, 10, "wedlug stanu na dzien 31.12.2023 r."),

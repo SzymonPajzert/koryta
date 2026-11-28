@@ -178,6 +178,13 @@ export const declarationExtractSchema = z
     label: z.string().max(400).nullable().optional(),
     /** "według stanu na dzień": the year the declaration is for. */
     declarationYear: z.number().int().min(1990).max(2100).nullable().optional(),
+    /** "..., dnia 29.02.2024 r.": the day the declaration was filed, as the
+     * job read it off the page. What a birth date is held against. */
+    filedOn: z
+      .string()
+      .refine((value) => readingKind(value) === "date", "YYYY-MM-DD")
+      .nullable()
+      .optional(),
     /** How far the page was turned counter-clockwise to stand upright before
      * it was cut, for a preview of the page to turn it the same way. */
     rotation: z

@@ -12,6 +12,7 @@ from __future__ import annotations
 import re
 import unicodedata
 from datetime import date, timedelta
+from collections.abc import Iterator
 from functools import cache
 
 FOLD = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")
@@ -107,8 +108,10 @@ MISREAD_DIGIT = re.compile(r"(?<=[\d.\-/ ])[olizgsbq|]|[olizgsbq|](?=[\d.\-/])")
 OLDEST, YOUNGEST = 1920, 2008
 
 
-def _valid(year: int, month: int | None, day: int) -> date | None:
-    if month is None or not OLDEST <= year <= YOUNGEST:
+def _valid(
+    year: int, month: int | None, day: int, years: tuple[int, int] = (OLDEST, YOUNGEST)
+) -> date | None:
+    if month is None or not years[0] <= year <= years[1]:
         return None
     try:
         return date(year, month, day)
@@ -116,30 +119,38 @@ def _valid(year: int, month: int | None, day: int) -> date | None:
         return None
 
 
-def parse_date(window: str) -> date | None:
-    """The first birth date in the folded window, written any way people write one."""
+def _dates(window: str, years: tuple[int, int]) -> Iterator[date]:
+    """Every date in the folded window with its year in `years`, written any way
+    people write one: digits, ISO, a month's name, a Roman month."""
     for match in NUMERIC.finditer(window):
         a, b, c = match.groups()
-        found = _valid(int(c), int(b), int(a))
-        if found and found not in LAW_DATES:
-            return found
+        if found := _valid(int(c), int(b), int(a), years):
+            yield found
     for match in ISO.finditer(window):
         a, b, c = match.groups()
-        found = _valid(int(a), int(b), int(c))
-        if found and found not in LAW_DATES:
-            return found
+        if found := _valid(int(a), int(b), int(c), years):
+            yield found
     for match in NAMED.finditer(window):
         a, b, c = match.groups()
         month = next((v for k, v in MONTHS.items() if b.startswith(k)), None)
-        found = _valid(int(c), month, int(a))
-        if found and found not in LAW_DATES:
-            return found
+        if found := _valid(int(c), month, int(a), years):
+            yield found
     for match in ROMAN_DATE.finditer(window):
         a, b, c = match.groups()
-        found = _valid(int(c), ROMAN[b], int(a))
-        if found and found not in LAW_DATES:
-            return found
-    return None
+        if found := _valid(int(c), ROMAN[b], int(a), years):
+            yield found
+
+
+def parse_date(window: str) -> date | None:
+    """The first birth date in the folded window, written any way people write one."""
+    return next(
+        (
+            found
+            for found in _dates(window, (OLDEST, YOUNGEST))
+            if found not in LAW_DATES
+        ),
+        None,
+    )
 
 
 def date_in(text: str) -> date | None:
@@ -281,6 +292,39 @@ def name_matches(read: str, first_name: str, last_name: str) -> bool:
     tokens = name_tokens(read)
     wanted = name_tokens(last_name) + name_tokens(first_name)[:1]
     return bool(tokens) and bool(wanted) and all(_close(w, tokens) for w in wanted)
+
+
+# -- the day a declaration was filed ----------------------------------------------
+
+#: "Testowo, dnia 29.02.2024 r.", "dnia 14.IV.2023": the place and day the form
+#: asks for over its title or under its signature. Not "ustawy z dnia ...".
+FILED = re.compile(r"(?:^|[,.;]|\n)\s*(?:w\s+)?dni[ao]\s*[:.]?\s*", re.M)
+#: Declarations under the act of 1990 go back to 1998 at most on BIP.
+FILED_YEARS = (1998, 2100)
+
+
+def filed_on(text: str, today: date | None = None) -> date | None:
+    """The day a declaration was filed, from its "..., dnia DD.MM.RRRR" line:
+    the first such day on the page that is no act's and not after `today`."""
+    folded = fold(text)
+    last = today or date.today()
+    for match in FILED.finditer(folded):
+        window = folded[match.end() : match.end() + 30]
+        for attempt in (
+            window,
+            MISREAD_DIGIT.sub(lambda m: m.group().translate(DIGITS_FOR), window),
+        ):
+            found = next(
+                (
+                    day
+                    for day in _dates(attempt, FILED_YEARS)
+                    if day not in LAW_DATES and day <= last
+                ),
+                None,
+            )
+            if found:
+                return found
+    return None
 
 
 # -- the year a declaration is for ------------------------------------------------
