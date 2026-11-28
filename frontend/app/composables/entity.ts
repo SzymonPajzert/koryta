@@ -1,5 +1,11 @@
 import type { NodeTypeMap, NodeType } from "~~/shared/model";
-import { computed, toValue, type Ref, type ComputedRef } from "vue";
+import {
+  computed,
+  toValue,
+  type Ref,
+  type ComputedRef,
+  type MaybeRefOrGetter,
+} from "vue";
 import { useCurrentUser } from "vuefire";
 import { authFetch, useAuthState } from "@/composables/auth";
 
@@ -28,6 +34,9 @@ export type UseEntitiesOptions = {
    * collection cancel each other. Naming the key makes them one request
    * instead. */
   key?: string;
+  /** While false nothing is fetched, and once it turns true the collection is
+   * asked for: for a page that reads it in one of its views only. */
+  enabled?: MaybeRefOrGetter<boolean>;
 };
 
 export function useEntities<N extends NodeType>(
