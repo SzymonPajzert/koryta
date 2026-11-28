@@ -116,7 +116,9 @@ describe("partiesByPeople", () => {
   });
 
   it("leaves out a party the map cannot paint", () => {
-    expect(partiesByPeople([{ people: 3, parties: { Razem: 3 } }])).toEqual([]);
+    expect(
+      partiesByPeople([{ people: 3, parties: { "Kukiz'15": 3 } }]),
+    ).toEqual([]);
   });
 });
 

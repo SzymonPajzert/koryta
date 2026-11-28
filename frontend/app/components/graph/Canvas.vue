@@ -259,12 +259,7 @@ const handleNodeDoubleClick = ({ node }: NodeEvent<MouseEvent>) => {
   router.push({ path: `/entity/${destination}/${node}` });
 };
 
-const handleDoubleClick = () => {
-  navigateTo("/edit/node/new");
-};
-
 const eventHandlers: EventHandlers = {
-  "view:dblclick": handleDoubleClick,
   "node:dblclick": handleNodeDoubleClick,
   "node:pointerover": ({ node }) => {
     hoveredNode.value = node;
