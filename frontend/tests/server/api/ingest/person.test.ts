@@ -350,6 +350,99 @@ describe("api/ingest/person", () => {
     );
   });
 
+  describe("a mandate that ended, and a seat taken over", () => {
+    /** One candidacy, on a person and in a region the lookups find nothing
+     * stored for. */
+    async function newCandidacy(election: Record<string, unknown>) {
+      mockReadBody.mockResolvedValue({
+        name: "Test Person",
+        parties: [],
+        companies: [],
+        elections: [
+          {
+            election_year: "2024",
+            election_type: "Rada powiatu",
+            teryt: "1465",
+            ...election,
+          },
+        ],
+      });
+      mockGet.mockReset();
+      mockDoc.mockReset();
+      mockDoc.mockReturnValue({
+        id: "new-doc-id",
+        parent: nodesParent,
+        ref: mockRef,
+      });
+      mockGet.mockResolvedValueOnce({ empty: true, docs: [] });
+      mockDoc.mockReturnValueOnce({
+        id: "person-id",
+        parent: nodesParent,
+        ref: mockRef,
+      });
+      mockGet.mockResolvedValueOnce({
+        empty: false,
+        docs: [{ ref: { id: "teryt1465" }, id: "teryt1465", data: () => ({}) }],
+      });
+      mockGet.mockResolvedValueOnce({ empty: true, docs: [] });
+      mockDoc.mockReturnValueOnce({ id: "edge-id", ...absent });
+      await handler({} as any);
+      return vi.mocked(createRevisionTransaction).mock.calls[1]![4];
+    }
+
+    it("stores them on a new candidacy", async () => {
+      // A seat taken over from the list that its holder then gave up.
+      const written = await newCandidacy({
+        elected: true,
+        seat_from: "2024-09-16",
+        end_date: "2025-03-31",
+        end_reason: "zrzeczenie się mandatu",
+      });
+
+      expect(written).toMatchObject({
+        type: "election",
+        elected: true,
+        seat_from: "2024-09-16",
+        end_date: "2025-03-31",
+        end_reason: "zrzeczenie się mandatu",
+      });
+    });
+
+    it("stores no reason without the day the mandate ended", async () => {
+      const written = await newCandidacy({
+        elected: true,
+        end_reason: "zrzeczenie się mandatu",
+      });
+
+      expect(written).not.toHaveProperty("end_reason");
+      expect(written).not.toHaveProperty("end_date");
+    });
+
+    it.each(["2024-0916", "2024-02-30", "2024"])(
+      "refuses %s for a day",
+      async (day) => {
+        mockReadBody.mockResolvedValue({
+          name: "Test Person",
+          parties: [],
+          companies: [],
+          elections: [
+            {
+              election_year: "2024",
+              election_type: "Rada powiatu",
+              teryt: "1465",
+              elected: true,
+              end_date: day,
+            },
+          ],
+        });
+
+        await expect(handler({} as any)).rejects.toMatchObject({
+          statusCode: 400,
+        });
+      },
+    );
+  });
+
   it("stores PKW's statements of membership and backing on a new candidacy", async () => {
     mockReadBody.mockResolvedValue({
       name: "Test Person",
@@ -1554,6 +1647,146 @@ describe("api/ingest/person", () => {
           published: false,
         },
       ]);
+    });
+
+    describe("a mandate that ended, and a seat taken over", () => {
+      // A 2024 seat its holder gave up, and the run of whoever took it over.
+      const won = { ...storedCandidacy, elected: true };
+      const ending = {
+        election_year: "2024",
+        elected: true,
+        end_date: "2024-06-04",
+        end_reason: "zrzeczenie się mandatu",
+      };
+      const ended = {
+        ...won,
+        end_date: "2024-06-04",
+        end_reason: "zrzeczenie się mandatu",
+      };
+      const placedOnStored = [
+        {
+          nodeId: "teryt1465",
+          edgeId: "stored-0",
+          created: false,
+          published: false,
+        },
+      ];
+
+      it("writes when the mandate ended and why onto the won candidacy", async () => {
+        personWithStoredEdges([won]);
+        mockReadBody.mockResolvedValue(payload(ending));
+
+        const result = await handler({} as any);
+
+        expect(proposeRevisionTransaction).not.toHaveBeenCalled();
+        expect(createRevisionTransaction).toHaveBeenCalledTimes(1);
+        const [written] = vi.mocked(createRevisionTransaction).mock.calls;
+        expect(written![3]).toMatchObject({ id: "stored-0" });
+        expect(written![4]).toEqual(ended);
+        expect(written![5]).toEqual({
+          automatic: true,
+          approve: true,
+          stored: won,
+        });
+        expect(result.elections).toEqual(placedOnStored);
+      });
+
+      it("writes a seat taken over onto the candidacy, as won", async () => {
+        personWithStoredEdges([storedCandidacy]);
+        mockReadBody.mockResolvedValue(
+          payload({
+            election_year: "2024",
+            elected: true,
+            seat_from: "2024-09-16",
+          }),
+        );
+
+        await handler({} as any);
+
+        expect(proposeRevisionTransaction).not.toHaveBeenCalled();
+        const [written] = vi.mocked(createRevisionTransaction).mock.calls;
+        expect(written![3]).toMatchObject({ id: "stored-0" });
+        expect(written![4]).toEqual({
+          ...storedCandidacy,
+          elected: true,
+          seat_from: "2024-09-16",
+        });
+        expect(written![5]).toMatchObject({ approve: true });
+      });
+
+      it("writes them out and leaves an unrecognised committee for a reviewer", async () => {
+        personWithStoredEdges([won]);
+        mockReadBody.mockResolvedValue(
+          payload({ ...ending, committee: "KWW Nasza Gmina" }),
+        );
+
+        await handler({} as any);
+
+        expect(createRevisionTransaction).toHaveBeenCalledTimes(1);
+        const [written] = vi.mocked(createRevisionTransaction).mock.calls;
+        expect(written![4]).toEqual(ended);
+        expect(written![5]).toMatchObject({ approve: true });
+        const call = vi.mocked(proposeRevisionTransaction).mock.calls[0]!;
+        expect(call[3]).toMatchObject({ id: "stored-0" });
+        expect(call[4]).toEqual({ ...ended, committee: "KWW Nasza Gmina" });
+      });
+
+      it("leaves another stored day as it is", async () => {
+        personWithStoredEdges([ended]);
+        mockReadBody.mockResolvedValue(
+          payload({ ...ending, end_date: "2024-06-05" }),
+        );
+
+        const result = await handler({} as any);
+
+        expect(createRevisionTransaction).not.toHaveBeenCalled();
+        expect(proposeRevisionTransaction).not.toHaveBeenCalled();
+        expect(result.elections).toEqual(placedOnStored);
+      });
+
+      it("writes no end back that somebody cleared", async () => {
+        personWithStoredEdges([{ ...won, end_date: "", end_reason: "" }]);
+        mockReadBody.mockResolvedValue(payload(ending));
+
+        const result = await handler({} as any);
+
+        expect(createRevisionTransaction).not.toHaveBeenCalled();
+        expect(proposeRevisionTransaction).not.toHaveBeenCalled();
+        expect(result.elections).toEqual(placedOnStored);
+      });
+
+      it("keeps the row on the copy whose day it disagrees with", async () => {
+        // The copy waits for its committee, so the row says more than it does:
+        // read as a conflict, the row was a second candidacy beside it.
+        personWithStoredEdges([ended]);
+        mockReadBody.mockResolvedValue(
+          payload({
+            ...ending,
+            end_date: "2024-06-05",
+            committee: "KWW Nasza Gmina",
+          }),
+        );
+
+        const result = await handler({} as any);
+
+        expect(createRevisionTransaction).not.toHaveBeenCalled();
+        const call = vi.mocked(proposeRevisionTransaction).mock.calls[0]!;
+        expect(call[3]).toMatchObject({ id: "stored-0" });
+        expect(call[4]).toEqual({ ...ended, committee: "KWW Nasza Gmina" });
+        expect(result.elections).toEqual(placedOnStored);
+      });
+
+      it("fills in an end the edit form saved on the vote day", async () => {
+        personWithStoredEdges([{ ...won, end_date: "2024-04-07" }]);
+        mockReadBody.mockResolvedValue(payload(ending));
+
+        await handler({} as any);
+
+        const [written] = vi.mocked(createRevisionTransaction).mock.calls;
+        expect(written![3]).toMatchObject({ id: "stored-0" });
+        expect(written![4]).toEqual(ended);
+        expect(written![5]).toMatchObject({ approve: true });
+      });
     });
   });
 

@@ -18,6 +18,7 @@ import {
 } from "./identifiers";
 import { z } from "zod";
 import { companyCategoryValues } from "./companyCategories";
+import { isoDay } from "./dates";
 import { distinctAliases } from "./search";
 
 export const companyRequestSchema = z.object({
@@ -174,6 +175,16 @@ const electionPositionValues = [
   "Parlament Europejski",
 ] as const satisfies readonly ElectionPosition[];
 
+/** A day the calendar has, as `YYYY-MM-DD`, or nothing. */
+function fullDay() {
+  return z
+    .string()
+    .refine((value) => value === "" || isoDay(value) !== null, {
+      message: "Data musi mieć postać RRRR-MM-DD",
+    })
+    .optional();
+}
+
 const electionRequestSchema = z.object({
   party: z.string().optional(),
   /** The electoral committee, as the scrapers read it off the PKW listing
@@ -209,6 +220,14 @@ const electionRequestSchema = z.object({
    * Accepted here or zod strips it, which is what happened to `committee` for
    * as long as it went undeclared. */
   elected: z.boolean().optional(),
+  /** From KBW's „zmiany w składach” (decision on 2026-11-29): the day the
+   * mandate won in this candidacy ended before its term did, and why. Sent on
+   * a won candidacy only, the reason only with the day. */
+  end_date: fullDay(),
+  end_reason: z.string().optional(),
+  /** The day a candidate who lost the vote took over a seat that fell vacant.
+   * Sent with `elected: true`. */
+  seat_from: fullDay(),
   /** What the candidate declared about their own party, as PKW wrote it
    * („członek partii politycznej: Prawo i Sprawiedliwość”, „nie należy do
    * partii politycznej”), and the site's parties it names
@@ -231,6 +250,9 @@ export type ElectionRequest = {
   committee?: string;
   party_from_committee?: boolean;
   elected?: boolean;
+  end_date?: string;
+  end_reason?: string;
+  seat_from?: string;
   party_member?: string;
   member_parties?: string[];
   supported_by?: string;

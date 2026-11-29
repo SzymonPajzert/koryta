@@ -129,6 +129,30 @@ export function candidacyDay(
   return year;
 }
 
+/** The day the mandate won in a candidacy ended before its term did
+ * (`Edge.end_date`), or null where the edge says none did.
+ *
+ * An end on or before the candidacy's own day is no mandate's: it is the day
+ * the edit form saved back from a row that drew it as the end, as 10 of the 13
+ * live candidacies with an end did on the 2026-11-29 export. */
+export function mandateEnd(
+  endDate: unknown,
+  startDate: unknown,
+  position?: unknown,
+  byElection?: unknown,
+): string | null {
+  if (typeof endDate !== "string" || !endDate) return null;
+  if (typeof startDate === "string" && startDate) {
+    const day = candidacyDay(
+      startDate,
+      typeof position === "string" ? position : null,
+      byElection === true,
+    );
+    if (endDate <= startDate || endDate <= day) return null;
+  }
+  return endDate;
+}
+
 /** One general election, the way /eksploruj/tabela filters people by it:
  * `parliament-2023`, `local-2024`, `european-2019`.
  *

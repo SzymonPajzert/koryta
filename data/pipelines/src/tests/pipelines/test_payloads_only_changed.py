@@ -21,6 +21,7 @@ from analysis.payloads.person import (
     one_register_entry,
 )
 from analysis.payloads.site import (
+    EDGE_SEMANTICS,
     ENDED_EMPLOYMENT,
     ENRICHED_CANDIDACY,
     MISSING_COMPANY,
@@ -31,9 +32,10 @@ from analysis.payloads.site import (
     PERSON_FIELDS,
     UNRESOLVED_REGION,
     SiteSnapshot,
+    mandate_end,
 )
 from entities.composite import Election, Person
-from scrapers.koryta.download import KorytaNodes
+from scrapers.koryta.download import EDGE_FIELDS, KorytaNodes
 from scrapers.stores import Context, Pipeline, ProcessPolicy
 
 PERSON_ID = "person-1"
@@ -735,6 +737,125 @@ def test_a_recorded_defeat_is_not_something_the_upload_would_write():
     lost = dict(CANDIDACY, elected=False)
 
     assert snapshot.changes(payload(elections=[lost])) == []
+
+
+#: A 2024 seat its holder gave up, and the run of whoever took it over.
+ENDING = {"end_date": "2024-06-04", "end_reason": "zrzeczenie się mandatu"}
+STORED_WON = dict(STORED_CANDIDACY, elected=True)
+ENDED_RUN = dict(CANDIDACY, elected=True, **ENDING)
+TAKEN_OVER_RUN = dict(CANDIDACY, elected=True, seat_from="2024-09-16")
+
+
+def test_a_candidacy_that_would_learn_its_mandate_ended_is_kept():
+    snapshot = SiteSnapshot(nodes(), edges(STORED_WON))
+
+    assert snapshot.changes(payload(elections=[ENDED_RUN])) == [ENRICHED_CANDIDACY]
+
+
+def test_a_candidacy_that_would_learn_why_its_mandate_ended_is_kept():
+    stored = dict(STORED_WON, end_date="2024-06-04")
+    snapshot = SiteSnapshot(nodes(), edges(stored))
+
+    assert snapshot.changes(payload(elections=[ENDED_RUN])) == [ENRICHED_CANDIDACY]
+
+
+def test_a_mandate_end_already_stored_is_dropped():
+    snapshot = SiteSnapshot(nodes(), edges(dict(STORED_WON, **ENDING)))
+
+    assert snapshot.changes(payload(elections=[ENDED_RUN])) == []
+
+
+def test_another_stored_mandate_end_stands():
+    """The ingest fills a blank end and never rewrites one - and the row stays
+    on that candidacy where it adds something else, rather than being stored a
+    second time beside it."""
+    snapshot = SiteSnapshot(nodes(), edges(dict(STORED_WON, **ENDING)))
+    later = dict(ENDED_RUN, end_date="2024-06-05")
+
+    assert snapshot.changes(payload(elections=[later])) == []
+    assert snapshot.changes(
+        payload(elections=[dict(later, committee="KWW Nasza Gmina")])
+    ) == [ENRICHED_CANDIDACY]
+
+
+@pytest.mark.parametrize(
+    ("stored", "sent", "written"),
+    [
+        (dict(STORED_WON, end_date="", end_reason=""), ENDED_RUN, []),
+        (dict(STORED_WON, end_date="", end_reason=None), ENDED_RUN, []),
+        (dict(STORED_WON, end_date=None), ENDED_RUN, [ENRICHED_CANDIDACY]),
+        (dict(STORED_CANDIDACY, seat_from=""), TAKEN_OVER_RUN, []),
+        (
+            dict(STORED_CANDIDACY, seat_from=""),
+            dict(CANDIDACY, elected=True),
+            [ENRICHED_CANDIDACY],
+        ),
+    ],
+)
+def test_what_somebody_cleared_is_not_written_back(stored, sent, written):
+    """The edit form stores a cleared field as "": `edges.test.ts` has the same."""
+    snapshot = SiteSnapshot(nodes(), edges(stored))
+
+    assert snapshot.changes(payload(elections=[sent])) == written
+
+
+def test_an_end_saved_on_the_vote_day_does_not_hide_a_mandate_end():
+    """The edit form saved the election day the row showed as its end."""
+    stored = dict(STORED_WON, end_date="2024-04-07")
+    snapshot = SiteSnapshot(nodes(), edges(stored))
+
+    assert snapshot.changes(payload(elections=[ENDED_RUN])) == [ENRICHED_CANDIDACY]
+    # And such an end is no news either.
+    assert snapshot.changes(payload(elections=[dict(CANDIDACY, elected=True)])) == []
+
+
+def test_a_seat_taken_over_is_kept():
+    snapshot = SiteSnapshot(nodes(), edges(STORED_CANDIDACY))
+
+    assert snapshot.changes(payload(elections=[TAKEN_OVER_RUN])) == [ENRICHED_CANDIDACY]
+
+
+def test_a_seat_taken_over_already_stored_is_dropped():
+    stored = dict(STORED_WON, seat_from="2024-09-16")
+    snapshot = SiteSnapshot(nodes(), edges(stored))
+
+    assert snapshot.changes(payload(elections=[TAKEN_OVER_RUN])) == []
+
+
+def test_a_reason_without_its_day_is_not_written():
+    """`createElection` stores a reason only with the day the mandate ended."""
+    snapshot = SiteSnapshot(nodes(), edges(STORED_WON))
+    reason_only = dict(CANDIDACY, elected=True, end_reason="zrzeczenie się mandatu")
+
+    assert snapshot.changes(payload(elections=[reason_only])) == []
+
+
+def test_the_export_carries_every_annotation_of_a_candidacy():
+    """Left out, a stored annotation reads as one every payload would add."""
+    assert set(EDGE_SEMANTICS["election"].annotations) <= set(EDGE_FIELDS)
+
+
+# The same table as `mandateEnd` in frontend/tests/shared/electionDays.test.ts.
+@pytest.mark.parametrize(
+    ("end", "start", "position", "by_election", "expected"),
+    [
+        ("2024-06-04", "2024-01-01", "Rada powiatu", None, "2024-06-04"),
+        ("2024-04-07", "2024-01-01", "Samorząd", None, None),
+        ("2024-04-07", "2024-04-07", "Samorząd", None, None),
+        ("2023-10-15", "2023-10-15", "Sejm", None, None),
+        ("2024-03-01", "2024-01-01", "Rada gminy", None, None),
+        ("2024", "2024-01-01", "Rada gminy", None, None),
+        ("2024-06-09", "2024-01-01", "Parlament Europejski", None, None),
+        ("2024-06-09", "2024-01-01", "Rada gminy", None, "2024-06-09"),
+        ("2024-03-01", "2024-01-01", "Wójt", True, "2024-03-01"),
+        ("2010-11-21", "2006-11-26", "", None, "2010-11-21"),
+        ("2024-06-04", None, "Rada gminy", None, "2024-06-04"),
+        ("", "2024-01-01", "Rada gminy", None, None),
+        (None, "2024-01-01", "Rada gminy", None, None),
+    ],
+)
+def test_mandate_end(end, start, position, by_election, expected):
+    assert mandate_end(end, start, position, by_election) == expected
 
 
 def test_a_committee_that_differs_only_in_case_is_dropped():

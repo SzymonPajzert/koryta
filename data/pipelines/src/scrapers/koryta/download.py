@@ -694,6 +694,10 @@ EDGE_FIELDS = [
     # A candidacy's annotation: whether it took the seat. Left out, every win
     # already stored read as one the payload would add.
     "elected",
+    # A candidacy's annotations too: why the mandate ended (`end_date` above
+    # says when), and the day a seat was taken over from the list.
+    "end_reason",
+    "seat_from",
     # Read only by the seat check: a seat somebody has removed is not a
     # competing claim, so the ingest writes the correct one over it. Every
     # other lookup counts a removed edge as present, the way `findEdge` does.

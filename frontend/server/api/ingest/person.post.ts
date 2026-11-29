@@ -737,6 +737,13 @@ async function createElection(
   // election PKW may simply have said nothing about - and it says nothing
   // about 70% of the register. See `elected` in shared/api.ts.
   if (election.elected) edgeData.elected = true;
+  // A mandate that ended before its term and why, and the day a seat was taken
+  // over from the list: recorded facts, written as the result is.
+  if (election.end_date) {
+    edgeData.end_date = election.end_date;
+    if (election.end_reason) edgeData.end_reason = election.end_reason;
+  }
+  if (election.seat_from) edgeData.seat_from = election.seat_from;
   // PKW's statements of the candidate's party and of who backed them. Written
   // without a reviewer, as the result is: PKW records them, and the parties are
   // read off them through an exact table, as `vouched` committees are.

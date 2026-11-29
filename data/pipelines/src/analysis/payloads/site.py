@@ -97,30 +97,50 @@ LOCAL_OFFICES = frozenset(
 #: Mirrors `DISTRICT_OFFICES` in `frontend/server/utils/edges.ts`.
 DISTRICT_OFFICES = frozenset({"Sejm", "Senat", "Parlament Europejski"})
 
-#: The years of each kind of election the site holds candidacies in. Mirrors
-#: `ELECTION_DAYS` in `frontend/shared/electionDays.ts`, of which only the
-#: years are read here.
-ELECTION_YEARS: dict[str, frozenset[str]] = {
-    "parliament": frozenset(
-        {
-            "1989",
-            "1991",
-            "1993",
-            "1997",
-            "2001",
-            "2005",
-            "2007",
-            "2011",
-            "2015",
-            "2019",
-            "2023",
-        }
-    ),
-    "european": frozenset({"2004", "2009", "2014", "2019", "2024"}),
-    "local": frozenset(
-        {"1990", "1994", "1998", "2002", "2006", "2010", "2014", "2018", "2024"}
-    ),
+#: The first round of each election the site holds candidacies in, by kind and
+#: year. Mirrors `ELECTION_DAYS` in `frontend/shared/electionDays.ts`.
+ELECTION_DAYS: dict[str, dict[str, str]] = {
+    "parliament": {
+        "1989": "1989-06-04",
+        "1991": "1991-10-27",
+        "1993": "1993-09-19",
+        "1997": "1997-09-21",
+        "2001": "2001-09-23",
+        "2005": "2005-09-25",
+        "2007": "2007-10-21",
+        "2011": "2011-10-09",
+        "2015": "2015-10-25",
+        "2019": "2019-10-13",
+        "2023": "2023-10-15",
+    },
+    "european": {
+        "2004": "2004-06-13",
+        "2009": "2009-06-07",
+        "2014": "2014-05-25",
+        "2019": "2019-05-26",
+        "2024": "2024-06-09",
+    },
+    "local": {
+        "1990": "1990-05-27",
+        "1994": "1994-06-19",
+        "1998": "1998-10-11",
+        "2002": "2002-10-27",
+        "2006": "2006-11-12",
+        "2010": "2010-11-21",
+        "2014": "2014-11-16",
+        "2018": "2018-10-21",
+        "2024": "2024-04-07",
+    },
 }
+
+#: The years of each kind of election the site holds candidacies in.
+ELECTION_YEARS: dict[str, frozenset[str]] = {
+    kind: frozenset(days) for kind, days in ELECTION_DAYS.items()
+}
+
+#: Where to look for the day of a candidacy stored without its office.
+#: Mirrors `UNNAMED_OFFICE_ORDER` in `frontend/shared/electionDays.ts`.
+UNNAMED_OFFICE_ORDER = ("parliament", "local", "european")
 
 
 @dataclass(frozen=True)
@@ -139,7 +159,8 @@ class EdgeSemantics:
     #: episode it is. They enrich - filling one in is a reason to write - but
     #: never take part in `edge_identity`, so learning one cannot move an edge
     #: to another document. Mirrors `annotations` in server/utils/edges.ts:
-    #: a candidacy's `elected`, and a job's `end_date`.
+    #: a candidacy's result and the end of the mandate it won, and a job's
+    #: `end_date`.
     annotations: tuple[str, ...] = ()
     #: Annotations only the ingest writes, as its latest reading of the
     #: source, which a different reading replaces rather than conflicts with.
@@ -162,11 +183,14 @@ EDGE_SEMANTICS: dict[str, EdgeSemantics] = {
     "employed": EdgeSemantics(
         "occurrence", ("name", "start_date"), False, ("end_date",)
     ),
+    # A mandate that ended before its term, why, and the day a seat was taken
+    # over from the list are annotations as the result is (decision on
+    # 2026-11-29).
     "election": EdgeSemantics(
         "occurrence",
         ("position", "start_date", "party", "committee", "term"),
         True,
-        ("elected",),
+        ("elected", "end_date", "end_reason", "seat_from"),
         ("party_member", "member_parties", "supported_by", "backing_parties"),
     ),
     "connection": EdgeSemantics(
@@ -423,19 +447,63 @@ def _pay_changes(
     ) != (payload.get("paid_seats_reason") or "")
 
 
+def candidacy_day(
+    start: str, position: typing.Any = None, by_election: typing.Any = None
+) -> str:
+    """The day of the election a candidacy's `start_date` stands for:
+    `candidacyDay` in `frontend/shared/electionDays.ts`."""
+    year = re.fullmatch(r"(\d{4})(?:-01-01)?", start)
+    if year is None:
+        return start
+    # True, or 1.0 off a frame read back from disk.
+    if by_election == 1:
+        return year[1]
+    kind = election_kind(position)
+    for each in (kind,) if kind else UNNAMED_OFFICE_ORDER:
+        if (day := ELECTION_DAYS[each].get(year[1])) is not None:
+            return day
+    return year[1]
+
+
+def mandate_end(
+    end: typing.Any,
+    start: typing.Any,
+    position: typing.Any = None,
+    by_election: typing.Any = None,
+) -> str | None:
+    """The day the mandate won in a candidacy ended before its term did, or
+    None: `mandateEnd` in `frontend/shared/electionDays.ts`. An end on or
+    before the candidacy's own day is the edit form's, not a mandate's."""
+    if not isinstance(end, str) or not end:
+        return None
+    if isinstance(start, str) and start:
+        day = candidacy_day(start, position, by_election)
+        if end <= start or end <= day:
+            return None
+    return end
+
+
 def field(edge: typing.Mapping[str, typing.Any], name: str) -> typing.Any:
     """One writer's "unset" read as another's.
 
     The edit form writes `name: ""` and `party: ""` where the ingest omits the
     field; pandas turns a column no row of this type fills into NaN. All three
     mean the same nothing, and a comparison that told them apart would keep
-    re-stating facts the site already holds.
+    re-stating facts the site already holds. So does an end the form saved on
+    a candidacy's own vote day (`mandate_end`).
     """
     value = edge.get(name)
     if value is None or value is False:
         return None
     if isinstance(value, float) and math.isnan(value):
         return None
+    if name == "end_date" and edge.get("type") == "election":
+        return mandate_end(
+            day_of(value),
+            edge.get("start_date"),
+            edge.get("position"),
+            edge.get("by_election"),
+        )
     if name in FLAG_FIELDS:
         return True if value == 1 else None
     if isinstance(value, str):
@@ -447,6 +515,28 @@ def field(edge: typing.Mapping[str, typing.Any], name: str) -> typing.Any:
         # A list off a frame read back from disk, compared as the list it was.
         return value.tolist()
     return value
+
+
+#: What the ingest is told of a candidacy's mandate and a reviewer may clear.
+CLEARABLE_FIELDS = frozenset({"end_date", "end_reason", "seat_from"})
+
+
+def cleared(
+    stored: typing.Mapping[str, typing.Any],
+    incoming: typing.Mapping[str, typing.Any],
+    name: str,
+) -> bool:
+    """Whether somebody took off the stored candidacy what the payload says of
+    its mandate, which the edit form stores as "" (decision on 2026-12-23).
+    `cleared` in server/utils/edges.ts."""
+    if stored.get("type") != "election":
+        return False
+    if name in ("end_date", "end_reason"):
+        return stored.get("end_date") == "" or stored.get("end_reason") == ""
+    return stored.get("seat_from") == "" and (
+        name == "seat_from"
+        or (name == "elected" and field(incoming, "seat_from") is not None)
+    )
 
 
 def semantics(edge_type: typing.Any) -> EdgeSemantics:
@@ -471,7 +561,7 @@ def learns(
     one of the fields that describe it: a blank filled in, or a restated field
     read differently. `learns` in server/utils/edges.ts."""
     after = field(incoming, name)
-    if after is None:
+    if after is None or cleared(stored, incoming, name):
         return False
     before = field(stored, name)
     if before is None:
@@ -516,6 +606,7 @@ def specifies(name: str, stored: typing.Any, incoming: typing.Any) -> bool:
 def edge_relation(
     stored: typing.Mapping[str, typing.Any],
     incoming: typing.Mapping[str, typing.Any],
+    stored_annotations_stand: bool = False,
 ) -> str:
     """How `incoming` stands to a stored edge of the same pair and type.
 
@@ -525,10 +616,16 @@ def edge_relation(
     only the *stored* edge knows - a `term` a reviewer typed in - is not a
     disagreement, because the pipeline saying nothing is not saying "none". An
     office a reviewer narrowed down is not one either; see `narrows`.
+
+    `stored_annotations_stand`: an annotation the stored edge answers stands
+    against a row answering it otherwise, the way the ingest places a row. See
+    `storedAnnotationsStand` in `server/utils/edges.ts`.
     """
     added = 0
     rules = semantics(incoming.get("type"))
     for name in (*rules.discriminators, *describing(incoming.get("type"))):
+        if cleared(stored, incoming, name):
+            continue
         before = field(stored, name)
         after = field(incoming, name)
         if before is None:
@@ -543,6 +640,8 @@ def edge_relation(
                 continue
             if specifies(name, before, after):
                 added += 1
+                continue
+            if stored_annotations_stand and name in rules.annotations:
                 continue
             return "conflict"
     return "enriches" if added else "same"
@@ -663,7 +762,7 @@ def misfiled_run_of(
         or not stored_teryt.startswith(district_teryt)
     ):
         return False
-    return edge_relation(stored, incoming) != "conflict"
+    return edge_relation(stored, incoming, stored_annotations_stand=True) != "conflict"
 
 
 def unnamed_local(stored: typing.Mapping[str, typing.Any]) -> bool:
@@ -704,7 +803,7 @@ def misfiled_sejmik_run_of(
         district_teryt
     ):
         return False
-    return edge_relation(stored, incoming) != "conflict"
+    return edge_relation(stored, incoming, stored_annotations_stand=True) != "conflict"
 
 
 def placing_order(elections: list[dict]) -> list[dict]:
@@ -726,7 +825,8 @@ def _records(df: pd.DataFrame) -> list[dict]:
     Every row of a Firestore export carries every column any document of the
     collection has, so a person node arrives with a `krsNumber` of NaN. Reading
     those as absent here is what lets the rest of the module treat a stored
-    document like the JSON the ingest reads.
+    document like the JSON the ingest reads. A `CLEARABLE_FIELDS` one somebody
+    cleared keeps its "": it is an answer (`cleared`).
 
     In document id order, which is the order a query with no `orderBy` hands
     the ingest its matches in, so the first page an index here keeps is the
@@ -748,6 +848,7 @@ def _records(df: pd.DataFrame) -> list[dict]:
                     _answer(v) is not None
                     if k in ANSWER_FIELDS
                     else field(row, k) is not None
+                    or (k in CLEARABLE_FIELDS and v == "")
                 )
             }
         )
@@ -1646,31 +1747,7 @@ class SiteSnapshot:
                 # rather than acted on - see `INFORMATIONAL_REASONS`.
                 reasons.append((UNRESOLVED_REGION, held))
                 continue
-            edge: Edge = {
-                "source": person_id,
-                "target": region_id,
-                "type": "election",
-                "name": "kandydatura",
-                "position": election.get("election_type"),
-            }
-            if election.get("party"):
-                edge["party"] = election["party"]
-            if election.get("committee"):
-                edge["committee"] = election["committee"]
-            # Only a win, the way `createElection` writes only a win - so the
-            # prediction does not count a recorded defeat as something the
-            # upload would store.
-            if election.get("elected") is True:
-                edge["elected"] = True
-            # PKW's statements, as `createElection` writes them.
-            for name in ("party_member", "supported_by"):
-                if election.get(name):
-                    edge[name] = election[name]
-            for name in ("member_parties", "backing_parties"):
-                if len(_as_list(election.get(name))):
-                    edge[name] = _as_list(election.get(name))
-            if election.get("election_year"):
-                edge["start_date"] = f"{election['election_year']}-01-01"
+            edge = candidacy_edge(person_id, region_id, election)
 
             if self._misfiled_candidacy(
                 matcher, edge, election.get("teryt"), local_runs
@@ -1761,6 +1838,47 @@ class SiteSnapshot:
         return self.regions.get(str(teryt))
 
 
+def candidacy_edge(
+    person_id: str, region_id: typing.Any, election: typing.Mapping[str, typing.Any]
+) -> Edge:
+    """The election edge `createElection` would write for a payload's
+    candidacy."""
+    edge: Edge = {
+        "source": person_id,
+        "target": region_id,
+        "type": "election",
+        "name": "kandydatura",
+        "position": election.get("election_type"),
+    }
+    if election.get("party"):
+        edge["party"] = election["party"]
+    if election.get("committee"):
+        edge["committee"] = election["committee"]
+    # Only a win, the way `createElection` writes only a win - so the
+    # prediction does not count a recorded defeat as something the upload
+    # would store.
+    if election.get("elected") is True:
+        edge["elected"] = True
+    # A mandate that ended early and why, and a seat taken over from the list,
+    # as `createElection` writes them.
+    if field(election, "end_date") is not None:
+        edge["end_date"] = election["end_date"]
+        if field(election, "end_reason") is not None:
+            edge["end_reason"] = election["end_reason"]
+    if field(election, "seat_from") is not None:
+        edge["seat_from"] = election["seat_from"]
+    # PKW's statements, as `createElection` writes them.
+    for name in ("party_member", "supported_by"):
+        if election.get(name):
+            edge[name] = election[name]
+    for name in ("member_parties", "backing_parties"):
+        if len(_as_list(election.get(name))):
+            edge[name] = _as_list(election.get(name))
+    if election.get("election_year"):
+        edge["start_date"] = f"{election['election_year']}-01-01"
+    return edge
+
+
 class _SkippedRegion:
     """A candidacy the ingest drops on purpose, told apart from one it fails on."""
 
@@ -1804,14 +1922,17 @@ class _EdgeMatcher:
                 # The same episode by everything that says which episode it is,
                 # and still possibly missing an annotation this row carries -
                 # which is a write. See the same branch in `findEdgeMatches`.
-                if may_enrich and edge_relation(stored, edge) == "enriches":
+                if may_enrich and (
+                    edge_relation(stored, edge, stored_annotations_stand=True)
+                    == "enriches"
+                ):
                     enrichable.append(stored)
                 else:
                     same.append(stored)
                 continue
             if not may_enrich or not meets_enrich_floor(stored):
                 continue
-            match edge_relation(stored, edge):
+            match edge_relation(stored, edge, stored_annotations_stand=True):
                 case "enriches":
                     enrichable.append(stored)
                 case "same":

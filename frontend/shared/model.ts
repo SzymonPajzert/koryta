@@ -247,12 +247,20 @@ export interface Edge extends PageBase<EdgeType> {
   label?: string; // a derivative of name, see graph/model.ts
   target: string;
   start_date?: string;
+  /** On a candidacy: the day the mandate it won ended before its term did,
+   * read through `mandateEnd`. */
   end_date?: string;
   references?: string[];
   party?: string;
   committee?: string;
   position?: ElectionPosition;
   elected?: boolean;
+  /** On a candidacy with an `end_date`: why the mandate ended, as the
+   * komisarz wyborczy or the council wrote it („zrzeczenie się mandatu”). */
+  end_reason?: string;
+  /** On a candidacy that lost the vote: the day its candidate took over a
+   * seat that fell vacant, which makes it `elected` (decision on 2026-11-29). */
+  seat_from?: string;
   term?: string;
   by_election?: boolean;
   /** On a candidacy: what the candidate declared about their own party, as

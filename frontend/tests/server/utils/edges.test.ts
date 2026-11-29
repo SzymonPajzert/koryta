@@ -560,6 +560,134 @@ describe("the end of a spell of employment", () => {
   });
 });
 
+describe("a mandate that ended, and a seat taken over", () => {
+  // A 2024 seat its holder gave up, and the run of whoever took it over.
+  const won: EdgeLike = { ...candidacy, elected: true };
+  const ended: EdgeLike = {
+    ...won,
+    end_date: "2024-06-04",
+    end_reason: "zrzeczenie się mandatu",
+  };
+  const takenOver: EdgeLike = { ...won, seat_from: "2024-09-16" };
+  const kww = "KWW Nasza Gmina";
+
+  it("are annotations of a candidacy", () => {
+    expect(edgeSemantics("election").annotations).toEqual([
+      "elected",
+      "end_date",
+      "end_reason",
+      "seat_from",
+    ]);
+  });
+
+  it("enrich a stored candidacy without changing which one it is", () => {
+    expect(edgeIdentity(ended)).toBe(edgeIdentity(won));
+    expect(edgeIdentity(takenOver)).toBe(edgeIdentity(candidacy));
+    expect(edgeRelation(won, ended)).toBe("enriches");
+    expect(edgeRelation(candidacy, takenOver)).toBe("enriches");
+  });
+
+  it("are written out without a reviewer, and the committee is not", () => {
+    expect(addsOnlyRecordedFacts(won, ended)).toBe(true);
+    expect(addsOnlyRecordedFacts(candidacy, takenOver)).toBe(true);
+    expect(addsOnlyRecordedFacts(won, { ...ended, committee: kww })).toBe(
+      false,
+    );
+    expect(withRecordedFacts({ ...won }, { ...ended, committee: kww })).toEqual(
+      ended,
+    );
+    expect(withRecordedFacts({ ...candidacy }, takenOver)).toEqual(takenOver);
+  });
+
+  it("are a conflict where the stored edge says otherwise", () => {
+    const later: EdgeLike = { ...ended, end_date: "2024-06-05" };
+    expect(edgeRelation(ended, later)).toBe("conflict");
+    expect(
+      edgeRelation(takenOver, { ...takenOver, seat_from: "2024-09-17" }),
+    ).toBe("conflict");
+    expect(addsOnlyAnnotations(ended, later)).toBe(false);
+    expect(withRecordedFacts({ ...ended }, later)).toBeUndefined();
+  });
+
+  it("stand where the ingest places a row that says otherwise", () => {
+    // The row is that candidacy's still: read as a conflict, it would be
+    // stored a second time beside it.
+    const later: EdgeLike = { ...ended, end_date: "2024-06-05" };
+    expect(edgeRelation(ended, later, { storedAnnotationsStand: true })).toBe(
+      "same",
+    );
+    expect(
+      edgeRelation(
+        ended,
+        { ...later, committee: kww },
+        { storedAnnotationsStand: true },
+      ),
+    ).toBe("enriches");
+    expect(
+      enrichedEdge({ ...ended }, { ...later, committee: kww }),
+    ).toMatchObject({ end_date: "2024-06-04", committee: kww });
+  });
+
+  it("stay off once somebody cleared them", () => {
+    // The edit form stores a cleared field as "".
+    for (const none of [
+      { end_date: "", end_reason: "" },
+      { end_date: "" },
+      { end_reason: "" },
+    ]) {
+      const stored = { ...won, ...none };
+      expect(edgeRelation(stored, ended)).toBe("same");
+      expect(addsOnlyRecordedFacts(stored, ended)).toBe(false);
+      expect(withRecordedFacts({ ...stored }, ended)).toBeUndefined();
+      expect(enrichedEdge({ ...stored }, { ...ended, committee: kww })).toEqual(
+        { ...stored, committee: kww },
+      );
+    }
+    // The win a takeover brought goes with it, and PKW's own win does not.
+    const notTaken: EdgeLike = { ...candidacy, seat_from: "" };
+    expect(edgeRelation(notTaken, takenOver)).toBe("same");
+    expect(withRecordedFacts({ ...notTaken }, takenOver)).toBeUndefined();
+    expect(edgeRelation(notTaken, won)).toBe("enriches");
+    // The form for a new relation writes null for a box left empty.
+    const blank = { ...won, end_date: null, end_reason: null, seat_from: null };
+    expect(withRecordedFacts(blank, ended)).toMatchObject(ended);
+  });
+
+  it("are not stopped by an end the edit form saved on the vote day", () => {
+    // 10 of the 13 live candidacies with an end on the 2026-11-29 export
+    // ended on the day they started.
+    const voteDay = { ...won, end_date: "2024-04-07" };
+    expect(edgeRelation(voteDay, ended)).toBe("enriches");
+    expect(addsOnlyRecordedFacts(voteDay, ended)).toBe(true);
+    expect(enrichedEdge(voteDay, ended)).toEqual(ended);
+    // And such an end is no news either.
+    expect(edgeRelation(won, voteDay)).toBe("same");
+  });
+
+  it("keep the copy that ended for its row in a pair of won copies", () => {
+    const copy = (id: string, stored: EdgeLike): EdgeCopy => ({
+      id,
+      stored: { ...stored },
+      relation: edgeRelation(stored, ended, {
+        storedAnnotationsStand: true,
+      }) as EdgeCopy["relation"],
+    });
+    const pick = preferredCopy(ended, [copy("a", won), copy("b", ended)]);
+
+    expect(pick?.id).toBe("b");
+  });
+
+  it("leave a copy with another end the row's, not a reason to store it again", async () => {
+    const { same, enrichable } = await findEdgeMatches(dbWith([ended]), {
+      ...ended,
+      end_date: "2024-06-05",
+      committee: kww,
+    });
+    expect(same).toEqual([]);
+    expect(enrichable.map((c) => c.id)).toEqual(["stored-0"]);
+  });
+});
+
 describe("enrichedEdge", () => {
   it("fills the blanks and touches nothing else", () => {
     // `createElection` restates `name` on every candidacy, so a plain merge

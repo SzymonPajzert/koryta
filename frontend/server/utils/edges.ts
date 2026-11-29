@@ -4,6 +4,7 @@ import {
   candidacyElection,
   electionKind,
   electionKindsIn,
+  mandateEnd,
 } from "../../shared/electionDays";
 
 /** What kind of assertion an edge type makes, which is what decides when two of
@@ -39,8 +40,9 @@ type EdgeSemantics = {
    * episode it is.
    *
    * They take part in enrichment - filling one in is a reason to write, and
-   * disagreeing about one is a conflict - but never in identity, so learning
-   * one cannot move an edge to a different document id. `elected` is the case
+   * disagreeing about one is a conflict, except where the ingest places a row
+   * (`storedAnnotationsStand`) - but never in identity, so learning one cannot
+   * move an edge to a different document id. `elected` is the case
    * this exists for: the outcome of a candidacy is worth storing and worth
    * refusing to overwrite, but two candidacies are not made different episodes
    * by one of them having won. Putting it in `discriminators` would hash every
@@ -138,12 +140,16 @@ export const EDGE_SEMANTICS: Record<string, EdgeSemantics> = {
   // is the *same* fact the pipeline is about to restate, only with less on it.
   // Without this the restatement hashes to a different document id and lands
   // beside the original as a duplicate.
+  //
+  // A mandate that ended before its term, why it did, and the day a seat was
+  // taken over from the list are learned later, as the result is, and are
+  // recorded by the komisarz wyborczy (decision on 2026-11-29).
   election: {
     kind: "occurrence",
     discriminators: ["position", "start_date", "party", "committee", "term"],
     identicalMeansSame: false,
     enrichable: true,
-    annotations: ["elected"],
+    annotations: ["elected", "end_date", "end_reason", "seat_from"],
     restated: [
       "party_member",
       "member_parties",
@@ -290,10 +296,30 @@ function field(edge: EdgeLike, name: string): unknown {
   ) {
     return null;
   }
+  // An end the form saved on the vote day is no end, so a mandate's can fill
+  // it in.
+  if (name === "end_date" && edge.type === "election") {
+    return mandateEnd(value, edge.start_date, edge.position, edge.by_election);
+  }
   if (FOLDED_FIELDS.has(name) && typeof value === "string") {
     return value.toLowerCase().split(/\s+/).filter(Boolean).join(" ");
   }
   return value;
+}
+
+/** Whether somebody took off the stored candidacy what the payload says of its
+ * mandate: the end, or the day a seat was taken over with the win it brought.
+ * A field the edit form cleared is stored as "", one nobody answered is absent
+ * or null, and only the second is filled in (decision on 2026-12-23). */
+function cleared(stored: EdgeLike, incoming: EdgeLike, name: string): boolean {
+  if (stored.type !== "election") return false;
+  if (name === "end_date" || name === "end_reason") {
+    return stored.end_date === "" || stored.end_reason === "";
+  }
+  return (
+    stored.seat_from === "" &&
+    (name === "seat_from" || (name === "elected" && !!incoming.seat_from))
+  );
 }
 
 /** What the edge asserts, as a string two edges can be compared by.
@@ -465,11 +491,23 @@ function specifies(name: string, stored: unknown, incoming: unknown): boolean {
 export function edgeRelation(
   stored: EdgeLike,
   incoming: EdgeLike,
+  {
+    storedAnnotationsStand = false,
+  }: {
+    /** Whether an annotation the stored edge answers stands against a row
+     * that answers it otherwise, rather than making the two different facts.
+     * How the ingest places a row: a mandate end a reviewer or an earlier run
+     * wrote is still that candidacy's, and read as a conflict the row would be
+     * stored a second time beside it. The migrations folding copies ask the
+     * strict question. */
+    storedAnnotationsStand?: boolean;
+  } = {},
 ): EdgeRelation {
-  const { discriminators } = edgeSemantics(incoming.type);
+  const { discriminators, annotations = [] } = edgeSemantics(incoming.type);
 
   let added = 0;
   for (const name of [...discriminators, ...describing(incoming.type)]) {
+    if (cleared(stored, incoming, name)) continue;
     const before = field(stored, name);
     const after = field(incoming, name);
     if (before === null) {
@@ -486,6 +524,7 @@ export function edgeRelation(
         added++;
         continue;
       }
+      if (storedAnnotationsStand && annotations.includes(name)) continue;
       return "conflict";
     }
   }
@@ -514,6 +553,7 @@ export function enrichedEdge(
 ): Record<string, unknown> {
   const result: Record<string, unknown> = { ...stored };
   for (const key of Object.keys(incoming)) {
+    if (cleared(stored as EdgeLike, incoming, key)) continue;
     const value = (incoming as Record<string, unknown>)[key];
     // „Samorząd" stands for a blank, and a named office fills it.
     if (specifies(key, stored[key], value)) {
@@ -569,7 +609,7 @@ export function addsOnlyAnnotations(
  * read differently. */
 function learns(stored: EdgeLike, incoming: EdgeLike, name: string): boolean {
   const after = field(incoming, name);
-  if (after === null) return false;
+  if (after === null || cleared(stored, incoming, name)) return false;
   const before = field(stored, name);
   if (before === null) return true;
   return (
@@ -747,7 +787,10 @@ export function misfiledRunOf(
   ) {
     return false;
   }
-  return edgeRelation(stored, incoming) !== "conflict";
+  return (
+    edgeRelation(stored, incoming, { storedAnnotationsStand: true }) !==
+    "conflict"
+  );
 }
 
 /** Whether a stored candidacy says no more than that it was local: „Samorząd”,
@@ -794,7 +837,10 @@ export function misfiledSejmikRunOf(
   ) {
     return false;
   }
-  return edgeRelation(stored, incoming) !== "conflict";
+  return (
+    edgeRelation(stored, incoming, { storedAnnotationsStand: true }) !==
+    "conflict"
+  );
 }
 
 /** A stored edge one payload row could be placed onto, and how the row stands
@@ -923,7 +969,9 @@ export async function findEdgeMatches(
       // earlier run's, and `enrichedEdge` fills blanks rather than
       // overwriting, so there is nothing there for the payload to do.
       const relation = mayEnrich
-        ? edgeRelation(stored as EdgeLike, edge)
+        ? edgeRelation(stored as EdgeLike, edge, {
+            storedAnnotationsStand: true,
+          })
         : "same";
       if (relation === "enriches") enrichable.push({ id: doc.id, stored });
       else same.push(doc.id);
@@ -931,7 +979,11 @@ export async function findEdgeMatches(
     }
     if (!mayEnrich || !meetsEnrichFloor(stored as EdgeLike)) continue;
 
-    switch (edgeRelation(stored as EdgeLike, edge)) {
+    // An annotation the stored copy answers stands against a row answering it
+    // otherwise, as in the branch above: the row is that copy's still.
+    switch (
+      edgeRelation(stored as EdgeLike, edge, { storedAnnotationsStand: true })
+    ) {
       case "enriches":
         enrichable.push({ id: doc.id, stored });
         break;
