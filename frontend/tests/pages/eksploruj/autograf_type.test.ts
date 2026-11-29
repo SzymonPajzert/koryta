@@ -29,7 +29,11 @@ const {
   routeType: { value: "spolki-partie" },
   lastQuery: { value: null as { value: Query } | null },
   lastOptions: {
-    value: null as { enabled?: () => boolean; server?: boolean } | null,
+    value: null as {
+      enabled?: () => boolean;
+      server?: boolean;
+      lazy?: boolean;
+    } | null,
   },
   entityCalls: {
     value: [] as {
@@ -262,6 +266,14 @@ describe("AutografPage", () => {
     await mountPage();
 
     expect(lastOptions.value?.server).toBe(false);
+  });
+
+  /** Without `lazy` a client-side navigation stays on the page the reader
+   * came from until the people and their graph are back. */
+  it("asks for the people lazily", async () => {
+    await mountPage();
+
+    expect(lastOptions.value?.lazy).toBe(true);
   });
 
   it("asks for the places and regions in the browser, on the companies view", async () => {
