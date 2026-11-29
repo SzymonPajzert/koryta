@@ -24,10 +24,12 @@ A public body with neither (KOWR, KZN, PARP) is named for the record only.
 Every company here is public by the site's rule - any public stake, minority
 included - so `CompaniesKRS` marks it public whatever the owners resolve to.
 A mutual insurer (TUW) a state group holds counts the same (decision on
-2026-11-19). Checked 2026-10-09, the three defence companies 2026-10-20,
-Energa Elektrownie Ostrołęka 2026-10-30, the 31 the likely-public read found
-2026-11-19; a sale changes it, so a source older than a year or two is worth
-reading again before a page quotes it.
+2026-11-19), and so does one a public-law fund holds, KRUS's contribution fund
+being a public owner (decision on 2026-11-24). Checked 2026-10-09, the three
+defence companies 2026-10-20, Energa Elektrownie Ostrołęka 2026-10-30, the 31
+the likely-public read found 2026-11-19, the KRUS fund's two mutuals and the
+companies Szymon asked about 2026-11-29; a sale changes it, so a source older
+than a year or two is worth reading again before a page quotes it.
 """
 
 import dataclasses
@@ -75,6 +77,7 @@ PZU = ResearchedOwner("POWSZECHNY ZAKŁAD UBEZPIECZEŃ S.A.", "0000009831")
 GPW = ResearchedOwner("GIEŁDA PAPIERÓW WARTOŚCIOWYCH W WARSZAWIE S.A.", "0000082312")
 ENEA = ResearchedOwner("ENEA S.A.", "0000012483")
 SKARB_PANSTWA = ResearchedOwner("SKARB PAŃSTWA")
+KRUS_FUND = ResearchedOwner("FUNDUSZ SKŁADKOWY UBEZPIECZENIA SPOŁECZNEGO ROLNIKÓW")
 
 RESEARCHED_OWNERS: dict[str, Researched] = {
     # POSTDATA S.A. (Bydgoszcz), Poczta Polska's IT company.
@@ -571,7 +574,23 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
     "0000050696": Researched(
         (dataclasses.replace(KGHM, share="93.8%"),),
         "https://raportcsr2022.kghm.com/en/noty_objasniajace/12-11",
-    ),  # A state enterprise, an SPZOZ or a research institute struck off: its
+    ),
+    # Mutual insurers the farmers' contribution fund holds: a public-law fund
+    # the President of KRUS runs is a public owner (decision on 2026-11-24).
+    # AGRO UBEZPIECZENIA TUW, formerly Pocztowe TUW, Poczta Polska's alone
+    # until 2017: KNF let the fund pass half of the votes and capital on
+    # 2021-12-29.
+    "0000145607": Researched(
+        (dataclasses.replace(KRUS_FUND, share="over 50%"),),
+        "https://bank.pl/?p=402094",
+    ),
+    # TUW "TUW": the fund is one of its udziałowcy, beside InterRisk (VIG) and
+    # four foundations; the page gives no shares.
+    "0000033284": Researched(
+        (KRUS_FUND,),
+        "https://tuw.pl/wladze-towarzystwa-i-udzialowcy",
+    ),
+    # A state enterprise, an SPZOZ or a research institute struck off: its
     # founding organ (organ założycielski) is what it belongs to, and only the
     # odpis pełny names it, the odpis aktualny of a struck-off entry being
     # empty. A wojewoda or a minister founds for the Treasury. Found by the
