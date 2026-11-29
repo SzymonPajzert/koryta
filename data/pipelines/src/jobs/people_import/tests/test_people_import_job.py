@@ -1915,6 +1915,39 @@ def test_a_main_party_does_not_change_the_hash_while_it_is_null():
     assert job.payload_hash({**holding(POSTS), "mainParty": "PSL"}) != sent
 
 
+def test_a_candidacys_kbw_keys_change_the_hash_only_when_they_say_something():
+    """The keys came on 2026-11-29, after every sent part was hashed: null,
+    they must leave those hashes as they were."""
+    before = {
+        "name": "Jan Modrzew",
+        "elections": [{"election_type": "Rada powiatu"}],
+    }
+    blank = {
+        "name": "Jan Modrzew",
+        "elections": [
+            {
+                "election_type": "Rada powiatu",
+                "end_date": None,
+                "end_reason": None,
+                "seat_from": None,
+            }
+        ],
+    }
+    ended = {
+        "name": "Jan Modrzew",
+        "elections": [
+            {
+                "election_type": "Rada powiatu",
+                "end_date": "2024-05-31",
+                "end_reason": None,
+            }
+        ],
+    }
+    assert job.payload_hash(blank) == job.payload_hash(before)
+    assert job.hash_as_listed(blank) == job.hash_as_listed(before)
+    assert job.payload_hash(ended) != job.payload_hash(before)
+
+
 def test_a_payload_sent_with_its_posts_in_another_order_is_left_out():
     sent = holding(POSTS)
     tonight = build.Candidate(holding(POSTS[::-1]), PUBLISHED, None)

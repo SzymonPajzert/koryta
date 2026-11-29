@@ -509,3 +509,104 @@ def test_rows_say_whether_a_page_has_a_public_post(frames):
     assert unasked.public_post.isna().all()
     rows = list(iterate_pipeline(unasked, BipPersonOfInterest))
     assert {r.public_post for r in rows} == {None}
+
+
+def named(person_pkw: pd.DataFrame) -> pd.DataFrame:
+    """The fixture's PeoplePKW rows with the columns KBW's changes join on."""
+    return person_pkw.assign(
+        pkw_name=person_pkw["last_name"].str.upper() + " " + person_pkw["first_name"],
+        party="KWW RAZEM",
+    )
+
+
+def change(person_pkw: pd.DataFrame, last: str, year: int, role: str, day: str) -> dict:
+    # Two Jan Kowalskis on one council share a PKW name: a change is both rows'.
+    row = named(person_pkw)[
+        (person_pkw["last_name"] == last) & (person_pkw["election_year"] == str(year))
+    ].to_dict("records")[0]
+    return {
+        "pkw_name": row["pkw_name"],
+        "election_year": year,
+        "teryt_candidacy": row["teryt_candidacy"],
+        "office": row["office"],
+        "party": "KWW RAZEM",
+        "role": role,
+        "day": day,
+        "day_kind": "decided",
+        "reason": "zrzeczenie się mandatu" if role == "ended" else None,
+        "sources": ["https://warszawa.kbw.gov.pl/x.pdf"],
+    }
+
+
+def test_a_seat_given_up_before_any_declaration_was_due_is_not_looked_for(frames):
+    people, person_pkw, koryta = frames
+    changes = pd.DataFrame(
+        [change(person_pkw, "Kowalski", 2024, "ended", "2024-05-31")]
+    )
+    out = people_of_interest(
+        duckdb.connect(), people, named(person_pkw), koryta, since=2018, changes=changes
+    )
+    got = {(r.last_name, r.election_year) for r in out.itertuples()}
+    # The 2018 seat was held for a term and has its declarations.
+    assert ("Kowalski", 2018) in got and ("Kowalski", 2024) not in got
+
+
+def test_a_seat_given_up_later_is_still_looked_for(frames):
+    people, person_pkw, koryta = frames
+    changes = pd.DataFrame(
+        [change(person_pkw, "Kowalski", 2024, "ended", "2025-03-01")]
+    )
+    out = people_of_interest(
+        duckdb.connect(), people, named(person_pkw), koryta, since=2018, changes=changes
+    )
+    assert ("Kowalski", 2024) in {
+        (r.last_name, r.election_year) for r in out.itertuples()
+    }
+
+
+def test_a_seat_taken_over_from_the_list_is_looked_for_as_a_won_one():
+    people = pd.DataFrame(
+        [
+            merged(
+                None,
+                ["999"],
+                "marek",
+                "wiklina",
+                1970,
+                None,
+                # PeopleMerged carries the takeover from PeoplePKWMerged.
+                [
+                    {
+                        **election(2024, "Rada powiatu", "1417", success="FALSE"),
+                        "seat_from": "2024-09-16",
+                    }
+                ],
+            )
+        ]
+    )
+    person_pkw = pd.DataFrame(
+        [
+            pkw(
+                "Marek",
+                None,
+                "Wiklina",
+                2024,
+                "141700",
+                "Rada powiatu",
+                1970,
+                success="FALSE",
+            )
+        ]
+    )
+    koryta = pd.DataFrame(columns=["id", "is_public", "birth_date", "merged_into"])
+    # PKW's row alone says lost: without KBW's change nothing joins it.
+    assert people_of_interest(duckdb.connect(), people, named(person_pkw), koryta).empty
+    changes = pd.DataFrame(
+        [change(person_pkw, "Wiklina", 2024, "took_over", "2024-09-16")]
+    )
+    out = people_of_interest(
+        duckdb.connect(), people, named(person_pkw), koryta, changes=changes
+    )
+    assert [(r.last_name, r.election_year, r.teryt) for r in out.itertuples()] == [
+        ("Wiklina", 2024, "141700")
+    ]

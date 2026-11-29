@@ -37,15 +37,20 @@ import argparse
 import hashlib
 import math
 import re
+import typing
 import unicodedata
 from functools import cache
 
 import duckdb
+import numpy as np
 import pandas as pd
 
 from analysis.people import PeopleMerged
+from analysis.people_pkw_merged import with_mandate_changes
 from entities.bip import BipPersonOfInterest
 from scrapers.bip.units import Terc, terc_index
+from scrapers.kbw.changes import KbwMandateChanges
+from scrapers.kbw.match import ELECTION_DAYS
 from scrapers.koryta.download import KorytaEdges, KorytaNodes, KorytaPeople
 from scrapers.krs.columns import flag
 from scrapers.map.teryt import read_terc
@@ -53,6 +58,10 @@ from scrapers.pkw.process import PeoplePKW
 from scrapers.stores import Context, Pipeline
 
 DEFAULT_SINCE = 2014
+#: How long after the election a mandate may end and still have owed no
+#: declaration: the first falls due 30 days after the oath, which a council
+#: takes at its first sitting, a few weeks after the vote.
+NO_DECLARATION_DAYS = 60
 #: The PeopleMerged columns read: PKW's names and year, the elections, the ids.
 MERGED_COLUMNS = (
     "koryta_id",
@@ -62,6 +71,27 @@ MERGED_COLUMNS = (
     "pkw_birth_year",
     "elections",
 )
+
+
+def _with_seat_from(elections: typing.Any) -> typing.Any:
+    """A person's candidacies, each saying `seat_from`, None where it did not."""
+    if not isinstance(elections, (list, np.ndarray)):
+        return elections
+    return [
+        {**e, "seat_from": e.get("seat_from")} if isinstance(e, dict) else e
+        for e in elections
+    ]
+
+
+def _with_election_day(sql: str) -> str:
+    """The query with ELECTION_DAY as the day of the row's election."""
+    cases = " ".join(
+        f"WHEN {year} THEN DATE '{day.isoformat()}'"
+        for year, day in ELECTION_DAYS.items()
+    )
+    return sql.replace(
+        "ELECTION_DAY", f"(CASE CAST(election_year AS INTEGER) {cases} END)"
+    )
 
 
 def add_arguments(parser: argparse.ArgumentParser) -> None:
@@ -88,6 +118,7 @@ class BipPeopleOfInterest(Pipeline[BipPersonOfInterest]):
 
     people: PeopleMerged
     pkw: PeoplePKW
+    mandates: KbwMandateChanges
     koryta: KorytaPeople
     nodes: KorytaNodes
     edges: KorytaEdges
@@ -107,6 +138,7 @@ class BipPeopleOfInterest(Pipeline[BipPersonOfInterest]):
             public_posts=pages_with_a_public_post(
                 self.nodes.read_or_process(ctx), self.edges.read_or_process(ctx)
             ),
+            changes=self.mandates.read_or_process(ctx),
         )
 
 
@@ -119,12 +151,24 @@ def people_of_interest(
     since: int = DEFAULT_SINCE,
     terc: Terc | None = None,
     public_posts: set[str] | None = None,
+    changes: pd.DataFrame | None = None,
 ) -> pd.DataFrame:
     """One row per won local candidacy since ``since`` of a ``PeopleMerged`` person.
 
     ``public_posts`` are the pages with a public post on them
     (`pages_with_a_public_post`); without it every row's ``public_post`` is None,
-    not asked."""
+    not asked.
+
+    ``changes`` are KBW's (`KbwMandateChanges`): a seat taken over from the list
+    is won here, since its holder files declarations as any councillor does; a
+    seat given up within `NO_DECLARATION_DAYS` of the election owed none, and
+    is not looked for."""
+    person_pkw = with_mandate_changes(person_pkw, changes)
+    # A PeopleMerged built before KBW's changes has no `seat_from` in its
+    # candidacies; the query asks for it either way.
+    people_merged = people_merged.assign(
+        elections=people_merged["elections"].map(_with_seat_from)
+    )
     if "office" not in person_pkw.columns:
         # Built before PeoplePKW had the office: every local candidacy would
         # look like every other in its town, so refuse rather than guess.
@@ -148,7 +192,8 @@ def people_of_interest(
         """
     )
     rows = con.execute(
-        """
+        _with_election_day(
+            """
         WITH merged AS (
             SELECT
                 CAST(koryta_id AS VARCHAR) AS koryta_id,
@@ -168,7 +213,7 @@ def people_of_interest(
                 CAST(e.teryt_candidacy_powiat AS VARCHAR) AS powiat
             FROM merged
             WHERE e.election_type = 'samorządu'
-              AND e.candidacy_success = 'TRUE'
+              AND (e.candidacy_success = 'TRUE' OR e.seat_from IS NOT NULL)
               AND e.office IS NOT NULL
               AND CAST(e.election_year AS INTEGER) >= $since
         ),
@@ -186,10 +231,15 @@ def people_of_interest(
                 TRY_CAST(birth_year AS INTEGER) AS pkw_birth_year
             FROM bip_poi_pkw
             WHERE election_type = 'samorządu'
-              AND candidacy_success = 'TRUE'
+              AND (candidacy_success = 'TRUE' OR seat_from IS NOT NULL)
               AND office IS NOT NULL
               AND length(CAST(teryt_candidacy AS VARCHAR)) = 6
               AND CAST(election_year AS INTEGER) >= $since
+              AND NOT coalesce(
+                  TRY_CAST(mandate_end AS DATE)
+                      < ELECTION_DAY + to_days(CAST($no_declaration_days AS INTEGER)),
+                  false
+              )
         ),
         -- Winners of one name in one unit and year: a father and a son on one
         -- council are two people here, and only their declarations tell them
@@ -245,8 +295,9 @@ def people_of_interest(
         FROM joined j
         LEFT JOIN site s ON s.koryta_id = j.koryta_id
         GROUP BY ALL
-        """,
-        {"since": since},
+        """
+        ),
+        {"since": since, "no_declaration_days": NO_DECLARATION_DAYS},
     ).df()
     if rows.empty:
         return pd.DataFrame(
