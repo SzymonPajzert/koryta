@@ -505,13 +505,56 @@ declarationQueueSuite(
           await holds("candidacy_reviewed");
         });
 
-        it("whose draft candidacies stand in two places in one election", async () => {
+        it("whose draft candidacies stand in two places, neither of them hers", async () => {
           await queued();
-          // A namesake's run in another powiat in the same local election,
-          // attached as every uncontradicted PKW record is.
-          candidacy("kowalska-namesake", "kowalska", { target: "teryt0401" });
+          // Two namesakes' 2018 runs, attached as every uncontradicted PKW
+          // record is, and none of hers that year: her declaration says
+          // nothing about which, if either, is hers.
+          candidacy("kowalska-namesake", "kowalska", {
+            target: "teryt0401",
+            start_date: "2018-01-01",
+          });
+          candidacy("kowalska-namesake-2", "kowalska", {
+            target: "teryt1465",
+            position: "Rada miasta",
+            start_date: "2018-01-01",
+          });
           await holds("two_places");
           expect(read("edges/kowalska-namesake")!.published).toBe(false);
+          expect(read("edges/kowalska-namesake")!.deleted).toBeUndefined();
+        });
+
+        it("whose run elsewhere somebody has reviewed", async () => {
+          await queued();
+          candidacy("kowalska-namesake", "kowalska", { target: "teryt0401" });
+          put("revisions/rev-kowalska-namesake", {
+            ...read("revisions/rev-kowalska-namesake")!,
+            status: "approved",
+            review_user: "admin-uid",
+          });
+          await holds("two_places");
+          expect(read("edges/kowalska-namesake")!.deleted).toBeUndefined();
+        });
+
+        it("whose run elsewhere has a person's correction waiting", async () => {
+          await queued();
+          candidacy("kowalska-namesake", "kowalska", { target: "teryt0401" });
+          put("revisions/proposal-by-reader", {
+            ...revision("kowalska-namesake", "edges", { elected: false }),
+            update_user: "reader-uid",
+            update_automatic: false,
+            update_time: "2026-10-03T02:00:00.000Z",
+          });
+          await holds("two_places");
+          expect(read("edges/kowalska-namesake")!.deleted).toBeUndefined();
+        });
+
+        it("and takes no run off a page it holds", async () => {
+          await queued();
+          edit("nodes/wodociagi", { isPublic: false });
+          candidacy("kowalska-namesake", "kowalska", { target: "teryt0401" });
+          await holds("no_public_post");
+          expect(read("edges/kowalska-namesake")!.deleted).toBeUndefined();
         });
 
         it("with another declaration of hers read as another birth date", async () => {
