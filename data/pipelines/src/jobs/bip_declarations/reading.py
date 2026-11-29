@@ -130,6 +130,12 @@ DIGITS_FOR = str.maketrans(
         "q": "9",
     }
 )
+#: "01-86-1979", "01-B6-1979": a month whose first digit is a blot. With a
+#: second digit of 3-9 the month can only be 03-09: no month is 13-19
+#: (Kalisz's "01.06.1979", the zero scribbled over; 2026-11-29).
+BLOTTED_MONTH = re.compile(
+    r"(?<![\da-z])(\d{1,2})\s?[.\-/,]\s?[^\s.\-/,]([3-9])\s?[.\-/,]\s?((?:19|20)\d{2})(?!\d)"
+)
 MISREAD_DIGIT = re.compile(r"(?<=[\d.\-/ ])[olizgsbq|]|[olizgsbq|](?=[\d.\-/])")
 #: A councillor, a mayor and a board member are adults; nobody on PKW's
 #: 2014-2024 lists was over 100. A birth date is held against the day the
@@ -324,7 +330,18 @@ def date_in(text: str, reference: date | None = None) -> date | None:
         or short_year_date(misread, on)
         or short_year_date(undotted, on)
         or glyph_year_date(folded, on)
+        or blotted_month_date(misread, on)
     )
+
+
+def blotted_month_date(text: str, on: date) -> date | None:
+    """A date whose month's first digit is a blot, where only 0 fits."""
+    for match in BLOTTED_MONTH.finditer(text):
+        day, month, year = (int(g) for g in match.groups())
+        found = _valid(year, month, day, _birth_years(on))
+        if found and birth_doubt(found, on) is None:
+            return found
+    return None
 
 
 def any_date_in(text: str) -> date | None:

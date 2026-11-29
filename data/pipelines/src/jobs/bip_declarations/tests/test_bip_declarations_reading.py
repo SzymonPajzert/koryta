@@ -290,3 +290,19 @@ def test_born_in_text_reads_spaced_and_year_first_dates(text, born):
 )
 def test_filed_on_in_name(url, named):
     assert filed_on_in_name(url, date(2026, 11, 29)) == named
+
+
+@pytest.mark.parametrize(
+    ("text", "born"),
+    [
+        # Kalisz's "01.06.1979", the month's zero scribbled over (corpus #37).
+        ("01-86-1979r.", date(1979, 6, 1)),
+        ("01-B6-1979r.", date(1979, 6, 1)),
+        ("01-%6-1979", date(1979, 6, 1)),
+        # A blot before 0-2 could be 0 or 1: left to readers.
+        ("01-B1-1979", None),
+        ("01-81-1979", None),
+    ],
+)
+def test_a_blotted_first_digit_of_the_month_is_zero_when_it_must_be(text, born):
+    assert date_in(text, date(2024, 6, 1)) == born
