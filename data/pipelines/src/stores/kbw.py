@@ -34,6 +34,8 @@ PAUSE = 0.5
 #: Pages of a scan read by OCR.
 OCR_PAGES = 3
 _TRIES = 3
+#: Seconds to connect, and to wait for an answer once connected.
+_TIMEOUT = (10, 60)
 
 _guard = threading.Lock()
 _host_locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
@@ -60,9 +62,32 @@ def ocr_budget() -> int:
     return parser.parse_known_args()[0].kbw_ocr_max
 
 
+def _get(url: str) -> bytes:
+    """One url's body, tried `_TRIES` times; b"" for a page the host says is
+    gone."""
+    for attempt in range(_TRIES):
+        try:
+            response = requests.get(
+                url, headers={"User-Agent": USER_AGENT}, timeout=_TIMEOUT
+            )
+            if response.status_code in (404, 410):
+                return b""
+            response.raise_for_status()
+            return response.content
+        except (requests.ConnectionError, requests.Timeout):
+            if attempt == _TRIES - 1:
+                raise
+            time.sleep(2 * (attempt + 1))
+    return b""
+
+
 def fetch(url: str) -> bytes:
     """The body at `url`, `PAUSE` after the last request to its host; b"" for
-    a page the host says is gone."""
+    a page the host says is gone.
+
+    A link written as http:// is asked over https:// first: the Dziennik
+    Urzędowy of Śląsk answers https at once and lets port 80 hang, which cost
+    three minutes a decision on 2026-11-29."""
     host = urllib.parse.urlparse(url).netloc
     with _guard:
         lock = _host_locks[host]
@@ -71,20 +96,14 @@ def fetch(url: str) -> bytes:
         if wait > 0:
             time.sleep(wait)
         try:
-            for attempt in range(_TRIES):
+            if url.startswith("http://"):
                 try:
-                    response = requests.get(
-                        url, headers={"User-Agent": USER_AGENT}, timeout=60
-                    )
-                    if response.status_code in (404, 410):
-                        return b""
-                    response.raise_for_status()
-                    return response.content
-                except (requests.ConnectionError, requests.Timeout):
-                    if attempt == _TRIES - 1:
-                        raise
-                    time.sleep(2 * (attempt + 1))
-            return b""
+                    secure = _get("https://" + url[len("http://") :])
+                    if secure:
+                        return secure
+                except requests.RequestException:
+                    pass
+            return _get(url)
         finally:
             _last_asked[host] = time.monotonic()
 
