@@ -309,6 +309,82 @@ describe.runIf(PG_TEST_DATABASE_URL)(
       });
       const payload = (election: Doc) => rows(election);
 
+      describe("in a place the page had a run taken off as somebody else's", () => {
+        const NAMESAKE =
+          "Imiennik. Oświadczenie majątkowe tej osoby jest z innego miejsca: Strzelin.";
+        const removedRun = {
+          ...storedCandidacy,
+          position: "Rada gminy",
+          deleted: true,
+          delete_reason: NAMESAKE,
+        };
+
+        it("is neither written nor proposed, whatever office it names", async () => {
+          // The namesake's mayoral run in the gmina whose council run the
+          // declarations automation took off the page.
+          storedEdges([removedRun]);
+          const result = await ingest(
+            payload({
+              election_type: "Wójt",
+              election_year: "2024",
+              committee: "KWW Nasza Gmina",
+            }),
+          );
+          expect(result.unplacedElections).toEqual([
+            {
+              election_type: "Wójt",
+              election_year: "2024",
+              teryt: "1465",
+              reason: "removed",
+              expected: false,
+            },
+          ]);
+          expect(result.elections).toEqual([]);
+          expect(await written()).toEqual([]);
+          expect(await proposed()).toEqual([]);
+          expect(await createdEdges()).toEqual([]);
+          expect(await doc("edges", "stored-0")).toEqual(removedRun);
+        });
+
+        it("goes in as before in another year", async () => {
+          storedEdges([removedRun]);
+          const result = await ingest(
+            payload({ election_type: "Rada gminy", election_year: "2018" }),
+          );
+          expect(result).not.toHaveProperty("unplacedElections");
+          expect(await createdEdges()).toHaveLength(1);
+          expect(await written()).toHaveLength(1);
+        });
+
+        it("goes in as before beside a live run there", async () => {
+          storedEdges([removedRun, { ...storedCandidacy, position: "Wójt" }]);
+          const result = await ingest(
+            payload({ election_type: "Wójt", election_year: "2024" }),
+          );
+          expect(result).not.toHaveProperty("unplacedElections");
+          expect(result.elections).toHaveLength(1);
+        });
+
+        it("goes in as before where the removal was a duplicate's", async () => {
+          storedEdges([
+            { ...removedRun, delete_reason: "Duplikat: ta sama kandydatura" },
+          ]);
+          const result = await ingest(
+            payload({
+              election_type: "Rada gminy",
+              election_year: "2024",
+              committee: "KWW Nasza Gmina",
+            }),
+          );
+          expect(result).not.toHaveProperty("unplacedElections");
+          // The removed copy takes the restatement, and nothing is offered
+          // against it.
+          expect(await written()).toEqual([]);
+          expect(await proposed()).toEqual([]);
+          expect(await createdEdges()).toEqual([]);
+        });
+      });
+
       it("writes the result out and leaves an unrecognised committee for a reviewer", async () => {
         storedEdges([storedCandidacy]);
         await ingest(
