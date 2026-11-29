@@ -1092,6 +1092,27 @@ def _field_strokes(grey: np.ndarray, band: Band) -> int:
     return strokes
 
 
+def date_in_pieces(
+    pieces: list[tuple[str, float]], reference: date | None = None
+) -> tuple[str, float, str]:
+    """The date in a field's OCR boxes, the score it counts with and what the
+    boxes say: the first box holding a date with that box's score, else all
+    of them read together with the lowest score."""
+    # The score of the box the date is in: a stray mark beside a typed date
+    # reads with a low score and should not make it handwriting.
+    said = " ".join(text for text, _ in pieces)
+    dated = [
+        (born, score)
+        for born, score in ((date_in(t, reference), s) for t, s in pieces)
+        if born
+    ]
+    if dated:
+        return dated[0][0].isoformat(), dated[0][1], said
+    whole = date_in(said, reference)
+    score = min((s for _, s in pieces), default=0.0)
+    return (whole.isoformat() if whole else ""), score, said
+
+
 def _read_field(
     lines: list[OcrLine],
     grey: np.ndarray,
@@ -1111,21 +1132,9 @@ def _read_field(
     field_piece = Image.fromarray(masked).crop(
         (int(left - 0.2 * h), top, int(right + 0.2 * h), bottom)
     )
-    pieces = ocr.read(field_piece)
-    # The score of the box the date is in: a stray mark beside a typed date
-    # reads with a low score and should not make it handwriting.
-    said = " ".join(text for text, _ in pieces)
-    dated = [
-        (born, score)
-        for born, score in ((date_in(t, reference), s) for t, s in pieces)
-        if born
-    ]
-    if dated:
-        return dated[0][0].isoformat(), dated[0][1], [], said
-    whole = date_in(said, reference)
-    score = min((s for _, s in pieces), default=0.0)
-    if whole:
-        return whole.isoformat(), score, [], said
+    read, score, said = date_in_pieces(ocr.read(field_piece), reference)
+    if read:
+        return read, score, [], said
     for line in lines:
         ox0, oy0, ox1, oy1 = bounds(line["box"])
         if ox1 > left and ox0 < right and oy1 > top and oy0 < bottom:

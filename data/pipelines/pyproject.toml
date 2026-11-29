@@ -294,10 +294,11 @@ max-branches = 15
 markers = [
     "parametrize_skip_if",
     "e2e: needs state this repository does not carry -- versioned/ output from a completed pipeline run, or the production Firestore export read from GCS. Deselected by default; run with `pytest -m e2e <path>`.",
+    "ocr_corpus: runs RapidOCR on the real declaration crops in src/jobs/bip_declarations/tests/corpus and checks it still reads what it read when they were recorded. About 15 s; deselected by default, run with `pytest -m ocr_corpus src/jobs/bip_declarations`.",
     "data: checks a pipeline's output, which its fixture reads or computes through read_or_process (src/tests/pipelines, src/tests/test_extract.py, src/tests/test_data.py). Minutes, and data from GCS; deselected by default. The pipeline step of CI and the night's `tests` run them with `-m 'not e2e'`.",
 ]
 # addopts = "--cov=src --cov-report=term:skip-covered --durations=5"
-addopts = "--durations=5 --ff-group-by-module -m 'not e2e and not data'"
+addopts = "--durations=5 --ff-group-by-module -m 'not e2e and not data and not ocr_corpus'"
 
 [tool.importlinter]
 root_packages = ["jobs", "analysis", "stores", "scrapers", "util", "entities"]
