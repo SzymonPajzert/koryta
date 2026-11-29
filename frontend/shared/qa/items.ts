@@ -121,6 +121,7 @@ export { default as mapa_strony_bez_daty_24_pazdziernika_1408 } from "./items/ma
 export { default as mapa_strony_osobno_dla_kazdego_typu } from "./items/mapa-strony-osobno-dla-kazdego-typu";
 export { default as mapa_w_kolorach_partii } from "./items/mapa-w-kolorach-partii";
 export { default as miniatury_dla_botow_podgladu } from "./items/miniatury-dla-botow-podgladu";
+export { default as miniatury_linkow_na_x } from "./items/miniatury-linkow-na-x";
 export { default as mniej_miejsca_pod_danymi_osoby } from "./items/mniej-miejsca-pod-danymi-osoby";
 export { default as model_ocenia_po_artykulach } from "./items/model-ocenia-po-artykulach";
 export { default as model_posada_w_miejscu_kandydowania } from "./items/model-posada-w-miejscu-kandydowania";
