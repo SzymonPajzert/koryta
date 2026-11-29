@@ -83,8 +83,12 @@ def _week(today: date) -> str:
     return f"{year}w{week:02d}"
 
 
-def page_file(delegatura: str, term: str, url: str, today: date) -> DownloadableFile:
-    dated = f"_{_week(today)}" if term == CURRENT_TERM else ""
+def page_file(
+    delegatura: str, term: str, url: str, today: date, *, settled: bool = False
+) -> DownloadableFile:
+    """A page of the section; `settled` for one that is a decision itself,
+    which does not change once published."""
+    dated = f"_{_week(today)}" if term == CURRENT_TERM and not settled else ""
     return DownloadableFile(
         url,
         f"kbw_{delegatura}_{term}_{_key(url, 12)}{dated}.txt",
@@ -127,6 +131,14 @@ def join(base: str, href: str) -> str:
     return f"{scheme}://{netloc}{path.rsplit('/', 1)[0]}/{href}"
 
 
+#: A page of the delegatura's own outside the section that is one decision:
+#: Wrocław lists its changes as links to „/aktualnosci/postanowienia/
+#: postanowienie-nr-…”, each linking the PDF.
+_DECISION_PAGE = re.compile(
+    r"(postanowieni|uchwal|obwieszczeni|wygasni|wygasz|obsadzeni|wstapieni)", re.I
+)
+
+
 def is_document(url: str) -> bool:
     _, netloc, path = split(url)
     if _FILE.search(path) or "uploaded_files" in path:
@@ -151,6 +163,7 @@ def walk(ctx: Context, delegatura: str, term: str, today: date) -> Section:
     prefix = section_path(term) + "/"
     queue, seen = [root], {root}
     documents: list[str] = []
+    decisions: list[str] = []
     while queue and len(section.pages) < MAX_PAGES:
         url = queue.pop(0)
         try:
@@ -168,13 +181,29 @@ def walk(ctx: Context, delegatura: str, term: str, today: date) -> Section:
             if is_document(link):
                 if link not in documents:
                     documents.append(link)
-            elif (
-                netloc == host(delegatura)
-                and path.startswith(prefix)
-                and link not in seen
-            ):
+            elif netloc != host(delegatura) or link in seen:
+                continue
+            elif path.startswith(prefix):
                 seen.add(link)
                 queue.append(link)
+            elif _DECISION_PAGE.search(path.rsplit("/", 1)[-1]):
+                seen.add(link)
+                decisions.append(link)
+    # A decision's own page: read for the files it links and for its own text,
+    # never walked further.
+    for url in decisions:
+        try:
+            content = ctx.io.read_data(
+                page_file(delegatura, term, url, today, settled=True)
+            ).read_string()
+        except Exception as error:  # noqa: BLE001 - one page lost, not the walk
+            section.failed[url] = str(error)[:200]
+            continue
+        section.pages.append(Page(url, content))
+        section.documents[url] = re.sub(r"<[^>]+>", " ", unescape(content))
+        for link in links(content, url):
+            if is_document(link) and link not in documents:
+                documents.append(link)
     for url in documents:
         try:
             section.documents[url] = ctx.io.read_data(document_file(url)).read_string()
