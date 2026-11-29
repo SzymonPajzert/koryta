@@ -590,6 +590,29 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
         (KRUS_FUND,),
         "https://tuw.pl/wladze-towarzystwa-i-udzialowcy",
     ),
+    # GRUPA ZARZĄDZAJĄCA POMERANIA: Agencja Rozwoju Pomorza's alone from 2001
+    # (the odpis pełny names it until the 2016 increase, NIK for 2009-2013).
+    # PKM then took the 5,767 new series C shares for land, 51%; ARP keeps the
+    # rest. The Pomorskie voivodeship owns both.
+    "0000005759": Researched(
+        (
+            ResearchedOwner("POMORSKA KOLEJ METROPOLITALNA S.A.", "0000365210", "51%"),
+            ResearchedOwner("AGENCJA ROZWOJU POMORZA S.A.", "0000004441", "49%"),
+        ),
+        "https://www.imsig.pl/pozycja/2016/140/18567,GRUPA_ZARZ%C4%84DZAJ%C4%84CA_POMERANIA_SP%C3%93%C5%81KA_AKCYJNA",
+    ),
+    # AGENCJA POSZANOWANIA ENERGII, Łódź, bankrupt in 2011: set up in 1996 on
+    # the initiative of three voivodes and the Łódź environmental fund, whose
+    # subsidiary the press called it in 2004; the fund's own WARTA merged into
+    # it in 2010. A public-law fund is a public owner (decision on 2026-11-24).
+    "0000063638": Researched(
+        (
+            ResearchedOwner(
+                "WOJEWÓDZKI FUNDUSZ OCHRONY ŚRODOWISKA I GOSPODARKI WODNEJ W ŁODZI"
+            ),
+        ),
+        "https://www.wprost.pl/kraj/62862/sledztwo-w-sprawie-wfos-zmierza-ku-koncowi.html",
+    ),
     # A state enterprise, an SPZOZ or a research institute struck off: its
     # founding organ (organ założycielski) is what it belongs to, and only the
     # odpis pełny names it, the odpis aktualny of a struck-off entry being
