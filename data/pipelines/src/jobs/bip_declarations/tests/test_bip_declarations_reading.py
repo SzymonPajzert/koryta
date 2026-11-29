@@ -90,7 +90,7 @@ def test_parse_date(text, born):
         ("31.12.1C76", date(1976, 12, 31)),
         ("31.12.19(6", None),  # 1926 to 1996 all fit: for readers
         (".1.9.49", None),  # Ożarowice's "01. V. 1979" as RapidOCR read it
-        ("230106", None),  # 1906 or 2006: either could be meant
+        ("230106", date(2006, 1, 23)),  # 2006 is 18 years, 1906 is 118
         ("302202", None),  # Sokółka's 23.02.2024 as RapidOCR read it
         ("32101962", None),  # no such day
         # Corpus 15 (Zawadzkie): "II" printed so that it reads "ll".
@@ -163,14 +163,22 @@ def test_a_birth_date_is_held_against_the_day_the_declaration_was_filed():
         ("12.05.79", date(2024, 4, 10), date(1979, 5, 12)),
         # The guide line's dots run into the date (corpus 6 read with more contrast).
         (".10.09.50", date(2024, 4, 10), date(1950, 9, 10)),
-        # 05 is 1905 (119 years old) or 2005 (19): either could be meant.
-        ("10.09.05", date(2024, 4, 10), None),
+        # Of 19yy and 20yy, the one that can be a birth date (decision on
+        # 2026-11-29): 2005 is 19 years, 1905 is 119.
+        ("10.09.05", date(2024, 4, 10), date(2005, 9, 10)),
+        # 2024 is the filing year itself, 1924 is 99 years.
+        ("10.09.24", date(2024, 4, 10), date(1924, 9, 10)),
+        # 2015 is 8 years, 1915 is 108: neither, for readers. The two are 100
+        # years apart, so both cannot fit the 18 to 100 years.
+        ("10.09.15", date(2024, 4, 10), None),
         # A two-digit year in 2010 is 19yy whatever it is, if the age fits.
         ("10.09.70", date(2010, 4, 30), date(1970, 9, 10)),
         ("10.09.1950", date(2024, 4, 10), date(1950, 9, 10)),
     ],
 )
-def test_a_two_digit_year_is_read_where_the_century_is_certain(text, filed, born):
+def test_a_two_digit_year_is_read_in_the_century_that_makes_a_birth_date(
+    text, filed, born
+):
     assert date_in(text, reference=filed) == born
 
 
