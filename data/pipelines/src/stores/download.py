@@ -16,6 +16,7 @@ from tqdm import tqdm
 from entities.util import NormalizedParse
 from scrapers.stores.file import DownloadableFile as FileSourceConfig
 from scrapers.stores.file import NotInMirrorError
+from stores import kbw
 from stores.config import DOWNLOADED_DIR
 
 base_dir = Path(DOWNLOADED_DIR)
@@ -36,7 +37,10 @@ class FileSource:
 
     def __init__(self, config: FileSourceConfig) -> None:
         # Define the downloader or use the default download from the URL
-        if config.complex_download is not None:
+        if config.complex_download in kbw.DOWNLOADERS:
+            # These need the url: one for each page or decision of KBW's.
+            self.downloader = kbw.DOWNLOADERS[config.complex_download](config.url)
+        elif config.complex_download is not None:
             self.downloader = downloads[config.complex_download]
         elif config.download_lambda is not None:
             self.downloader = config.download_lambda
