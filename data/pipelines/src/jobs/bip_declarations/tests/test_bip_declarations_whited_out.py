@@ -54,3 +54,19 @@ def test_a_skewed_line_is_followed():
 def test_without_the_w_or_the_dots_nothing_is_said():
     assert not _whited_out(strip(dots_from=500), band("half the page"))
     assert not _whited_out(np.full((140, 1000), 248, dtype=np.uint8), band())
+
+
+def test_digits_floating_over_a_gap_are_a_written_field():
+    # Olsztyn county's "10.04.75": written above the line, hiding its dots.
+    grey = strip(dots_from=420)
+    for x in range(140, 400, 16):
+        grey[28:54, x : x + 10] = 20
+    assert not _whited_out(grey, band())
+    assert _whited_out(strip(dots_from=420), band())
+
+
+def test_a_long_gap_is_a_box_whatever_is_printed_above_it():
+    # Lidzbark's box: the caption and the name line's strokes over it.
+    grey = strip(dots_from=500)
+    grey[20:40, 140:480] = 20
+    assert _whited_out(grey, band())

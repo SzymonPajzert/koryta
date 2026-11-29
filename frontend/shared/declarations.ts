@@ -131,6 +131,11 @@ const confidence = z.enum(["high", "medium", "low"]).nullable().optional();
 export const birthDoubts = ["filing_date", "too_young", "too_old"] as const;
 export type BirthDoubtReason = (typeof birthDoubts)[number];
 
+/** What the job thinks a field is when it has no date to read: a hint for an
+ * admin, the crop still goes to readers (decision on 2026-11-29). */
+export const machineSuggestions = ["blank_field", "redacted_field"] as const;
+export type MachineSuggestion = (typeof machineSuggestions)[number];
+
 export const machineReadingSchema = z.object({
   birthDate: readDate.nullable().optional(),
   confidence,
@@ -141,6 +146,7 @@ export const machineReadingSchema = z.object({
   nameMatches: z.boolean().nullable().optional(),
   /** Why the job's date cannot be a birth date, which made it "low". */
   doubt: z.enum(birthDoubts).nullable().optional(),
+  suggestion: z.enum(machineSuggestions).nullable().optional(),
 });
 export type MachineReading = z.infer<typeof machineReadingSchema>;
 
@@ -1408,6 +1414,8 @@ export type DeclarationReviewRow = {
     confidence: string | null;
     /** How the job read it: `text_layer`, `ocr` or `handwriting`. */
     method?: string | null;
+    /** The job's guess that the field is empty or covered. */
+    suggestion?: MachineSuggestion | null;
   } | null;
   /** Why the date readers agreed on cannot be a birth date, which put the
    * crop on the disputed list (`doubtedSettlement`); null for none. */

@@ -71,6 +71,9 @@
         <span data-birth-doubt>{{ doubtText }}</span>
       </AdminRowFact>
       <AdminRowFact label="Odczyt maszyny">{{ machineText }}</AdminRowFact>
+      <AdminRowFact v-if="suggestionText" label="Sugestia maszyny">
+        <span data-machine-suggestion>{{ suggestionText }}</span>
+      </AdminRowFact>
       <AdminRowFact label="Ostatnia zmiana">
         {{ shortWarsawTime(row.updatedAt, now) }}
       </AdminRowFact>
@@ -535,6 +538,13 @@ const machineText = computed(() => {
   const confidence = declarationConfidenceLabel(machine.confidence);
   const date = declarationDateText(machine.birthDate);
   return confidence ? `${date}, ${confidence}` : date;
+});
+
+const suggestionText = computed(() => {
+  const suggestion = props.row.machine?.suggestion;
+  if (suggestion === "blank_field") return "pole wygląda na puste";
+  if (suggestion === "redacted_field") return "pole wygląda na zamazane";
+  return "";
 });
 
 const host = computed(() => {

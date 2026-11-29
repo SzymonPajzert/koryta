@@ -162,6 +162,7 @@ export { default as oswiadczenia_link_do_biezacego_wycinka } from "./items/oswia
 export { default as oswiadczenia_na_stronie_szkicu } from "./items/oswiadczenia-na-stronie-szkicu";
 export { default as oswiadczenia_odczytaj_date_urodzenia } from "./items/oswiadczenia-odczytaj-date-urodzenia";
 export { default as oswiadczenia_powod_logowania_po_dziesieciu } from "./items/oswiadczenia-powod-logowania-po-dziesieciu";
+export { default as oswiadczenia_sugestia_maszyny } from "./items/oswiadczenia-sugestia-maszyny";
 export { default as oswiadczenia_wiek_niemozliwy } from "./items/oswiadczenia-wiek-niemozliwy";
 export { default as oswiadczenia_znalezione_osoby } from "./items/oswiadczenia-znalezione-osoby";
 export { default as oswiadczenie_z_data_administratora } from "./items/oswiadczenie-z-data-administratora";

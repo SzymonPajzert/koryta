@@ -256,6 +256,28 @@ describe("AdminDeclarationsReviewRow", () => {
     );
   });
 
+  it("shows the job's guess that a field is covered or empty", async () => {
+    const covered = await mountRow(
+      {
+        ...disputed,
+        machine: {
+          birthDate: null,
+          confidence: null,
+          suggestion: "redacted_field",
+        },
+      },
+      "disputed",
+    );
+    await flushPromises();
+    expect(covered.get("[data-machine-suggestion]").text()).toBe(
+      "pole wygląda na zamazane",
+    );
+
+    const plain = await mountRow(disputed, "disputed");
+    await flushPromises();
+    expect(plain.find("[data-machine-suggestion]").exists()).toBe(false);
+  });
+
   it("tags no dispute without a doubt", async () => {
     const row = await mountRow(disputed, "disputed", false);
     await flushPromises();

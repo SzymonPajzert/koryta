@@ -262,17 +262,23 @@ def test_a_councils_page_goes_to_the_candidacy_whose_name_is_on_it(store):
     )
 
 
-def test_a_blacked_out_field_goes_to_no_reader(store):
+@pytest.mark.parametrize(
+    ("sort", "suggestion"), [("redacted", "redacted_field"), ("blank", "blank_field")]
+)
+def test_a_field_that_looks_covered_or_empty_still_goes_to_readers(
+    store, sort, suggestion
+):
     store.record_cut(
         DeclarationCutRow(SHA_ONE, 1, "cut"),
-        [replace(crop(SHA_ONE, 0, "redacted", "", "Jan Testowy"), date_png=PNG)],
+        [replace(crop(SHA_ONE, 0, sort, "", "Jan Testowy"), date_png=PNG)],
     )
 
     _, extracts = plan(store)
 
     one = by_id(extracts)[f"{SHA_ONE}-p0"]
-    assert (one["outcome"], one["reason"]) == ("failed", "redacted_field")
-    assert "images" not in one
+    assert one["outcome"] == "crop"
+    assert "reason" not in one
+    assert one["machine"]["suggestion"] == suggestion
 
 
 def test_a_file_that_gave_no_crop_is_a_failed_extract(store):

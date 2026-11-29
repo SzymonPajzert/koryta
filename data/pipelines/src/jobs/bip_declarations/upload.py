@@ -323,12 +323,16 @@ def _crop_extract(
         record["filedOn"] = crop.filed_on
     machine = _machine(crop, [people[k] for k in keys], name_match)
     if crop.sort in ("blank", "redacted"):
-        # Nothing for a reader to read: an empty field, or one blacked out.
-        reason = "blank_field" if crop.sort == "blank" else "redacted_field"
-        record.update(outcome="failed", reason=reason, machine=machine)
-        return Extract(extract_id(file.sha256, crop.page), record, digest(record))
+        # A guess, not a verdict: the detectors miss both ways (Olsztyn
+        # county's written "10.04.75" read as a white box), so the crop still
+        # goes to readers and an admin sees the guess (decision on 2026-11-29).
+        machine["suggestion"] = (
+            "blank_field" if crop.sort == "blank" else "redacted_field"
+        )
     if not crop.date_png_hash:
-        record.update(outcome="failed", reason="no_date_line", machine=machine)
+        # No picture to show anybody: the guess is all there is.
+        reason = machine.get("suggestion") or "no_date_line"
+        record.update(outcome="failed", reason=reason, machine=machine)
         return Extract(extract_id(file.sha256, crop.page), record, digest(record))
     settles = machine["confidence"] == "high" and len(crop.birth_date) == 10
     record.update(outcome="read" if settles else "crop", machine=machine)

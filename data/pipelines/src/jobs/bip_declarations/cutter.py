@@ -988,6 +988,12 @@ WHITED_GAP = 5.0
 #: Lidzbark's gaps had 1-2% (the line below's handwriting reaching up); a date
 #: written on the line covers it digit by digit.
 WHITED_COVER = 0.25
+#: Columns of the gap with ink above the line: more is a field written in,
+#: unless the gap is this long. Olsztyn county's floating "10.04.75" left
+#: 5.4 label heights and 70% written; Lidzbark's box 16.8 and 46% (the
+#: printed caption and the name line's strokes); Rudniki's 11.5 and 2%.
+WHITED_WRITTEN = 0.15
+WHITED_SURE_GAP = 8.0
 
 
 def _whited_out(grey: np.ndarray, band: Band) -> bool:
@@ -1056,7 +1062,15 @@ def _whited_out(grey: np.ndarray, band: Band) -> bool:
         bool(ink[max(0, int(line(x) - 0.1 * h)) : int(line(x) + 0.1 * h) + 1, x].any())
         for x in range(int(g0), int(g1))
     ]
-    return float(np.mean(covered)) < WHITED_COVER
+    # Writing above the gap is a filled field whose digits hide the dots, not
+    # a box: Olsztyn county's "10.04.75" floats over the line (2026-11-29).
+    written = [
+        bool(ink[max(0, int(line(x) - h)) : max(0, int(line(x) - 0.15 * h)), x].any())
+        for x in range(int(g0), int(g1))
+    ]
+    return float(np.mean(covered)) < WHITED_COVER and (
+        float(np.mean(written)) < WHITED_WRITTEN or gap >= WHITED_SURE_GAP * h
+    )
 
 
 def _field_strokes(grey: np.ndarray, band: Band) -> int:
