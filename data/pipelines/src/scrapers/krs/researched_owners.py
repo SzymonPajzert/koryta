@@ -1055,21 +1055,25 @@ PUBLIC_FOUNDERS: dict[str, Founded] = {
 
 @dataclasses.dataclass(frozen=True)
 class Members:
-    """Who an association's ordinary members are, all of them public bodies."""
+    """Who an association's ordinary members are, a public body among them."""
 
     members: str
     source: str
 
 
-#: Associations, unions and employers' organisations whose ordinary (voting)
-#: members are all public bodies - gminas, powiaty, województwa, their unions,
-#: public hospitals, municipal or state companies - and so public by the
-#: decision on 2026-11-19, as a public founder makes a foundation public. One
-#: with private ordinary members too stays private (the same decision);
-#: supporting members without a vote do not count either way. The register
-#: never lists members, so each was checked by hand, with the source given
-#: beside it. No member is drawn as an owner: `CompaniesKRS.add_public_members`
-#: marks the body itself.
+#: Associations, unions, chambers and employers' organisations with a public
+#: body among their ordinary (voting) members - a gmina, powiat or
+#: województwo, their unions, a public hospital, a municipal or state company -
+#: and so public, as a public founder makes a foundation public. One such
+#: member is enough, beside private ones too (decision on 2026-11-29; from
+#: 2026-11-19 it took all of them). Supporting members without a vote do not
+#: count, nor do public grants. A legal person can only be a supporting member
+#: of an ordinary association (art. 10 ust. 3 Prawa o stowarzyszeniach), so a
+#: public body votes only where another act lets it: an association of local
+#: governments, a tourist organisation, an LGD, an employers' organisation, a
+#: chamber. The register never lists members, so each was checked by hand,
+#: with the source given beside it. No member is drawn as an owner:
+#: `CompaniesKRS.add_public_members` marks the body itself.
 PUBLIC_MEMBERS: dict[str, Members] = {
     # Checked on 2026-10-09 among the koryciarze leads.
     "0000214552": Members(  # "POMORSKIE W UNII EUROPEJSKIEJ"
@@ -1530,6 +1534,88 @@ PUBLIC_MEMBERS: dict[str, Members] = {
         "170: 154 gminas and 16 powiats of Śląskie",
         "https://silesia.org.pl/gminy-i-powiaty/",
     ),
+    # One public voting member is enough since 2026-11-29: the bodies filed as
+    # mixed on 2026-11-19, and four that only all-public membership held back.
+    "0000069058": Members(  # ZWIĄZEK PRACODAWCÓW KOLEJOWYCH
+        "42 of 43: PKP S.A., PKP PLK and their companies, PKP Intercity, PKP"
+        " CARGO, PGE Energetyka Kolejowa, Koleje Mazowieckie, Koleje Śląskie,"
+        " POLREGIO, CPK...; TK Telekom (Netia) is the private one",
+        "https://zpkpkp.pl/nasi-czlonkowie/",
+    ),
+    "0000196452": Members(  # ŚLĄSKA ORGANIZACJA TURYSTYCZNA
+        "Województwo Śląskie, 6 cities and gminas, 5 associations of gminas,"
+        " public museums, universities and culture institutions among its 72"
+        " ordinary members, beside travel agencies, hotels and PTTK branches",
+        "https://www.silesia-sot.pl/czlonkowie/",
+    ),
+    "0000377161": Members(  # WARSZAWSKA ORGANIZACJA TURYSTYCZNA
+        "Miasto Stołeczne Warszawa, its statutory initiating member, beside"
+        " hotels, tour operators and agencies",
+        "https://wot.waw.pl/en/miasto-stoleczne-warszawa/",
+    ),
+    "0000628522": Members(  # ZWIĄZEK SAMORZĄDOWYCH PRZEWOŹNIKÓW KOLEJOWYCH
+        "8 of 10: Koleje Mazowieckie, Koleje Śląskie, Koleje Dolnośląskie, Koleje"
+        " Wielkopolskie, Koleje Małopolskie, ŁKA, WKD and SKM Warszawa, beside"
+        " Arriva RP and SKPL Cargo",
+        "https://pl.wikipedia.org/wiki/Zwi%C4%85zek_Samorz%C4%85dowych_Przewo%C5%BAnik%C3%B3w_Kolejowych",
+    ),
+    # WIELKOPOLSKI ZWIĄZEK ZAKŁADÓW OPIEKI ZDROWOTNEJ - ORGANIZACJA PRACODAWCÓW
+    "0000103203": Members(
+        "28 of 32: SPZOZ, voivodeship and municipal hospitals, the blood centre"
+        " and the ambulance station of Wielkopolskie",
+        "https://wzzoz-op.pl/wykaz-czlonkow/",
+    ),
+    "0000402294": Members(  # POLSKA FEDERACJA SZPITALI
+        "public hospitals (SPZOZ, clinical, voivodeship and powiat ones), about"
+        " 70-75% of its ordinary members, beside private chains",
+        "https://www.pfsz.org/czlonkowie-zwyczajni-pfsz/",
+    ),
+    "0000610477": Members(  # OGÓLNOPOLSKI ZWIĄZEK PRACODAWCÓW SZPITALI POWIATOWYCH
+        "SPZOZ and powiat-owned hospital companies in all 16 regional lists,"
+        " beside private operators",
+        "https://ozpsp.pl/czlonkowie/dolnoslaskie",
+    ),
+    # ZWIĄZEK PRACODAWCÓW-MAZOWIECKIE POROZUMIENIE SZPITALI POWIATOWYCH
+    "0000254858": Members(
+        "powiat-owned hospitals of Mazowieckie",
+        "https://ozpsp.pl/czlonkowie/mazowieckie",
+    ),
+    # ZWIĄZEK PRACODAWCÓW POWIATOWYCH ZAKŁADÓW OPIEKI ZDROWOTNEJ (Końskie)
+    "0000178875": Members(
+        "powiat health care units of Świętokrzyskie, by its name",
+        "https://wartowiedziec.pl/polityka-zdrowotna/18362-sytuacja-szpitali-powiatowych-coraz-trudniejsza",
+    ),
+    "0000015704": Members(  # POLSKA IZBA PRZEMYSŁU CHEMICZNEGO
+        "Grupa Azoty companies, ORLEN subsidiaries, PERN, KGHM and state research"
+        " institutes, about a fifth of its members",
+        "https://pipc.org.pl/en/members/",
+    ),
+    "0000143125": Members(  # ZWIĄZEK PRODUCENTÓW CUKRU W POLSCE
+        "Krajowa Grupa Spożywcza S.A. (Skarb Państwa), beside Pfeifer & Langen,"
+        " Südzucker and Nordzucker",
+        "https://cukier.org.pl/pl/zwiazek/czlonkowie",
+    ),
+    "0000170196": Members(  # IZBA GOSPODARCZA KOMUNIKACJI MIEJSKIEJ
+        "municipal transport companies: MPK Kraków, MPK Łódź, MPK Lublin,"
+        " Gdańskie Autobusy i Tramwaje, Tramwaje Śląskie...",
+        "https://db.igkm.pl",
+    ),
+    "0000250022": Members(  # STOWARZYSZENIE GMIN DUNAJEC-BIAŁA
+        "gminas Ciężkowice, Pleśna, Wojnicz and Zakliczyn, members of this LEADER"
+        " local action group beside social and economic partners",
+        "http://www.dunajecbiala.pl/",
+    ),
+    # STOWARZYSZENIE POWIATÓW I GMIN LEŻĄCYCH NA TERENIE ZLEWNI RZEKI DUNAJEC
+    "0000025853": Members(
+        "powiats and gminas of the Dunajec catchment, by its name; the voivode"
+        " supervised it, as for an association of local governments",
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000025853?rejestr=S&format=json",
+    ),
+    "0000405007": Members(  # STOWARZYSZENIE "AGLOMERACJA ZIELONOGÓRSKA"
+        "gminas: its registered aim is the art. 84 u.s.g. formula of an"
+        " association of gminas",
+        "https://api-krs.ms.gov.pl/api/krs/OdpisAktualny/0000405007?rejestr=S&format=json",
+    ),
 }
 
 
@@ -1557,9 +1643,10 @@ class SeatPay:
 #: answer, and a person can change both there.
 #:
 #: Read on 2026-11-19, 49 of the 62: no statute text was found for the rest
-#: (~/.cache/koryta/likely-public-2026-11-19/statute-pay-2026-11-19.csv). A
-#: statute changes, so a source older than a year or two is worth reading
-#: again before it is quoted.
+#: (~/.cache/koryta/likely-public-2026-11-19/statute-pay-2026-11-19.csv); on
+#: 2026-11-29, those of the bodies public since then where somebody read one
+#: (~/.cache/koryta/public-reanalysis-2026-11-29). A statute changes, so a
+#: source older than a year or two is worth reading again before it is quoted.
 STATUTE_PAY: dict[str, SeatPay] = {
     # The statute pays: a salary, per-diems or a lump sum, or lets an organ grant them.
     "0000088063": SeatPay(  # ZWIĄZEK GMIN WIEJSKICH RZECZYPOSPOLITEJ POLSKIEJ
@@ -1680,6 +1767,24 @@ STATUTE_PAY: dict[str, SeatPay] = {
             " Ogólne”; tak samo Komisja Rewizyjna (§ 38 ust. 5)."
         ),
         source="https://www.miasta.pl/strefa-dla-miast/dokumenty/1539?locale=pl",
+    ),
+    "0000069058": SeatPay(  # ZWIĄZEK PRACODAWCÓW KOLEJOWYCH
+        paid=True,
+        says=(
+            "Statut, § 16 ust. 10: „Członkowie Rady Głównej otrzymują"
+            " wynagrodzenie za pełnienie obowiązków, na zasadach i w wysokości"
+            " określonych przez Zgromadzenie Ogólne”; § 23 ust. 2: umowę o pracę"
+            " z członkami Zarządu zawiera Przewodniczący Rady Głównej."
+        ),
+        source="https://zpkpkp.pl/wp-content/uploads/2026/04/Statut-ZPK_zal.-do-Uchwaly-Nr-1-ZO-z-13.10.2017.pdf",
+    ),
+    "0000196452": SeatPay(  # ŚLĄSKA ORGANIZACJA TURYSTYCZNA
+        paid=True,
+        says=(
+            "Statut, § 23 ust. 5: „Członkowie Zarządu mogą otrzymywać"
+            " wynagrodzenie za czynności wykonywane w związku z pełnioną funkcją”."
+        ),
+        source="https://www.silesia-sot.pl/wp-content/uploads/2023/03/Statut-SOT-2022.pdf",
     ),
     # The statute says the functions are unpaid, or refunds costs only.
     "0000421737": SeatPay(  # STOWARZYSZENIE POLSKICH REGIONÓW KORYTARZA TRANSPORTOWEGO

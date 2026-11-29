@@ -802,7 +802,7 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         return marked
 
     def add_public_members(self) -> int:
-        """Mark public the associations whose members are all public bodies.
+        """Mark public the associations with a public body among their voting members.
 
         `PUBLIC_MEMBERS` names them; the register never lists an association's
         members. No member is drawn, as owner or founder: a union of gminas has
