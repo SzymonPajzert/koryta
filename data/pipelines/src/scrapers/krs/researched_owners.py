@@ -1616,6 +1616,381 @@ PUBLIC_MEMBERS: dict[str, Members] = {
         " association of gminas",
         "https://api-krs.ms.gov.pl/api/krs/OdpisAktualny/0000405007?rejestr=S&format=json",
     ),
+    # Tourist organisations, read on 2026-11-29: the act on the Polish Tourist
+    # Organisation lets local governments be their ordinary members.
+    "0000062136": Members(  # DOLNOŚLĄSKA ORGANIZACJA TURYSTYCZNA
+        "Województwo Dolnośląskie, Wrocław, Wałbrzych, Jelenia Góra, Powiat"
+        " Wrocławski, Powiat Kłodzki and about 60 more gminas and powiats",
+        "https://dot.org.pl/jednostki-samorzadu-terytorialnego/",
+    ),
+    # REGIONALNA ORGANIZACJA TURYSTYCZNA WOJEWÓDZTWA ŚWIĘTOKRZYSKIEGO
+    "0000098045": Members(
+        "Województwo Świętokrzyskie, Miasto Kielce, powiats and gminas",
+        "https://rot.swietokrzyskie.travel/czlonkowie/",
+    ),
+    "0000139108": Members(  # GDAŃSKA ORGANIZACJA TURYSTYCZNA
+        "Gmina Miasta Gdańska, an ordinary member paying 9,220,000 zł for 2026,"
+        " and city units such as Muzeum Gdańska and Hevelianum",
+        "https://gcb.bifrost.lepsze.it/res/961/73225/Uchwala_nr_3_2026_ws._ustalenia_wysokosci_skladek_czlonkowskich_na_2026_r..docx.pdf",
+    ),
+    "0000260657": Members(  # MAZOWIECKA REGIONALNA ORGANIZACJA TURYSTYCZNA
+        "Województwo Mazowieckie (6 votes at the Walne Zebranie), m.st. Warszawa"
+        " (2), gminas and powiats",
+        "https://www.mrot.pl/wp-content/uploads/2026/05/Statut-MROT-WZ-23.04.2026.pdf",
+    ),
+    # LOKALNA ORGANIZACJA TURYSTYCZNA AGLOMERACJA WAŁBRZYSKA
+    "0000414634": Members(
+        "Gmina Wałbrzych, Powiat Wałbrzyski, Świdnica, Głuszyca, Strzegom,"
+        " Świebodzice, Jedlina-Zdrój and other gminas",
+        "https://lotaw.pl/informacje/wykaz-czlonkow.html",
+    ),
+    "0000165252": Members(  # OPOLSKA REGIONALNA ORGANIZACJA TURYSTYCZNA
+        "Województwo Opolskie, Opole, Kędzierzyn-Koźle and about 30 gminas",
+        "https://orot.pl/335/czlonkowie-orot.html",
+    ),
+    # DARŁOWSKA LOKALNA ORGANIZACJA TURYSTYCZNA W DORZECZU WIEPRZY I GRABOWEJ
+    "0000435408": Members(
+        "Powiat Sławieński, Darłowo, Sławno and gminas Darłowo, Sławno,"
+        " Malechowo and Postomino; 9 of its 13 board members came from them (2015)",
+        "https://wnus.usz.edu.pl/er/file/article/download/1186.pdf",
+    ),
+    # REGIONALNA ORGANIZACJA TURYSTYCZNA WOJEWÓDZTWA ŁÓDZKIEGO
+    "0000115583": Members(
+        "Województwo Łódzkie, Tomaszów Mazowiecki, Koluszki, Wieluń and other gminas",
+        "https://lodzkie.travel/czlonkowie-rotwl/",
+    ),
+    "0000177559": Members(  # POMORSKA REGIONALNA ORGANIZACJA TURYSTYCZNA
+        "Samorząd Województwa Pomorskiego, Gdańsk, Gdynia, Sopot, Słupsk, three"
+        " powiats, Port Lotniczy Gdańsk and Zarząd Morskiego Portu Gdynia",
+        "https://prot.gda.pl/o-nas/kim-jestesmy/",
+    ),
+    # LUBUSKA REGIONALNA ORGANIZACJA TURYSTYCZNA "LOTUR"
+    "0000210595": Members(
+        "Województwo Lubuskie, which set it up in 2003, Zielona Góra, Nowa Sól,"
+        " Żagań, Powiat Krośnieński and about 13 gminas",
+        "https://lotur.eu/lista-czlonkow/",
+    ),
+    # LOKALNA ORGANIZACJA TURYSTYCZNA "LIGA MIEJSC ŚWIATOWEGO DZIEDZICTWA W POLSCE"
+    "0000252943": Members(
+        "Toruń, Zamość, m.st. Warszawa, Kraków (leaving), Jawor, Świdnica,"
+        " Oświęcim, Tarnowskie Góry and other gminas with a UNESCO site",
+        "https://worldheritage.pl/czlonkowie/",
+    ),
+    # LOKALNA ORGANIZACJA TURYSTYCZNA POWIATU KRAKOWSKIEGO "POD KRAKOWEM"
+    "0001097654": Members(
+        "Powiat Krakowski, which proposed it, and gminas Jerzmanowice-Przeginia,"
+        " Krzeszowice, Skała, Słomniki, Zielonki and Iwanowice",
+        "https://lotpodkrakowem.pl/",
+    ),
+    # ZACHODNIOPOMORSKA REGIONALNA ORGANIZACJA TURYSTYCZNA
+    "0000010273": Members(
+        "Województwo Zachodniopomorskie (4 votes at the Walne Zebranie),"
+        " Szczecin, Koszalin, Kołobrzeg, about 20 more gminas and two powiats",
+        "https://zrot.pl/lista-czlonkow/",
+    ),
+    # STOWARZYSZENIE "LOKALNA ORGANIZACJA TURYSTYCZNA GMINY KOŚCIELISKO"
+    "0000651172": Members(
+        "Gmina Kościelisko, whose council set it up in 2016 and whose secretary"
+        " was its president",
+        "https://gminakoscielisko.pl/file/get/nowiny/nowiny1.pdf",
+    ),
+    # Other membership bodies, read on 2026-11-29: associations of local
+    # governments, LGDs and LGRs, employers' organisations, sports federations.
+    "0000080678": Members(  # STOWARZYSZENIE "REGION BESKIDY"
+        "Bielsko-Biała, the Bielski, Żywiecki, Pszczyński, Suski and Oświęcimski"
+        " powiats and about 40 gminas; only powiats and gminas are ordinary members",
+        "https://www.euroregion-beskidy.pl/czlonkowie-euroregion/",
+    ),
+    "0000053779": Members(  # KONFEDERACJA LEWIATAN
+        "direct members Poczta Polska, ORLEN, PKO Bank Polski, PZU, Polskie Porty"
+        " Lotnicze and Totalizator Sportowy, beside private employers",
+        "https://lewiatan.org/czlonkowie-lewiatana/",
+    ),
+    "0000047928": Members(  # PRACODAWCY RZECZYPOSPOLITEJ POLSKIEJ
+        "PSE, PGE, ORLEN, PKO Bank Polski, PGZ (its chief sits on the Rada), LOT,"
+        " Tauron, Enea, JSW, Metro Warszawskie, MPWiK Warszawa, POLREGIO...",
+        "https://pracodawcyrp.pl/o-nas/czlonkowie",
+    ),
+    "0000064328": Members(  # DOLNOŚLĄSKI ZWIĄZEK PIŁKI NOŻNEJ
+        "its member clubs include WKS Śląsk Wrocław S.A. (Wrocław 99.11%) and"
+        " KGHM Zagłębie Lubin S.A. (KGHM 100%)",
+        "https://dzpn.pl/wp-content/uploads/2026/03/STATUT-Dolnoslaskiego-Zwiazku-Pilki-Noznej.pdf",
+    ),
+    # STOWARZYSZENIE LOKALNA GRUPA DZIAŁANIA ZIEMIA BIELSKA
+    "0000305315": Members(
+        "gminas Bestwina, Buczkowice, Czechowice-Dziedzice, Jasienica, Jaworze,"
+        " Kozy, Porąbka, Wilamowice and Wilkowice, and Powiat Bielski",
+        "https://ziemiabielska.pl/walne-zebranie-czlonkow-23/",
+    ),
+    "0000234873": Members(  # ZWIĄZEK PRACODAWCÓW MEDIÓW PUBLICZNYCH
+        "the public broadcasters, all Treasury companies; Radio Lublin's"
+        " liquidator chairs its audit committee",
+        "https://radio.lublin.pl/2024/05/miroslaw-kasprzak-przewodniczacym-komisji-rewizyjnej-zwiazku-pracodawcow-mediow-publicznych",
+    ),
+    # DARŁOWSKA LOKALNA GRUPA RYBACKA W DORZECZU WIEPRZY, GRABOWEJ I UNIEŚCI
+    "0000338834": Members(
+        "Darłowo (town and gmina), Malechowo, Polanów, Sianów, Sławno (town and"
+        " gmina) and Postomino",
+        "https://dlgr.pl/page_attach/1748254887.pdf",
+    ),
+    "0000672364": Members(  # STOWARZYSZENIE BIZNES - NAUKA - SAMORZĄD "PRO SILESIA"
+        "Województwo Śląskie, Górnośląsko-Zagłębiowska Metropolia, Katowice,"
+        " Gliwice, Bytom and other cities; only local governments vote",
+        "https://www.prosilesia.pl/czlonkowie",
+    ),
+    "0000345828": Members(  # LOKALNA GRUPA RYBACKA BIELSKA KRAINA
+        "gminas Jasienica, Bestwina, Wilamowice, Czechowice-Dziedzice and"
+        " Jaworze, and Powiat Bielski",
+        "https://bielskakraina.pl/czlonkowie-lgr/",
+    ),
+    # ŚLĄSKI ZWIĄZEK PRACODAWCÓW ZAKŁADÓW OPIEKI ZDROWOTNEJ
+    "0000076033": Members(
+        "public hospitals, among them Bielsko-Biała's Beskidzkie Centrum"
+        " Onkologii, whose head is the union's prezes",
+        "https://rejestr.io/krs/0000076033",
+    ),
+    # POLSKA IZBA GOSPODARCZA SPOŁECZNEGO BUDOWNICTWA MIESZKANIOWEGO
+    "0000096465": Members(
+        "municipal TBS companies: Bielsko-Bialskie TBS, Elbląskie TBS,"
+        " Katowickie TBS, Gdańskie TBS, Bydgoskie TBS, Kieleckie TBS...",
+        "https://izbasbm.pl/podmioty",
+    ),
+    # STOWARZYSZENIE LOKALNA GRUPA DZIAŁANIA "SZLAKIEM GRANITU"
+    "0000312557": Members(
+        "17 public-sector members of 68 (2023), the gminas of its area",
+        "https://lgd-szlakiemgranitu.pl/wp-content/uploads/2026/10/LSR_2023-2027_z-dnia_19.08.2026-do-aneksu-nr-6.pdf",
+    ),
+    "0000258736": Members(  # LOKALNA GRUPA DZIAŁANIA "PODGRODZIE TORUŃSKIE"
+        "19 public-sector members of 163, mostly gminas, Gmina Obrowo among them",
+        "https://podgrodzie-torunskie.pl/art/files/2130",
+    ),
+    # STOWARZYSZENIE ROZWOJU I WSPÓŁPRACY REGIONALNEJ "OLZA"
+    "0000298555": Members(
+        "Powiat Cieszyński and gminas Cieszyn, Ustroń, Wisła, Skoczów, Istebna"
+        " and others; only gminas and powiats are members",
+        "https://olza.pl/samorzady-czlonkowskie",
+    ),
+    "0000631792": Members(  # STOWARZYSZENIE RADOMSKIEGO OBSZARU FUNKCJONALNEGO
+        "Gmina Miasta Radom, Powiat Radomski and 12 gminas of the area",
+        "http://stowarzyszenierof.pl/czlonkowie.html",
+    ),
+    "0000059947": Members(  # ŚLĄSKI ZWIĄZEK PIŁKI NOŻNEJ
+        "its member clubs include GKS Katowice S.A. (Katowice 89.75%) and Piast"
+        " Gliwice S.A. (Gliwice)",
+        "https://slzpn.pl/wp-content/plugins/download-attachments/includes/download.php?id=2112",
+    ),
+    "0000208891": Members(  # FORUM KOLEJOWE RAILWAY BUSINESS FORUM
+        "PKP S.A., PKP Intercity, PKP Informatyka, Koleje Mazowieckie, Koleje"
+        " Śląskie, Koleje Dolnośląskie, ŁKA, SKM Warszawa, WKD, POLREGIO, WARS",
+        "https://rbf.net.pl/czlonkowie",
+    ),
+    "0000036161": Members(  # ZWIĄZEK PRACODAWCÓW-SZPITALI WARMII I MAZUR
+        "public hospitals (SPZOZ) of Warmia and Mazury, whose heads hold its"
+        " prezes and vice-prezes",
+        "https://rejestr.io/krs/0000036161",
+    ),
+    # ZRZESZENIE SZPITALI POWIATOWYCH I MIEJSKICH WOJEWÓDZTWA ŁÓDZKIEGO
+    "0000291328": Members(
+        "powiat and municipal hospitals of Łódzkie, Łódź's Miejskie Centrum"
+        " Medyczne among them",
+        "https://rejestr.io/krs/0000291328",
+    ),
+    # STOWARZYSZENIE RZESZOWSKIEGO OBSZARU FUNKCJONALNEGO
+    "0000563643": Members(
+        "Gmina Miasto Rzeszów and 14 other gminas of the area",
+        "https://rof.org.pl/o-stowarzyszeniu-rof/",
+    ),
+    "0000058900": Members(  # ZWIĄZEK PRACODAWCÓW PRZEMYSŁU HUTNICZEGO
+        "Huta Pokój S.A. (Skarb Państwa and Węglokoks), JSW KOKS S.A. and"
+        " others, one vote each",
+        "https://zpph.pl/04.htm",
+    ),
+    # STOWARZYSZENIE MIAST CENTRALNEGO OKRĘGU PRZEMYSŁOWEGO, struck off in 2022
+    "0000290770": Members(
+        "towns of the old COP region, by its registered aim; none named",
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000290770?rejestr=S&format=json",
+    ),
+    # STOWARZYSZENIE GMIN POWIATÓW I REGIONÓW NADBUŻAŃSKICH
+    "0000045038": Members(
+        "gminas, powiats and voivodeships, by its registered aim; none named",
+        "https://api-krs.ms.gov.pl/api/krs/OdpisAktualny/0000045038?rejestr=S&format=json",
+    ),
+    # Chambers of commerce, read on 2026-11-29: a chamber's members are
+    # businesses, state and municipal companies among them.
+    # IZBA GOSPODARCZA ENERGETYKI I OCHRONY ŚRODOWISKA
+    "0000091912": Members(
+        "Enea S.A., ENEA Wytwarzanie, Energa (Grupa ORLEN), Tauron Polska Energia"
+        " S.A., Węglokoks S.A., Polskie Elektrownie Jądrowe sp. z o.o., Orlen Synthos"
+        " Green Energy...",
+        "https://igeos.pl/czlonkowie/",
+    ),
+    # IZBA GOSPODARCZA METALI NIEŻELAZNYCH I RECYKLINGU
+    "0000061794": Members(
+        "KGHM Polska Miedź S.A., KGHM Metraco S.A., AGH (Wydział Metali Nieżelaznych),"
+        " Sieć Badawcza Łukasiewicz - Instytut Metali Nieżelaznych...",
+        "https://igmnir.pl/czlonkowie/?dzial=czlonkowie",
+    ),
+    # KRAJOWA IZBA GOSPODARKI MORSKIEJ
+    "0000050505": Members(
+        "Zarząd Morskiego Portu Gdańsk S.A., Zarząd Morskiego Portu Gdynia S.A.,"
+        " Zarząd Morskich Portów Szczecin i Świnoujście S.A., ZMP Kołobrzeg, ZMP"
+        " Elbląg...",
+        "http://kigm.pl/menu0/czlonkowie",
+    ),
+    # REGIONALNA IZBA GOSPODARCZA POMORZA
+    "0000311830": Members(
+        "Międzynarodowe Targi Gdańskie S.A. (Gdańsk city company), Pomorska Specjalna"
+        " Strefa Ekonomiczna sp. z o.o. (State Treasury)...",
+        "https://rigp.pl/czlonkostwo,3,pl",
+    ),
+    # IZBA GOSPODARCZA GAZOWNICTWA
+    "0000152345": Members(
+        "Polska Spółka Gazownictwa sp. z o.o., GAZ-SYSTEM S.A., ORLEN S.A., PGE S.A."
+        " Their executives sit on the Zarząd as representatives of members.",
+        "https://www.igg.pl/o-nas/wladze/",
+    ),
+    # IZBA PRZEMYSŁOWO-HANDLOWA W KRAKOWIE
+    "0000005540": Members(
+        "Bank Gospodarstwa Krajowego, Krakowski Holding Komunalny S.A., MPEC S.A. w"
+        " Krakowie, MPK S.A. w Krakowie, Wodociągi Miasta Krakowa S.A., MPO Sp. z"
+        " o.o....",
+        "https://iph.krakow.pl/firmy-czlonkowskie/firmy-zrzeszone-w-iph.html",
+    ),
+    # HUTNICZA IZBA PRZEMYSŁOWO-HANDLOWA
+    "0000057553": Members(
+        "Węglokoks S.A., AGH (Wydział Inżynierii Metali i Informatyki Przemysłowej),"
+        " Politechnika Częstochowska, Politechnika Śląska...",
+        "https://hiph.org/LISTA_CZLONKOW/spis.php",
+    ),
+    # KRAJOWA IZBA GOSPODARKI ODPADAMI
+    "0000206616": Members(
+        "MPO w m.st. Warszawie Sp. z o.o., MPO Kraków, MPGK Rzeszów, Elbląskie PGK,"
+        " Legnickie PGK, ZGK Zielona Góra, ProNatura Bydgoszcz...",
+        "http://www.kigo.pl/members/",
+    ),
+    # IZBA PRZEMYSŁOWO-HANDLOWA W TARNOWSKICH GÓRACH
+    "0000045615": Members(
+        "Górnośląskie Towarzystwo Lotnicze S.A. (operator of Katowice airport, owned"
+        " by the voivodeship and cities)...",
+        "https://tarnowskiegory.com.pl/czlonkowie-iph/",
+    ),
+    # POLSKA IZBA EKOLOGII
+    "0000067104": Members(
+        "KGHM Polska Miedź S.A., Główny Instytut Górnictwa - PIB, AGH, Politechnika"
+        " Śląska, Politechnika Warszawska, Politechnika Opolska, PEC Gliwice Sp. z"
+        " o.o....",
+        "https://www.pie.pl/czlonkostwo/lista-czlonkow/",
+    ),
+    # ZWIĄZEK BANKÓW POLSKICH
+    "0000104695": Members(
+        "Bank Gospodarstwa Krajowego, PKO Bank Polski SA, Bank Pekao SA, Bank Ochrony"
+        " Środowiska SA, Bank Pocztowy SA, Pekao Bank Hipoteczny SA",
+        "https://www.zbp.pl/O-ZBP/Czlonkowie/dane-teleadresowe",
+    ),
+    # POLSKA IZBA INFORMATYKI I TELEKOMUNIKACJI
+    "0000130600": Members(
+        "PGE Systemy S.A. (PGE group), Instytut Łączności - PIB, NASK - Państwowy"
+        " Instytut Badawczy, Poznańskie Centrum Superkomputerowo-Sieciowe (part of a"
+        " PAN institute)",
+        "https://piit.org.pl/czlonkowie",
+    ),
+    # KRAJOWA IZBA GOSPODARCZA "PRZEMYSŁ ROZLEWNICZY"
+    "0000038082": Members(
+        "Uzdrowisko Krynica-Żegiestów S.A. (maker of Kryniczanka; KRS 0000056964 lists"
+        " the State Treasury as sole shareholder holding all shares)...",
+        "https://kigpr.pl/czlonkowie/",
+    ),
+    # REGIONALNA IZBA PRZEMYSŁOWO-HANDLOWA W CZĘSTOCHOWIE
+    "0000046024": Members(
+        "Uniwersytet Jana Długosza w Częstochowie, Politechnika Częstochowska,"
+        " Częstochowskie Przedsiębiorstwo Komunalne Sp. z o.o....",
+        "https://www.riph.eu/czlonkowie/",
+    ),
+    # REGIONALNA IZBA PRZEMYSŁOWO-HANDLOWA W RADOMSKU
+    "0000005797": Members(
+        "Miejskie Przedsiębiorstwo Komunikacyjne Sp. z o.o. (Radomsko; runs a BIP and"
+        " links to Miasto Radomsko), Towarzystwo Budownictwa Społecznego w Radomsku Sp."
+        " z o.o....",
+        "https://riph.radomsko.pl/",
+    ),
+    # POLSKA IZBA GOSPODARCZA TRANSPORTU SAMOCHODOWEGO I SPEDYCJI
+    "0000140203": Members(
+        "PKS w Ostrowcu Świętokrzyskim S.A. KRS 0000050306 lists the State Treasury"
+        " under jedynyAkcjonariusz (not holding all shares). Its board mailbox is the"
+        " listed contact for ...",
+        "https://www.pigtsis.pl/o-izbie/zarzad-pigtsis/",
+    ),
+    # TURECKA IZBA GOSPODARCZA
+    "0000020776": Members(
+        "PGKiM Sp. z o.o. w Turku (100% Gmina Miejska Turek). The list also has Powiat"
+        " Turecki and the gminas Turek, Władysławów, Tuliszków, Dobra, Brudzew,"
+        " Kawęczyn...",
+        "https://tig.turek.pl/czlonkowie/",
+    ),
+    # IZBA GOSPODARCZA HOTELARSTWA POLSKIEGO
+    "0000174981": Members(
+        "Geovita S.A. (Polski Holding Hotelowy group)...",
+        "https://www.ighp.pl/ighp/czlonkowie-rady-ighp",
+    ),
+    # GÓRNICZA IZBA PRZEMYSŁOWO-HANDLOWA
+    "0000095169": Members(
+        "Jastrzębska Spółka Węglowa S.A., Polska Grupa Górnicza, Lubelski Węgiel"
+        " Bogdanka (Enea group), PGE GiEK (KWB Bełchatów), Tauron's Południowy Koncern"
+        " Węglowy...",
+        "https://giph.com.pl/czlonkowie-giph/",
+    ),
+    # KRAJOWA IZBA GOSPODARKI NIERUCHOMOŚCIAMI
+    "0000504998": Members(
+        "Katowickie TBS, Tyskie TBS, Bielsko-Bialskie TBS, Poznańskie TBS, MZGM TBS"
+        " Płock, Zarząd Budynków Miejskich I TBS Gliwice, Zakład Budynków Miejskich"
+        " Bytom...",
+        "https://kign.pl/czlonkowie/firmy-czlonkowskie/",
+    ),
+    # KRAJOWA IZBA GOSPODARKI NIERUCHOMOŚCIAMI DELEGATURA W KATOWICACH
+    "0000648526": Members(
+        "KIGN members in Silesia: Katowickie TBS, Tyskie TBS, MZBM Tychy, MZNK"
+        " Jaworzno, ZBM I TBS Gliwice, Zakład Budynków Miejskich Bytom, MPGKiM"
+        " Siemianowice...",
+        "https://kign.pl/czlonkowie/firmy-czlonkowskie/",
+    ),
+    # IZBA PRZEMYSŁOWO-HANDLOWA W BIAŁYMSTOKU
+    "0000019566": Members(
+        "Wodociągi Białostockie Sp. z o.o., Bank Gospodarstwa Krajowego (Region"
+        " Podlaski), Agencja Rozwoju Przemysłu S.A., Stadion Miejski Sp. z o.o....",
+        "https://iph.bialystok.pl/czlonkowie-izby/",
+    ),
+    # POLSKA IZBA GOSPODARCZA SPRZEDAWCÓW WĘGLA
+    "0000445236": Members(
+        "PGE Paliwa Sp. z o.o. (PGE group)",
+        "https://pigsw.pl/czlonkowie-izby/",
+    ),
+    # IZBA PRZEMYSŁOWO-HANDLOWA POŁUDNIOWEJ WIELKOPOLSKI
+    "0000213967": Members(
+        "WODKAN Przedsiębiorstwo Wodociągów i Kanalizacji S.A. Its shareholders"
+        " include Gmina Miasto Ostrów Wielkopolski (25.29%) and Bank Ochrony Środowiska"
+        " S.A.",
+        "http://iphpw.pl/czlonkowie",
+    ),
+    # KRAJOWA IZBA KLASTRÓW ENERGII I OZE
+    "0000839800": Members(
+        "Przedsiębiorstwo Energetyki Cieplnej Sp. z o.o. w Bytomiu (owned by the"
+        " gminas Bytom and Radzionków). PEC w Końskich sp. z o.o. is probably municipal"
+        " but was not checked.",
+        "https://kike.org.pl/czlonkowie/",
+    ),
+    # POLSKA IZBA KSIĄŻKI
+    "0000024011": Members(
+        "Państwowy Instytut Wydawniczy (state cultural institution), Wydawnictwa"
+        " Uniwersytetu Warszawskiego, Wydawnictwo Uniwersytetu Wrocławskiego,"
+        " Wydawnictwo Naukowe UAM...",
+        "https://pik.org.pl/lista-czlonkow/",
+    ),
+    # POLSKA IZBA FIRM SZKOLENIOWYCH
+    "0000226497": Members(
+        "Agencja Rozwoju Mazowsza S.A. (a company of the Mazowieckie voivodeship;"
+        " ownership not checked in KRS)",
+        "https://pifs.org.pl/files/OTWARTE/Lista_Czlonkow/Lista_Członkowie_PIFS.pdf",
+    ),
 }
 
 
@@ -1786,7 +2161,380 @@ STATUTE_PAY: dict[str, SeatPay] = {
         ),
         source="https://www.silesia-sot.pl/wp-content/uploads/2023/03/Statut-SOT-2022.pdf",
     ),
+    "0000062136": SeatPay(  # DOLNOŚLĄSKA ORGANIZACJA TURYSTYCZNA
+        paid=True,
+        says=(
+            "Statut, § 24 ust. 2: członkowie Zarządu „mogą otrzymywać zwrot"
+            " uzasadnionych kosztów lub wynagrodzenie w wysokości nie wyższej niż"
+            " przeciętne miesięczne wynagrodzenie w sektorze przedsiębiorstw”;"
+            " tak samo Komisja Rewizyjna (§ 29 ust. 5)."
+        ),
+        source="https://dot.org.pl/wp-content/uploads/2016/11/STATUT-STOWARZYSZENIA-16.10.2013-XXIINWZC.pdf",
+    ),
+    "0000260657": SeatPay(  # MAZOWIECKA REGIONALNA ORGANIZACJA TURYSTYCZNA
+        paid=True,
+        says=(
+            "Statut, § 14 ust. 4: „Członkowie Zarządu mogą otrzymywać"
+            " wynagrodzenie za czynności wykonywane w związku z pełnioną funkcją"
+            " lub za prowadzenie spraw MROT”. Komisja Rewizyjna działa społecznie"
+            " (§ 25 ust. 4)."
+        ),
+        source="https://www.mrot.pl/wp-content/uploads/2026/05/Statut-MROT-WZ-23.04.2026.pdf",
+    ),
+    "0000414634": SeatPay(  # LOKALNA ORGANIZACJA TURYSTYCZNA AGLOMERACJA WAŁBRZYSKA
+        paid=True,
+        says=(
+            "Statut, § 19 ust. 9: członkowie Zarządu „mogą otrzymywać zwrot"
+            " uzasadnionych kosztów lub wynagrodzenie w wysokości nie wyższej niż"
+            " przeciętne miesięczne wynagrodzenie w sektorze przedsiębiorstw”;"
+            " tak samo Komisja Rewizyjna (§ 20 ust. 9)."
+        ),
+        source="https://lotaw.pl/informacje/statut.html",
+    ),
+    "0000010273": SeatPay(  # ZACHODNIOPOMORSKA REGIONALNA ORGANIZACJA TURYSTYCZNA
+        paid=True,
+        says=(
+            "Statut, § 26 ust. 1 pkt 12: Walne Zebranie określa „wysokości"
+            " wynagrodzenia dla członków władz Organizacji”."
+        ),
+        source="https://zrot.pl/wp-content/uploads/2023/04/Statut_ZROT_13_06_2011.pdf",
+    ),
+    "0000047928": SeatPay(  # PRACODAWCY RZECZYPOSPOLITEJ POLSKIEJ
+        paid=True,
+        says=(
+            "Statut, § 20 ust. 1 lit. m: Rada ustala „wysokości wynagrodzenia"
+            " członków Zarządu”."
+        ),
+        source="https://pracodawcyrp.pl/statut/statut-pracodawcy-rp-06-2022.pdf",
+    ),
+    "0000064328": SeatPay(  # DOLNOŚLĄSKI ZWIĄZEK PIŁKI NOŻNEJ
+        paid=True,
+        says=(
+            "Statut, § 34 ust. 9: członkowie Zarządu „za czynności wykonywane w"
+            " związku z pełnioną funkcją mogą otrzymywać wynagrodzenie”."
+        ),
+        source="https://dzpn.pl/wp-content/uploads/2026/03/STATUT-Dolnoslaskiego-Zwiazku-Pilki-Noznej.pdf",
+    ),
+    "0000059947": SeatPay(  # ŚLĄSKI ZWIĄZEK PIŁKI NOŻNEJ
+        paid=True,
+        says=(
+            "Statut, § 33 ust. 5-6: Prezes „może otrzymywać wynagrodzenie za"
+            " czynności wykonane w związku z pełnioną funkcją”, tak samo"
+            " członkowie Zarządu."
+        ),
+        source="https://slzpn.pl/wp-content/plugins/download-attachments/includes/download.php?id=2112",
+    ),
+    "0000672364": SeatPay(  # STOWARZYSZENIE BIZNES - NAUKA - SAMORZĄD "PRO SILESIA"
+        paid=True,
+        says=(
+            "Statut, § 16 ust. 9: „Członkowie Zarządu Stowarzyszenia mogą"
+            " otrzymywać wynagrodzenie za czynności wykonywane w związku z"
+            " pełnioną funkcją”."
+        ),
+        source="https://www.prosilesia.pl/files/public/DOKUMENTY/STATUT%20Pro%20Silesia%20tekst%20jednolity.pdf",
+    ),
+    # DARŁOWSKA LOKALNA GRUPA RYBACKA W DORZECZU WIEPRZY, GRABOWEJ I UNIEŚCI
+    "0000338834": SeatPay(
+        paid=True,
+        says=(
+            "Statut z 23.04.2025, § 22 ust. 5: „Dopuszcza się możliwość"
+            " otrzymywania przez członków Zarządu wynagrodzenia za czynności"
+            " wykonywane w związku z pełnioną funkcją.”"
+        ),
+        source="https://dlgr.pl/page_attach/1748254887.pdf",
+    ),
+    "0000345828": SeatPay(  # LOKALNA GRUPA RYBACKA BIELSKA KRAINA
+        paid=True,
+        says=(
+            "Statut (tekst jednolity z 07.09.2017), § 19 ust. 8: „Członkowie"
+            " Zarządu mogą otrzymywać diety na zasadach i w wysokości określonej"
+            " przez Walne Zebranie.”"
+        ),
+        source="https://bielskakraina.pl/download/statut---tekst-jednolity-07-09-17.pdf",
+    ),
+    # STOWARZYSZENIE LOKALNA GRUPA DZIAŁANIA "SZLAKIEM GRANITU"
+    "0000312557": SeatPay(
+        paid=True,
+        says=(
+            "Statut, § 25 ust. 3: „Członkowie Zarządu mogą otrzymywać"
+            " wynagrodzenie za pełnione funkcje.”"
+        ),
+        source="https://lgd-szlakiemgranitu.pl/wp-content/uploads/2025/09/Statut-stowarzyszenia-lokalna-grupa-dzialania-Szlakiem-Granitu.pdf",
+    ),
+    "0000258736": SeatPay(  # LOKALNA GRUPA DZIAŁANIA "PODGRODZIE TORUŃSKIE"
+        paid=True,
+        says=(
+            "Statut z 19.02.2026, § 17 ust. 4: „Za czynności wykonywane w związku"
+            " z pełnioną funkcją Członkowie Zarządu mogą otrzymywać"
+            " wynagrodzenie.”"
+        ),
+        source="https://podgrodzie-torunskie.pl/art/files/1939",
+    ),
+    # IZBA GOSPODARCZA METALI NIEŻELAZNYCH I RECYKLINGU
+    "0000061794": SeatPay(
+        paid=True,
+        says=(
+            "Statut, § 20 pkt 12: „Podejmowanie decyzji, czy członkom organów Izby"
+            " przysługuje wynagrodzenie z tytułu funkcji pełnionej w organach Izby oraz"
+            " ustalanie zasad wynagradzania i wysokości wynagrodzenia członków Rady.”;"
+            " § 23 pkt 10: „Ustalanie zasad wynagradzania i wysokości wynagrodzenia"
+            " członków Zarządu Izby.”"
+        ),
+        source="https://www.igmnir.pl/images/85f39ff60059dc741048a6c090f80e5d_Statut%20IGMNiR%20-%20tekst%20jednolity%20z%20dn.%2018%2002%202020.pdf",
+    ),
+    # KRAJOWA IZBA GOSPODARKI MORSKIEJ
+    "0000050505": SeatPay(
+        paid=True,
+        says=(
+            "Statut (2013), § 10 pkt 3: organem Izby jest „Sekretarz Generalny”; § 19"
+            " ust. 2: „Sekretarz Generalny jest pracownikiem etatowym KIGM i pełni"
+            " funkcję zakładu pracy.”; § 17 ust. 1 pkt 8.1 (Rada): „Wybór Sekretarza"
+            " Generalnego, zatrudnianie oraz rozwiązywanie umów o prace z Sekretarzem"
+            " Generalnym oraz ustalanie zasad jego wynagradzania”. O Radzie i Komisji"
+            " Rewizyjnej statut milczy."
+        ),
+        source="http://www.kigm.pl/images/dokumenty_izby/Statut_KIGM2013.pdf",
+    ),
+    # REGIONALNA IZBA GOSPODARCZA POMORZA
+    "0000311830": SeatPay(
+        paid=True,
+        says=(
+            "Statut (2024, skan), § 17 ust. 5: „Członkowie organów Izby, o których"
+            " mowa w § 14 lit. b-d, działają społecznie i z tytułu pełnienia funkcji w"
+            " organach Izby nie otrzymują wynagrodzenia, z zastrzeżeniem ust. 6-8.”; §"
+            " 17 ust. 6: „Członek Zarządu może otrzymywać wynagrodzenie za pracę lub"
+            " usługi świadczone na rzecz Izby w związku z pełnioną funkcją, jeżeli Rada"
+            " tak postanowi.”"
+        ),
+        source="https://rigp.pl/images/Statut%20RIGP%202024.pdf",
+    ),
+    # HUTNICZA IZBA PRZEMYSŁOWO-HANDLOWA
+    "0000057553": SeatPay(
+        paid=True,
+        says=(
+            "Statut, § 23 (kompetencje Walnego Zgromadzenia, 13. pozycja): „ustalanie"
+            " zasad wynagradzania członków Rady Izby i Zarządu”"
+        ),
+        source="https://hiph.org/O_NAS/statut.php",
+    ),
+    # KRAJOWA IZBA GOSPODARKI ODPADAMI
+    "0000206616": SeatPay(
+        paid=True,
+        says=(
+            "Statut (2016), Art. 29 pkt 12 (Walne Zgromadzenie): „Ustalanie zasad i"
+            " wysokości wynagrodzenia dla członków Izby pełniących funkcje w organach"
+            " Izby”"
+        ),
+        source="http://kigo.pl/wp-content/uploads/2016/11/STATUT-KIGO.pdf",
+    ),
+    # POLSKA IZBA EKOLOGII
+    "0000067104": SeatPay(
+        paid=True,
+        says=(
+            "Statut, § 18 pkt 2 (Walne): „wybór członków Rady i określenie zasad ich"
+            " wynagradzania”; § 24 pkt 12 (Rada): „powoływanie i odwoływanie Zarządu"
+            " oraz ustalanie zasad jego wynagradzania”"
+        ),
+        source="https://www.pie.pl/o-nas/statut/",
+    ),
+    # ZWIĄZEK BANKÓW POLSKICH
+    "0000104695": SeatPay(
+        paid=True,
+        says=(
+            "Statut (t.j. 21.04.2026), Art. 18 ust. 2 pkt 3 (Rada Związku): „ustalanie"
+            " wynagrodzenia członków Zarządu”; o wynagrodzeniu Rady statut milczy"
+        ),
+        source="https://www.zbp.pl/getContentAsset/96a254b2-8b37-4511-bfbc-ca6fd09deafe/1b52933d-ceff-4d97-bee2-094d491a3634/2026-04-21_Statut_t-j.pdf?language=pl",
+    ),
+    # POLSKA IZBA INFORMATYKI I TELEKOMUNIKACJI
+    "0000130600": SeatPay(
+        paid=True,
+        says=(
+            "Statut (26.03.2026), Art. 18 ust. 1 pkt 15 (Rada): „ustalanie zasad"
+            " wynagradzania Prezesa i członków Zarządu”; pkt 16: „nawiązywanie i"
+            " rozwiązywanie stosunku pracy z Prezesem i Wiceprezesami na podstawie"
+            " umowy o pracę, powołania lub na podstawie innej formy wynagradzania, a w"
+            " szczególności w oparciu o umowy zlecenia, umowy o dzieło lub"
+            " wynagrodzenia za posiedzenia”"
+        ),
+        source="https://piit.org.pl/wp-content/uploads/2026/04/STATUT_PIIT_26.03.2026.pdf",
+    ),
+    # KRAJOWA IZBA GOSPODARCZA "PRZEMYSŁ ROZLEWNICZY"
+    "0000038082": SeatPay(
+        paid=True,
+        says=(
+            "Statut (t.j. 27.02.2024), § 22 ust. 10: „Członkowie Zarządu pełnią swą"
+            " funkcją nieodpłatnie za wyjątkiem Prezesa Zarządu, chyba że Rada"
+            " Nadzorcza postanowi inaczej. Wynagrodzenie ustala Rada Nadzorcza.”; § 21"
+            " pkt 4: „Ustalanie zasad wynagrodzenia dla członków Rady Nadzorczej”"
+        ),
+        source="https://kigpr.pl/wp-content/uploads/2024/04/KIGPR_Tekst_jednolity_Statutu_20240227.pdf",
+    ),
+    # REGIONALNA IZBA PRZEMYSŁOWO-HANDLOWA W RADOMSKU
+    "0000005797": SeatPay(
+        paid=True,
+        says=(
+            "Statut (skan), Art. 33: „Członkowie Rady Izby i jej Prezes nie pozostają"
+            " z Izbą w stosunku pracy. Postanowienie to nie stoi na przeszkodzie"
+            " uchwalania przez Radę Izby stosownych diet dla Prezesa Izby i innych"
+            " członków Prezydium Rady.”"
+        ),
+        source="https://riph.radomsko.pl/wp-content/uploads/2025/08/Statut-RIPH.pdf",
+    ),
+    # POLSKA IZBA GOSPODARCZA TRANSPORTU SAMOCHODOWEGO I SPEDYCJI
+    "0000140203": SeatPay(
+        paid=True,
+        says=(
+            "Statut (2017), § 19 ust. 4: „Rada Nadzorcza ustala wynagrodzenie Prezesa"
+            " i Wiceprezesów Zarządu Izby.”"
+        ),
+        source="http://www.pigtsis.pl/wp-content/uploads/2018/08/Statut_PIGTSiS_po_rejestracji_2017.pdf",
+    ),
+    # GÓRNICZA IZBA PRZEMYSŁOWO-HANDLOWA
+    "0000095169": SeatPay(
+        paid=True,
+        says=(
+            "Statut (t.j. VI.2025), § 19 pkt 9 (Walne): „ustalanie zasad wynagradzania"
+            " członków Rady Izby i Komisji Rewizyjnej”; § 22 ust. 3: „Rada Izby"
+            " reprezentuje Izbę w umowach z Prezesem Izby.”; § 27 ust. 6: Prezes"
+            " reprezentuje Izbę „w umowach o zatrudnianie członków Zarządu”. Nowszy"
+            " statut z 09.2026 to skan, nie odczytano."
+        ),
+        source="https://giph.com.pl/wp-content/uploads/2025/10/Statut-t.j.-VI.2025.pdf",
+    ),
+    # KRAJOWA IZBA GOSPODARKI NIERUCHOMOŚCIAMI
+    "0000504998": SeatPay(
+        paid=True,
+        says=(
+            "Statut (t.j. 2024), § 23 pkt 8 (Walne): „uchwalenie zasad wynagradzania"
+            " członków organów Izby”"
+        ),
+        source="https://kign.pl/wp-content/uploads/2024/04/Statut_KIGN_2024_tekst-jednolity.pdf",
+    ),
+    # KRAJOWA IZBA GOSPODARKI NIERUCHOMOŚCIAMI DELEGATURA W KATOWICACH
+    "0000648526": SeatPay(
+        paid=True,
+        says=(
+            "Tylko przez odesłanie: Statut KIGN, § 34 ust. 2: „Do zwoływania i obrad"
+            " Zebrania Delegatury stosuje się odpowiednio § 19 - 23 niniejszego"
+            " Statutu.”; § 23 pkt 8: „uchwalenie zasad wynagradzania członków organów"
+            " Izby”"
+        ),
+        source="https://kign.pl/wp-content/uploads/2024/04/Statut_KIGN_2024_tekst-jednolity.pdf",
+    ),
+    # IZBA PRZEMYSŁOWO-HANDLOWA W BIAŁYMSTOKU
+    "0000019566": SeatPay(
+        paid=True,
+        says=(
+            "Statut (skan, po zmianach 27.09.2021), § 23 pkt 13 (Walne Zgromadzenie):"
+            " „Ustalanie zasad nagradzania członków Rady.” Rada jest organem kierującym"
+            " Izbą (§ 24)."
+        ),
+        source="https://iph.bialystok.pl/wp-content/uploads/2024/01/STATUT-IPH-po-zmianach_27.09.2021.pdf",
+    ),
+    # KRAJOWA IZBA KLASTRÓW ENERGII I OZE
+    "0000839800": SeatPay(
+        paid=True,
+        says=(
+            "Statut (04.07.2022), § 26 ust. 1: „Wynagrodzenie Prezesa Zarządu Izby"
+            " ustala Walne Zgromadzenie.”; ust. 2: „Wynagrodzenie Dyrektora"
+            " Zarządzającego oraz pozostałych członków Zarządu Izby ustala Prezes"
+            " Zarządu Izby.”"
+        ),
+        source="https://kike.org.pl/wp-content/uploads/2022/07/KIKE22.07.04-Statut-KIKEiOZE.pdf",
+    ),
+    # POLSKA IZBA FIRM SZKOLENIOWYCH
+    "0000226497": SeatPay(
+        paid=True,
+        says=(
+            "Statut (15.05.2025), Art. 11 ust. 6: „Działalność w organach Izby opiera"
+            " się na społecznej pracy ich członków. Wyjątkiem od tej zasady jest"
+            " możliwość odpłatnego wykonywania funkcji członka Zarządu na zasadach"
+            " określonych w Regulaminie Zarządu.”"
+        ),
+        source="https://pifs.org.pl/files/OTWARTE/Statut_PIFS_przyjety_15052025.pdf",
+    ),
     # The statute says the functions are unpaid, or refunds costs only.
+    "0000080678": SeatPay(  # STOWARZYSZENIE "REGION BESKIDY"
+        paid=False,
+        says=(
+            "Statut, § 23 ust. 4: „Wszyscy członkowie Zarządu pełnią swe funkcje"
+            " społecznie.”"
+        ),
+        source="https://www.euroregion-beskidy.pl/wp-content/uploads/2023/11/Statut-SRB.pdf",
+    ),
+    "0000631792": SeatPay(  # STOWARZYSZENIE RADOMSKIEGO OBSZARU FUNKCJONALNEGO
+        paid=False,
+        says=(
+            "Statut, § 13 ust. 2: „Członkowie władz Stowarzyszenia pełnią"
+            " funkcje bez wynagrodzenia.”"
+        ),
+        source="http://stowarzyszenierof.pl/download/najnowszystatutuchwa%C5%82az2026.pdf",
+    ),
+    # IZBA GOSPODARCZA GAZOWNICTWA
+    "0000152345": SeatPay(
+        paid=False,
+        says=(
+            "Statut, § 21 ust. 5: „Pełnienie funkcji w Zarządzie oraz Prezydium"
+            " Zarządu ma charakter społeczny.”; § 28 ust. 6: „Pełnienie funkcji w"
+            " Komisji Rewizyjnej ma charakter społeczny.”"
+        ),
+        source="https://www.igg.pl/o-nas/statut/",
+    ),
+    # IZBA PRZEMYSŁOWO-HANDLOWA W KRAKOWIE
+    "0000005540": SeatPay(
+        paid=False,
+        says=(
+            "Statut (tekst jednolity z 24.03.2021) nie przewiduje wynagrodzenia"
+            " wybieranych członków organów; płatne jest tylko stanowisko Dyrektora"
+            " Izby, który z urzędu zasiada w Prezydium (§ 26 ust. 3, § 33 ust. 2 lit."
+            " h)."
+        ),
+        source="https://iph.krakow.pl/images/do-pobrania/IPH/statut%20IPH%20tekst%20jednolity%2024.03.2021.pdf",
+    ),
+    # TURECKA IZBA GOSPODARCZA
+    "0000020776": SeatPay(
+        paid=False,
+        says=(
+            "Statut (2026), § 3: „Działalność Izby opiera się na społecznej pracy"
+            " członków .”; § 9 pkt 5: członkowie zobowiązani są do „udziału w pracach"
+            " Izby bez prawa do wynagrodzenia.”"
+        ),
+        source="https://tig.turek.pl/wp-content/uploads/2026/06/Tekst-jednolity-STATUT.pdf",
+    ),
+    # IZBA GOSPODARCZA HOTELARSTWA POLSKIEGO
+    "0000174981": SeatPay(
+        paid=False,
+        says=(
+            "Statut (tekst jednolity z 07.10.2025), § 16 ust. 2: „Członkowie Rady Izby"
+            " i Zarządu Izby oraz Komisji Rewizyjnej nie pobierają wynagrodzenia z"
+            " tytułu pełnionej funkcji w Organach Izby”; płatny jest tylko etatowy"
+            " Sekretarz Generalny (§ 35 ust. 1)."
+        ),
+        source="https://u.profitroom.com/2017.ighp.pl/uploads/StatutIGHP-tekstjednolity07.10.2025_1.pdf",
+    ),
+    # POLSKA IZBA KSIĄŻKI
+    "0000024011": SeatPay(
+        paid=False,
+        says=(
+            "Statut (11.12.2024), § 14 ust. 3: „Członkowie wybieralnych organów Izby"
+            " wykonują swoje funkcje społecznie. Rada Izby określa zasady oraz formy"
+            " zwrotu członkom organów Izby kosztów poniesionych przez nich z tytułu"
+            " uczestnictwa w pracach organów Izby.” Płatny jest tylko Dyrektor"
+            " generalny kierujący Biurem (§ 28 lit. h: „ustalanie wysokości"
+            " wynagrodzenia Dyrektora generalnego”)."
+        ),
+        source="https://pik.org.pl/wp-content/uploads/2025/01/PIK_Statut_gudzien-2024-12-11.pdf",
+    ),
+    "0000177559": SeatPay(  # POMORSKA REGIONALNA ORGANIZACJA TURYSTYCZNA
+        paid=False,
+        says=(
+            "Statut, § 18 ust. 3: „Członkowie Zarządu i Komisji Rewizyjnej pełnią"
+            " swoje funkcje społecznie bez prawa do wynagrodzenia”; mogą dostać"
+            " tylko zwrot kosztów delegacji."
+        ),
+        source="https://www.prot.gda.pl/wp-content/uploads/2025/10/statut-prot.pdf",
+    ),
     "0000421737": SeatPay(  # STOWARZYSZENIE POLSKICH REGIONÓW KORYTARZA TRANSPORTOWEGO
         paid=False,
         says=(
@@ -2075,6 +2823,128 @@ STATUTE_PAY: dict[str, SeatPay] = {
             " w organach."
         ),
         source="https://polskieregiony.pl/wp-content/uploads/2024/04/Statut_2020.pdf",
+    ),
+    # REGIONALNA ORGANIZACJA TURYSTYCZNA WOJEWÓDZTWA ŚWIĘTOKRZYSKIEGO
+    "0000098045": SeatPay(
+        paid=False,
+        says="Statut (tekst jednolity z 12.06.2024), § 13 i § 14: nic o wynagrodzeniu.",
+        source="https://rot.swietokrzyskie.travel/download/126/pliki-do-pobrania/29472/statut.pdf",
+    ),
+    "0000165252": SeatPay(  # OPOLSKA REGIONALNA ORGANIZACJA TURYSTYCZNA
+        paid=False,
+        says=(
+            "Statut, § 3: „OROT opiera swoją działalność na pracy społecznej"
+            " członków”; o wynagrodzeniu władz nic nie mówi."
+        ),
+        source="https://orot.pl/download/attachment/8118/statut-orot.pdf?v=1663595137",
+    ),
+    # REGIONALNA ORGANIZACJA TURYSTYCZNA WOJEWÓDZTWA ŁÓDZKIEGO
+    "0000115583": SeatPay(
+        paid=False,
+        says="Statut (po zmianach z 23.02.2023), §§ 10-27: nic o wynagrodzeniu.",
+        source="https://lodzkie.travel/o-nas/statut/",
+    ),
+    # LUBUSKA REGIONALNA ORGANIZACJA TURYSTYCZNA "LOTUR"
+    "0000210595": SeatPay(
+        paid=False,
+        says=(
+            "Statut z 27.05.2015, §§ 20-31: nic o wynagrodzeniu; dodanego w 2024"
+            " r. § 21a nie znaleźliśmy."
+        ),
+        source="https://lotur.eu/wp-content/uploads/2023/03/1499419172-Statut_LOTUR__z_dnia_27.05.2015.pdf",
+    ),
+    # LOKALNA ORGANIZACJA TURYSTYCZNA "LIGA MIEJSC ŚWIATOWEGO DZIEDZICTWA W POLSCE"
+    "0000252943": SeatPay(
+        paid=False,
+        says="Statut, §§ 16-20: nic o wynagrodzeniu Zarządu i Komisji Rewizyjnej.",
+        source="https://worldheritage.pl/stowarzyszenie/statut/",
+    ),
+    "0000053779": SeatPay(  # KONFEDERACJA LEWIATAN
+        paid=False,
+        says=(
+            "Statut z 2025 r.: nic o wynagrodzeniu Zarządu, Rady Głównej ani"
+            " innych organów."
+        ),
+        source="https://lewiatan.org/wp-content/uploads/2025/08/STATUT-KONFEDERACJI-LEWIATAN-2025.pdf",
+    ),
+    # STOWARZYSZENIE LOKALNA GRUPA DZIAŁANIA ZIEMIA BIELSKA
+    "0000305315": SeatPay(
+        paid=False,
+        says=(
+            "Statut, § 3 ust. 4: „Działalność Stowarzyszenia opiera się na"
+            " społecznej pracy jego członków”; o wynagrodzeniu władz nic nie mówi."
+        ),
+        source="https://ziemiabielska.pl/download/STATUT20092024.pdf",
+    ),
+    # STOWARZYSZENIE ROZWOJU I WSPÓŁPRACY REGIONALNEJ "OLZA"
+    "0000298555": SeatPay(
+        paid=False,
+        says="Statut (tekst jednolity z 21.06.2024): nic o wynagrodzeniu ani dietach.",
+        source="https://olza.pl/pl/o-nas/statut",
+    ),
+    "0000208891": SeatPay(  # FORUM KOLEJOWE RAILWAY BUSINESS FORUM
+        paid=False,
+        says="Statut (z poprawkami do 23.09.2020): nic o wynagrodzeniu Zarządu.",
+        source="https://rbf.net.pl/files/dokumenty/Statut-RBF.pdf",
+    ),
+    "0000058900": SeatPay(  # ZWIĄZEK PRACODAWCÓW PRZEMYSŁU HUTNICZEGO
+        paid=False,
+        says=(
+            "Statut: nic o wynagrodzeniu Zarządu ani Rady Związku; § 31 ust. 2"
+            " mówi tylko o pracownikach Biura."
+        ),
+        source="https://zpph.pl/statut.pdf",
+    ),
+    # IZBA GOSPODARCZA ENERGETYKI I OCHRONY ŚRODOWISKA
+    "0000091912": SeatPay(
+        paid=False,
+        says=(
+            "Statut (t.j. 17.06.2021) nie zawiera postanowień o wynagrodzeniu Zarządu"
+            " ani Komisji Rewizyjnej; jedynie § 21 pkt 7: „Zatrudnianie i odwoływanie"
+            " Dyrektora Generalnego Izby.”"
+        ),
+        source="https://igeos.pl/wp-content/uploads/2024/06/STATUT_IGEOS_tekst_jednolity_17_06_2021.pdf",
+    ),
+    # IZBA PRZEMYSŁOWO-HANDLOWA W TARNOWSKICH GÓRACH
+    "0000045615": SeatPay(
+        paid=False,
+        says=(
+            "Statut nie przewiduje wynagrodzenia organów; jedynie § 42 ust. 3: „Prezes"
+            " Izby pełni funkcje z zakresu prawa pracy w stosunku do Dyrektora Izby i"
+            " pracowników Biura Izby.”"
+        ),
+        source="https://tarnowskiegory.com.pl/o-iph/status/",
+    ),
+    # REGIONALNA IZBA PRZEMYSŁOWO-HANDLOWA W CZĘSTOCHOWIE
+    "0000046024": SeatPay(
+        paid=False,
+        says=(
+            "Statut (16.06.2026) nie przewiduje wynagrodzenia Zarządu ani Komisji"
+            " Rewizyjnej; § 39 dotyczy tylko pracowników: „Umowy o pracę z pracownikami"
+            " Izby podpisuje Prezes Zarządu lub ustanowiony …”"
+        ),
+        source="https://www.riph.eu/wp-content/uploads/2026/05/STATUT.pdf",
+    ),
+    # POLSKA IZBA GOSPODARCZA SPRZEDAWCÓW WĘGLA
+    "0000445236": SeatPay(
+        paid=False,
+        says=(
+            "Statut nie przewiduje wynagrodzenia organów; § 30: „Koszty działalności"
+            " organów statutowych i Biura Izby ponosi Izba.”; § 26 lit. f: Komisja"
+            " Rewizyjna reprezentuje Izbę „w umowach pomiędzy Izbą a członkami Zarządu"
+            " Izby”"
+        ),
+        source="https://pigsw.pl/statut/",
+    ),
+    # IZBA PRZEMYSŁOWO-HANDLOWA POŁUDNIOWEJ WIELKOPOLSKI
+    "0000213967": SeatPay(
+        paid=False,
+        says=(
+            "Statut (2023, skan) nie zawiera postanowień o wynagrodzeniu Prezydium ani"
+            " Komisji Rewizyjnej; § 29 ust. 3: „Prezydium na podstawie osobnej uchwały"
+            " może powołać Dyrektora/Kierownika Biura Izby.”"
+        ),
+        source="http://iphpw.pl/images/pliki/STATUT_2023.pdf",
     ),
 }
 
