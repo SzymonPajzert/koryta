@@ -686,8 +686,8 @@ def hash_as_listed(payload: typing.Any) -> str:
 #: payload's hash, null or not, so the sent-unchanged skip forgets everybody:
 #: the four PKW statement keys did on 2026-11-18, and 814 people came back with
 #: nothing new. Left out while null, a new key changes only the payloads that
-#: say something with it.
-HASHED_UNLESS_NULL = frozenset({"mainParty"})
+#: say something with it. A candidacy's KBW keys came on 2026-11-29.
+HASHED_UNLESS_NULL = frozenset({"mainParty", "end_date", "end_reason", "seat_from"})
 
 
 def without_null(value: typing.Any, keys: frozenset[str]) -> typing.Any:

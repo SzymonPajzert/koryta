@@ -729,6 +729,12 @@ def _committee(value: typing.Any) -> str | None:
     return text
 
 
+def _present(value: typing.Any) -> str | None:
+    """A text column's value, or None where the row has none: KBW's dates and
+    reasons on a candidacy, read as `_committee` reads a committee."""
+    return _committee(value)
+
+
 def _elected(value: typing.Any) -> bool | None:
     """Whether PKW recorded this candidacy as winning, or None if it did not say.
 
@@ -777,6 +783,7 @@ def _extract_elections(row: pd.Series) -> list[Election]:
                 year = str(e.get("election_year")) if e.get("election_year") else None
                 party_member = _committee(e.get("party_member"))
                 supported_by = _committee(e.get("supported_by"))
+                seat_from = _present(e.get("seat_from"))
                 election_payload = Election(
                     election_type=_office(e)
                     or get_election_type(str(e.get("election_type"))),
@@ -784,11 +791,16 @@ def _extract_elections(row: pd.Series) -> list[Election]:
                     election_year=year,
                     party=party_of_candidacy(committee, year),
                     party_from_committee=bool(parties_of_committee(committee, year)),
-                    elected=_elected(e.get("candidacy_success")),
+                    # A candidate who took a seat over from the list holds it
+                    # as one elected (decision on 2026-11-29).
+                    elected=True if seat_from else _elected(e.get("candidacy_success")),
                     party_member=party_member,
                     member_parties=parties_of_statement(party_member) or None,
                     supported_by=supported_by,
                     backing_parties=parties_of_statement(supported_by) or None,
+                    end_date=_present(e.get("mandate_end")),
+                    end_reason=_present(e.get("end_reason")),
+                    seat_from=seat_from,
                 )
                 if teryt_val:
                     if len(teryt_val) == 4 and teryt_val.endswith("00"):

@@ -1,4 +1,7 @@
+import pandas as pd
+
 from analysis.utils.tables import create_people_table
+from scrapers.kbw.changes import KbwMandateChanges
 from scrapers.pkw.process import PeoplePKW
 from scrapers.stores import Context, Pipeline
 
@@ -6,13 +9,61 @@ from scrapers.stores import Context, Pipeline
 class PeoplePKWMerged(Pipeline):
     filename = "people_pkw_merged"
     pkw_pipeline: PeoplePKW
+    mandates: KbwMandateChanges
 
     def process(self, ctx: Context):
-        return people_pkw_merged(ctx, self.pkw_pipeline.read_or_process(ctx))
+        return people_pkw_merged(
+            ctx,
+            self.pkw_pipeline.read_or_process(ctx),
+            self.mandates.read_or_process(ctx),
+        )
 
 
-def people_pkw_merged(ctx: Context, pkw_data):  # noqa: F841
+#: What KBW says of a candidacy's seat, as the merge carries it.
+MANDATE_COLUMNS = ("mandate_end", "end_reason", "seat_from")
+_CANDIDACY = ["pkw_name", "_year", "_teryt", "office", "_party"]
+
+
+def _keyed(frame: pd.DataFrame) -> pd.DataFrame:
+    """The frame with the columns a PeoplePKW candidacy is told apart by, in
+    one spelling: a jsonl round trip makes a TERYT code an int, a year a str."""
+    return frame.assign(
+        _year=frame["election_year"].astype(str),
+        _teryt=frame["teryt_candidacy"].astype(str).str.split(".").str[0].str.zfill(6),
+        _party=frame["party"].fillna("").astype(str),
+    )
+
+
+def with_mandate_changes(
+    pkw: pd.DataFrame, changes: pd.DataFrame | None
+) -> pd.DataFrame:
+    """Each candidacy with the day its seat ended and why, or the day its
+    candidate took a seat over (`scrapers.kbw`); none where nothing dates it."""
+    if changes is None or changes.empty:
+        return pkw.assign(**{column: None for column in MANDATE_COLUMNS})
+    dated = _keyed(changes[changes["day"].notna()])
+    ended = dated[dated["role"] == "ended"].rename(
+        columns={"day": "mandate_end", "reason": "end_reason"}
+    )[[*_CANDIDACY, "mandate_end", "end_reason"]]
+    took_over = dated[dated["role"] == "took_over"].rename(
+        columns={"day": "seat_from"}
+    )[[*_CANDIDACY, "seat_from"]]
+    merged = (
+        _keyed(pkw)
+        .merge(ended.drop_duplicates(_CANDIDACY), on=_CANDIDACY, how="left")
+        .merge(took_over.drop_duplicates(_CANDIDACY), on=_CANDIDACY, how="left")
+    )
+    for column in MANDATE_COLUMNS:
+        # None, not NaN, where KBW says nothing: SQL reads a NaN as a value.
+        merged[column] = (
+            merged[column].astype(object).where(merged[column].notna(), None)
+        )
+    return merged.drop(columns=["_year", "_teryt", "_party"])
+
+
+def people_pkw_merged(ctx: Context, pkw_data, changes: pd.DataFrame | None = None):  # noqa: F841
     con = ctx.con
+    pkw_data = with_mandate_changes(pkw_data, changes)
     if "office" not in pkw_data.columns:
         # A `person_pkw` built before it had the column: every office unknown,
         # so every local candidacy stays „Samorząd” and nothing is folded.
@@ -62,6 +113,9 @@ def people_pkw_merged(ctx: Context, pkw_data):  # noqa: F841
         -- `scrapers.pkw.affiliations` reads parties off both.
         CAST(party_member AS VARCHAR) AS party_member,
         CAST(supported_by AS VARCHAR) AS supported_by,
+        CAST(mandate_end AS VARCHAR) AS mandate_end,
+        CAST(end_reason AS VARCHAR) AS end_reason,
+        CAST(seat_from AS VARCHAR) AS seat_from,
     FROM pkw_data
     WHERE first_name IS NOT NULL AND last_name IS NOT NULL
     """
@@ -90,6 +144,9 @@ def people_pkw_merged(ctx: Context, pkw_data):  # noqa: F841
             "office": "office",
             "party_member": "party_member",
             "supported_by": "supported_by",
+            "mandate_end": "mandate_end",
+            "end_reason": "end_reason",
+            "seat_from": "seat_from",
         },
     )
 
