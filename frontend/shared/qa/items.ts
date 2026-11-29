@@ -159,6 +159,7 @@ export { default as oswiadczenia_czerwone_zaloguj_sie } from "./items/oswiadczen
 export { default as oswiadczenia_data_bez_zera_wiodacego } from "./items/oswiadczenia-data-bez-zera-wiodacego";
 export { default as oswiadczenia_data_osiem_cyfr } from "./items/oswiadczenia-data-osiem-cyfr";
 export { default as oswiadczenia_enter_dwa_razy_pomija } from "./items/oswiadczenia-enter-dwa-razy-pomija";
+export { default as oswiadczenia_imiennik_z_innego_miejsca } from "./items/oswiadczenia-imiennik-z-innego-miejsca";
 export { default as oswiadczenia_jeden_wycinek_na_osobe } from "./items/oswiadczenia-jeden-wycinek-na-osobe";
 export { default as oswiadczenia_link_do_biezacego_wycinka } from "./items/oswiadczenia-link-do-biezacego-wycinka";
 export { default as oswiadczenia_na_stronie_szkicu } from "./items/oswiadczenia-na-stronie-szkicu";
