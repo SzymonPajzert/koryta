@@ -36,6 +36,7 @@ from scrapers.article.pipelines.domain_to_region_pipeline import DomainToRegion
 from scrapers.article.pipelines.people_affair_tags_pipeline import PeopleAffairTags
 from scrapers.cru.dump import CruDump
 from scrapers.cru.umowy import CruUmowy
+from scrapers.kbw.changes import KbwMandateChanges
 from scrapers.kmgp.companies import CompaniesKMGP
 from scrapers.kmgp.people import PeopleKMGP
 from scrapers.koryta.created import KorytaPeopleCreated
@@ -135,6 +136,7 @@ PIPELINES = [
     PeopleParties,
     PeoplePayloads,
     PeoplePKW,
+    KbwMandateChanges,
     PeopleKMGP,
     PostalCodes,
     ProcessWiki,

@@ -1,0 +1,260 @@
+from datetime import date
+
+import pytest
+
+from scrapers.kbw.decisions import (
+    names_apart,
+    read_decision,
+    reason_of,
+    role_at,
+    states_changes,
+)
+from scrapers.kbw.text import fold
+
+# Kielce, 2024: the template every komisarz has used since the 2024 election.
+RESIGNED = """POSTANOWIENIE NR 402/2024
+KOMISARZA WYBORCZEGO W KIELCACH II
+z dnia 8 listopada 2024 r.
+w sprawie stwierdzenia wygaśnięcia mandatu radnego Rady Miejskiej w Busku-Zdroju
+w okręgu wyborczym nr 2
+§ 1. Stwierdza się wygaśnięcie z dniem 31 października 2024 r. mandatu radnego
+wybranego do Rady Miejskiej w Busku-Zdroju w okręgu wyborczym nr 2 z listy nr 5 -
+KKW KOALICJA OBYWATELSKA, z powodu pisemnego zrzeczenia się mandatu. Radnym, którego
+mandat wygasł był Paweł Jarosław ŚWIERSZCZ.
+§ 2. Postanowienie przekazuje się Zainteresowanemu, Wojewodzie Świętokrzyskiemu."""
+
+FILLED = """POSTANOWIENIE NR 410/2024 KOMISARZA WYBORCZEGO W KIELCACH II
+z dnia 11 grudnia 2024 r. w sprawie obsadzenia mandatu radnego
+Rady Miejskiej w Busku-Zdroju w okręgu wyborczym nr 2
+§ 1. Postanawia się o wstąpieniu na wakujący mandat w okręgu wyborczym nr 2, właściwym
+dla wyboru Rady Miejskiej w Busku-Zdroju; mandat obejmuje Pan Robert Tomasz KLONEK -
+kandydat z listy nr 5 - KKW KOALICJA OBYWATELSKA, który w wyborach przeprowadzonych
+w dniu 7 kwietnia 2024 r. uzyskał kolejno największą liczbę głosów, a nie utracił
+prawa wybieralności oraz nie zrzekł się pierwszeństwa do objęcia mandatu."""
+
+# Warsaw, 2021: one decision naming who left, by the decision that said so.
+REPLACED = """POSTANOWIENIE NR 22/2021 KOMISARZA WYBORCZEGO W WARSZAWIE I
+z dnia 16 marca 2021 r. w sprawie obsadzenia mandatu radnego Sejmiku Województwa
+Mazowieckiego § 1 W związku z wygaśnięciem mandatu radnego Tomasza Władysława Jesiotra
+w okręgu wyborczym nr 3, stwierdzonym Postanowieniem Nr 9/2021 Komisarza Wyborczego
+w Warszawie I z dnia 9 lutego 2021 r. stwierdza się, że na jego miejsce wstępuje Ewa
+Elżbieta Zawilska, kandydatka z tej samej listy nr 10"""
+
+# Łódź, 2018: a heading that names every council, and a clause far below it.
+VOTE_DAY_2018 = """POSTANOWIENIE NR 1/2018 KOMISARZA WYBORCZEGO W ŁODZI II
+z dnia 3 listopada 2018 r. w sprawie stwierdzenia wygaśnięcia mandatu radnego
+Rady Powiatu Buskiego wybranego w wyborach do rad gmin, rad powiatów, sejmików
+województw i rad dzielnic m.st. Warszawy oraz w wyborach wójtów, burmistrzów i
+prezydentów miast zarządzonych na dzień 21 października 2018 r.
+Na podstawie art. 383 § 1 pkt 6, § 2a i § 4a ustawy z dnia 5 stycznia 2011 r. - Kodeks
+wyborczy (Dz. U. z 2018 r. poz. 754, 1000 i 1349), Komisarz Wyborczy w Łodzi II
+postanawia, co następuje:
+§ 1. Stwierdza się wygaśnięcie z dniem 31 października 2018 r. mandatu radnego Rady
+Powiatu Buskiego - Pana Jana Mariana Kormorana wybranego w okręgu wyborczym Nr 4
+z listy Nr 14 - Komitet Wyborczy Wyborców Koalicja Dla Zdroju Adama Szuwarka,
+wskutek wyboru na Prezydenta Miasta."""
+
+BY_ELECTION = """OBWIESZCZENIE Komisarza Wyborczego w Kielcach z dnia 22 czerwca 2020 r.
+o wynikach wyborów uzupełniających do Rady Miejskiej w Busku-Zdroju,
+przeprowadzonych w dniu 21 czerwca 2020 r.
+§ 2. Wyniki wyborów w okręgu wyborczym nr 11: Radnym został wybrany SZUWAREK Adam
+z listy nr 1 KWW ADAMA SZUWARKA, w miejsce radnego, którego mandat wygasł."""
+
+LETTER = """Busko-Zdrój, 08.01.2016 r. Jan Grążel
+Pan Adam Szuwarek Przewodniczący Rady Powiatu Buskiego
+Oświadczenie. Ja niżej podpisany oświadczam, że z dniem 08.01.2016 roku składam
+rezygnację z mandatu radnego Rady Powiatu Buskiego z przyczyn zawodowych."""
+
+# Bielsko-Biała keeps papers of the councils elected in 2002 beside those of 2014.
+OLD_LAW = """OBWIESZCZENIE KOMISARZA WYBORCZEGO W BIELSKU-BIAŁEJ
+z dnia 8 listopada 2005 r. w sprawie zmian w składzie Rady Miejskiej w Busku-Zdroju
+Na podstawie art. 182 ustawy z dnia 16 lipca 1998 r. Ordynacja wyborcza do rad gmin,
+rad powiatów i sejmików województw podaje się do publicznej wiadomości: stwierdzono
+wygaśnięcie mandatu radnego Adama Szuwarka wybranego w okręgu wyborczym nr 2"""
+
+JUDGEMENT = """Sygn. akt II SA/Ke 1/22 WYROK W IMIENIU RZECZYPOSPOLITEJ POLSKIEJ
+Dnia 27 września 2022 r. Wojewódzki Sąd Administracyjny w Kielcach po rozpoznaniu
+sprawy ze skargi Adama Szuwarka na uchwałę Rady Miejskiej w Busku-Zdroju z dnia
+2 marca 2022 r. w przedmiocie wygaśnięcia mandatu radnego oddala skargę"""
+
+NOT_HELD = """OBWIESZCZENIE KOMISARZA WYBORCZEGO W KIELCACH
+z dnia 25 października 2017 r. w sprawie nieprzeprowadzania wyborów uzupełniających do
+Rady Miejskiej w Busku-Zdroju w związku z wygaśnięciem mandatu radnego Adama Szuwarka"""
+
+OLD_VOTE = """Sygn. akt I Ns 1/10 POSTANOWIENIE Dnia 21 grudnia 2010 r. Sąd Okręgowy
+w Kielcach orzeka o nieważności wyboru radnego Adama Szuwarka do Rady Miejskiej
+w Busku-Zdroju w wyborach w dniu 21.11.2010 r. i stwierdza wygaśnięcie mandatu"""
+
+# A court ended the mandate, and the paper came four months later.
+NOTICE = """OBWIESZCZENIE KOMISARZA WYBORCZEGO W KIELCACH III z dnia 15 kwietnia 2026 r.
+o wygaśnięciu mandatu radnego Rady Miejskiej w Busku-Zdroju
+§ 1. W związku z uprawomocnieniem się w dniu 8 grudnia 2025 r. wyroku Sądu Rejonowego
+wygasł mandat radnego w okręgu wyborczym nr 3. Radnym, którego mandat wygasł był Adam
+SZUWAREK."""
+
+
+def test_an_end_with_its_own_day_and_reason():
+    decision = read_decision(RESIGNED)
+    assert decision.ended and not decision.took_over
+    assert decision.decided == date(2024, 11, 8)
+    assert decision.effective == date(2024, 10, 31)
+    assert decision.reason == "zrzeczenie się mandatu"
+    assert decision.districts == (2,)
+    assert decision.lists == (5,)
+    assert decision.about == "council"
+    assert decision.council == {"Rada gminy", "Rada miasta"}
+
+
+def test_an_end_at_the_close_of_a_day():
+    text = RESIGNED.replace("z dniem 31", "z upływem dnia 31")
+    assert read_decision(text).effective == date(2024, 10, 31)
+
+
+def test_a_notice_gives_the_day_a_judgement_ended_the_mandate():
+    decision = read_decision(NOTICE)
+    assert decision.decided == date(2026, 4, 15)
+    assert decision.effective == date(2025, 12, 8)
+    assert decision.reason == "utrata prawa wybieralności"
+    # Other notices put it before the mandate.
+    text = "z dnia 9 maja 2019 r. … wyroku, w dniu 18 grudnia 2018 r. wygasł mandat"
+    assert read_decision(text).effective == date(2018, 12, 18)
+
+
+def test_a_seat_filled_from_the_list():
+    decision = read_decision(FILLED)
+    assert decision.took_over
+    assert decision.decided == date(2024, 12, 11)
+    assert decision.term == 2024
+    # „nie utracił prawa wybieralności” and „nie zrzekł się pierwszeństwa”
+    # name no reason: nothing ended here.
+    assert decision.reason is None
+
+
+def test_a_filling_cites_the_day_the_seat_was_stated_empty():
+    decision = read_decision(REPLACED)
+    assert decision.ended and decision.took_over
+    assert decision.decided == date(2021, 3, 16)
+    assert decision.expiry_decided == date(2021, 2, 9)
+
+
+def test_a_heading_that_lists_every_council():
+    decision = read_decision(VOTE_DAY_2018)
+    assert decision.term == 2018
+    # The council is the one in the singular, the reason the clause's.
+    assert decision.council == {"Rada powiatu"}
+    assert decision.reason == "wybór na wójta, burmistrza lub prezydenta miasta"
+
+
+@pytest.mark.parametrize(
+    ("words", "term"),
+    [
+        ("wybranego w wyborach zarządzonych na dzień 21 października 2018 r.", 2018),
+        ("w kadencji upływającej w dniu 30 kwietnia 2024 r.", 2018),
+        ("radnego kadencji 2018-2024", 2018),
+        ("radnego Rady Gminy kadencji 2014 - 2018", 2014),
+        ("w wyborach przeprowadzonych w dniu 7 kwietnia 2024 r.", 2024),
+        ("radnego w okręgu wyborczym nr 2", None),
+    ],
+)
+def test_the_term_a_decision_names(words, term):
+    text = f"Stwierdza się wygaśnięcie z dniem 23 kwietnia 2024 r. mandatu {words}"
+    assert read_decision(text).term == term
+
+
+def test_a_scan_that_joins_and_breaks_its_words():
+    decision = read_decision(
+        "Stwierdza sie wygasniecie mandaturadnego Rady Mi asta Busko-Zdroj"
+    )
+    assert decision.about == "council"
+    assert decision.council == {"Rada gminy", "Rada miasta"}
+
+
+def test_which_papers_state_changes():
+    for text in (RESIGNED, FILLED, REPLACED, VOTE_DAY_2018):
+        assert states_changes(text)
+    for text in (BY_ELECTION, LETTER, JUDGEMENT, OLD_LAW, NOT_HELD):
+        assert not states_changes(text)
+    assert not states_changes(BY_ELECTION.replace("uzupełniających", "uzupeiniajacych"))
+
+
+def test_who_stands_on_which_side():
+    folded = fold(REPLACED)
+    assert role_at(folded, folded.index("tomasza")) == "ended"
+    assert role_at(folded, folded.index("ewa elzbieta")) == "took_over"
+    filled = fold(FILLED)
+    assert role_at(filled, filled.index("robert")) == "took_over"
+    # Who came in is a candidate, named after the predecessor or not.
+    for text in (
+        "w miejsce Pana Jana Kormorana Pani Anny Marii Grążel, kandydatki",
+        "na miejsce Jana Kormorana kandydatki z tej samej listy Anny Marii Grążel",
+    ):
+        both = fold(text)
+        assert role_at(both, both.index("jana")) == "ended"
+        assert role_at(both, both.index("anny")) == "took_over"
+
+
+def test_who_came_in_after_the_votes_they_had():
+    # Krosno's: the name closes the sentence, far from „o wstąpieniu”.
+    folded = fold(
+        "o wstąpieniu w miejsce radnego, któremu wygaszono mandat, który w wyborach "
+        "uzyskał kolejno największą liczbę głosów i nie zrzekł się pierwszeństwa do "
+        "obsadzenia mandatu, Roberta Klonka - Rada Miejska"
+    )
+    assert role_at(folded, folded.index("roberta")) == "took_over"
+
+
+def test_the_words_a_scan_joined_round_a_name():
+    for joined, apart in (
+        ("mandat wygasł jestJanKLONEK.", "mandat wygasł jest Jan KLONEK."),
+        ("mandatu radnegoAdama Szuwarka", "mandatu radnego Adama Szuwarka"),
+        ("mandat obejmujePani AnnaGRĄŻEL", "mandat obejmuje Pani Anna GRĄŻEL"),
+        # A line's end, not a dash.
+        ("wstę- puje Ro- bert Klonek- kandydat", "wstępuje Robert Klonek- kandydat"),
+    ):
+        assert names_apart(joined) == apart
+    # A small letter OCR read inside capitals, and a signature, stay as they are.
+    for text in (
+        "wygasł jest Jan KLONEwICZ",
+        "mandatu radnego Panasiuka Jana",
+        "KomisarzWyborczy JanKLONEK",
+    ):
+        assert names_apart(text) == text
+
+
+def test_a_candidate_who_let_the_seat_pass_takes_nothing():
+    folded = fold(
+        "mandat obejmuje Pani Agnieszka JASKÓLSKA - kandydatka z listy nr 15, która "
+        "w związku ze zrzeczeniem się pierwszeństwa do obsadzenia mandatu przez "
+        "Pana Adama Jerzego Modrzyńskiego, w wyborach uzyskała kolejno"
+    )
+    assert role_at(folded, folded.index("agnieszka")) == "took_over"
+    assert role_at(folded, folded.index("adama")) == "waived"
+
+
+def test_reasons():
+    for words in ("na posła na Sejm", "na posta na Sejm", "na Sejm"):
+        assert reason_of(f"z powodu wyboru {words}") == "wybór na posła"
+    assert reason_of("z powodu objęcia mandatu posła") == "objęcie mandatu posła"
+    assert reason_of("wskutek śmierci") == "śmierć"
+    assert reason_of("w związku z wyborem na Burmistrza Miasta Jawor") == (
+        "wybór na wójta, burmistrza lub prezydenta miasta"
+    )
+    assert reason_of("w związku z uprawomocnieniem się wyroku Sądu Rejonowego") == (
+        "utrata prawa wybieralności"
+    )
+    assert (
+        reason_of("wyrok sądu o nieważności wyboru") == "unieważnienie wyboru przez sąd"
+    )
+    assert reason_of("art. 383 § 1 pkt 5") == (
+        "naruszenie zakazu łączenia mandatu z funkcją lub działalnością"
+    )
+    assert reason_of("art. 383 § 1 pkt 6") == "wybór na inny urząd"
+    assert reason_of("art. 383 § 2a w związku z § 1 pkt 4") == "zrzeczenie się mandatu"
+    assert reason_of("art. 383 § 1 pkt 7") == "niezłożenie oświadczenia majątkowego"
+    # Another article's points, and the next on the list who let the seat pass.
+    for words in (
+        "uchwała Rady Dzielnicy",
+        "art. 27 pkt 2 Kodeksu wyborczego",
+        "zrzeczenie się pierwszeństwa do objęcia mandatu",
+    ):
+        assert reason_of(words) is None
