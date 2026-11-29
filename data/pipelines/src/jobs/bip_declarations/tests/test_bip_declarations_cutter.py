@@ -82,6 +82,28 @@ def test_the_day_a_declaration_was_filed_is_read_off_its_page(ocr):
     assert scanned.crops[0].filed_on == "2024-04-29"
 
 
+def test_the_file_name_gives_the_filing_day_the_form_does_not(ocr):
+    named = "https://bip.gmina-testowa.example/testowy_jan_20240429.pdf"
+
+    [crop] = cut_file(typed_pdf("Jan Testowy", "12.03.1965"), named, ocr).crops
+
+    assert crop.filed_on == "2024-04-29"
+    assert "filing date from the file name" in crop.notes
+
+
+def test_the_forms_filing_day_wins_over_the_file_names(ocr):
+    pdf = typed_pdf("Jan Testowy", "12.03.1965", filed="29.04.2024")
+    same = "https://bip.gmina-testowa.example/testowy_jan_20240429.pdf"
+    other = "https://bip.gmina-testowa.example/testowy_jan_20240521.pdf"
+
+    [agrees] = cut_file(pdf, same, ocr).crops
+    [differs] = cut_file(pdf, other, ocr).crops
+
+    assert agrees.filed_on == differs.filed_on == "2024-04-29"
+    assert not [n for n in agrees.notes if "file name" in n]
+    assert "file name says 2024-05-21" in differs.notes
+
+
 def test_a_filing_date_in_the_birth_field_is_no_birth_date(ocr):
     page = scan_page("Jan Testowy", "23.02.2024", filed="29.02.2024")
 

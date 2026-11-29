@@ -14,6 +14,7 @@ from jobs.bip_declarations.reading import (
     date_in,
     declaration_year,
     filed_on,
+    filed_on_in_name,
     in_windows,
     name_in_text,
     name_matches,
@@ -249,3 +250,43 @@ def test_declaration_year():
     assert declaration_year("wedlug stanu na dzien 31.12.2023 r.") == 2023
     assert declaration_year("według stanu na dzień 31 grudnia 2019 r.") == 2019
     assert declaration_year("OSWIADCZENIE MAJATKOWE radnego gminy") is None
+
+
+@pytest.mark.parametrize(
+    ("text", "born"),
+    [
+        # Opoczno's typed sentence, spaces for dots (corpus #31).
+        ("Urodzony 24 06 1974 w Opocznie.", date(1974, 6, 24)),
+        # Grabowo's year first, dots and a trailing one (corpus #30).
+        ("urodzony(a) 1959.01.02. w Grabowie", date(1959, 1, 2)),
+    ],
+)
+def test_born_in_text_reads_spaced_and_year_first_dates(text, born):
+    assert born_in_text(text, date(2025, 4, 30))[0] == born
+
+
+@pytest.mark.parametrize(
+    ("url", "named"),
+    [
+        (
+            "https://fs.siteor.com/opoczno/files/Oswiadczenia/2024/kierownictwo/"
+            "zieba_jan_20250430.pdf?1747833034",
+            date(2025, 4, 30),
+        ),
+        # An upload stamp: the day before the hour.
+        (
+            "https://sptomaszowlubelski.bip.lubelskie.pl/upload/pliki/"
+            "fila_jan_202405091004.pdf",
+            date(2024, 5, 9),
+        ),
+        ("https://bip.example.pl/oswiadczenie_2023-04-28.pdf", date(2023, 4, 28)),
+        ("https://bip.example.pl/Kowalski%2030.04.2025.pdf", date(2025, 4, 30)),
+        # No date, an impossible one, one after today, a bare year.
+        ("https://bip.example.pl/download/attachment/35444/om2022-kwojtal.pdf", None),
+        ("https://bip.example.pl/oswiadczenie_20251340.pdf", None),
+        ("https://bip.example.pl/oswiadczenie_20270101.pdf", None),
+        ("https://bip.torun.pl/attachments/download/52272", None),
+    ],
+)
+def test_filed_on_in_name(url, named):
+    assert filed_on_in_name(url, date(2026, 11, 29)) == named

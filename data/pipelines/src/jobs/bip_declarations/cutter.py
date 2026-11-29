@@ -66,6 +66,7 @@ from jobs.bip_declarations.reading import (
     date_in,
     declaration_year,
     filed_on,
+    filed_on_in_name,
     fold,
     looks_typed,
     name_in_text,
@@ -1128,6 +1129,7 @@ def cut_page(
     ocr: Ocr,
     page: int,
     rotation: int = 0,
+    named: date | None = None,
 ) -> PageCrop | None:
     """The page's crops and readings, or None when it has no date's line."""
     grey = np.array(image.convert("L"))
@@ -1142,6 +1144,12 @@ def cut_page(
         line["text"] for line in sorted(lines, key=lambda line: bounds(line["box"])[1])
     )
     filed = (filed_on(text) if text else None) or filed_on(read_lines)
+    # The file name's day backs the form's, or stands in when it gives none.
+    if filed and named and filed != named:
+        crop.notes.append(f"file name says {named.isoformat()}")
+    elif not filed and named:
+        filed = named
+        crop.notes.append("filing date from the file name")
     crop.filed_on = filed.isoformat() if filed else ""
     redacted = _redacted(grey, band)
     read, crop.score, notes, said = (
@@ -1222,7 +1230,7 @@ def cut_file(data: bytes, url: str, ocr: Ocr, *, council: bool = False) -> FileC
     except Exception as exc:  # noqa: BLE001 - a broken download is a result, not a crash
         return FileCut("unreadable", kind, error=f"{type(exc).__name__}: {exc}"[:300])
     try:
-        result = _cut_pages(pages, ocr, council)
+        result = _cut_pages(pages, ocr, council, filed_on_in_name(url))
     except Exception as exc:  # noqa: BLE001
         result = FileCut("unreadable", error=f"{type(exc).__name__}: {exc}"[:300])
     finally:
@@ -1240,7 +1248,9 @@ def cut_file(data: bytes, url: str, ocr: Ocr, *, council: bool = False) -> FileC
     return result
 
 
-def _cut_pages(pages: Pages, ocr: Ocr, council: bool) -> FileCut:
+def _cut_pages(
+    pages: Pages, ocr: Ocr, council: bool, named: date | None = None
+) -> FileCut:
     result = FileCut("no_label")
     if pages.count == 0:
         return result
@@ -1260,7 +1270,7 @@ def _cut_pages(pages: Pages, ocr: Ocr, council: bool) -> FileCut:
         if looks_sideways(lines):
             sideways.add(index)
             continue
-        crop = cut_page(image, lines, text, ocr, index, rotation)
+        crop = cut_page(image, lines, text, ocr, index, rotation, named)
         if crop is not None:
             if oriented and rotation:
                 crop.notes.append(f"turned {rotation} by OSD")
@@ -1272,7 +1282,7 @@ def _cut_pages(pages: Pages, ocr: Ocr, council: bool) -> FileCut:
             # the label read sideways.
             upright.add(index)
     if not result.crops and not council:
-        _cut_turned(pages, ocr, upright, result, sideways)
+        _cut_turned(pages, ocr, upright, result, sideways, named)
     if result.crops:
         result.status = "cut"
     elif label_read:
@@ -1286,6 +1296,7 @@ def _cut_turned(
     upright: set[int],
     result: FileCut,
     sideways: set[int] = frozenset(),  # type: ignore[assignment]
+    named: date | None = None,
 ) -> None:
     """Pages 1-2 turned 180, 90 and 270 degrees, where a scan was fed sideways.
 
@@ -1302,7 +1313,9 @@ def _cut_turned(
             result.pages_read += 1
             if not has_label(lines):
                 continue
-            crop = cut_page(image, lines, pages.text(index), ocr, index, rotation)
+            crop = cut_page(
+                image, lines, pages.text(index), ocr, index, rotation, named
+            )
             if crop is not None:
                 result.crops.append(crop)
                 return

@@ -14,6 +14,7 @@ import unicodedata
 from collections.abc import Iterator
 from datetime import date, timedelta
 from functools import cache
+from urllib.parse import unquote, urlparse
 
 FOLD = str.maketrans("ąćęłńóśźżĄĆĘŁŃÓŚŹŻ", "acelnoszzACELNOSZZ")
 
@@ -357,7 +358,8 @@ def born_in_text(text: str, reference: date | None = None) -> tuple[date | None,
         if end:
             window = window[: end.start()]
         field = text[match.end() : match.end() + len(window)]
-        return parse_date(window, reference), " ".join(field.split())
+        # date_in, not parse_date: a typed "24 06 1974" has spaces for dots.
+        return date_in(window, reference), " ".join(field.split())
     return None, ""
 
 
@@ -484,6 +486,30 @@ def filed_on(text: str, today: date | None = None) -> date | None:
             )
             if found:
                 return found
+    return None
+
+
+#: A date in a file's name: "20250430", "2025-04-30", "2024_05_09", a
+#: "202405091004" upload stamp, or "30.04.2025".
+NAME_YEAR_FIRST = re.compile(
+    r"(?<!\d)((?:19|20)\d{2})[-_.]?(\d{2})[-_.]?(\d{2})(?:\d{4}(?:\d{2})?)?(?!\d)"
+)
+NAME_DAY_FIRST = re.compile(r"(?<!\d)(\d{2})[-_.](\d{2})[-_.]((?:19|20)\d{2})(?!\d)")
+
+
+def filed_on_in_name(url: str, today: date | None = None) -> date | None:
+    """The day a file's name gives, which is usually when it was filed or
+    posted: a hint to check the form's own "dnia ..." against, and the filing
+    day when the form gives none (decision on 2026-11-29)."""
+    name = unquote(urlparse(url).path.rsplit("/", 1)[-1])
+    last = today or date.today()
+    found = [(int(y), int(m), int(d)) for y, m, d in NAME_YEAR_FIRST.findall(name)] + [
+        (int(y), int(m), int(d)) for d, m, y in NAME_DAY_FIRST.findall(name)
+    ]
+    for year, month, day in found:
+        day_found = _valid(year, month, day, FILED_YEARS)
+        if day_found and day_found <= last:
+            return day_found
     return None
 
 
