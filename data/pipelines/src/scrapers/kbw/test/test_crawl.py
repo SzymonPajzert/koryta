@@ -82,3 +82,30 @@ def test_walk_follows_the_section_and_reads_its_decisions():
     assert section.documents == {decision: "POSTANOWIENIE NR 402/2024 …"}
     assert section.pages[1].title == "Busko"
     assert document_file(decision).filename.startswith("kbw_doc_")
+
+
+def test_a_decisions_own_page_outside_the_section_is_read_not_walked():
+    # Wrocław's way: the section lists „/aktualnosci/postanowienia/…” pages.
+    news = (
+        "https://wroclaw.kbw.gov.pl/aktualnosci/postanowienia/"
+        "postanowienie-nr-11152024-komisarza-wyborczego-we-wroclawiu-ii"
+    )
+    pdf = (
+        "https://wroclaw.kbw.gov.pl/uploaded_files/1722912341_postanowienie-nr-1115.pdf"
+    )
+    root = ROOT.replace("kielce", "wroclaw")
+    io = Pages(
+        {
+            root: f'<h1>Zmiany</h1><a href="{news}">Postanowienie nr 1115/2024</a>',
+            news: (
+                f'<h1>Postanowienie nr 1115/2024</h1><a href="{pdf}">pdf</a>'
+                '<a href="/aktualnosci/postanowienia/inne">dalej</a>'
+            ),
+            pdf: "POSTANOWIENIE NR 1115/2024 …",
+        }
+    )
+    section = walk(cast(Context, Ctx(io)), "wroclaw", "2024-2029", date(2026, 11, 30))
+    assert [page.url for page in section.pages] == [root, news]
+    assert section.documents[pdf] == "POSTANOWIENIE NR 1115/2024 …"
+    # Its own text is a decision too; the link it has to the news list is not walked.
+    assert "Postanowienie nr 1115/2024" in section.documents[news]
