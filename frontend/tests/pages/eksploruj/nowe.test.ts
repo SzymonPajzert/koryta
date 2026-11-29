@@ -42,7 +42,10 @@ const { route, router, calls, items, queueAnswer, authUser } = vi.hoisted(
       // queue is "nowe-data", the person the url names "nowe-shown".
       calls: new Map<
         string,
-        { query: { value: Query }; options: { enabled?: () => boolean } }
+        {
+          query: { value: Query };
+          options: { enabled?: () => boolean; lazy?: boolean };
+        }
       >(),
       // What the queue answers with. Empty unless a test asks for a focused
       // person, because most of them only look at the query it built.
@@ -105,7 +108,7 @@ async function fakeLists(
       (
         apiQuery: { value: Query },
         key: string,
-        options: { enabled?: () => boolean } = {},
+        options: { enabled?: () => boolean; lazy?: boolean } = {},
       ) => {
         calls.set(key, { query: apiQuery, options });
         const enabled = () => options.enabled?.() ?? true;
@@ -205,6 +208,15 @@ describe("/eksploruj/nowe", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
+  });
+
+  /** Without `lazy` a client-side navigation stays on the page the reader
+   * came from until the queue has answered. */
+  it("asks for the queue and the person in the url lazily", async () => {
+    await mountPage({ osoba: "p7" });
+
+    expect(calls.get("nowe-data")!.options.lazy).toBe(true);
+    expect(calls.get("nowe-shown")!.options.lazy).toBe(true);
   });
 
   it("defaults to the most recently employed above the minimum score", async () => {
