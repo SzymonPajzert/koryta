@@ -303,6 +303,16 @@ def date_in(text: str, reference: date | None = None) -> date | None:
     two-digit year forgiven."""
     on = reference or date.today()
     folded = LABEL.sub(" ", fold(text))
+    found = _date_in_folded(folded, on)
+    if found:
+        return found
+    # A handwritten 0 OCR reads as q ("Q31Q1950", corpus 16): tried only where
+    # q read as 9 makes no birth date.
+    zeroed = MISREAD_DIGIT.sub(lambda m: "0" if m.group() == "q" else m.group(), folded)
+    return _date_in_folded(zeroed, on) if zeroed != folded else None
+
+
+def _date_in_folded(folded: str, on: date) -> date | None:
     found = parse_date(folded, on)
     if found:
         return found

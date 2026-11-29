@@ -81,6 +81,9 @@ def test_parse_date(text, born):
         ("03101950", date(1950, 10, 3)),
         ("0.3.1.0.1.9.5.0", date(1950, 10, 3)),
         ("0 . 3 . 1 . 0 . 1 . 9 . 5 . 0", date(1950, 10, 3)),
+        # Corpus 16 as RapidOCR reads it: a handwritten 0 read as q.
+        ("Q31Q1950...", date(1950, 10, 3)),
+        ("1q.03.1965", date(1965, 3, 19)),  # q as 9 first, where it makes a date
         # Corpus 22: one glyph of the year no digit; one digit in its place
         # makes an adult's birth date, so it is read.
         ("31.12.1(76", date(1976, 12, 31)),
