@@ -8,9 +8,10 @@
  * one, and the page with its revisions, edges and audit rows goes up through
  * `editorialTx`, so the trigger effects land in the same commit.
  *
- * Unlike the Firestore code, a page goes up in one transaction: the approval
- * of its revision, „Inne” where it names no party, `published` and the audit
- * row; its relations in a second one.
+ * Unlike the Firestore code, a page goes up in one transaction: a namesake's
+ * runs taken off it, the approval of its revision, its parties (without those
+ * only the namesake's runs named, „Inne” where it names none), `published` and
+ * the audit row; its relations in a second one.
  */
 import { createError } from "h3";
 import type { AuditEntry } from "../../shared/audit";
@@ -30,10 +31,11 @@ import {
 import { isStalled, jobDefinition } from "../../shared/jobs";
 import { CONTENT_CHANGED_AT } from "../../shared/lastmod";
 import type { Edge, Note, NoteSource, Revision } from "../../shared/model";
-import { approvedRevisionId, pageIsPublic } from "../../shared/model";
+import { approvedRevisionId, asArray, pageIsPublic } from "../../shared/model";
 import { partyFloor, showsCandidacyAndPaidPost } from "../../shared/partyFloor";
 import { latestPublishableRevision } from "../../shared/revisions";
 import { isAutomatedUid, isPublicEmployment } from "../../shared/stats";
+import { candidacyParties, partiesOnlyFrom } from "../../shared/twoPlaces";
 import {
   agreedDay,
   birthDateOf,
@@ -44,6 +46,7 @@ import {
   asStrings,
   chooseCandidacies,
   clashingCandidacies,
+  consideredCandidacies,
   contradicts,
   dateCameWithEntry,
   DRAIN_BATCH,
@@ -51,6 +54,8 @@ import {
   inPeopleImportWindow,
   lastPublishedHere,
   millisOf,
+  namesakeReason,
+  namesakeRuns,
   nextPublication,
   pagesNewlyReached,
   publicAmong,
@@ -67,6 +72,7 @@ import {
   type PublishOutcome,
   type StoredEdge,
   type StoredPublication,
+  type Unit,
 } from "../utils/declarationRules";
 import { holdsRevision, withoutInternalFields } from "../utils/revisions";
 import {
@@ -82,6 +88,7 @@ import {
   readDoc,
   recordAuditPg,
   storeDoc,
+  type WriteLog,
 } from "./editorial";
 import { resolveMergedNodeDoc } from "./graph";
 import { requeueQuietlyPg } from "./readingQueue";
@@ -800,13 +807,18 @@ async function claimHeld(
  *   counts the published ones, and a draft beside them is a namesake's record
  *   on the page - whose committee the pipeline adds to the page's parties. A
  *   candidacy a reviewer rejected is not the page's and is left out. 169 of
- *   the 2,492 dated drafts with a candidacy on 2026-10-29 are held for this.
+ *   the 2,492 dated drafts with a candidacy on 2026-10-29 were held for this,
+ *   266 on 2026-11-22. A clash the place of the declaration settles holds
+ *   nothing: the runs elsewhere are a namesake's, and come off the page as it
+ *   goes up (`namesakeRuns`). 232 of those 266 were such.
  *
- * Then the page goes up the way /api/nodes/publish puts it up: the import's
- * newest revision approved first, where the page has none approved or an
- * older one, in a commit of its own, then `published` with the audit row.
- * That commit also files „Inne” on a page that would go up naming no party
- * beside its candidacy and paid post (`partyFloor` in shared/partyFloor.ts).
+ * Then the page goes up the way /api/nodes/publish puts it up, in one
+ * transaction: a namesake's runs taken off first (`removeNamesakeRuns`), the
+ * import's newest revision approved, where the page has none approved or an
+ * older one, the parties filed where they change (`fileParties`: without
+ * those only the namesake's runs named, „Inne” on a page that would go up
+ * naming no party beside its candidacy and paid post, `partyFloor` in
+ * shared/partyFloor.ts), then `published` with the audit row.
  * `stats.isApproved` is left to the trigger in functions/src/nodes.ts, which
  * sets it on every change of visibility, as it does for that endpoint. The
  * relations follow in batches: the chosen candidacies as a reviewer's publish
@@ -936,17 +948,19 @@ export async function publishPagePg(
       reviewed.set(edge.id, "by_hand");
     }
   }
-  const chosenIds = new Set(chosen.map((edge) => edge.id));
-  const clashing = clashingCandidacies(
-    pageId,
-    elections.filter(
-      (edge) =>
-        chosenIds.has(edge.id) ||
-        !(edgeRevisions.get(edge.id) ?? []).some(
-          (each) => each.status === "rejected",
-        ),
-    ),
-  );
+  const considered = consideredCandidacies(elections, chosen, edgeRevisions);
+  let clashing = clashingCandidacies(pageId, considered);
+  // A clash the place of the declaration settles holds nothing: the runs
+  // elsewhere are a namesake's, and come off the page as it goes up.
+  let namesakes: StoredEdge[] = [];
+  if (!resumed && reviewed.size === 0 && clashing.size > 0) {
+    namesakes = namesakeRuns(pageId, considered, units, edgeRevisions) ?? [];
+    const gone = new Set(namesakes.map((edge) => edge.id));
+    clashing = clashingCandidacies(
+      pageId,
+      considered.filter((edge) => !gone.has(edge.id)),
+    );
+  }
   if (!resumed) {
     if (reviewed.size > 0) return held("candidacy_reviewed");
     if (clashing.size > 0) return held("two_places");
@@ -975,7 +989,10 @@ export async function publishPagePg(
     return !reason;
   });
 
-  const up = { approvedRevision: null as string | null, floored: false };
+  const up: { approvedRevision: string | null; parties: FiledParties } = {
+    approvedRevision: null,
+    parties: { dropped: [], floored: false },
+  };
   if (!resumed) {
     const shown = [
       ...elections.filter(({ data }) => pageIsPublic(data)),
@@ -984,27 +1001,18 @@ export async function publishPagePg(
       ...jobsToPublish,
     ].map(({ data }) => ({ ...data, published: true }));
     await editorialTx(async (tx, log) => {
+      await removeNamesakeRuns(tx, log, namesakes, namesakeReason(units));
       if (approve) {
         await applyRevisionPg(tx, log, approve.id, approve, actor);
         up.approvedRevision = approve.id;
       }
-      if (
-        partyFloor(page) !== null &&
-        showsCandidacyAndPaidPost(shown, (id) => companyNodes.get(id))
-      ) {
-        const stored = await readDoc(tx, "nodes", pageId, true);
-        const parties = stored ? partyFloor(stored) : null;
-        if (stored && parties) {
-          await createRevisionPg(
-            tx,
-            log,
-            actor,
-            { collection: "nodes", id: pageId },
-            { ...withoutInternalFields(stored), parties },
-            { automatic: true, approve: true, stored },
-          );
-          up.floored = true;
-        }
+      if (namesakes.length > 0 || partyFloor(page) !== null) {
+        up.parties = await fileParties(tx, log, pageId, {
+          shown,
+          companies: companyNodes,
+          candidacies: elections,
+          namesakes: new Set(namesakes.map((edge) => edge.id)),
+        });
       }
       await patchDoc(tx, log, "nodes", pageId, {
         published: true,
@@ -1034,9 +1042,16 @@ export async function publishPagePg(
   );
 
   const at = now.toISOString();
+  // What earlier passes put up stays on the record: a page put back after a
+  // stale write finds its relations live already, and publishes none.
+  const removed = unique([
+    ...(publication?.edges?.removed ?? []),
+    ...namesakes.map((edge) => edge.id),
+  ]);
   const edgesRecord = {
     published: unique([...(publication?.edges?.published ?? []), ...published]),
     held: heldEdges,
+    ...(removed.length > 0 ? { removed } : {}),
   };
   await mergePublication(sql, pageId, {
     personId: pageId,
@@ -1053,12 +1068,219 @@ export async function publishPagePg(
   });
   console.info(
     `[declarations] published ${pageId} with ${published.length} relation(s), ` +
-      `${heldEdges.length} held${up.floored ? ", party Inne" : ""}`,
+      `${heldEdges.length} held` +
+      (namesakes.length > 0
+        ? `, ${namesakes.length} namesake run(s) taken off`
+        : "") +
+      (up.parties.dropped.length > 0
+        ? `, without ${up.parties.dropped.join(", ")}`
+        : "") +
+      (up.parties.floored ? ", party Inne" : ""),
   );
   return {
     status: "published",
     approvedRevision: up.approvedRevision,
     edges: edgesRecord,
+  };
+}
+
+/** Takes a namesake's runs off the page the way an admin's removal does
+ * (/api/edges/delete): each kept with `deleted` and the reason, under an
+ * approved revision and an audit row, here in this automation's name. The
+ * people import leaves a removed run as it is when it sends the run again
+ * (`removedAsSomebodyElses`). Each run is read again under its lock; one
+ * removed meanwhile is left as it is. */
+async function removeNamesakeRuns(
+  tx: Tx,
+  log: WriteLog,
+  runs: readonly StoredEdge[],
+  reason: string,
+): Promise<void> {
+  for (const { id } of runs) {
+    const data = await readDoc(tx, "edges", id, true);
+    if (!data || data.deleted === true) continue;
+    // As /api/edges/delete: withheld from `stored`, so that this revision is
+    // the one that states them.
+    const { deleted: _deleted, delete_reason: _reason, ...stored } = data;
+    const { revisionId } = await createRevisionPg(
+      tx,
+      log,
+      actor,
+      { collection: "edges", id },
+      { ...withoutInternalFields(data), deleted: true, delete_reason: reason },
+      { automatic: true, approve: true, published: false, stored },
+    );
+    await recordAuditPg(tx, {
+      action: "delete",
+      collection: "edges",
+      target_id: id,
+      revision_id: revisionId,
+      user: DECLARATION_ACTOR,
+      reason,
+    });
+  }
+}
+
+/** What `fileParties` changed on the page's list. */
+type FiledParties = { dropped: string[]; floored: boolean };
+
+/** Files the parties a page goes up naming, where they change: without those
+ * only the namesake's runs taken off it name (`partiesOnlyFrom`), and „Inne”
+ * where it would then name none while it shows a candidacy and a paid public
+ * post (`partyFloor`). A list a person set is theirs, and left as it is. The
+ * page is read again under its lock, for what the approval just before wrote
+ * on it. */
+async function fileParties(
+  tx: Tx,
+  log: WriteLog,
+  pageId: string,
+  args: {
+    shown: readonly Edge[];
+    companies: ReadonlyMap<string, Data>;
+    candidacies: readonly StoredEdge[];
+    namesakes: ReadonlySet<string>;
+  },
+): Promise<FiledParties> {
+  const none = { dropped: [], floored: false };
+  const stored = await readDoc(tx, "nodes", pageId, true);
+  if (!stored || stored.partiesSource === "manual") return none;
+  const before = asArray(stored.parties as string[] | null);
+  const dropped = partiesOnlyFrom(
+    before,
+    args.candidacies,
+    ({ data }) => candidacyParties(data as unknown as Data),
+    ({ id }) => args.namesakes.has(id),
+  );
+  const kept = before.filter((party) => !dropped.includes(party));
+  const floor = showsCandidacyAndPaidPost(args.shown, (id) =>
+    args.companies.get(id),
+  )
+    ? partyFloor({ parties: kept })
+    : null;
+  if (dropped.length === 0 && !floor) return none;
+  await createRevisionPg(
+    tx,
+    log,
+    actor,
+    { collection: "nodes", id: pageId },
+    { ...withoutInternalFields(stored), parties: floor ?? kept },
+    { automatic: true, approve: true, stored },
+  );
+  return { dropped, floored: !!floor };
+}
+
+/** The runs a pass would take off a draft held for two places now - none
+ * where no clash is left - or null where the place of its declarations does
+ * not settle its clashes, or the page is public or gone: what
+ * scripts/migrate/requeue-settled-two-places-holds.ts asks of each such hold.
+ * Read as `publishPagePg` reads them: the crops with the page's date, the
+ * candidacies they were filed for, the reviewers' word. */
+export async function namesakeRunsOnPagePg(
+  pageId: string,
+): Promise<string[] | null> {
+  const sql = useDb();
+  const [publication, nodes] = await Promise.all([
+    readPublication(sql, pageId),
+    readNodes([pageId]),
+  ]);
+  const page = nodes.get(pageId);
+  // A page publishPagePg would hold for being no page at all, or that is up.
+  if (
+    page?.type !== "person" ||
+    page.deleted === true ||
+    page.merged_into ||
+    pageIsPublic(page)
+  ) {
+    return null;
+  }
+  const units: Unit[] = unitsOf(
+    (await agreedExtracts(publication?.extractIds ?? [])).filter(
+      (extract) => agreedDay(extract) === birthDateOf(page),
+    ),
+  );
+  const elections = (
+    await sql<Row[]>`
+      SELECT id, data FROM edges
+      WHERE source = ${pageId} AND data -> 'type' = '"election"'::jsonb
+      ORDER BY id`
+  )
+    .map((row) => ({ id: row.id, data: row.data as unknown as Edge }))
+    .filter((edge) => edge.data.deleted !== true);
+  const regions = publicAmong(
+    await readNodes(units.map((unit) => regionOf(unit))),
+  );
+  const choice = chooseCandidacies(elections, units, regions);
+  const edgeRevisions = await edgeRevisionsForManyPg(
+    sql,
+    elections.map((edge) => edge.id),
+  );
+  const considered = consideredCandidacies(
+    elections,
+    "chosen" in choice ? choice.chosen : [],
+    edgeRevisions,
+  );
+  const runs = namesakeRuns(pageId, considered, units, edgeRevisions);
+  return runs && runs.map((edge) => edge.id);
+}
+
+/** What `requeueSettledTwoPlacesHoldsPg` found and did. */
+export type SettledHolds = {
+  /** Pages held for two places, those an admin set aside included. */
+  held: number;
+  declined: number;
+  /** The holds the place of their declarations settles, with the runs a
+   * pass would take off each. */
+  settled: { id: string; runs: string[] }[];
+  /** How many of those went back in the queue; 0 on a dry run. */
+  requeued: number;
+};
+
+/** Puts back in the queue the drafts held for two places that the place of
+ * their declarations settles (`namesakeRunsOnPagePg`), for the next passes to
+ * take up under the daily limit: what
+ * scripts/migrate/requeue-settled-two-places-holds.ts runs. A record keeps
+ * its `queuedAt`, so it goes back where it first stood, and goes back only
+ * while it is still held as it was read: an admin may publish or set it
+ * aside meanwhile. A page an admin set aside (`declinedAt`) is left alone. */
+export async function requeueSettledTwoPlacesHoldsPg(
+  commit: boolean,
+  now: Date = new Date(),
+): Promise<SettledHolds> {
+  const sql = useDb();
+  const holds = await sql<{ id: string; declined: boolean }[]>`
+    SELECT id, jsonb_text(data -> 'declinedAt') IS NOT NULL AS declined
+    FROM declaration_publications
+    WHERE jsonb_text(data -> 'status') = 'held'
+      AND jsonb_text(data -> 'reason') = 'two_places'
+    ORDER BY id`;
+  const settled: SettledHolds["settled"] = [];
+  for (const hold of holds) {
+    if (hold.declined) continue;
+    const runs = await namesakeRunsOnPagePg(hold.id);
+    if (runs) settled.push({ id: hold.id, runs });
+  }
+  let requeued = 0;
+  if (commit) {
+    const at = now.toISOString();
+    for (const page of settled) {
+      const done = await sql`
+        UPDATE declaration_publications
+        SET data = (data || jsonb_build_object(
+              'status', 'queued', 'reason', null, 'updatedAt', ${at}::text))
+              - 'heldAt',
+            updated_at = clock_timestamp()
+        WHERE id = ${page.id}
+          AND jsonb_text(data -> 'status') = 'held'
+          AND jsonb_text(data -> 'reason') = 'two_places'
+          AND jsonb_text(data -> 'declinedAt') IS NULL`;
+      requeued += done.count;
+    }
+  }
+  return {
+    held: holds.length,
+    declined: holds.filter((hold) => hold.declined).length,
+    settled,
+    requeued,
   };
 }
 

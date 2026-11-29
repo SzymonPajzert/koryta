@@ -48,7 +48,11 @@ import type { Edge, Revision } from "~~/shared/model";
 import { pageIsPublic } from "~~/shared/model";
 import { normalizeUpdateTime } from "~~/shared/revisions";
 import { isAutomatedUid } from "~~/shared/stats";
-import { placeClashes } from "~~/shared/twoPlaces";
+import {
+  placeClashes,
+  runsElsewhere,
+  type Candidacy,
+} from "~~/shared/twoPlaces";
 import {
   birthDateOf,
   unitOf,
@@ -103,6 +107,9 @@ export type StoredPublication = {
   edges?: {
     published: string[];
     held: { id: string; reason: PublicationEdgeHold }[];
+    /** A namesake's runs this automation took off the page as it went up
+     * (`namesakeRuns`). */
+    removed?: string[];
   };
   /** When a sweep found the page a draft again after this automation had put
    * it up, and nobody on record had taken it down. */
@@ -359,6 +366,8 @@ export type Unit = {
   level?: string;
   office: string;
   year: number;
+  /** „powiat tucholski”, as the crawler names the office's unit. */
+  unitName?: string;
 };
 
 /** The units the crops were filed for, each once. */
@@ -379,8 +388,13 @@ export function unitsOf(extracts: readonly Data[]): Unit[] {
  * filed under the powiat (a gmina's or a city's) or the województwo (the
  * sejmik), never under the gmina itself. */
 export function regionOf(unit: Unit): string {
-  const digits = unit.level === "wojewodztwo" ? 2 : 4;
-  return `teryt${unit.teryt.slice(0, digits)}`;
+  return `teryt${placeOf(unit)}`;
+}
+
+/** The TERYT code of that region: the place a unit's declaration puts the
+ * person in. */
+export function placeOf(unit: Unit): string {
+  return unit.teryt.slice(0, unit.level === "wojewodztwo" ? 2 : 4);
 }
 
 /** The ids among these nodes whose page is public. */
@@ -453,14 +467,83 @@ export function clashingCandidacies(
   pageId: string,
   rows: readonly StoredEdge[],
 ): Set<string> {
-  const clashes = placeClashes(rows, ({ data }) => ({
+  const clashes = placeClashes(rows, candidacyOn(pageId));
+  return new Set(clashes.flatMap((clash) => clash.rows.map((row) => row.id)));
+}
+
+/** A stored candidacy of the page, as the two-places rule reads it. */
+function candidacyOn(pageId: string) {
+  return ({ data }: StoredEdge): Candidacy => ({
     personId: pageId,
     regionId: data.target,
     startDate: data.start_date,
     position: data.position,
     byElection: data.by_election,
-  }));
-  return new Set(clashes.flatMap((clash) => clash.rows.map((row) => row.id)));
+  });
+}
+
+/** The candidacies the two-places rule is asked about: all of the page's
+ * but those a reviewer rejected, which are not the person's - unless the
+ * declaration was filed for one. */
+export function consideredCandidacies(
+  elections: readonly StoredEdge[],
+  chosen: readonly StoredEdge[],
+  edgeRevisions: ReadonlyMap<string, readonly Revision[]>,
+): StoredEdge[] {
+  const chosenIds = new Set(chosen.map((edge) => edge.id));
+  return elections.filter(
+    (edge) =>
+      chosenIds.has(edge.id) ||
+      !(edgeRevisions.get(edge.id) ?? []).some(
+        (each) => each.status === "rejected",
+      ),
+  );
+}
+
+/** The page's runs that stand in two places beside a run where its
+ * declarations were filed (`units`): a namesake's, which the page goes up
+ * without (decision on 2026-11-22). PKW records are attached to everybody
+ * they fit, so a common name brings other people's runs; the declaration,
+ * whose birth date is the page's, says which place is the person's.
+ *
+ * Null where that does not settle every clash (`runsElsewhere`), and where a
+ * run it would take off is not the import's alone: one that is live, or that
+ * somebody wrote or reviewed a version of. Those are a person's word, which
+ * the automation leaves to a reviewer. */
+export function namesakeRuns(
+  pageId: string,
+  candidacies: readonly StoredEdge[],
+  units: readonly Unit[],
+  edgeRevisions: ReadonlyMap<string, readonly Revision[]>,
+): StoredEdge[] | null {
+  const candidacyOf = candidacyOn(pageId);
+  const runs = runsElsewhere(
+    placeClashes(candidacies, candidacyOf),
+    candidacyOf,
+    units.map(placeOf),
+  );
+  if (!runs) return null;
+  const personsWord = runs.some(
+    ({ id, data }) =>
+      pageIsPublic(data) ||
+      (edgeRevisions.get(id) ?? []).some(
+        (revision) =>
+          writtenByPerson(revision) ||
+          (!!revision.review_user && !isAutomatedUid(revision.review_user)),
+      ),
+  );
+  return personsWord ? null : runs;
+}
+
+/** Why a namesake's run came off the page, as its removal records it: the
+ * place the person's declarations say. */
+export function namesakeReason(units: readonly Unit[]): string {
+  const places = unique(
+    units.flatMap((unit) => (unit.unitName ? [unit.unitName] : [])),
+  );
+  const reason =
+    "Imiennik. Oświadczenie majątkowe tej osoby jest z innego miejsca";
+  return places.length > 0 ? `${reason}: ${places.join(", ")}.` : `${reason}.`;
 }
 
 /** The pages a comparison that wrote something reached: their people's
