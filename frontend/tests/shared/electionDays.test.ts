@@ -7,6 +7,7 @@ import {
   electionOptions,
   electionResultKey,
   electionResultOptions,
+  mandateEnd,
 } from "../../shared/electionDays";
 import { isoDay } from "../../shared/dates";
 import { electionPositions } from "../../shared/misc";
@@ -227,4 +228,34 @@ describe("the result of an election", () => {
       "Przegrali",
     ]);
   });
+});
+
+describe("mandateEnd", () => {
+  // The same table as `test_mandate_end` in
+  // data/pipelines/src/tests/pipelines/test_payloads_only_changed.py.
+  it.each([
+    // A 2024 seat given up two months in.
+    ["2024-06-04", "2024-01-01", "Rada powiatu", undefined, "2024-06-04"],
+    // The vote day the edit form saved back, under a year or under the day.
+    ["2024-04-07", "2024-01-01", "Samorząd", undefined, null],
+    ["2024-04-07", "2024-04-07", "Samorząd", undefined, null],
+    ["2023-10-15", "2023-10-15", "Sejm", undefined, null],
+    ["2024-03-01", "2024-01-01", "Rada gminy", undefined, null],
+    ["2024", "2024-01-01", "Rada gminy", undefined, null],
+    // The office says which election's day it is.
+    ["2024-06-09", "2024-01-01", "Parlament Europejski", undefined, null],
+    ["2024-06-09", "2024-01-01", "Rada gminy", undefined, "2024-06-09"],
+    // A by-election's day is not known, so only its start bounds the end.
+    ["2024-03-01", "2024-01-01", "Wójt", true, "2024-03-01"],
+    // A term typed in by hand.
+    ["2010-11-21", "2006-11-26", "", undefined, "2010-11-21"],
+    ["2024-06-04", undefined, "Rada gminy", undefined, "2024-06-04"],
+    ["", "2024-01-01", "Rada gminy", undefined, null],
+    [undefined, "2024-01-01", "Rada gminy", undefined, null],
+  ])(
+    "reads %s on a run from %s for %s",
+    (end, start, position, byElection, expected) => {
+      expect(mandateEnd(end, start, position, byElection)).toBe(expected);
+    },
+  );
 });
