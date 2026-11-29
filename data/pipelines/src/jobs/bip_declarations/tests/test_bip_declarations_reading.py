@@ -317,3 +317,18 @@ def test_filed_on_in_name(url, named):
 )
 def test_a_blotted_first_digit_of_the_month_is_zero_when_it_must_be(text, born):
     assert date_in(text, date(2024, 6, 1)) == born
+
+
+@pytest.mark.parametrize(
+    ("text", "born"),
+    [
+        # What vision models wrote on corpus 19 and 6 (2026-11-29).
+        ("27:05- 1982", date(1982, 5, 27)),
+        ("10. 09. - 50 r", date(1950, 9, 10)),
+        ("27 :05 1982", date(1982, 5, 27)),
+        # A time before the date is not read as part of it.
+        ("12:30 23.10.1962", date(1962, 10, 23)),
+    ],
+)
+def test_a_colon_or_a_run_of_separators_is_read_as_one(text, born):
+    assert date_in(text, date(2024, 4, 30)) == born

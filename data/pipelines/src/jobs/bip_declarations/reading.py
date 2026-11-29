@@ -136,6 +136,8 @@ DIGITS_FOR = str.maketrans(
 BLOTTED_MONTH = re.compile(
     r"(?<![\da-z])(\d{1,2})\s?[.\-/,]\s?[^\s.\-/,]([3-9])\s?[.\-/,]\s?((?:19|20)\d{2})(?!\d)"
 )
+#: Between two digits: a colon, or two or more separators with spaces around.
+SEPARATOR_RUN = re.compile(r"(?<=\d)\s*(?::|[.\-/,](?:\s*[.\-/,:])+)\s*(?=\d)")
 MISREAD_DIGIT = re.compile(r"(?<=[\d.\-/ ])[olizgsbq|]|[olizgsbq|](?=[\d.\-/])")
 #: A councillor, a mayor and a board member are adults; nobody on PKW's
 #: 2014-2024 lists was over 100. A birth date is held against the day the
@@ -312,7 +314,15 @@ def date_in(text: str, reference: date | None = None) -> date | None:
     # A handwritten 0 OCR reads as q ("Q31Q1950", corpus 16): tried only where
     # q read as 9 makes no birth date.
     zeroed = MISREAD_DIGIT.sub(lambda m: "0" if m.group() == "q" else m.group(), folded)
-    return _date_in_folded(zeroed, on) if zeroed != folded else None
+    if zeroed != folded:
+        found = _date_in_folded(zeroed, on)
+        if found:
+            return found
+    # Separators people and models write between the parts: a colon
+    # ("27:05- 1982") or a run of them ("10. 09. - 50 r"), as one dot. Tried
+    # last, so it never changes a date the plain reading finds (2026-11-29).
+    joined = SEPARATOR_RUN.sub(".", folded)
+    return _date_in_folded(joined, on) if joined != folded else None
 
 
 def _date_in_folded(folded: str, on: date) -> date | None:
