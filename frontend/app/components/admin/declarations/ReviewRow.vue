@@ -544,6 +544,12 @@ const suggestionText = computed(() => {
   const suggestion = props.row.machine?.suggestion;
   if (suggestion === "blank_field") return "pole wygląda na puste";
   if (suggestion === "redacted_field") return "pole wygląda na zamazane";
+  if (suggestion === "year_typo") {
+    const day = props.row.machine?.suggestedDate;
+    return day
+      ? `literówka w roku? ${declarationDateText(day)}`
+      : "literówka w roku?";
+  }
   return "";
 });
 
