@@ -1,0 +1,2988 @@
+{
+ "step": 162,
+ "name": "nodes revisions",
+ "request": {
+  "method": "GET",
+  "path": "/api/nodes/revisions?status=unapproved",
+  "as": "user"
+ },
+ "status": 200,
+ "body": {
+  "nodes": {
+   "fakeperson1": {
+    "id": "fakeperson1",
+    "name": "Dorota Wysocki",
+    "parties": [
+     "Lewica",
+     "PSL"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1",
+     "latest_time": "2025-08-04T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 656,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace553"
+       ],
+       "what": "BOCHENEK SP. J. SP. Z O.O.",
+       "when": "do 2016",
+       "where": "Zdzieszowice"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson10": {
+    "id": "fakeperson10",
+    "name": "Miron Olszewski",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson10",
+     "latest_time": "2026-02-06T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 100,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1128"
+       ],
+       "what": "ŁUKASZEWSKI SP. K. SP. Z O.O.",
+       "where": "Turek"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson100": {
+    "birthDate": "1999-11-25",
+    "id": "fakeperson100",
+    "name": "Klarencjusz Kostecki",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson100",
+     "latest_time": "2026-08-24T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 149,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace480"
+       ],
+       "what": "STAWICKI, SKRZYPEK AND FLIS SP. Z O.O.",
+       "where": "Brwinów"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1001": {
+    "id": "fakeperson1001",
+    "name": "Olaf Piekarski",
+    "parties": [
+     "Konfederacja"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1001",
+     "latest_time": "2025-12-28T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 121,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace358"
+       ],
+       "what": "MICHALIK, ROSIŃSKI AND CZERWIŃSKI SP. Z O.O.",
+       "where": "Oleszyce"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1002": {
+    "id": "fakeperson1002",
+    "name": "Sylwia Marta Urbanowicz",
+    "parties": [
+     "Konfederacja",
+     "Lewica"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1002",
+     "latest_time": "2026-09-11T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 57,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace194"
+       ],
+       "what": "STOLARSKI SKA SP. Z O.O.",
+       "where": "Dąbrowa Górnicza"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1003": {
+    "id": "fakeperson1003",
+    "name": "Laurenty Błaszczak",
+    "parties": [
+     "PiS",
+     "Inne"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1003",
+     "latest_time": "2026-09-04T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 28,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace928"
+       ],
+       "what": "„flat”",
+       "when": "do 2018",
+       "where": "Olesno"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1004": {
+    "id": "fakeperson1004",
+    "name": "Elżbieta Jabłoński",
+    "parties": [
+     "PSL"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1004",
+     "latest_time": "2026-08-21T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 22,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1027"
+       ],
+       "what": "Wojewódzki Szpital Specjalistyczny im. Irena Szymański w Sokołów Małopolski",
+       "when": "do 2015",
+       "where": "Pisz"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1006": {
+    "id": "fakeperson1006",
+    "name": "Bruno Kwieciński",
+    "parties": [
+     "Lewica"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1006",
+     "latest_time": "2025-11-15T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 141,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1168"
+       ],
+       "what": "KOZIOŁ, MIKA AND STAWICKI SP. Z O.O.",
+       "where": "Nowogrodziec"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1007": {
+    "birthDate": "1969-07-28",
+    "id": "fakeperson1007",
+    "name": "Krystian Michalski",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1007",
+     "latest_time": "2026-07-16T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 208,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace680"
+       ],
+       "what": "RÓŻAŃSKI, NOWAK AND CICHOCKI SP. Z O.O.",
+       "where": "Debrzno"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1009": {
+    "birthDate": "1977-10-23",
+    "id": "fakeperson1009",
+    "name": "Dorian Majcher",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1009",
+     "latest_time": "2025-06-05T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 102,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1187"
+       ],
+       "what": "DRZEWIECKI-FLOREK SP. Z O.O.",
+       "where": "Legionowo"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson101": {
+    "id": "fakeperson101",
+    "name": "Rozalia Kulik",
+    "parties": [
+     "PSL"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson101",
+     "latest_time": "2025-12-10T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 229,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace200"
+       ],
+       "what": "Wojewódzki Szpital Specjalistyczny im. Emil Baran w Zawichost",
+       "where": "Chorzele"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1010": {
+    "id": "fakeperson1010",
+    "name": "Gracja Mazurek",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1010",
+     "latest_time": "2025-07-06T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 269,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1108"
+       ],
+       "what": "MURAWSKI-KOPCZYŃSKI SP. Z O.O.",
+       "where": "Łaziska Górne"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1011": {
+    "id": "fakeperson1011",
+    "name": "Tobiasz Drozd",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1011",
+     "latest_time": "2025-08-15T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 155,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace487"
+       ],
+       "what": "Samodzielny Publiczny Zakład Opieki Zdrowotnej w Mszczonów",
+       "where": "Kcynia"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1012": {
+    "birthDate": "1977-05-14",
+    "id": "fakeperson1012",
+    "name": "Greta Niedzielski",
+    "parties": [
+     "Konfederacja",
+     "PiS"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1012",
+     "latest_time": "2025-08-22T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 172,
+     "queueTier": 2,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace246"
+       ],
+       "what": "Szpital Powiatowy w Jarocin Sp. z o.o.",
+       "where": "Mosina"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1014": {
+    "id": "fakeperson1014",
+    "name": "Roksana Filipa Maćkowiak",
+    "parties": [
+     "Polska2050",
+     "PiS"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1014",
+     "latest_time": "2026-06-09T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 94,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace235"
+       ],
+       "what": "CEBULA-MAŁECKI SP. Z O.O.",
+       "where": "Przecław"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1015": {
+    "id": "fakeperson1015",
+    "name": "Ryszard Grzesiak",
+    "parties": [
+     "Inne"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1015",
+     "latest_time": "2026-04-24T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 66,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace588"
+       ],
+       "what": "WOLAK, SKIBIŃSKI AND PIECHOTA SP. Z O.O.",
+       "where": "Krapkowice"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1017": {
+    "birthDate": "1956-07-05",
+    "id": "fakeperson1017",
+    "name": "Roman Rogala",
+    "parties": [
+     "PSL",
+     "PO"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1017",
+     "latest_time": "2025-09-10T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 154,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace386"
+       ],
+       "what": "MARKIEWICZ Z O.O SP. Z O.O.",
+       "where": "Nowogard"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1018": {
+    "id": "fakeperson1018",
+    "name": "Lucjan Kamiński-Broda",
+    "parties": [
+     "PSL"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1018",
+     "latest_time": "2026-05-13T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 52,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace516"
+       ],
+       "what": "Szpital Powiatowy w Wieliczka Sp. z o.o.",
+       "where": "Jabłonowo Pomorskie"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1019": {
+    "id": "fakeperson1019",
+    "name": "Włodzimierz Karwowski",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1019",
+     "latest_time": "2026-01-13T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 79,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace969"
+       ],
+       "what": "MATUSIAK-GĄSIOROWSKI SP. Z O.O.",
+       "where": "Łochów"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson102": {
+    "birthDate": "1956-01-27",
+    "id": "fakeperson102",
+    "name": "Rozalia Rosa",
+    "parties": [
+     "PSL"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson102",
+     "latest_time": "2026-07-19T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 278,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1193"
+       ],
+       "what": "„step-mother”",
+       "where": "Lwówek"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1020": {
+    "id": "fakeperson1020",
+    "name": "Lucja Nina Jóźwik",
+    "parties": [
+     "Lewica"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1020",
+     "latest_time": "2026-04-07T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 583,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace402"
+       ],
+       "what": "NOWAKOWSKI, SOWA AND FRĄTCZAK SP. Z O.O.",
+       "where": "Rydułtowy"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1021": {
+    "birthDate": "1999-04-09",
+    "id": "fakeperson1021",
+    "name": "Rachela Kania",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1021",
+     "latest_time": "2026-04-30T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 69,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace803"
+       ],
+       "what": "SZULC S.A. SP. Z O.O.",
+       "where": "Ostrów Wielkopolski"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1022": {
+    "birthDate": "1967-09-11",
+    "id": "fakeperson1022",
+    "name": "Rebeka Krukowski",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1022",
+     "latest_time": "2026-03-19T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 32,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace960"
+       ],
+       "what": "KRUPA, PILCH AND AUGUSTYN SP. Z O.O.",
+       "where": "Wysoka"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1023": {
+    "id": "fakeperson1023",
+    "name": "Wincenty Brzozowski",
+    "parties": [
+     "Konfederacja"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1023",
+     "latest_time": "2026-02-24T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 114,
+     "queueTier": 3,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace827"
+       ],
+       "what": "OSIŃSKI-BIAŁAS SP. Z O.O.",
+       "where": "Sulechów"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1024": {
+    "birthDate": "1957-04-05",
+    "id": "fakeperson1024",
+    "name": "Wirginia Kubacki",
+    "parties": [
+     "Inne",
+     "PiS"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1024",
+     "latest_time": "2026-08-31T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 25,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace762"
+       ],
+       "what": "„allocation”",
+       "where": "Muszyna"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1026": {
+    "birthDate": "1984-04-02",
+    "id": "fakeperson1026",
+    "name": "Makary Tomczyk",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1026",
+     "latest_time": "2026-09-24T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 58,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace918"
+       ],
+       "what": "LEŚNIAK, SOKOŁOWSKI AND NOWAK SP. Z O.O.",
+       "where": "Kruszwica"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1027": {
+    "birthDate": "1970-02-19",
+    "id": "fakeperson1027",
+    "name": "Karolina Andrzejewski",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1027",
+     "latest_time": "2026-09-05T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 121,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace182"
+       ],
+       "what": "STEFANIAK S.C. SP. Z O.O.",
+       "where": "Głuchołazy"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1028": {
+    "id": "fakeperson1028",
+    "name": "Ida Miklaś",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1028",
+     "latest_time": "2025-06-25T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 28,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace160"
+       ],
+       "what": "KWIECIŃSKI-KUBICKI SP. Z O.O.",
+       "where": "Pszów"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1029": {
+    "id": "fakeperson1029",
+    "name": "Seweryn Czech",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1029",
+     "latest_time": "2025-07-16T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 41,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace919"
+       ],
+       "what": "WĄSOWSKI-PIĄTKOWSKI SP. Z O.O.",
+       "where": "Błonie"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson103": {
+    "id": "fakeperson103",
+    "name": "Berta Stolarczyk",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson103",
+     "latest_time": "2025-07-28T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 110,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace564"
+       ],
+       "what": "MAZUR S.C. SP. Z O.O.",
+       "where": "Legnica"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1030": {
+    "id": "fakeperson1030",
+    "name": "Izydor Kurek-Adamiec",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1030",
+     "latest_time": "2026-01-27T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 98,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace681"
+       ],
+       "what": "„turret”",
+       "where": "Korfantów"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1031": {
+    "id": "fakeperson1031",
+    "name": "Elżbieta Szczęsny",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1031",
+     "latest_time": "<now>",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 5,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace597"
+       ],
+       "what": "SZOSTAK, TOMYS AND BĄKOWSKI SP. Z O.O.",
+       "when": "do 2014",
+       "where": "Kowalewo Pomorskie"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1034": {
+    "birthDate": "1985-08-28",
+    "id": "fakeperson1034",
+    "name": "Krzysztof Sokół",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1034",
+     "latest_time": "2025-10-29T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 7,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace178"
+       ],
+       "what": "WŁODARSKI, WĄSOWSKI AND MISIAK SP. Z O.O.",
+       "where": "Piechowice"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1035": {
+    "id": "fakeperson1035",
+    "name": "Szczepan Urbański",
+    "parties": [
+     "PO"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1035",
+     "latest_time": "2026-05-16T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 109,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace740"
+       ],
+       "what": "SROKA, PILCH AND PIOTROWSKI SP. Z O.O.",
+       "where": "Bojanowo"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1036": {
+    "id": "fakeperson1036",
+    "name": "Kornel Więcek",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1036",
+     "latest_time": "2026-09-28T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 57,
+     "queueTier": 2,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1007"
+       ],
+       "what": "PAJĄK-RUSIN SP. Z O.O.",
+       "where": "Przemyśl"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1037": {
+    "birthDate": "1965-07-10",
+    "id": "fakeperson1037",
+    "name": "Patrycjusz Bartnik",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1037",
+     "latest_time": "2025-11-10T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 77,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace905"
+       ],
+       "what": "LESZCZYŃSKI-KULIK SP. Z O.O.",
+       "where": "Lublin"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1038": {
+    "birthDate": "1945-03-15",
+    "id": "fakeperson1038",
+    "name": "Katarzyna Turek",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1038",
+     "latest_time": "2026-06-13T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 35,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1164"
+       ],
+       "what": "Szpital Powiatowy w Opole Sp. z o.o.",
+       "where": "Radomyśl Wielki"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1039": {
+    "birthDate": "1995-01-16",
+    "id": "fakeperson1039",
+    "name": "Ksenia Pawłowski",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1039",
+     "latest_time": "2026-08-26T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 306,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1156"
+       ],
+       "what": "BUCZEK, SKIBA AND CZECHOWSKI SP. Z O.O.",
+       "where": "Susz"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson104": {
+    "birthDate": "1950-08-10",
+    "id": "fakeperson104",
+    "name": "Błażej Madej",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson104",
+     "latest_time": "2026-10-07T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 251,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace567"
+       ],
+       "what": "NIEMIEC, MACIEJEWSKI AND ŻUREK SP. Z O.O.",
+       "where": "Hajnówka"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1040": {
+    "birthDate": "1950-09-27",
+    "id": "fakeperson1040",
+    "name": "Walgierz Bujak",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1040",
+     "latest_time": "2025-07-04T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 131,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace772"
+       ],
+       "what": "BĄK, RYBICKI AND PILCH SP. Z O.O.",
+       "where": "Dąbrowa Górnicza"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1041": {
+    "id": "fakeperson1041",
+    "name": "Wincenty Zaręba",
+    "parties": [
+     "PiS",
+     "PSL"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1041",
+     "latest_time": "2025-10-14T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 245,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1164"
+       ],
+       "what": "Szpital Powiatowy w Opole Sp. z o.o.",
+       "where": "Radomyśl Wielki"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1042": {
+    "birthDate": "1965-07-26",
+    "id": "fakeperson1042",
+    "name": "Hubert Piechota",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1042",
+     "latest_time": "2025-10-18T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 183,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1234"
+       ],
+       "what": "„hexagon”",
+       "where": "Dęblin"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1043": {
+    "birthDate": "1997-11-25",
+    "id": "fakeperson1043",
+    "name": "Samson Tomczyk",
+    "parties": [
+     "Konfederacja",
+     "Inne"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1043",
+     "latest_time": "2026-06-20T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 358,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace713"
+       ],
+       "what": "„beret”",
+       "where": "Wyrzysk"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1044": {
+    "id": "fakeperson1044",
+    "name": "Klementyna Prus",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1044",
+     "latest_time": "2026-03-07T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 153,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace38"
+       ],
+       "what": "SOBIERAJ SP. P. SP. Z O.O.",
+       "where": "Tarnowskie Góry"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1045": {
+    "id": "fakeperson1045",
+    "name": "Sergiusz Skrzypek",
+    "parties": [
+     "Polska2050"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1045",
+     "latest_time": "2025-11-28T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 125,
+     "queueTier": 3,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace492"
+       ],
+       "what": "JĘDRZEJCZYK, KRUPA AND ZWOLIŃSKI SP. Z O.O.",
+       "where": "Ciężkowice"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1046": {
+    "id": "fakeperson1046",
+    "name": "Lidia Jaros",
+    "parties": [
+     "Konfederacja"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1046",
+     "latest_time": "2026-08-24T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 155,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace9"
+       ],
+       "what": "ŻAK-BUCZEK SP. Z O.O.",
+       "where": "Głogówek"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1047": {
+    "id": "fakeperson1047",
+    "name": "Borys Wolak",
+    "parties": [
+     "Konfederacja",
+     "PSL"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1047",
+     "latest_time": "2025-08-15T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 28,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace567"
+       ],
+       "what": "NIEMIEC, MACIEJEWSKI AND ŻUREK SP. Z O.O.",
+       "where": "Hajnówka"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1048": {
+    "id": "fakeperson1048",
+    "name": "Harald Adamski",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1048",
+     "latest_time": "2026-03-14T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 50,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace467"
+       ],
+       "what": "„sock”",
+       "where": "Rajgród"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1049": {
+    "birthDate": "1998-07-22",
+    "id": "fakeperson1049",
+    "name": "Grzegorz Jaśkiewicz",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1049",
+     "latest_time": "2026-01-24T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 41,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace53"
+       ],
+       "what": "Szpital Powiatowy w Kazimierza Wielka Sp. z o.o.",
+       "where": "Ciechanów"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1050": {
+    "id": "fakeperson1050",
+    "name": "Tamara Sołtys",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1050",
+     "latest_time": "2025-08-21T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 162,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace962"
+       ],
+       "what": "ROSA, NIEDZIELA AND STACHOWIAK SP. Z O.O.",
+       "when": "do 2023",
+       "where": "Ścinawa"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1051": {
+    "birthDate": "1983-05-03",
+    "id": "fakeperson1051",
+    "name": "Walerian Bielski",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1051",
+     "latest_time": "2026-05-05T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 110,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace123"
+       ],
+       "what": "Samodzielny Publiczny Zakład Opieki Zdrowotnej w Wojkowice",
+       "where": "Wieliczka"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1052": {
+    "birthDate": "1964-11-24",
+    "id": "fakeperson1052",
+    "name": "Łucja Gutowski",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1052",
+     "latest_time": "2025-10-22T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 84,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace183"
+       ],
+       "what": "ŁUCZAK-STĘPNIAK SP. Z O.O.",
+       "where": "Rychwał"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1053": {
+    "birthDate": "1953-01-05",
+    "id": "fakeperson1053",
+    "name": "Małgorzata Piórkowski",
+    "parties": [
+     "Konfederacja",
+     "Inne"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1053",
+     "latest_time": "2025-08-18T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 63,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace376"
+       ],
+       "what": "SZEWCZYK-KOŁODZIEJSKI SP. Z O.O.",
+       "when": "do 2021",
+       "where": "Barwice"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1054": {
+    "birthDate": "1946-06-23",
+    "id": "fakeperson1054",
+    "name": "Bertrand Sikorski",
+    "parties": [
+     "PiS"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1054",
+     "latest_time": "2026-05-24T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 210,
+     "queueTier": 2,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace645"
+       ],
+       "what": "BIELAWSKI-MACIĄG SP. Z O.O.",
+       "where": "Pasłęk"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1055": {
+    "birthDate": "1964-04-16",
+    "id": "fakeperson1055",
+    "name": "Róża Rudziński",
+    "parties": [
+     "Polska2050"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1055",
+     "latest_time": "2026-05-05T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 129,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace895"
+       ],
+       "what": "NOWAKOWSKI-STACHURA SP. Z O.O.",
+       "where": "Lwówek"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1056": {
+    "id": "fakeperson1056",
+    "name": "Regina Kruszewski",
+    "parties": [
+     "PiS"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1056",
+     "latest_time": "2026-06-03T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 27,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace663"
+       ],
+       "what": "WILCZYŃSKI-PAWLICKI SP. Z O.O.",
+       "where": "Pułtusk"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1057": {
+    "id": "fakeperson1057",
+    "name": "Jozue Michałek",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1057",
+     "latest_time": "<now>",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 145,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace92"
+       ],
+       "what": "ŚLIWIŃSKI, ŁUKASIEWICZ AND KUBICA SP. Z O.O.",
+       "where": "Małogoszcz"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1058": {
+    "birthDate": "1971-11-06",
+    "id": "fakeperson1058",
+    "name": "Samson Łukaszewski",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1058",
+     "latest_time": "2025-10-28T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 11,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace56"
+       ],
+       "what": "WYSZYŃSKI, JANOWSKI AND GRZESIK SP. Z O.O.",
+       "where": "Nasielsk"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1059": {
+    "birthDate": "1975-04-26",
+    "id": "fakeperson1059",
+    "name": "Leila Kaczmarek",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1059",
+     "latest_time": "2026-07-20T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 92,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace804"
+       ],
+       "what": "RUTKOWSKI-KUJAWSKI SP. Z O.O.",
+       "where": "Łochów"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson106": {
+    "birthDate": "1997-02-27",
+    "id": "fakeperson106",
+    "name": "Erast Kujawski-Zieliński",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson106",
+     "latest_time": "2026-09-15T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 45,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace588"
+       ],
+       "what": "WOLAK, SKIBIŃSKI AND PIECHOTA SP. Z O.O.",
+       "where": "Krapkowice"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1060": {
+    "id": "fakeperson1060",
+    "name": "Orestes Łapiński",
+    "parties": [
+     "PO"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1060",
+     "latest_time": "2025-09-22T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 95,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace7"
+       ],
+       "what": "Szpital Powiatowy w Opoczno Sp. z o.o.",
+       "where": "Ciechocinek"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1061": {
+    "birthDate": "1981-06-11",
+    "id": "fakeperson1061",
+    "name": "Izolda Białek",
+    "parties": [
+     "Polska2050",
+     "Lewica"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1061",
+     "latest_time": "2025-10-07T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 224,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace60"
+       ],
+       "what": "KANIA-MAKOWSKI SP. Z O.O.",
+       "where": "Małogoszcz"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1062": {
+    "id": "fakeperson1062",
+    "name": "Maria Kałuża",
+    "parties": [
+     "PiS",
+     "Inne"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1062",
+     "latest_time": "2026-10-06T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 160,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace20"
+       ],
+       "what": "LEWANDOWSKI-MODZELEWSKI SP. Z O.O.",
+       "where": "Wilamowice"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1063": {
+    "id": "fakeperson1063",
+    "name": "Abraham Drozd",
+    "parties": [
+     "Konfederacja",
+     "PiS"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1063",
+     "latest_time": "2025-07-20T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 145,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1194"
+       ],
+       "what": "CZARNECKI, NOWAKOWSKI AND PAWLAK SP. Z O.O.",
+       "where": "Łomianki"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1064": {
+    "birthDate": "1990-12-12",
+    "id": "fakeperson1064",
+    "name": "Bertram Lisowski",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1064",
+     "latest_time": "2025-08-07T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 85,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace623"
+       ],
+       "what": "PAKUŁA-KOWALCZUK SP. Z O.O.",
+       "where": "Borne Sulinowo"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1065": {
+    "id": "fakeperson1065",
+    "name": "Larysa Misiak",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1065",
+     "latest_time": "2025-09-07T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 169,
+     "queueTier": 2,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace867"
+       ],
+       "what": "ŻYŁA SP. P. SP. Z O.O.",
+       "where": "Jutrosin"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1067": {
+    "id": "fakeperson1067",
+    "name": "Roman Sieradzki",
+    "parties": [
+     "Konfederacja",
+     "Inne"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1067",
+     "latest_time": "2026-08-29T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 81,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace154"
+       ],
+       "what": "JANAS, MORAWSKI AND OLSZEWSKI SP. Z O.O.",
+       "where": "Szydłowiec"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson107": {
+    "id": "fakeperson107",
+    "name": "Wilhelmina Napierała",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson107",
+     "latest_time": "2025-07-02T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 656,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1061"
+       ],
+       "what": "ADAMUS, LEŚNIEWSKI AND KRAKOWIAK SP. Z O.O.",
+       "where": "Łuków"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1070": {
+    "birthDate": "1992-02-10",
+    "id": "fakeperson1070",
+    "name": "Angelina Olejniczak",
+    "parties": [
+     "PSL",
+     "Konfederacja"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1070",
+     "latest_time": "2026-03-14T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 118,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace968"
+       ],
+       "what": "SZEWCZYK, ZAGÓRSKI AND PUCHALSKI SP. Z O.O.",
+       "where": "Września"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1071": {
+    "id": "fakeperson1071",
+    "name": "Dionizy Iwański",
+    "parties": [
+     "Lewica"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1071",
+     "latest_time": "2026-08-20T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 74,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace916"
+       ],
+       "what": "KONIECZNY-SMOLIŃSKI SP. Z O.O.",
+       "where": "Sławno"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1072": {
+    "id": "fakeperson1072",
+    "name": "Alwar Skalski-Baranowski",
+    "parties": [
+     "PiS"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1072",
+     "latest_time": "2025-08-26T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 72,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1135"
+       ],
+       "what": "TOMCZYK-JANIK SP. Z O.O.",
+       "where": "Kraśnik"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1073": {
+    "id": "fakeperson1073",
+    "name": "Regina Urbanek",
+    "parties": [
+     "PSL",
+     "PO"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1073",
+     "latest_time": "2025-09-05T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 110,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1037"
+       ],
+       "what": "BURZYŃSKI-CICHOCKI SP. Z O.O.",
+       "where": "Pilzno"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1074": {
+    "id": "fakeperson1074",
+    "name": "Efraim Grzyb",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1074",
+     "latest_time": "2025-10-30T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 33,
+     "queueTier": 2,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace273"
+       ],
+       "what": "TOMCZYK-WYSZYŃSKI SP. Z O.O.",
+       "where": "Biała"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1075": {
+    "birthDate": "1959-06-03",
+    "id": "fakeperson1075",
+    "name": "Amabela Stec",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1075",
+     "latest_time": "2026-09-13T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 43,
+     "queueTier": 2,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1132"
+       ],
+       "what": "DOBOSZ, KUCIŃSKI AND SKRZYPEK SP. Z O.O.",
+       "where": "Zakliczyn"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1076": {
+    "id": "fakeperson1076",
+    "name": "Wilhelmina Białkowski",
+    "parties": [
+     "PSL"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1076",
+     "latest_time": "2025-06-25T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 86,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1233"
+       ],
+       "what": "KOPCZYŃSKI, GRZEŚKOWIAK AND ADAMIAK SP. Z O.O.",
+       "where": "Czarnków"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1078": {
+    "birthDate": "1948-06-09",
+    "id": "fakeperson1078",
+    "name": "Porfiriusz Orzechowski",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1078",
+     "latest_time": "2025-11-27T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 61,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1033"
+       ],
+       "what": "WRÓBEL, MAJKA AND FILIPIAK SP. Z O.O.",
+       "where": "Lubliniec"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson108": {
+    "id": "fakeperson108",
+    "name": "Beatrycze Jakubowski",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson108",
+     "latest_time": "2026-05-02T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 206,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace657"
+       ],
+       "what": "STASZEWSKI S.C. SP. Z O.O.",
+       "where": "Kalwaria Zebrzydowska"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1080": {
+    "birthDate": "1956-03-23",
+    "id": "fakeperson1080",
+    "name": "Spirydion Lipka",
+    "parties": [
+     "Inne",
+     "PiS"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1080",
+     "latest_time": "2025-12-04T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 89,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace451"
+       ],
+       "what": "Samodzielny Publiczny Zakład Opieki Zdrowotnej w Raszków",
+       "where": "Legionowo"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1081": {
+    "birthDate": "1960-08-06",
+    "id": "fakeperson1081",
+    "name": "Gilbert Ziółkowski",
+    "parties": [
+     "PO",
+     "Lewica"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1081",
+     "latest_time": "2025-06-14T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 240,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace469"
+       ],
+       "what": "SOŁTYSIAK, ADAMUS AND GAWLIK SP. Z O.O.",
+       "where": "Więcbork"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1082": {
+    "birthDate": "1981-11-03",
+    "id": "fakeperson1082",
+    "name": "Galfryd Kołakowski",
+    "parties": [
+     "Inne",
+     "PiS"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1082",
+     "latest_time": "2026-01-26T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 96,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace806"
+       ],
+       "what": "DŁUGOSZ SP. J. SP. Z O.O.",
+       "where": "Łeba"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1083": {
+    "birthDate": "1970-02-02",
+    "id": "fakeperson1083",
+    "name": "Katarzyna Wasilewski",
+    "parties": [
+     "PSL"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1083",
+     "latest_time": "2026-01-19T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 69,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace12"
+       ],
+       "what": "MATUSIAK-JAWORSKI SP. Z O.O.",
+       "where": "Bielsk Podlaski"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1084": {
+    "id": "fakeperson1084",
+    "name": "Ksawera Krzemiński",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1084",
+     "latest_time": "2026-02-05T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 255,
+     "queueTier": 2,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace281"
+       ],
+       "what": "CEBULA-PAWŁOWSKI SP. Z O.O.",
+       "where": "Bielawa"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1085": {
+    "id": "fakeperson1085",
+    "name": "Agnieszka Staszewski",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1085",
+     "latest_time": "2026-09-11T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 358,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace339"
+       ],
+       "what": "RACZYŃSKI S.A. SP. Z O.O.",
+       "where": "Bierutów"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1086": {
+    "birthDate": "1948-11-27",
+    "id": "fakeperson1086",
+    "name": "Laurentyna Cichy",
+    "parties": [
+     "PO"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1086",
+     "latest_time": "<now>",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 104,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace758"
+       ],
+       "what": "WIERZBICKI SP. K. SP. Z O.O.",
+       "where": "Koło"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1087": {
+    "birthDate": "2000-04-15",
+    "id": "fakeperson1087",
+    "name": "Teodora Wyszyński",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1087",
+     "latest_time": "2025-11-29T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 100,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace392"
+       ],
+       "what": "BIAŁKOWSKI-KUBICA SP. Z O.O.",
+       "where": "Kazimierza Wielka"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1088": {
+    "birthDate": "1995-12-19",
+    "id": "fakeperson1088",
+    "name": "Apollinary Biernat",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1088",
+     "latest_time": "2026-01-15T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 31,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace240"
+       ],
+       "what": "„tusk”",
+       "where": "Debrzno"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1089": {
+    "birthDate": "1976-10-30",
+    "id": "fakeperson1089",
+    "name": "Brygida Masłowski",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1089",
+     "latest_time": "2026-09-28T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 117,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace680"
+       ],
+       "what": "RÓŻAŃSKI, NOWAK AND CICHOCKI SP. Z O.O.",
+       "where": "Debrzno"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1090": {
+    "id": "fakeperson1090",
+    "name": "Atanazy Dróżdż",
+    "parties": [
+     "PO"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1090",
+     "latest_time": "2025-08-26T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 172,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace466"
+       ],
+       "what": "STANKIEWICZ S.C. SP. Z O.O.",
+       "where": "Węgorzyno"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1091": {
+    "birthDate": "1983-04-15",
+    "id": "fakeperson1091",
+    "name": "Edgar Bartczak",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1091",
+     "latest_time": "2025-07-18T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 62,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace264"
+       ],
+       "what": "GAWLIK SP. K. SP. Z O.O.",
+       "where": "Rybnik"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1092": {
+    "id": "fakeperson1092",
+    "name": "Liza Rosa",
+    "parties": [
+     "PiS"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1092",
+     "latest_time": "2026-10-08T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 62,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1283"
+       ],
+       "what": "BUCZYŃSKI, KUC AND GÓRNY SP. Z O.O.",
+       "where": "Szadek"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1093": {
+    "birthDate": "1983-09-23",
+    "id": "fakeperson1093",
+    "name": "Maurycy Ciszewski",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1093",
+     "latest_time": "<now>",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 146,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace982"
+       ],
+       "what": "Szpital Powiatowy w Szepietowo Sp. z o.o.",
+       "when": "do 2020",
+       "where": "Sławno"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1094": {
+    "birthDate": "1952-09-05",
+    "id": "fakeperson1094",
+    "name": "Marta Wilczyński",
+    "parties": [
+     "Polska2050"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1094",
+     "latest_time": "2025-07-14T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 71,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace72"
+       ],
+       "what": "BEDNARZ-ZAGÓRSKI SP. Z O.O.",
+       "where": "Margonin"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1095": {
+    "deleted": true,
+    "id": "fakeperson1095",
+    "name": "Wanesa Falkowski",
+    "parties": [
+     "PO"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1095",
+     "latest_time": "2025-12-02T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 117,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace228"
+       ],
+       "what": "DŁUGOSZ-KACZMAREK SP. Z O.O.",
+       "where": "Opole Lubelskie"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1096": {
+    "id": "fakeperson1096",
+    "name": "Dawid Janas",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1096",
+     "latest_time": "2025-09-15T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 100,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace77"
+       ],
+       "what": "LIPIŃSKI, MISIAK AND KASPEREK SP. Z O.O.",
+       "where": "Radomyśl Wielki"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1097": {
+    "id": "fakeperson1097",
+    "name": "Cecylia Witczak",
+    "parties": [
+     "Konfederacja",
+     "PiS"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1097",
+     "latest_time": "2025-09-21T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 17,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1154"
+       ],
+       "what": "Wojewódzki Szpital Specjalistyczny im. Izajasz Żurek w Mszczonów",
+       "where": "Szadek"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1098": {
+    "id": "fakeperson1098",
+    "name": "Florencja Kawa",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1098",
+     "latest_time": "2026-01-16T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 161,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace263"
+       ],
+       "what": "Samodzielny Publiczny Zakład Opieki Zdrowotnej w Drohiczyn",
+       "where": "Głowno"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1099": {
+    "id": "fakeperson1099",
+    "name": "Liza Dominiak",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1099",
+     "latest_time": "2026-01-01T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 110,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace511"
+       ],
+       "what": "WOLIŃSKI SP. J. SP. Z O.O.",
+       "where": "Borne Sulinowo"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson11": {
+    "birthDate": "1962-04-18",
+    "id": "fakeperson11",
+    "name": "Alfred Cygan",
+    "parties": [],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson11",
+     "latest_time": "2026-05-16T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 102,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace323"
+       ],
+       "what": "KUCHARSKI-GODLEWSKI SP. Z O.O.",
+       "where": "Krosno"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson110": {
+    "id": "fakeperson110",
+    "name": "Konrad Komorowski",
+    "parties": [
+     "PO",
+     "PSL"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson110",
+     "latest_time": "2026-05-11T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 105,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace498"
+       ],
+       "what": "DROZD, SZOSTAK AND JABŁOŃSKI SP. Z O.O.",
+       "where": "Piła"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   },
+   "fakeperson1100": {
+    "birthDate": "1990-03-02",
+    "id": "fakeperson1100",
+    "name": "Prokul Grzegorczyk",
+    "parties": [
+     "Lewica",
+     "PiS"
+    ],
+    "published": false,
+    "revision_id": null,
+    "revisions": {
+     "has_unapproved": true,
+     "latest_id": "rev_fakeperson1100",
+     "latest_time": "2025-11-03T12:00:00Z",
+     "total": 1
+    },
+    "stats": {
+     "nodeGroupSize": 65,
+     "queueTier": 0,
+     "searchLine": {
+      "all": {
+       "ties": [
+        "fakeplace1226"
+       ],
+       "what": "KRYSIAK S.A. SP. Z O.O.",
+       "where": "Jastrowie"
+      }
+     }
+    },
+    "type": "person",
+    "visibility": false
+   }
+  },
+  "total": 2315
+ }
+}

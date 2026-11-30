@@ -50,9 +50,19 @@ export default defineConfig({
     stderr: "pipe",
   },
   projects: [
+    // /aktywnosc's feed is memoized for five minutes per window, so its spec
+    // has to file its rows before any other spec opens the page (the toolbar
+    // spec does, and a short week widens to the month): it runs first.
+    {
+      name: "chromium-feed",
+      testMatch: "e2e/activity_feed.spec.ts",
+      use: { ...devices["Desktop Chrome"] },
+    },
     {
       name: "chromium",
       testMatch: "e2e/**/*.spec.ts",
+      testIgnore: "e2e/activity_feed.spec.ts",
+      dependencies: ["chromium-feed"],
       use: { ...devices["Desktop Chrome"] },
     },
     {

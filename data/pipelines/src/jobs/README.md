@@ -73,6 +73,16 @@ against the cap, so it is the day's, not the run's.
 It asks nothing, stops at once when rejestr.io refuses the account (exit 1), leaves what the cap or a failed call
 left for the next run (exit 75), and writes a run summary to the shared cache (`jobs/krs_scrape_paid/runs/`).
 
+## wikidata_people
+1. Reads the people with a pl.wikipedia link (`KorytaNodes`, or `--people-file`)
+1. Maps their titles to Wikidata items off the `page` and `page_props` dumps, fetched again only when Wikimedia has
+   newer ones (ETag); the dumps' misses from wbgetentities by sitelink, then pl.wikipedia, which tells dead links apart
+1. Reads each item's P569, P102, P39, P106 and P27 once, and again only when its `lastrevid` moved; the labels of what
+   they name once each
+1. Keeps it all in `downloaded/wikidata/` (`stores.wikidata`), which `WikidataPeople` folds over the night's people
+1. One request a second at most, Retry-After honoured, `--max-requests` (100) a run; exit 75 leaves the rest to the
+   next run. Runs nightly as the step `wikidata` - see [data/nightly/README.md](../../../nightly/README.md)
+
 ## krs_register_owners
 1. Rebuilds `KRSRegisterQueue` from the bulletin (`KRSUpdates`) and the fold of its own log (`KRSRegisterEntries`): the numbers registered since the log began that have no answer yet, then failed reads, then answers the register has moved on from, then the numbers never read, oldest first
 1. Asks api-krs for the odpis aktualny of each: with `--new-registrations` every new registration, then `--reads N` more; without it, `--reads N` from the head
@@ -97,6 +107,18 @@ Then `KrsOdpisSeats` and `KrsOdpisEntries` read the PDFs into dated seats and ea
 the company history `krs_scrape_paid` buys from rejestr.io - and `PeopleKRSCombined` puts the seats in place of
 rejestr.io's for every company where the odpis is the newer of the two, on the way to `PeopleMerged`.
 
+## krs_full_index
+1. Rebuilds `KrsIndexQueue`: the companies the site has a page for (`KorytaCompanies`) against the fold of its own log (`KrsFullOdpisLedger`) and the bulletin (`KRSUpdates`) - failed reads, then the companies the bulletin named on or after the day they were read, then those never read, lowest KRS first
+1. Asks api-krs for the odpis pełny JSON of each: `--daily` the first two, `--backfill N` N of the last, `--krs-file` a list first; at 1 request a second (`--interval`), retrying 5xx and timeouts with a growing wait, the register tried P then S unless known
+1. Takes an answer off the disk instead (`--cache-dir`, keyed by KRS and the state of the odpis) when it was read after the bulletin last named the company - what a killed run leaves behind
+1. Appends every answer, verbatim, to its log as write-once zstd parts (`jobs/krs_full_index/reads/` in the shared cache), and a run summary - requests, bytes, time, cache hits - to `jobs/krs_full_index/runs/`
+1. Stops after the company in hand at `--max-minutes` or `--max-requests` (exit 75), on SIGTERM or Ctrl+C, or after 20 failures in a row (exit 75, failed)
+
+Then `KrsFullOdpisSeats` reads every seat off the newest odpis, `KrsPositionsIndex` lends them the PDF's PESEL
+fingerprints (`KrsOdpisSeats`), `KrsPersonPositions` lists each person's posts across the tracked companies and
+`KrsIndexCompanies` which companies owe a new PDF. `krs_scrape_paid --free-index` buys nothing they already know.
+Runs nightly as the step `krs_index` - see [data/nightly/README.md](../../../nightly/README.md).
+
 ## krs_nip
 1. Reads a file of NIPs, one a line - a source that names bodies by NIP rather than KRS, like a crawl of BIPs
 1. Skips every NIP the crawl bucket already holds an answer for, "not in the register" included
@@ -104,6 +126,23 @@ rejestr.io's for every company where the odpis is the newer of the two, on the w
    same one-crawler-per-IP lock
 1. Writes every answer to the crawl bucket (`hostname=wyszukiwarka-krs-api.ms.gov.pl/api/wyszukiwarka/krs/nip/`)
 1. Writes a table of the entries found - KRS, register, NIP, name, city - that `krs_odpis --krs-file` reads as it is
+
+## pkw_postgres
+`koryta_pkw_postgres [--dsn …] [--no-refresh]`, DSN from `KORYTA_PKW_DSN`.
+
+1. Reads every list `scrapers.pkw.sources` names (first rounds and the 2024 run-offs), the way PeoplePKW reads it,
+   and COPYs it into `pkw_raw.row`: one row of a list per row, `{header: cell}` as jsonb, the ADR's id + document
+   shape. A list whose file has the sha256 and the reader it was loaded with is skipped without being opened;
+   `pkw_raw.load_log` says, per list and run, `loaded`, `unchanged` or `failed`
+1. Writes what each column means (`pkw_raw.header_rule`: `CSV_HEADERS` with the list's own `headers`, the processor
+   by name) and the lookups the rules make (okręgi, seats, gmina kinds) - code, so rewritten every time. A processor
+   with no SQL port stops the load
+1. Refreshes `pkw.mapped` and `pkw.candidacy` (`sql/02_pkw_candidacy.sql`): `process_csv`, `extract_data`,
+   `with_runoff` and `local_office` in SQL. `pkw.candidacy` is PeoplePKW's output, one row per candidacy, in its order
+   (`n`), with the list and row it came from
+
+`PeoplePKWPostgres` (`analysis/people_pkw_postgres.py`) reads it as a pipeline source, a pipeline that reads
+PeoplePKW today declares it instead; `stores.pkw_postgres.read_candidacies` is the same read for a script.
 
 ## nightly
 1. Runs the night on the koryta-nightly VM, one step after another: the compressor, then waits for tonight's 02:00 export, then `krs_scrape_free`, `krs_register_owners --new-registrations`, `krs_odpis --queue --missing site`, `krs_scrape_paid --scope fallback --max-calls 50`, the held pipelines whose code changed, every pipeline rebuilt but the held ones (backed up as `main`), the pipeline tests, the output checks, the invariants, the companies the night's people name that the export has no page for (`people_import` as the people step runs it, with `--companies-only`), `people_import --scope priority --max-uploads 100 --max-odpis-only-current 10 --max-rejestrio-current 50 --max-published 10`, `company_import --max-uploads 1000 --max-renames 0` and `score_import`
@@ -248,7 +287,7 @@ handed out, `/admin/procesy#przebieg-<runId>`, follows the run from the click to
 
 What reports: `krs_scrape_free` (not `--dry-run`), `score_import` (not `--dry-run`), `krs_scrape_paid` (once the
 bill is accepted; with `--max-calls`, every run but `--dry-run`, a run with
-nothing to buy too), `krs_odpis` (not `--dry-run`), `krs_register_owners` (not
+nothing to buy too), `krs_odpis` (not `--dry-run`), `krs_full_index` (not `--dry-run`), `krs_register_owners` (not
 `--dry-run`, nor `--reads 0` without `--new-registrations`), the article crawl, `koryta_crawl`, `people_import`
 (a `--dry-run` too) and `koryta_uploader --submit`, under `people_import`,
 `company_import`, `score_import` or `extraction_import` by `--type` (not

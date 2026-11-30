@@ -1,8 +1,9 @@
 import { z } from "zod";
-import { getFirestore } from "firebase-admin/firestore";
 import { defineEventHandler, readValidatedBody } from "h3";
 import { getOptionalUser } from "~~/server/utils/auth";
 import type { Feedback } from "~~/shared/model";
+import { addFeedbackPg, slackForwardAllowedPg } from "~~/server/db/feedback";
+import { forwardFeedbackToSlack } from "~~/server/utils/feedbackSlack";
 
 const bodyValidator = z.object({
   kind: z.enum(["bug", "idea", "data", "other"]),
@@ -42,32 +43,10 @@ const bodyValidator = z.object({
   }),
 });
 
-/** Ceiling on reports accepted in a day, far above any plausible real volume.
- * Breaching it does not reject the report - it saves it and suppresses the
- * Slack forward, so an abuser can flood the admin queue but cannot flood the
- * team's channel, and a real reporter is never turned away. */
-const DAILY_SLACK_CAP = 500;
-
-async function slackForwardAllowed(
-  db: ReturnType<typeof getFirestore>,
-): Promise<boolean> {
-  const day = new Date().toISOString().slice(0, 10);
-  const ref = db.collection("feedbackLimits").doc(day);
-
-  return db.runTransaction(async (tx) => {
-    const snap = await tx.get(ref);
-    const count = (snap.get("count") as number | undefined) ?? 0;
-    tx.set(ref, { count: count + 1, day }, { merge: true });
-    return count < DAILY_SLACK_CAP;
-  });
-}
-
 /** Accept a piece of user feedback.
  *
  * Deliberately open to signed-out visitors: the whole point is to lower the
- * bar for telling us something is wrong. Writes go through the admin SDK so
- * `feedback` stays closed to the client SDK entirely.
- */
+ * bar for telling us something is wrong. */
 export default defineEventHandler(async (event) => {
   const body = await readValidatedBody(event, (b) => bodyValidator.parse(b));
   const user = await getOptionalUser(event);
@@ -77,8 +56,10 @@ export default defineEventHandler(async (event) => {
   // learn to get past this.
   if (body.website) return { id: null };
 
-  const db = getFirestore("koryta-pl");
-  const forwardToSlack = await slackForwardAllowed(db);
+  const day = new Date().toISOString().slice(0, 10);
+  // Past the day's ceiling (server/db/feedback.ts) a report is saved but not
+  // forwarded: an abuser can flood the admin queue, not the team's channel.
+  const forwardToSlack = await slackForwardAllowedPg(day);
 
   const doc: Feedback = {
     kind: body.kind,
@@ -93,13 +74,18 @@ export default defineEventHandler(async (event) => {
     adminStatus: "new",
     ...(user ? { userUid: user.uid } : {}),
     ...(body.contact ? { contact: body.contact } : {}),
-    // Marking it already-handled is what stops the trigger forwarding it.
+    // Marking it already-handled is what stops the forward below.
     ...(forwardToSlack
       ? {}
       : { slack: { state: "failed" as const, error: "daily_cap" } }),
   };
 
-  const ref = await db.collection("feedback").add(doc);
-
-  return { id: ref.id };
+  const id = await addFeedbackPg(doc);
+  // After the commit, past the response: the reporter waits on neither Slack
+  // nor its failures.
+  if (forwardToSlack) {
+    const forward = forwardFeedbackToSlack(id);
+    if (typeof event.waitUntil === "function") event.waitUntil(forward);
+  }
+  return { id };
 });

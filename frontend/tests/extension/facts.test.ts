@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, it, expect } from "vitest";
 // @ts-expect-error - the extension is plain JS with no types of its own.
 import * as extension from "../../../extension/facts.js";
