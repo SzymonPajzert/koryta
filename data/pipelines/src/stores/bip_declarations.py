@@ -66,6 +66,7 @@ CREATE TABLE IF NOT EXISTS bip_decl_crops (
   PRIMARY KEY (sha256, page)
 );
 ALTER TABLE bip_decl_crops ADD COLUMN IF NOT EXISTS filed_on text NOT NULL DEFAULT '';
+ALTER TABLE bip_decl_crops ADD COLUMN IF NOT EXISTS year_typo text NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS bip_decl_sent (
   kind    text NOT NULL,
   id      text NOT NULL,
@@ -80,7 +81,7 @@ CREATE TABLE IF NOT EXISTS bip_decl_sent (
 
 _CROP_COLUMNS = (
     "sha256, page, rotation, sort, birth_date, score, name, declaration_year, "
-    "date_png_hash, name_png_hash, notes, filed_on"
+    "date_png_hash, name_png_hash, notes, filed_on, year_typo"
 )
 
 
@@ -115,6 +116,7 @@ def _crop(
         name_hash,
         notes,
         filed,
+        year_typo,
     ) = row
     return DeclarationCropRow(
         sha,
@@ -131,6 +133,7 @@ def _crop(
         name_hash,
         notes,
         filed,
+        year_typo,
     )
 
 
@@ -225,7 +228,7 @@ class PostgresBipDeclarationStore(BipDeclarationStore):
                 cur.execute(
                     f"""
                     INSERT INTO bip_decl_crops ({_CROP_COLUMNS}, date_png, name_png)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
                         crop.sha256,
@@ -240,6 +243,7 @@ class PostgresBipDeclarationStore(BipDeclarationStore):
                         crop.name_png_hash,
                         crop.notes,
                         crop.filed_on,
+                        crop.year_typo,
                         crop.date_png or None,
                         crop.name_png or None,
                     ),
@@ -283,7 +287,7 @@ class PostgresBipDeclarationStore(BipDeclarationStore):
             f"SELECT {_CROP_COLUMNS}{images} FROM bip_decl_crops ORDER BY sha256, page"
         )
         if with_images:
-            return [_crop(row[:12], row[12], row[13]) for row in rows]
+            return [_crop(row[:13], row[13], row[14]) for row in rows]
         return [_crop(row) for row in rows]
 
     def crop_images(

@@ -283,6 +283,27 @@ def test_a_field_that_looks_covered_or_empty_still_goes_to_readers(
     assert one["machine"]["suggestion"] == suggestion
 
 
+def test_a_year_with_a_digit_typed_twice_is_suggested_not_read(store):
+    store.record_cut(
+        DeclarationCutRow(SHA_ONE, 1, "cut"),
+        [
+            replace(
+                crop(SHA_ONE, 0, "handwritten", "", "Jan Testowy"),
+                date_png=PNG,
+                year_typo="1977-07-23",
+            )
+        ],
+    )
+
+    _, extracts = plan(store)
+
+    one = by_id(extracts)[f"{SHA_ONE}-p0"]
+    assert one["outcome"] == "crop"
+    assert one["machine"]["birthDate"] is None
+    assert one["machine"]["suggestion"] == "year_typo"
+    assert one["machine"]["suggestedDate"] == "1977-07-23"
+
+
 def test_a_file_that_gave_no_crop_is_a_failed_extract(store):
     _, extracts = plan(store)
 

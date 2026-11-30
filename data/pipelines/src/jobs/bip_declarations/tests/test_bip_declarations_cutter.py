@@ -114,6 +114,13 @@ def test_a_filing_date_in_the_birth_field_is_no_birth_date(ocr):
     assert "birth looks like the filing date" in crop.notes
 
 
+def test_a_year_with_a_digit_typed_twice_is_kept_as_a_suggestion(ocr):
+    [crop] = cut_file(typed_pdf("Jan Testowy", "23.07.19777"), URL, ocr).crops
+
+    assert crop.birth_date == ""
+    assert crop.year_typo == "1977-07-23"
+
+
 def test_a_blacked_out_field_is_redacted_and_not_read(ocr):
     page = scan_page("Jan Testowy", "12.03.1965", redacted=True)
 

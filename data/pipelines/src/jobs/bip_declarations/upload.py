@@ -330,6 +330,11 @@ def _crop_extract(
         machine["suggestion"] = (
             "blank_field" if crop.sort == "blank" else "redacted_field"
         )
+    elif crop.year_typo and not crop.birth_date:
+        # "19777" with one 7 out: the date for an admin to check, never a
+        # reading of its own (decision on 2026-11-30).
+        machine["suggestion"] = "year_typo"
+        machine["suggestedDate"] = crop.year_typo
     if not crop.date_png_hash:
         # No picture to show anybody: the guess is all there is.
         reason = machine.get("suggestion") or "no_date_line"

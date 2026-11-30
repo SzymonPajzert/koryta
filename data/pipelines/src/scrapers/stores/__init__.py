@@ -1573,6 +1573,8 @@ class DeclarationCropRow:
     notes: str = ""
     #: The day the declaration was filed, YYYY-MM-DD, or "" when not read.
     filed_on: str = ""
+    #: The date a year with one digit typed twice gives (`PageCrop.year_typo`).
+    year_typo: str = ""
 
 
 @dataclass(frozen=True)

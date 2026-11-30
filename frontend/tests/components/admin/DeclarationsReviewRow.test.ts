@@ -278,6 +278,25 @@ describe("AdminDeclarationsReviewRow", () => {
     expect(plain.find("[data-machine-suggestion]").exists()).toBe(false);
   });
 
+  it("shows the date a year typed with a digit twice suggests", async () => {
+    const typo = await mountRow(
+      {
+        ...disputed,
+        machine: {
+          birthDate: null,
+          confidence: null,
+          suggestion: "year_typo",
+          suggestedDate: "1977-07-23",
+        },
+      },
+      "disputed",
+    );
+    await flushPromises();
+    expect(typo.get("[data-machine-suggestion]").text()).toBe(
+      "literówka w roku? 23.07.1977",
+    );
+  });
+
   it("tags no dispute without a doubt", async () => {
     const row = await mountRow(disputed, "disputed", false);
     await flushPromises();

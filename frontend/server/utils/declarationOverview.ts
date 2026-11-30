@@ -135,6 +135,7 @@ export function reviewRow(
           confidence: data.machine.confidence ?? null,
           method: data.machine.method ?? null,
           suggestion: data.machine.suggestion ?? null,
+          suggestedDate: data.machine.suggestedDate ?? null,
         }
       : null,
     people: ((data.personIds as string[] | undefined) ?? []).flatMap((id) => {

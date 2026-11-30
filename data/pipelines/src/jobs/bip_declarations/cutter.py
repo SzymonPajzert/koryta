@@ -70,6 +70,7 @@ from jobs.bip_declarations.reading import (
     fold,
     looks_typed,
     name_in_text,
+    year_typo_date,
 )
 
 #: The page's long side when rendered: 200 dpi for A4, what the geometry was tuned on.
@@ -932,6 +933,9 @@ class PageCrop:
     date_png: bytes = b""
     name_png: bytes = b""
     notes: list[str] = field(default_factory=list)
+    #: "19777": the date a year with one digit typed twice gives, YYYY-MM-DD,
+    #: or "". A suggestion for an admin, not a reading.
+    year_typo: str = ""
 
 
 def png(image: Image.Image) -> bytes:
@@ -1194,6 +1198,8 @@ def cut_page(
     elif _field_strokes(grey, band) == 0:
         crop.sort = "blank"
     if not crop.birth_date:
+        typo = year_typo_date(field_text or said, filed or date.today())
+        crop.year_typo = typo.isoformat() if typo else ""
         stray = any_date_in(field_text or said)
         doubt = stray and birth_doubt(stray, filed or date.today())
         if stray and doubt:
