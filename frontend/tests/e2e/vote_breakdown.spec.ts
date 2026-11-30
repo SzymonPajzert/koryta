@@ -10,7 +10,7 @@ import { waitForLoginFormHydrated } from "./helpers/login";
  * instead. A component test that mounts the widget directly passes either way -
  * it takes the real table, with the real headers, to notice.
  *
- * `nowe-person-1` is seeded with two model scores and no human vote (see
+ * `nowePerson1` is seeded with two model scores and no human vote (see
  * scripts/nodes.json), so it exercises the model list and the "nobody has
  * voted" branch together.
  *
@@ -23,7 +23,7 @@ import { waitForLoginFormHydrated } from "./helpers/login";
  * would reappear.
  *
  * The url is the one /eksploruj/nowe links to itself: drafts, nobody having
- * voted, ordered by score. That is `nowe-person-1` and the handful of seeded
+ * voted, ordered by score. That is `nowePerson1` and the handful of seeded
  * people like it, so the row is found by name rather than by position.
  */
 const QUEUE =

@@ -3,6 +3,10 @@ import pytest
 from conductor import setup_context
 from scrapers.krs.data import CompaniesHardcoded, Pipeline
 
+#: Reads the output of a pipeline (`read_or_process`): `data`, out of the
+#: default run.
+pytestmark = pytest.mark.data
+
 KRS_STARTERS_ALL = "krs_starters.csv"
 COMMON_ROW = 7
 

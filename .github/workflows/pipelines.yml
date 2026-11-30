@@ -329,7 +329,8 @@ jobs:
           key: open-downloads-${{ env.TIER }}-${{ github.run_id }}
 
       # src/tests/pipelines runs real pipelines through read_or_process, which
-      # is why the unit-test job ignores src/tests entirely (issue #196). Here
+      # is why the unit-test job ignores src/tests entirely (issue #196) and
+      # the default `pytest` leaves those modules (marker `data`) out. Here
       # the pipeline step has already written versioned/, so on the full tier
       # they read that rather than reprocessing.
       - name: Run pipeline tests
@@ -340,7 +341,7 @@ jobs:
             # All but the RejestrIO scraper: with no versioned output and
             # backups disabled, that test would not read a cached result -- it
             # would run the scraper, which bills per query.
-            uv run --no-sync pytest src/tests/pipelines -v \
+            uv run --no-sync pytest -m "not e2e" src/tests/pipelines -v \
               --ignore=src/tests/pipelines/test_scrape_rejestr_io.py
           else
             # Only PeoplePKW here, and the constraint is runtime rather than
@@ -352,7 +353,7 @@ jobs:
             #
             # To widen this, add modules here; with HAVE_GCP true they will
             # have bucket access, they will just be slow.
-            uv run --no-sync pytest src/tests/pipelines/test_person_pkw.py -v
+            uv run --no-sync pytest -m "not e2e" src/tests/pipelines/test_person_pkw.py -v
           fi
 
       - name: Check the output

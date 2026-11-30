@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
-import { mockNuxtImport } from "@nuxt/test-utils/runtime";
-import AutografPage from "../../../../app/pages/eksploruj/autograf/[type].vue";
+import AutografPage from "~/pages/eksploruj/autograf/[type].vue";
 import { ref } from "vue";
 import type { Query } from "~~/server/api/nodes/index.get";
 import { createVuetify } from "vuetify";
@@ -16,32 +15,20 @@ const vuetify = createVuetify({
 // Live boxes, the way tests/pages/eksploruj/tabela.test.ts keeps them: `vi.mock`
 // is hoisted above every declaration in this file, so a factory can only reach
 // something hoisted with it.
-const {
-  routeQuery,
-  routeType,
-  lastQuery,
-  lastOptions,
-  routerReplace,
-  entityCalls,
-} = vi.hoisted(() => ({
-  routerReplace: vi.fn(),
-  routeQuery: { value: {} as Record<string, string> },
-  routeType: { value: "spolki-partie" },
-  lastQuery: { value: null as { value: Query } | null },
-  lastOptions: {
-    value: null as {
-      enabled?: () => boolean;
-      server?: boolean;
-      lazy?: boolean;
-    } | null,
-  },
-  entityCalls: {
-    value: [] as {
-      type: string;
-      options: { server?: boolean; enabled?: () => boolean; key?: string };
-    }[],
-  },
-}));
+const { routeQuery, routeType, lastQuery, lastOptions, routerReplace } =
+  vi.hoisted(() => ({
+    routerReplace: vi.fn(),
+    routeQuery: { value: {} as Record<string, string> },
+    routeType: { value: "spolki-partie" },
+    lastQuery: { value: null as { value: Query } | null },
+    lastOptions: {
+      value: null as {
+        enabled?: () => boolean;
+        server?: boolean;
+        lazy?: boolean;
+      } | null,
+    },
+  }));
 
 // Mock vue-router explicitly since it's imported
 vi.mock("vue-router", async (importOriginal) => {
@@ -103,28 +90,13 @@ vi.mock("vuefire", () => ({
   useDocument: vi.fn(() => ref(null)),
 }));
 
-// `useAuthState` names the database it wants (`getFirestore(app, "koryta-pl")`)
-// rather than taking vuefire's default-database handle, so the stub above is no
-// longer enough on its own - the real `getFirestore` would reject the fake app.
-vi.mock("firebase/firestore", async (importOriginal) => {
-  const actual = await importOriginal<typeof import("firebase/firestore")>();
-  return { ...actual, getFirestore: vi.fn(() => ({})) };
-});
-
-// The page asks for its place and region lists through the auto-import, which
-// resolves through #imports: a global stub never reaches it.
-mockNuxtImport(
-  "useEntities",
-  () =>
-    (
-      type: string,
-      _filters = {},
-      options: { server?: boolean; enabled?: () => boolean; key?: string } = {},
-    ) => {
-      entityCalls.value.push({ type, options });
-      return { entities: ref({}) };
-    },
-);
+// Auto-imported, so mocked as the modules Nuxt resolves them to.
+const { useEntities, usePlaceOptions } = vi.hoisted(() => ({
+  useEntities: vi.fn(),
+  usePlaceOptions: vi.fn(),
+}));
+vi.mock("~/composables/entity", () => ({ useEntities }));
+vi.mock("~/composables/placeOptions", () => ({ usePlaceOptions }));
 
 // Mock NuxtLink component
 const NuxtLinkStub = {
@@ -139,7 +111,11 @@ async function mountPage(
   routeType.value = type;
   lastQuery.value = null;
   lastOptions.value = null;
-  entityCalls.value = [];
+  useEntities.mockImplementation(() => ({ entities: ref({}) }));
+  usePlaceOptions.mockImplementation(() => ({
+    places: ref({}),
+    placeSearch: ref(""),
+  }));
 
   const wrapper = mount(
     {
@@ -174,6 +150,13 @@ describe("AutografPage", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
     vi.clearAllMocks();
+  });
+
+  it("asks for the places it names, never for every place", async () => {
+    await mountPage({ place: "orlen" });
+
+    expect(usePlaceOptions).toHaveBeenCalled();
+    expect(useEntities.mock.calls.map(([type]) => type)).not.toContain("place");
   });
 
   it("renders correctly with empty data", async () => {
@@ -279,24 +262,32 @@ describe("AutografPage", () => {
   it("asks for the places and regions in the browser, on the companies view", async () => {
     await mountPage();
 
-    const asked = Object.fromEntries(
-      entityCalls.value.map(({ type, options }) => [type, options]),
+    const placeOptions = usePlaceOptions.mock.calls[0]?.[0] as {
+      enabled?: () => boolean;
+    };
+    expect(placeOptions.enabled?.()).toBe(true);
+    const regionCall = useEntities.mock.calls.find(
+      ([type]) => type === "region",
     );
-    for (const type of ["place", "region"]) {
-      expect(asked[type]?.server).toBe(false);
-      expect(asked[type]?.enabled?.()).toBe(true);
-    }
+    const regionOptions = regionCall?.[2] as {
+      server?: boolean;
+      enabled?: () => boolean;
+    };
+    expect(regionOptions.server).toBe(false);
+    expect(regionOptions.enabled?.()).toBe(true);
   });
 
   it("asks for neither on „Partie w czasie”, which reads neither", async () => {
     await mountPage({}, "partie-w-czasie");
 
-    expect(entityCalls.value.map(({ type }) => type).sort()).toEqual([
-      "place",
-      "region",
-    ]);
-    for (const { options } of entityCalls.value) {
-      expect(options.enabled?.()).toBe(false);
-    }
+    const placeOptions = usePlaceOptions.mock.calls[0]?.[0] as {
+      enabled?: () => boolean;
+    };
+    expect(placeOptions.enabled?.()).toBe(false);
+    expect(useEntities.mock.calls.map(([type]) => type)).toEqual(["region"]);
+    const regionOptions = useEntities.mock.calls[0]?.[2] as {
+      enabled?: () => boolean;
+    };
+    expect(regionOptions.enabled?.()).toBe(false);
   });
 });

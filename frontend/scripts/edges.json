@@ -34,21 +34,21 @@
     "revision_id": "rev_edge_4"
   },
   {
-    "source": "chain-person",
-    "target": "chain-company",
+    "source": "chainPerson",
+    "target": "chainCompany",
     "type": "employed",
     "revision_id": "rev-edge-chain-1",
     "start_date": "2025-02-17"
   },
   {
-    "source": "chain-powiat",
-    "target": "chain-company",
+    "source": "chainPowiat",
+    "target": "chainCompany",
     "type": "seat",
     "revision_id": "rev-edge-chain-2"
   },
   {
-    "source": "chain-wojewodztwo",
-    "target": "chain-powiat",
+    "source": "chainWojewodztwo",
+    "target": "chainPowiat",
     "type": "owns",
     "revision_id": "rev-edge-chain-3"
   },
@@ -121,7 +121,7 @@
     "start_date": "2022-05-10"
   },
   {
-    "source": "chain-powiat",
+    "source": "chainPowiat",
     "target": "sukspolka",
     "type": "seat",
     "revision_id": "rev-edge-suk-owns"

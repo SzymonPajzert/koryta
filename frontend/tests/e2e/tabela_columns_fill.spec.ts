@@ -19,7 +19,7 @@ test.describe("the table on a wide screen", () => {
     test.setTimeout(120000);
     // Filtered to a company, so every row has a company cell to measure - the
     // same query tabela_phone.spec.ts uses for the same reason.
-    await page.goto("/eksploruj/tabela?place=chain-company", {
+    await page.goto("/eksploruj/tabela?place=chainCompany", {
       waitUntil: "load",
     });
     await expect(
