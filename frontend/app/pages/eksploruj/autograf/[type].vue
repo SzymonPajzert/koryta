@@ -386,11 +386,13 @@ const apiQuery = computed(
 
 // „Partie w czasie” draws from its own endpoint: the 200 people and their
 // graph would be two requests and their reads for nothing on screen. Not in
-// the server render either, for the reason the places are not.
+// the server render either, for the reason the places are not. `lazy`, so the
+// page opens with its progress bar rather than leaving the reader on the page
+// they came from until both requests are back.
 const { tableItems, totalItems, pending } = await useListWithStats(
   apiQuery,
   "wizualizacje-data",
-  { enabled: () => !isPartyStack.value, server: false },
+  { enabled: () => !isPartyStack.value, server: false, lazy: true },
 );
 
 /** How long the server render waits for the stack before it gives up on the

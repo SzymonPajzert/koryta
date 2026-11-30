@@ -4,13 +4,14 @@
  * link to a panel keeps its `?widok=` in the page's og:url.
  */
 
-export const HOME_PANELS = ["map", "graph", "oswiadczenia"] as const;
+export const HOME_PANELS = ["zarobki", "map", "graph", "oswiadczenia"] as const;
 
 export type HomePanel = (typeof HOME_PANELS)[number];
 
 /** Each panel's name in the url, the tab's own label: `/?widok=stanowiska` is
  * a link to the chart. `widok`, as on /qa and /admin/zadania. */
 export const HOME_PANEL_SLUGS: Record<HomePanel, string> = {
+  zarobki: "zarobki",
   map: "mapa",
   graph: "stanowiska",
   oswiadczenia: "oswiadczenia",

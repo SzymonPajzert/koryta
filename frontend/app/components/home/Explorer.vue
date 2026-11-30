@@ -4,21 +4,29 @@
       :class="{ 'explorer--pending': !assigned }"
       data-testid="home-explorer"
     >
-      <v-col cols="12" class="d-md-none pb-0">
+      <!-- Over both columns up to 1280 px, where the side column is too
+           narrow for four labels. -->
+      <v-col cols="12" class="d-lg-none pb-0">
         <!-- The chart is the last tab on both strips and no arm opens on it
              (decision on 2026-11-20). -->
-        <!-- Slim, without the 90 px floor, and tracked tighter than the
-             desktop strip (`.explorer__phone-tabs`): „MAPA OŚWIADCZENIA
-             STANOWISKA” at the default spacing needs a 373 px phone, and
-             on a 360 px one, the commonest Android width, the strip clipped
-             the third label on the map, where most readers land. -->
+        <!-- Four labels do not fit a 360 px phone: the strip scrolls, the pay
+             panel first and the last tab cut, which says there is more
+             (decision on 2026-11-30). -->
         <v-tabs
           v-model="tab"
           :color="TAB_COLOUR"
-          grow
-          class="explorer__phone-tabs"
+          class="explorer__tabs"
           @update:model-value="countSwitch"
         >
+          <v-tab
+            v-if="pay"
+            value="zarobki"
+            slim
+            min-width="0"
+            @click="pin('zarobki')"
+          >
+            Zarobki
+          </v-tab>
           <v-tab value="map" slim min-width="0" @click="pin('map')">Mapa</v-tab>
           <v-tab
             v-if="people"
@@ -36,6 +44,9 @@
       </v-col>
       <v-col cols="12" md="8">
         <v-tabs-window :model-value="tab">
+          <v-tabs-window-item v-if="pay" value="zarobki">
+            <HomePayPanel :summary="pay" />
+          </v-tabs-window-item>
           <v-tabs-window-item value="map">
             <HomeHeading title="Mapa koryciarstwa" center />
             <ChartPolandMap :picked="region" @click="pickRegion" />
@@ -59,23 +70,37 @@
           v-model="tab"
           :color="TAB_COLOUR"
           grow
-          class="d-none d-md-flex"
+          class="d-none d-lg-flex explorer__tabs"
           @update:model-value="countSwitch"
         >
-          <v-tab value="map" @click="pin('map')">Mapa</v-tab>
+          <v-tab
+            v-if="pay"
+            value="zarobki"
+            slim
+            min-width="0"
+            @click="pin('zarobki')"
+          >
+            Zarobki
+          </v-tab>
+          <v-tab value="map" slim min-width="0" @click="pin('map')">Mapa</v-tab>
           <v-tab
             v-if="people"
             value="oswiadczenia"
+            slim
+            min-width="0"
             @click="pin('oswiadczenia')"
           >
             Oświadczenia
           </v-tab>
-          <v-tab value="graph" @click="pin('graph')">Stanowiska</v-tab>
+          <v-tab value="graph" slim min-width="0" @click="pin('graph')">
+            Stanowiska
+          </v-tab>
         </v-tabs>
 
-        <!-- The side panel is the map's result list, and the chart's controls.
-             Both are "what you do next with this panel", so they take the same
-             column rather than the chart growing a control strip of its own.
+        <!-- The side panel is the map's result list, the chart's controls and
+             the pay panel's people. All are "what you do next with this
+             panel", so they take the same column rather than the chart
+             growing a control strip of its own.
 
              `v-show` on the list, not `v-if`. `CardPeopleList` awaits its data
              in `setup`, which makes it an async component: Vue can only commit
@@ -86,6 +111,7 @@
              hidden, it never suspends twice. It was never behind a `v-if`
              before this panel existed either: it stood in this column whichever
              panel was open, so this also restores what it used to cost. -->
+        <HomePaySide v-if="tab === 'zarobki' && pay" :summary="pay" />
         <HomeTimelineControls
           v-if="tab === 'graph'"
           v-model:grouping="grouping"
@@ -125,11 +151,19 @@ import type { TimelineGrouping } from "~~/server/api/stats/homeTimeline.get";
 
 import type { Powiat } from "@/composables/entity/regions";
 import type { DeclarationPeople } from "~~/shared/declarations";
+import type { PaySummary } from "~~/shared/coalitionPay";
 
-/** The night's people snapshot of the declarations: with one, the explorer
- * gets its third panel. Without one (before the job's first night) the strip
- * stays at two tabs rather than offering an empty panel. */
-const props = defineProps<{ people?: DeclarationPeople | null }>();
+const props = defineProps<{
+  /** The night's people snapshot of the declarations. Without one (before
+   * the job's first night) the strip leaves the panel out rather than
+   * offering an empty one. */
+  people?: DeclarationPeople | null;
+  /** The 2025 pay summary (/api/pay-2025), for the „Zarobki” panel. */
+  pay?: PaySummary | null;
+  /** The panel every reader opens on, the home-default split paused while
+   * it is set. */
+  first?: HomePanel | null;
+}>();
 
 /** What the selected tab is painted in.
  *
@@ -161,9 +195,13 @@ function isPanel(value: unknown): value is Panel {
   return HOME_PANELS.includes(value as Panel);
 }
 
-/** A panel this page can open now: the declarations' needs the snapshot. */
+/** A panel this page can open now: the declarations' needs the snapshot,
+ * the pay panel its summary. */
 function canOpen(value: unknown): value is Panel {
-  return isPanel(value) && (value !== "oswiadczenia" || !!props.people);
+  if (!isPanel(value)) return false;
+  if (value === "oswiadczenia") return !!props.people;
+  if (value === "zarobki") return !!props.pay;
+  return true;
 }
 
 /** The panel `?widok=` names, or null when it names none this page can open. */
@@ -179,7 +217,12 @@ const { setQuery } = useQueryFilters();
  * renders it, so a link shows its panel from the first paint. */
 const linked = namedPanel(route.query.widok);
 
-const tab = ref<Panel>(linked ?? "map");
+/** The panel the page sets for everybody (`first`). Its readers sit the
+ * split out, as a linked visit does, so the time it is set leaves a gap in
+ * the experiment rather than a skew. */
+const pinned = canOpen(props.first) ? props.first : null;
+
+const tab = ref<Panel>(linked ?? pinned ?? "map");
 const region = ref<Powiat | undefined>(undefined);
 
 /** The chart's two settings, held here rather than in either component that
@@ -202,10 +245,10 @@ watch(range, (value) => trackGoal("home-timeline:range", { value }));
  * A visit on a link to a panel sits the split out: nothing random decided what
  * it saw first. */
 const arm = useExperimentArm(HOME_DEFAULT_EXPERIMENT, {
-  sitOut: linked !== null,
+  sitOut: linked !== null || pinned !== null,
 });
 watch(arm, (value) => {
-  if (!linked && canOpen(value)) tab.value = value;
+  if (!linked && !pinned && canOpen(value)) tab.value = value;
 });
 
 /** While readers are split, the panels stay hidden until the arm is set, for
@@ -215,7 +258,9 @@ watch(arm, (value) => {
  * `useExperimentArm`, so by the time this runs the arm is in `tab`. A linked
  * panel waits for no arm. */
 const assigned = ref(
-  !experimentIsLive(HOME_DEFAULT_EXPERIMENT) || linked !== null,
+  !experimentIsLive(HOME_DEFAULT_EXPERIMENT) ||
+    linked !== null ||
+    pinned !== null,
 );
 onMounted(() => {
   assigned.value = true;
@@ -291,12 +336,13 @@ function pickRegion(picked: Powiat) {
   visibility: hidden;
 }
 
-/* The three labels fit from a 340 px phone, against 373 px at Vuetify's
-   spacing: a third of the tracking and 6 px either side. */
-.explorer__phone-tabs :deep(.v-tab) {
+/* Slim, without the 90 px floor, a third of Vuetify's tracking and 6 px
+   either side: the four labels take 345 px, against 420 px at Vuetify's
+   spacing, and the side column is 373 px from 1280 px. */
+.explorer__tabs :deep(.v-tab) {
   padding-inline: 6px;
 }
-.explorer__phone-tabs :deep(.v-btn__content) {
+.explorer__tabs :deep(.v-btn__content) {
   letter-spacing: 0.03em;
 }
 </style>

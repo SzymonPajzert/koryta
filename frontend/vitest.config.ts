@@ -18,7 +18,6 @@ const DOM = [
   "tests/components/form/EditEdgePicker.test.ts",
   "tests/components/home/Card.test.ts",
   "tests/components/revision/ReviewActions.test.ts",
-  "tests/composables/edges.test.ts",
   "tests/composables/entitySeo.test.ts",
   "tests/composables/omniSearch.test.ts",
   "tests/composables/party.test.ts",
