@@ -12,6 +12,7 @@ import {
   normalizeDocument,
   type NormalizeReport,
 } from "../../server/db/normalize";
+import { textArray } from "../../server/db/textArray";
 
 export interface CollectionReport extends TableReport {
   table: string;
@@ -98,6 +99,74 @@ async function copyCollection(
   };
 }
 
+/** The crops behind the home page's 2025 pay figures: typed rows with the
+ * WebP as `bytea` (0955), not a document, so copied here rather than by the
+ * `TableLoader`. A row whose bytes are already stored is left alone. */
+export const PAY_EVIDENCE_COLLECTION = "payEvidenceImages";
+
+async function copyPayEvidence(
+  sql: Db,
+  db: Firestore,
+  prune: boolean,
+): Promise<CollectionReport> {
+  const ref = db.collection(PAY_EVIDENCE_COLLECTION);
+  const firestore = (await ref.count().get()).data().count;
+  const report: CollectionReport = {
+    read: 0,
+    inserted: 0,
+    updated: 0,
+    unchanged: 0,
+    invalid: 0,
+    issues: {},
+    invalidExamples: [],
+    unknownCategories: {},
+    table: "pay_evidence_images",
+    firestore,
+    postgres: 0,
+    stale: 0,
+    sampleMismatches: [],
+  };
+  const seen = new Set<string>();
+  for await (const doc of ref.stream() as AsyncIterable<FirebaseFirestore.QueryDocumentSnapshot>) {
+    report.read++;
+    seen.add(doc.id);
+    const image = doc.get("image") as Uint8Array | undefined;
+    const at = doc.get("updatedAt") as { toDate?: () => Date } | undefined;
+    if (!image) {
+      report.invalid++;
+      report.issues["image: missing"] =
+        (report.issues["image: missing"] ?? 0) + 1;
+      if (report.invalidExamples.length < 10)
+        report.invalidExamples.push(doc.id);
+      continue;
+    }
+    const [row] = await sql<{ inserted: boolean }[]>`
+      INSERT INTO pay_evidence_images AS stored (id, image, tag, updated_at, updated_by)
+      VALUES (${doc.id}, ${Buffer.from(image)}, ${String(doc.get("tag") ?? "")},
+              ${at?.toDate?.() ?? new Date()}, ${String(doc.get("updatedBy") ?? "")})
+      ON CONFLICT (id) DO UPDATE SET
+        image = EXCLUDED.image, tag = EXCLUDED.tag,
+        updated_at = EXCLUDED.updated_at, updated_by = EXCLUDED.updated_by
+      WHERE stored.sha256 <> encode(sha256(EXCLUDED.image), 'hex')
+      RETURNING (xmax = 0) AS inserted`;
+    if (!row) report.unchanged++;
+    else if (row.inserted) report.inserted++;
+    else report.updated++;
+  }
+  const stored = await sql<
+    { id: string }[]
+  >`SELECT id FROM pay_evidence_images`;
+  const staleIds = stored.map((r) => r.id).filter((id) => !seen.has(id));
+  if (prune && staleIds.length > 0) {
+    await sql`DELETE FROM pay_evidence_images WHERE id = ANY(${textArray(staleIds)}::text[])`;
+  }
+  report.stale = prune ? 0 : staleIds.length;
+  const [counted] = await sql<{ n: number }[]>`
+    SELECT count(*)::int AS n FROM pay_evidence_images`;
+  report.postgres = counted?.n ?? 0;
+  return report;
+}
+
 /** Copies every collection of `koryta-pl` (and of `agent-tasks`, when given)
  * into its table, upserting, so a second run against a later export writes
  * only what changed; then refreshes the derived stats. Reads with the admin
@@ -144,6 +213,17 @@ export async function migrateFromFirestore(
         `postgres ${report.postgres} (+${report.inserted} ~${report.updated} ` +
         `=${report.unchanged}), invalid ${report.invalid}, stale ${report.stale}, ` +
         `sample mismatches ${report.sampleMismatches.length}, ${Date.now() - t0} ms`,
+    );
+  }
+  if (!options.only || options.only.includes(PAY_EVIDENCE_COLLECTION)) {
+    const t0 = Date.now();
+    const report = await copyPayEvidence(sql, main, options.prune ?? false);
+    collections[PAY_EVIDENCE_COLLECTION] = report;
+    log(
+      `${PAY_EVIDENCE_COLLECTION}: firestore ${report.firestore}, read ${report.read}, ` +
+        `postgres ${report.postgres} (+${report.inserted} ~${report.updated} ` +
+        `=${report.unchanged}), invalid ${report.invalid}, stale ${report.stale}, ` +
+        `${Date.now() - t0} ms`,
     );
   }
   const dropped: Record<string, number> = {};

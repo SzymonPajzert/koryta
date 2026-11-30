@@ -96,10 +96,13 @@
       </v-col>
     </v-row>
   </HomeSection>
-  <!-- With the night's people count, the explorer's third panel: how far
-       the declarations got, beside the map and the chart. -->
+  <!-- With the night's people count, the panel on how far the declarations
+       got; with the 2025 pay summary, the pay panel. The pay panel opens
+       first for everybody while Rzeczpospolita's „Sami swoi” list is news,
+       the home-default split paused (decision on 2026-11-30); without
+       `first` the split resumes. -->
   <HomeSection>
-    <HomeExplorer :people="peopleProgress" />
+    <HomeExplorer :people="peopleProgress" :pay="pay" first="zarobki" />
   </HomeSection>
   <!-- No `v-row`/`v-col` around it: the call to action is a card of its own
        now rather than centred loose text, and the old nest stacked five
@@ -127,6 +130,7 @@ import { trackGoal } from "~/composables/analytics";
 import { SOCIAL_CARD } from "~/composables/entitySeo";
 import { HOME_PANEL_SLUGS, panelNamedBy } from "~/composables/homeExplorer";
 import type { DeclarationPeople } from "~~/shared/declarations";
+import type { PaySummary } from "~~/shared/coalitionPay";
 
 // The night's count of the declarations in people. Absent before the job's
 // first snapshot, and then the explorer keeps its two panels.
@@ -134,6 +138,14 @@ const { data: peopleData } = await useFetch<{
   people: DeclarationPeople | null;
 }>("/api/declarations/people", { key: "declarations-people" });
 const peopleProgress = computed(() => peopleData.value?.people ?? null);
+
+// The 2025 pay panel, summed on the server so neither the rows nor a draft's
+// party ship in the page's JavaScript. A failed call leaves the explorer
+// without the panel rather than the page without the explorer.
+const { data: payData } = await useFetch<PaySummary>("/api/pay-2025", {
+  key: "pay-2025",
+});
+const pay = computed(() => payData.value ?? null);
 
 // A link to one panel keeps naming it when shared: Facebook takes og:url as the
 // post's link, so without `?widok=` its readers would get a random panel. The
