@@ -76,6 +76,11 @@ async function openCta(page: Page, figures: ProgressStats | null) {
     expect(await answered).not.toBeNull();
   }).toPass({ timeout: 60_000 });
 
+  // On the map, as outside the pay week: the pay panel above, drawn from the
+  // hand-edited figures, would move the card with every change to them.
+  await page.locator(".v-tab:visible", { hasText: "Mapa" }).first().click();
+  await expect(page).toHaveURL(/widok=mapa/);
+
   const cta = page.getByTestId("home-help-cta");
   await cta.scrollIntoViewIfNeeded();
   await expect(cta.getByRole("heading", { level: 2 })).toBeVisible({
