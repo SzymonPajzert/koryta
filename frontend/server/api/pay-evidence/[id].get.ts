@@ -1,6 +1,4 @@
-import { getFirestore } from "firebase-admin/firestore";
-import { getApp } from "firebase-admin/app";
-import { PAY_EVIDENCE_IMAGES } from "~~/server/utils/payEvidence";
+import { payEvidenceImagePg } from "~~/server/db/payEvidence";
 import { PAY_CROP_ID } from "~~/shared/payEvidence";
 
 /**
@@ -19,12 +17,8 @@ export default defineEventHandler(async (event) => {
       message: "Nie ma takiego dokumentu.",
     });
   }
-  const doc = await getFirestore(getApp(), "koryta-pl")
-    .collection(PAY_EVIDENCE_IMAGES)
-    .doc(id)
-    .get();
-  const image = doc.get("image") as Uint8Array | undefined;
-  if (!doc.exists || !image) {
+  const image = await payEvidenceImagePg(id);
+  if (!image) {
     throw createError({
       statusCode: 404,
       message: "Nie ma takiego dokumentu.",
@@ -34,5 +28,5 @@ export default defineEventHandler(async (event) => {
     "Content-Type": "image/webp",
     "Cache-Control": "public, max-age=3600, s-maxage=86400",
   });
-  return Buffer.isBuffer(image) ? image : Buffer.from(image);
+  return image;
 });

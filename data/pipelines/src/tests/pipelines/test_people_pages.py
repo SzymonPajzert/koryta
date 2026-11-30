@@ -36,6 +36,10 @@ from scrapers.koryta.download import KorytaEdges, KorytaNodes
 from scrapers.krs.odpis_people import PeopleKRSCombined
 from util.polish import names_agree
 
+#: Reads the output of a pipeline (`read_or_process`): `data`, out of the
+#: default run.
+pytestmark = pytest.mark.data
+
 
 def text(value: typing.Any) -> str | None:
     """A register cell as text, or None for an empty one (None, NaN or "")."""

@@ -56,9 +56,11 @@
         v-model:currently-employed="filterCurrentlyEmployed"
         v-model:min-employment-date="filterMinEmploymentDate"
         v-model:min-votes="filterMinVotes"
+        v-model:company-search="placeSearch"
         :available-parties="availableParties"
         :available-regions="availableRegions"
         :available-companies="availableCompanies"
+        server-companies
         :show-visibility="!!user"
         :heading="null"
         @clear="clearFilters"
@@ -105,7 +107,6 @@
         <ExploreVisualisationCompanies
           :people="tableItems"
           :allowed-companies="allowedCompanyNames"
-          :places="places"
         />
       </div>
       <ExploreVisualisationPartyStack
@@ -133,6 +134,7 @@ import {
 } from "~~/shared/partyStackCard";
 import type { PartyStackResponse } from "~~/server/api/stats/partyStack.get";
 import { regionFilterOptions } from "~~/shared/teryt";
+import { NODE_PAGE_LIMIT } from "~~/shared/nodePage";
 import type { Query } from "~~/server/api/nodes/index.get";
 import { useCurrentUser } from "vuefire";
 import { useDisplay } from "vuetify";
@@ -142,7 +144,8 @@ definePageMeta({ fullWidth: true, affineLink: "BYOEeL1iG0mvIR3yz2pOs" });
 const route = useRoute();
 const router = useRouter();
 
-const DATA_LIMIT = 200;
+// A page of /api/nodes, its most rows.
+const DATA_LIMIT = NODE_PAGE_LIMIT;
 const { setQuery, stringFilter, arrayFilter, choiceFilter, numberFilter } =
   useQueryFilters();
 
@@ -160,25 +163,17 @@ const isPartyStack = computed(
   () => activeVisualisation.value === "partie-w-czasie",
 );
 
-/** Every place and every region the site holds, for the companies view only:
- * its filters, its heading and the count of hidden people. Both are
- * unpaginated, and everything here renders behind `<ClientOnly>`, so a fetch
- * during the server render shipped them in every page's payload for nothing -
- * 14 MB of html on 2026-11-28, the places ~8 MB of it - and „Partie w czasie”
- * reads neither. */
-const companiesOnly = {
-  server: false,
-  enabled: () => !isPartyStack.value,
-};
-const { entities: places } = useEntities(
-  "place",
-  {},
-  { ...companiesOnly, key: "autograf-places" },
-);
+/** The companies view's place options and every region, for its filters, its
+ * heading and the count of hidden people. Everything here renders behind
+ * `<ClientOnly>`, so a fetch during the server render shipped them in every
+ * page's payload for nothing (14 MB of html on 2026-11-28, with every place),
+ * and „Partie w czasie” reads neither. */
+const companiesView = () => !isPartyStack.value;
+const { places, placeSearch } = usePlaceOptions({ enabled: companiesView });
 const { entities: regions } = useEntities(
   "region",
   {},
-  { ...companiesOnly, key: "autograf-regions" },
+  { server: false, enabled: companiesView, key: "autograf-regions" },
 );
 
 const region = computed<[string, string] | undefined>(() => {
@@ -195,7 +190,7 @@ const region = computed<[string, string] | undefined>(() => {
 
 const company = computed<[string, string] | undefined>(() => {
   const id = filterPlace.value?.[0];
-  const place = id ? places.value?.[id] : undefined;
+  const place = id ? places.value[id] : undefined;
   return id && place ? [id, place.name] : undefined;
 });
 
@@ -320,7 +315,7 @@ const clearFilters = () =>
 const allowedCompanyNames = computed(() => {
   if (!filterPlace.value || filterPlace.value.length === 0) return null;
   return filterPlace.value
-    .map((id) => places.value?.[id]?.name)
+    .map((id) => places.value[id]?.name)
     .filter((name): name is string => !!name);
 });
 
@@ -340,7 +335,7 @@ const hiddenCount = computed(() => {
   if (region.value) {
     stats = regions.value?.[region.value[0]]?.stats;
   } else if (company.value) {
-    stats = places.value?.[company.value[0]]?.stats;
+    stats = places.value[company.value[0]]?.stats;
   }
 
   return hiddenTargetCount(stats);

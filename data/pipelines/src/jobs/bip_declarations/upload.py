@@ -572,7 +572,7 @@ def upload(
 
 
 #: Sweeps one `sweep` run makes at most. A sweep takes up 25 pages at most
-#: (`DRAIN_BATCH` in frontend/server/utils/declarationPublish.ts), and a page
+#: (`DRAIN_BATCH` in frontend/server/utils/declarationRules.ts), and a page
 #: held gives its slot back, so the day's 200 takes 8 sweeps or more; 16 has
 #: room for half of them held.
 MAX_SWEEPS = 16

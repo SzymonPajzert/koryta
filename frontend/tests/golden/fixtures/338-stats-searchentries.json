@@ -1,0 +1,42 @@
+{
+ "step": 338,
+ "name": "stats searchEntries",
+ "request": {
+  "method": "GET",
+  "path": "/api/stats/searchEntries",
+  "as": "anon"
+ },
+ "status": 200,
+ "body": {
+  "counts": {
+   "categories": {
+    "cieplownictwo": 26,
+    "energetyka": 37,
+    "koleje": 52,
+    "komunikacja-miejska": 38,
+    "obronnosc": 61,
+    "odpady": 36,
+    "przychodnie": 22,
+    "skarb-panstwa": 37,
+    "sport": 24,
+    "szpitale": 292,
+    "w-likwidacji": 28,
+    "w-upadlosci": 42,
+    "wodociagi": 29
+   },
+   "parties": {
+    "Bezpartyjni Samorządowcy": 0,
+    "Inne": 52,
+    "Konfederacja": 55,
+    "Nowa Lewica": 0,
+    "Nowoczesna": 0,
+    "PO": 52,
+    "PSL": 49,
+    "PiS": 67,
+    "Polska 2050": 0,
+    "Razem": 0,
+    "SLD": 0
+   }
+  }
+ }
+}
