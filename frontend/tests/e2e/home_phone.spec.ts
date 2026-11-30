@@ -8,8 +8,8 @@ import { test, expect } from "@playwright/test";
  *
  * The button came back on 2026-11-01, once it led to /oswiadczenia - a task a
  * reader can start without an account - and once it no longer stood 8px left
- * of the search it wraps under. The map still has to start on the first
- * screen.
+ * of the search it wraps under. The explorer still has to start on the
+ * first screen.
  */
 const PHONE = { width: 375, height: 667 };
 
@@ -48,11 +48,13 @@ test.describe("the home page on a phone", () => {
     expect(Math.abs(ctaBox!.x - fieldBox!.x)).toBeLessThanOrEqual(1);
     expect(Math.abs(ctaBox!.width - fieldBox!.width)).toBeLessThanOrEqual(1);
 
-    // And the map still starts on the first screen.
-    const map = page.getByRole("heading", { name: /Mapa koryciarstwa/ });
-    await expect(map).toBeInViewport();
-    const mapBox = await map.boundingBox();
-    expect(mapBox!.y).toBeGreaterThan(ctaBox!.y + ctaBox!.height);
+    // And the explorer still starts on the first screen: its tabs, over the
+    // panel that opens first (the pay panel in its week, decision on
+    // 2026-11-30; the map otherwise).
+    const tabs = page.getByRole("tab", { name: "Mapa" });
+    await expect(tabs).toBeInViewport();
+    const tabsBox = await tabs.boundingBox();
+    expect(tabsBox!.y).toBeGreaterThan(ctaBox!.y + ctaBox!.height);
   });
 
   // The ask with an account behind it, below the map: the hero button above

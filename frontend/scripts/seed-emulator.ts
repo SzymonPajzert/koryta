@@ -15,6 +15,7 @@ import edges from "./edges.json";
 import revisions from "./revisions.json";
 import extractions from "./extractions.json";
 import { SEEDED_DECLARATION_PEOPLE as declarationPeople } from "./declarationPeople";
+import { SEEDED_SEARCH_ENTRY_PEOPLE as searchEntryPeople } from "./searchEntryPeople";
 
 const projectId =
   process.env.USE_PROD_PROJECT === "true" ? "koryta-pl" : "demo-koryta-pl";
@@ -298,6 +299,14 @@ async function seedDatabase() {
     db.collection("stats").doc("declaration_people"),
     declarationPeople,
   );
+
+  // The night's people per party and category, which orders them on the
+  // search box's menu (server/utils/searchEntryStats.ts).
+  batch.set(db.collection("stats").doc("search_entry_people"), {
+    type: "search_entry_people",
+    ...searchEntryPeople,
+    computedAt: "2026-11-28T03:00:00.000Z",
+  });
 
   await batch.commit();
   console.log("Database seeded successfully!");

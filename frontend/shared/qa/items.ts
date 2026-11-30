@@ -25,6 +25,7 @@ export { default as autograf_lzejsza_strona } from "./items/autograf-lzejsza-str
 export { default as automat_publikuje_do_50_osob_dziennie } from "./items/automat-publikuje-do-50-osob-dziennie";
 export { default as automat_publikuje_tylko_z_platna_posada } from "./items/automat-publikuje-tylko-z-platna-posada";
 export { default as automat_w_aktywnosci_i_statystykach } from "./items/automat-w-aktywnosci-i-statystykach";
+export { default as bez_edit_node } from "./items/bez-edit-node";
 export { default as bez_liczby_osob_przy_wlascicielach } from "./items/bez-liczby-osob-przy-wlascicielach";
 export { default as blog_wpisy_z_wykresami } from "./items/blog-wpisy-z-wykresami";
 export { default as brak_polaczenia_w_panelu_admina } from "./items/brak-polaczenia-w-panelu-admina";
@@ -98,6 +99,7 @@ export { default as kategoria_w_likwidacji } from "./items/kategoria-w-likwidacj
 export { default as kategorie_firm_edytowalne } from "./items/kategorie-firm-edytowalne";
 export { default as kategorie_firm_na_listach } from "./items/kategorie-firm-na-listach";
 export { default as kategorie_spolek_wedlug_glownej_dzialalnosci } from "./items/kategorie-spolek-wedlug-glownej-dzialalnosci";
+export { default as kolejka_i_autograf_od_razu } from "./items/kolejka-i-autograf-od-razu";
 export { default as kolejka_imie_prowadzi_do_strony_osoby } from "./items/kolejka-imie-prowadzi-do-strony-osoby";
 export { default as kolejka_mowi_co_oznacza_glos } from "./items/kolejka-mowi-co-oznacza-glos";
 export { default as kolejka_strona_osoby } from "./items/kolejka-strona-osoby";
@@ -120,6 +122,7 @@ export { default as mapa_strony_bez_daty_24_pazdziernika_1408 } from "./items/ma
 export { default as mapa_strony_osobno_dla_kazdego_typu } from "./items/mapa-strony-osobno-dla-kazdego-typu";
 export { default as mapa_w_kolorach_partii } from "./items/mapa-w-kolorach-partii";
 export { default as miniatury_dla_botow_podgladu } from "./items/miniatury-dla-botow-podgladu";
+export { default as miniatury_linkow_na_x } from "./items/miniatury-linkow-na-x";
 export { default as mniej_miejsca_pod_danymi_osoby } from "./items/mniej-miejsca-pod-danymi-osoby";
 export { default as model_ocenia_po_artykulach } from "./items/model-ocenia-po-artykulach";
 export { default as model_posada_w_miejscu_kandydowania } from "./items/model-posada-w-miejscu-kandydowania";
@@ -155,6 +158,7 @@ export { default as osoba_rozpoznawana_po_rejestrze } from "./items/osoba-rozpoz
 export { default as osoba_wspomniana_w_artykulach } from "./items/osoba-wspomniana-w-artykulach";
 export { default as oswiadczenia_czerwone_zaloguj_sie } from "./items/oswiadczenia-czerwone-zaloguj-sie";
 export { default as oswiadczenia_data_osiem_cyfr } from "./items/oswiadczenia-data-osiem-cyfr";
+export { default as oswiadczenia_imiennik_z_innego_miejsca } from "./items/oswiadczenia-imiennik-z-innego-miejsca";
 export { default as oswiadczenia_jeden_wycinek_na_osobe } from "./items/oswiadczenia-jeden-wycinek-na-osobe";
 export { default as oswiadczenia_link_do_biezacego_wycinka } from "./items/oswiadczenia-link-do-biezacego-wycinka";
 export { default as oswiadczenia_na_stronie_szkicu } from "./items/oswiadczenia-na-stronie-szkicu";
@@ -213,6 +217,7 @@ export { default as queue_plain_entry_links } from "./items/queue-plain-entry-li
 export { default as rada_spoleczna_szpitali_nie_jest_zatrudnieniem } from "./items/rada-spoleczna-szpitali-nie-jest-zatrudnieniem";
 export { default as rada_spoleczna_takze_na_stronie_szpitala } from "./items/rada-spoleczna-takze-na-stronie-szpitala";
 export { default as ranking_wspolautorow_na_gorze } from "./items/ranking-wspolautorow-na-gorze";
+export { default as razem_ma_kolor } from "./items/razem-ma-kolor";
 export { default as regulamin_i_polityka_to_dwie_strony } from "./items/regulamin-i-polityka-to-dwie-strony";
 export { default as reviewer_queue } from "./items/reviewer-queue";
 export { default as reviewer_queue_one_button } from "./items/reviewer-queue-one-button";
@@ -269,6 +274,7 @@ export { default as tabela_podpis_ostatnie_zatrudnienie } from "./items/tabela-p
 export { default as tabela_sortowanie_po_liczbie_faktow } from "./items/tabela-sortowanie-po-liczbie-faktow";
 export { default as tabela_starts_at_the_table } from "./items/tabela-starts-at-the-table";
 export { default as tabela_wynik_wyborow } from "./items/tabela-wynik-wyborow";
+export { default as tabela_z_wyszukiwarki_od_razu } from "./items/tabela-z-wyszukiwarki-od-razu";
 export { default as tansze_liczniki_postepu } from "./items/tansze-liczniki-postepu";
 export { default as telefon_bez_przewijania_w_bok } from "./items/telefon-bez-przewijania-w-bok";
 export { default as typ_wyborow_przy_kandydaturze } from "./items/typ-wyborow-przy-kandydaturze";
@@ -293,6 +299,7 @@ export { default as wyszukiwania_jak_sie_koncza } from "./items/wyszukiwania-jak
 export { default as wyszukiwania_podpowiedz_udzialy } from "./items/wyszukiwania-podpowiedz-udzialy";
 export { default as wyszukiwarka_drugi_czlon_nazwiska } from "./items/wyszukiwarka-drugi-czlon-nazwiska";
 export { default as wyszukiwarka_kategorie } from "./items/wyszukiwarka-kategorie";
+export { default as wyszukiwarka_kolejnosc_wedlug_liczby_osob } from "./items/wyszukiwarka-kolejnosc-wedlug-liczby-osob";
 export { default as wyszukiwarka_linia_pod_osoba } from "./items/wyszukiwarka-linia-pod-osoba";
 export { default as wyszukiwarka_nazwa_w_cudzyslowie } from "./items/wyszukiwarka-nazwa-w-cudzyslowie";
 export { default as wyszukiwarka_osoby_dodane_recznie } from "./items/wyszukiwarka-osoby-dodane-recznie";
@@ -309,6 +316,7 @@ export { default as zadania_najnowsze } from "./items/zadania-najnowsze";
 export { default as zadania_priorytet_i_cele } from "./items/zadania-priorytet-i-cele";
 export { default as zadania_skupienie_na_mapie } from "./items/zadania-skupienie-na-mapie";
 export { default as zadania_zwijanie_mapy } from "./items/zadania-zwijanie-mapy";
+export { default as zarobki_2025_na_glownej } from "./items/zarobki-2025-na-glownej";
 export { default as zatrudnienia_z_rejestru_bez_przegladu } from "./items/zatrudnienia-z-rejestru-bez-przegladu";
 export { default as zespol_qa_i_problemy } from "./items/zespol-qa-i-problemy";
 export { default as zlecenie_czeka_na_kopie_bazy } from "./items/zlecenie-czeka-na-kopie-bazy";

@@ -30,7 +30,15 @@ const pages: {
 }[] = [
   // Kept with its chrome, as the long page. Its bar has no search box: the
   // page opens with its own.
-  { name: "home", path: "/", file: "index", chrome: true },
+  // On the map: the 2025 pay panel, first otherwise, draws the hand-edited
+  // figures, which change without the page changing. home-pay.spec.ts
+  // captures it from a frozen slice instead.
+  {
+    name: "home",
+    path: "/?widok=mapa",
+    file: "index",
+    chrome: true,
+  },
   { name: "login", path: "/login", file: "login" },
   { name: "zrodla", path: "/zrodla", file: "zrodla" },
   { name: "o-nas", path: "/o-nas", file: "o-nas" },

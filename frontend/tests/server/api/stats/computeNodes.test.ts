@@ -375,6 +375,49 @@ describe("POST /api/stats/computeNodes", () => {
     });
   });
 
+  /** The search box lists its parties and categories by how many people each
+   * finds, as the table would for a logged out reader (decision on
+   * 2026-11-28): counted from the stats written here, for no reads. */
+  it("stores how many people each party and category on the search box finds", async () => {
+    collections.nodes = [
+      {
+        id: "pis",
+        data: () => ({
+          type: "person",
+          name: "A",
+          parties: ["PiS"],
+          published: true,
+        }),
+      },
+      // Unpublished: in no logged out reader's table.
+      {
+        id: "szkic",
+        data: () => ({ type: "person", name: "B", parties: ["PiS"] }),
+      },
+      {
+        id: "szpital",
+        data: () => ({ type: "place", name: "S", categories: ["szpitale"] }),
+      },
+    ];
+    collections.edges = ["pis", "szkic"].map((source) => ({
+      data: () => ({
+        type: "employed",
+        source,
+        target: "szpital",
+        published: true,
+      }),
+    }));
+
+    await handler({} as never);
+
+    expect(selected.get("nodes")).toContain("categories");
+    const stored = statsDocSet.mock.calls
+      .map(([doc]) => doc)
+      .find((doc) => doc.type === "search_entry_people");
+    expect(stored.parties).toMatchObject({ PiS: 1, PO: 0 });
+    expect(stored.categories).toMatchObject({ szpitale: 1, koleje: 0 });
+  });
+
   /** A cached /api/stats/regions and the cached home page kept serving the
    * rows from before a recount, so the home map showed no parties for hours. */
   it("drops the cached handlers and pages once the region rows are written", async () => {
@@ -384,8 +427,10 @@ describe("POST /api/stats/computeNodes", () => {
       "nitro:handlers:_:apistatsregions.abc.json",
       "nitro:routes:_:index.def.json",
     ]);
+    // After the search box's counts too, which a cached handler serves.
+    expect(statsDocSet).toHaveBeenCalledTimes(2);
     expect(cacheRemove.mock.invocationCallOrder[0]).toBeGreaterThan(
-      statsDocSet.mock.invocationCallOrder[0]!,
+      statsDocSet.mock.invocationCallOrder[1]!,
     );
   });
 

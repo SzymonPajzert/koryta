@@ -26,6 +26,9 @@ export type UseListWithStatsOptions = {
   /** While false nothing is fetched, and a request still on its way is
    * dropped. Rows already fetched stay where they are. */
   enabled?: MaybeRefOrGetter<boolean>;
+  /** Set true where the page should open before its rows arrive. Otherwise
+   * a client-side navigation waits for both requests on the old page. */
+  lazy?: boolean;
 };
 
 export async function useListWithStats(
@@ -130,6 +133,7 @@ export async function useListWithStats(
     {
       watch: [apiQuery, user],
       enabled: options.enabled ?? true,
+      lazy: options.lazy ?? false,
       server: options.server ?? apiQuery.value.visibility !== "private",
       // Use cached payload only while hydrating
       // and always fetch fresh for client-side param changes.

@@ -120,6 +120,7 @@ export const choroplethLead: Record<string, readonly [string, string, string]> =
     "Polska 2050": ["#fceec7", "#FFCB03", "#c29a07"],
     "Nowa Lewica": ["#ffa097", "#f75b54", "#D40E20"],
     Konfederacja: ["#b1bfd2", "#596d8a", "#102440"],
+    Razem: ["#e9a7c4", "#c05a8d", "#871057"],
     Nowoczesna: ["#b7e9ee", "#00A9B7", "#017782"],
     "Bezpartyjni Samorządowcy": ["#c8b2e8", "#9a74c9", "#6A3D9A"],
   };
@@ -138,6 +139,7 @@ export const choroplethShare: Record<
   "Polska 2050": ["#f9eac4", "#FFCB03", "#d1a604", "#a58308"],
   "Nowa Lewica": ["#ffd2cc", "#f49288", "#e85c55", "#D40E20"],
   Konfederacja: ["#d7dfea", "#a4b2c6", "#556781", "#102440"],
+  Razem: ["#f9d1e2", "#dd9ab8", "#b55986", "#871057"],
   Nowoczesna: ["#c7edf1", "#81cad3", "#00A9B7", "#02717b"],
   "Bezpartyjni Samorządowcy": ["#e4d7f7", "#bca5dc", "#9270bd", "#6A3D9A"],
   [OTHER_PARTY]: ["#ecebe8", "#c3c2b7", "#9d9c92", "#797870"],

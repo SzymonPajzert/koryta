@@ -1,5 +1,6 @@
 import { test, expect } from "@playwright/test";
 import { waitForLoginFormHydrated } from "./helpers/login";
+import { logIn, USERS } from "./helpers/auth";
 
 test.describe("Eksploruj Nowe", () => {
   test("displays data when logged in as admin on dev:prod-data", async ({
@@ -58,5 +59,41 @@ test.describe("Eksploruj Nowe", () => {
     await page.waitForURL(/order=votes/);
     await expect(page.getByLabel("Min. suma głosów")).toHaveCount(0);
     await expect(firstRowName).toBeVisible({ timeout: 15000 });
+  });
+
+  test("opens from the table's „Pomóż sprawdzać” at once, while the queue is on its way", async ({
+    page,
+  }) => {
+    await logIn(page, USERS.admin, "/eksploruj/tabela");
+    const link = page.getByRole("link", { name: "Pomóż sprawdzać" });
+    await expect(link).toBeVisible({ timeout: 30_000 });
+
+    // The queue is held back until its page has shown, as a slow /api/nodes
+    // holds it for a reader working through a big category.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api\/nodes\?type=person/, async (route) => {
+      await held;
+      await route.continue().catch(() => {});
+    });
+
+    // Marked, so the test fails on a full page load, which never waited.
+    await page.evaluate(() => {
+      (window as { queueMark?: boolean }).queueMark = true;
+    });
+    await link.click();
+
+    await expect(page).toHaveURL(/\/eksploruj\/nowe/);
+    await expect(page.getByTestId("queue-brief")).toBeVisible();
+    await expect(page.locator(".table-card")).toContainText("Ładowanie...");
+    expect(
+      await page.evaluate(() => (window as { queueMark?: boolean }).queueMark),
+    ).toBe(true);
+
+    release();
+    await expect(page.locator(".table-card")).not.toContainText(
+      "Ładowanie...",
+      { timeout: 30_000 },
+    );
   });
 });

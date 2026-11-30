@@ -30,6 +30,10 @@ import {
   writeRegionStats,
   type RegionStat,
 } from "~~/server/utils/regionStats";
+import {
+  searchEntryCounter,
+  writeSearchEntryCounts,
+} from "~~/server/utils/searchEntryStats";
 import { dropCachedResponses } from "~~/server/utils/cachedResponses";
 import { writtenByImportOrReviewed } from "~~/server/utils/provenance";
 import {
@@ -55,6 +59,8 @@ const FIELDS = {
     // Places: which posts count.
     "isPublic",
     "supervisoryBody",
+    // Places: whose people each category on the search box's menu finds.
+    "categories",
     // People: queueTier.
     "wikipedia",
     "rejestrIo",
@@ -463,6 +469,9 @@ export default defineEventHandler(async (event) => {
   // written to the region nodes rather than recomputed, so the two cannot
   // disagree. See server/utils/regionStats.ts.
   const regionRows: RegionStat[] = [];
+  // The search box's menu order, from the same stats (see
+  // server/utils/searchEntryStats.ts).
+  const searchEntries = searchEntryCounter(placesMap);
 
   for (const node of nodes) {
     const nodeEdges = edgesByNode[node.id] || [];
@@ -499,6 +508,10 @@ export default defineEventHandler(async (event) => {
       );
     }
 
+    if (node.data.type === "person") {
+      searchEntries.add(node.data as Person, updateData.stats);
+    }
+
     writes.push(
       writer.update(db.collection("nodes").doc(node.id), updateData).then(
         () => undefined,
@@ -522,6 +535,7 @@ export default defineEventHandler(async (event) => {
     });
   }
   await writeRegionStats(db, regionRows, new Date());
+  await writeSearchEntryCounts(db, searchEntries.counts(), new Date());
   // The cached handlers and the cached home page serve what this just
   // rewrote; the home map kept its counts from before the recount for hours.
   await dropCachedResponses("nitro:handlers", "nitro:routes");
