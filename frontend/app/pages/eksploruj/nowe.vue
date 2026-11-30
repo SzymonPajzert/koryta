@@ -632,15 +632,24 @@ const lookupId = computed(() => {
 // Both at once rather than one after the other. Arriving back from another
 // page, the url names somebody the queue is not on, and waiting for the queue
 // before asking for them would double the wait.
+//
+// `lazy`, both: the page opens with the table loading rather than leaving the
+// reader on the page they came from until the queue has answered.
 const [queue, lookup] = await Promise.all([
   useListWithStats(apiQuery, "nowe-data", {
     server: false,
+    lazy: true,
     companyLocations,
   }),
   useListWithStats(
     computed(() => ({ type: "person", limit: 1, id: lookupId.value }) as Query),
     "nowe-shown",
-    { server: false, companyLocations, enabled: () => !!lookupId.value },
+    {
+      server: false,
+      lazy: true,
+      companyLocations,
+      enabled: () => !!lookupId.value,
+    },
   ),
 ]);
 const {

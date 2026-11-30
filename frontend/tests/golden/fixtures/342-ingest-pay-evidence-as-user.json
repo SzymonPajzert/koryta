@@ -1,0 +1,26 @@
+{
+ "step": 342,
+ "name": "ingest pay evidence as user",
+ "request": {
+  "method": "POST",
+  "path": "/api/ingest/pay-evidence",
+  "as": "user",
+  "body": {
+   "crops": [
+    {
+     "id": "golden-crop",
+     "webp": "UklGRgwAAABXRUJQVlA4IGdvbGRlbg=="
+    }
+   ],
+   "tag": "golden"
+  }
+ },
+ "status": 403,
+ "body": {
+  "error": true,
+  "message": "You need to be a member of the datascience group",
+  "statusCode": 403,
+  "statusMessage": "Forbidden",
+  "url": "<server>/api/ingest/pay-evidence"
+ }
+}

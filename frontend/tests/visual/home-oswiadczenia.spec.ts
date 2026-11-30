@@ -7,9 +7,7 @@ import { pageTag } from "./pageTags";
  * people published a day, with what is under way in the right-hand column.
  * Drawn from the night's count the seed writes (scripts/declarationPeople.ts).
  *
- * Opened by a click, as a reader opens it: an automated browser sits the
- * home-default split out (app/composables/experiments.ts), so the page always
- * lands on the map here, and `home.png` keeps showing that. */
+ * Opened by a click, as a reader opens it. */
 test("home-oswiadczenia", { tag: pageTag("index") }, async ({ page }) => {
   await page.goto("/");
   // Both breakpoints draw a strip; only one is shown at a time.
