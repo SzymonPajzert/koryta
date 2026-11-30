@@ -214,32 +214,10 @@ export default defineNuxtConfig({
       // has no indexable content to lose, and every entity URL 301s into it
       // with its own ?krs=/?teryt=. That is the bulk of the crawl budget.
       "/eksploruj/tabela",
-      // The generated social cards. A crawler reaches them through `og:image`
-      // on the page they belong to, which is how a link preview is meant to
-      // find one; crawling them as documents in their own right spends budget
-      // on images that say nothing the page does not, and each miss is a render.
-      // The link-preview bots are let in by `groups` below.
-      "/_og",
-    ],
-    // The bots that draw a link preview, and only fetch what somebody shared.
-    // X reads robots.txt for the image too, and a blocked one is a link with
-    // no picture; LinkedIn's bot reads it the same way (decision on
-    // 2026-11-27). A bot with a group of its own skips the `*` rules above,
-    // so these may fetch every page, which is all a shared link asks of them.
-    groups: [
-      {
-        userAgent: [
-          "Twitterbot",
-          "LinkedInBot",
-          "facebookexternalhit",
-          "Slackbot",
-          "Slackbot-LinkExpanding",
-          "Discordbot",
-          "TelegramBot",
-          "WhatsApp",
-        ],
-        allow: ["/_og"],
-      },
+      // Not "/_og", the generated social cards: X reads robots.txt for a
+      // card too, and skipped every one this disallowed, even with a group of
+      // its own that allowed them (decision on 2026-11-29). `routeRules`
+      // keeps them out of the index.
     ],
     // A Disallow keeps a crawler from reading a url, not Google from listing
     // it: a blocked url that enough pages link to is indexed anyway, as a bare
@@ -494,6 +472,8 @@ export default defineNuxtConfig({
     // these. `/plik` alone needs nothing - it is a 404.
     "/eksploruj/tabela": { robots: false },
     "/profil": { robots: false },
+    // The social cards, which robots.txt leaves open for the link-preview bots.
+    "/_og/**": { robots: false },
 
     // The page's counts come from /api/stats/database, a census of the whole
     // database cached per instance in memory; edge caching the html keeps a

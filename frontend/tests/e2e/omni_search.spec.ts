@@ -53,6 +53,33 @@ test.describe("OmniSearch", () => {
     ).toBeVisible();
   });
 
+  test("opens the table at once, loading, while the people are on their way", async ({
+    page,
+  }) => {
+    const item = page
+      .locator(".v-list-item", { hasText: "Szpitale" })
+      .filter({ hasText: "Kategoria" })
+      .first();
+    await omniSearchFor(page, "szpitale", item);
+
+    // The people are held back until the table has shown, as a slow
+    // /api/nodes holds them for a signed-in reader.
+    let release = () => {};
+    const held = new Promise<void>((resolve) => (release = resolve));
+    await page.route(/\/api\/nodes\?type=person/, async (route) => {
+      await held;
+      await route.continue();
+    });
+
+    await item.click();
+    await expect(page).toHaveURL(/\/eksploruj\/tabela\?.*category=szpitale/);
+    const table = page.locator(".table-card");
+    await expect(table).toContainText("Ładowanie...");
+
+    release();
+    await expect(table).not.toContainText("Ładowanie...", { timeout: 30_000 });
+  });
+
   test("allows searching for regions", async ({ page }) => {
     // Click Opole entry
     const opoleItem = page
