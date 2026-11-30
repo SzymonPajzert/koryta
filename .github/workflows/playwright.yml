@@ -17,6 +17,24 @@ jobs:
   test:
     timeout-minutes: 60
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.7-bookworm
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: koryta
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      # The site reads Postgres; `npm run seed` (in dev:build) migrates it
+      # and loads the fixtures. Firebase is the Auth emulator alone, which
+      # needs no Java.
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/koryta
     steps:
       - uses: actions/checkout@v7
 
@@ -30,28 +48,6 @@ jobs:
       - name: Install Frontend Dependencies
         working-directory: frontend
         run: npm ci
-
-      - name: Install Functions Dependencies
-        working-directory: frontend/functions
-        run: npm ci
-
-      - name: Build Functions
-        working-directory: frontend/functions
-        run: npm run build
-
-      - name: Install Java (for Emulators)
-        uses: actions/setup-java@v5.6.0
-        with:
-          distribution: "temurin"
-          java-version: "21"
-
-      - name: Cache Firebase emulators
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/firebase/emulators
-          key: ${{ runner.os }}-firebase-emulators-${{ hashFiles('firebase.json') }}
-          restore-keys: |
-            ${{ runner.os }}-firebase-emulators-
 
       - name: Install Playwright Browsers
         working-directory: frontend
@@ -74,6 +70,24 @@ jobs:
   visual:
     timeout-minutes: 60
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:17.7-bookworm
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: koryta
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 20
+    env:
+      # The site reads Postgres; `npm run seed` (in dev:build) migrates it
+      # and loads the fixtures. Firebase is the Auth emulator alone, which
+      # needs no Java.
+      DATABASE_URL: postgres://postgres:postgres@localhost:5432/koryta
     steps:
       - uses: actions/checkout@v7
 
@@ -87,28 +101,6 @@ jobs:
       - name: Install Frontend Dependencies
         working-directory: frontend
         run: npm ci
-
-      - name: Install Functions Dependencies
-        working-directory: frontend/functions
-        run: npm ci
-
-      - name: Build Functions
-        working-directory: frontend/functions
-        run: npm run build
-
-      - name: Install Java (for Emulators)
-        uses: actions/setup-java@v5.6.0
-        with:
-          distribution: "temurin"
-          java-version: "21"
-
-      - name: Cache Firebase emulators
-        uses: actions/cache@v6
-        with:
-          path: ~/.cache/firebase/emulators
-          key: ${{ runner.os }}-firebase-emulators-${{ hashFiles('firebase.json') }}
-          restore-keys: |
-            ${{ runner.os }}-firebase-emulators-
 
       - name: Install Playwright Browsers
         working-directory: frontend

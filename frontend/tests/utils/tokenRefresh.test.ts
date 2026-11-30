@@ -1,3 +1,4 @@
+// @vitest-environment happy-dom
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { flushPromises } from "@vue/test-utils";
 import type { User } from "firebase/auth";

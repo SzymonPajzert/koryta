@@ -7,7 +7,7 @@ import { answerForTheSector, SECTOR, STAND_IN } from "./obronnosc";
  * somewhere to be moved forward from. */
 const OTHER_EMPLOYERS = [
   { id: "2", name: "Orlen" },
-  { id: "chain-company", name: "Firma Testowa" },
+  { id: "chainCompany", name: "Firma Testowa" },
 ];
 
 /** The person whose own employer is not in the sector, only owned by a company

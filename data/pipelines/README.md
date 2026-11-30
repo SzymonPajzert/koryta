@@ -256,6 +256,16 @@ prompts read EOF, take it as no, and skip the wiki pass without saying much.
 
 ### Checking the output
 
+The modules of `src/tests/pipelines/` that read a pipeline's output through
+`read_or_process` carry the marker `data`: a fixture there computes the
+pipeline when `versioned/` has no output, which takes minutes and data from
+GCS. A plain `uv run pytest` leaves them out; the pipeline step of CI and the
+night's `tests` run them with `-m 'not e2e'`, which selects `data` too:
+
+```bash
+uv run pytest -m "not e2e" src/tests/pipelines
+```
+
 `src/tests/e2e/` asserts on `versioned/` after a run -- that outputs exist, that
 row counts are in band, and that no column quietly stopped being populated. It
 never runs a pipeline itself. The tests are deselected by default (they need a

@@ -179,7 +179,7 @@
       "nodeGroupSize": 1
     }
   },
-  "region-empty": {
+  "regionEmpty": {
     "name": "Województwo Puste",
     "type": "region",
     "revision_id": "rev-region-empty",
@@ -187,7 +187,7 @@
       "nodeGroupSize": 1
     }
   },
-  "company-empty": {
+  "companyEmpty": {
     "name": "Firma Pusta",
     "type": "place",
     "revision_id": "rev-company-empty",
@@ -195,7 +195,7 @@
       "nodeGroupSize": 1
     }
   },
-  "chain-person": {
+  "chainPerson": {
     "name": "Osoba Testowa",
     "type": "person",
     "revision_id": "rev-chain-person",
@@ -203,7 +203,7 @@
       "nodeGroupSize": 1
     }
   },
-  "chain-company": {
+  "chainCompany": {
     "name": "Firma Testowa",
     "type": "place",
     "regonNumber": "123456785",
@@ -213,7 +213,7 @@
       "nodeGroupSize": 1
     }
   },
-  "chain-powiat": {
+  "chainPowiat": {
     "name": "Powiat Testowy",
     "type": "region",
     "revision_id": "rev-chain-powiat",
@@ -221,7 +221,7 @@
       "nodeGroupSize": 1
     }
   },
-  "chain-wojewodztwo": {
+  "chainWojewodztwo": {
     "name": "Województwo Testowe",
     "type": "region",
     "revision_id": "rev-chain-wojewodztwo",
@@ -229,7 +229,7 @@
       "nodeGroupSize": 1
     }
   },
-  "opole-powiat": {
+  "opolePowiat": {
     "name": "Opole",
     "type": "region",
     "teryt": "1661",
@@ -239,7 +239,7 @@
       "nodeGroupSize": 10
     }
   },
-  "andrzej-grzyb": {
+  "andrzejGrzyb": {
     "name": "Andrzej Grzyb",
     "type": "person",
     "stats": {
@@ -249,7 +249,7 @@
     "slug": "andrzej-grzyb",
     "content": "Polish politician"
   },
-  "nowe-person-1": {
+  "nowePerson1": {
     "name": "Nowa Osoba Testowa",
     "type": "person",
     "stats": {

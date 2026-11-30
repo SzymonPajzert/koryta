@@ -1,0 +1,45 @@
+{
+ "step": 337,
+ "name": "party stack unknown category",
+ "request": {
+  "method": "GET",
+  "path": "/api/stats/partyStack?category=kasyna",
+  "as": "anon"
+ },
+ "status": 400,
+ "body": {
+  "data": {
+   "issues": [
+    {
+     "code": "invalid_enum_value",
+     "message": "Invalid enum value. Expected 'szpitale' | 'przychodnie' | 'wodociagi' | 'cieplownictwo' | 'energetyka' | 'odpady' | 'koleje' | 'komunikacja-miejska' | 'sport' | 'obronnosc' | 'skarb-panstwa' | 'w-likwidacji' | 'w-upadlosci', received 'kasyna'",
+     "options": [
+      "szpitale",
+      "przychodnie",
+      "wodociagi",
+      "cieplownictwo",
+      "energetyka",
+      "odpady",
+      "koleje",
+      "komunikacja-miejska",
+      "sport",
+      "obronnosc",
+      "skarb-panstwa",
+      "w-likwidacji",
+      "w-upadlosci"
+     ],
+     "path": [
+      "category"
+     ],
+     "received": "kasyna"
+    }
+   ],
+   "name": "ZodError"
+  },
+  "error": true,
+  "message": "[\n  {\n    \"received\": \"kasyna\",\n    \"code\": \"invalid_enum_value\",\n    \"options\": [\n      \"szpitale\",\n      \"przychodnie\",\n      \"wodociagi\",\n      \"cieplownictwo\",\n      \"energetyka\",\n      \"odpady\",\n      \"koleje\",\n      \"komunikacja-miejska\",\n      \"sport\",\n      \"obronnosc\",\n      \"skarb-panstwa\",\n      \"w-likwidacji\",\n      \"w-upadlosci\"\n    ],\n    \"path\": [\n      \"category\"\n    ],\n    \"message\": \"Invalid enum value. Expected 'szpitale' | 'przychodnie' | 'wodociagi' | 'cieplownictwo' | 'energetyka' | 'odpady' | 'koleje' | 'komunikacja-miejska' | 'sport' | 'obronnosc' | 'skarb-panstwa' | 'w-likwidacji' | 'w-upadlosci', received 'kasyna'\"\n  }\n]",
+  "statusCode": 400,
+  "statusMessage": "Validation Error",
+  "url": "<server>/api/stats/partyStack?category=kasyna"
+ }
+}
