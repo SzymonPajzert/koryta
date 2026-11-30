@@ -200,6 +200,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "D2sSCOFtZe3yYBDLaRAn", name: "Ireneusz Sitarski", party: "Lewica", rz: 150,
+    seats: [
+      { krs: "0000028860", role: "członek zarządu", start: "2024-06-07", pay: 2359939, basis: "sprawozdanie", evidence: { title: "Sprawozdanie o wynagrodzeniach Zarządu i Rady Nadzorczej Orlen za 2025, s. 10", url: "https://www.orlen.pl/content/dam/internet/orlen/pl/pl/relacje-inwestorskie/akcje-i-obligacje/walne-zgromadzenie/dokumenty/09-06-2026/9.%20Sprawozdanie_RN_%20Wynagrodzenia_za_2025.pdf.coredownload.pdf", page: "https://www.orlen.pl/pl/relacje-inwestorskie/archiwum-walnych-zgromadzen/zwyczajne-walne-zgromadzenie-09-06-2026", crop: "sprawozdanie-orlen_2025-s10-sitarski", width: 1200, height: 349, reading: "2 359 939,05 zł, kolumna E (całkowite wynagrodzenie wypłacone w 2025 r.)" } },
+    ],
+  },
+  {
     id: "PIv3rATLQVffBOMjdikV", name: "Szymon Krzysztof Midera", party: "KO",
     seats: [
       { krs: "0000026438", role: "rada nadzorcza", start: "2024-02-19", end: "2024-04-23", pay: 0, basis: "sprawozdanie" },
@@ -264,6 +270,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "d6qPemX6BmIR3CybRaTk", name: "Artur Kapelko", party: "PSL", rz: 110,
+    seats: [
+      { krs: "0000007411", role: "członek zarządu", start: "2024-04-16", pay: 729715, basis: "widełki" },
+    ],
+  },
+  {
     id: "naXAlyQBaFdcPRg0VeFc", name: "Szymon Daniel Gawryszczak", party: "KO",
     seats: [
       { krs: "0000007411", role: "członek zarządu", start: "2024-04-16", end: "2026-06-23", pay: 729715, basis: "widełki" },
@@ -285,6 +297,18 @@ export const PAY_PEOPLE: PayPerson[] = [
     id: "HxRS1LI5K3DWsTKqsO3F", name: "Jacek Brzezinka", party: "KO", rz: 211,
     seats: [
       { krs: "0000106403", role: "wiceprezes zarządu", start: "2024-05-17", pay: 392091, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025, część VII", url: "https://bip.slaskie.pl/resource/242654/O%25C5%259Bwiadczenie+maj%25C4%2585tkowe+za+2025+rok_Jacek+Brzezinka.pdf", page: "https://bip.slaskie.pl/sejmik_wojewodztwa/oswiadczenia_majatkowe/oswiadczenie-majatkowe-jacek-brzezinka-2.html", crop: "oswiadczenie-HxRS1LI5K3DWsTKqsO3F-2025", width: 1200, height: 330, reading: "pozycja 1/ (Katowicka SSE): 392 090,84 zł dochodu w roku ubiegłym, czyli w 2025 (oświadczenie za 2025, podpisane 24.04.2026); po zaokrągleniu 392 091 zł" } },
+    ],
+  },
+  {
+    id: "I4kZkj6cMO80SdvWeKYc", name: "Arkadiusz Edward Grzesikowski", party: "KO", rz: 118,
+    seats: [
+      { krs: "0000114136", role: "prezes zarządu", start: "2024-10-16", pay: 234629, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe ZC „Bolesławiec” za 2025 r., informacja dodatkowa, tabela 16 (KRS 0000114136)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "401 762,14 zł dla zarządu w 2025 r.; on prezes przez cały rok, W. Huczyński w zarządzie od 16.04.2025 (KRS); podział według miesięcy: ok. 234 600 zł; jako prezes zapewne więcej" } },
+    ],
+  },
+  {
+    id: "59ZNDQadYYI31FMsqvTi", name: "Mateusz Ratajczyk", party: "Trzecia Droga", rz: 24,
+    seats: [
+      { krs: "0000044641", role: "wiceprezes zarządu", start: "2024-08-14", pay: 291015, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe OHZ „Garzyn” za 2025 r., nota V.4 (KRS 0000044641)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "582 030,92 zł wypłacone zarządowi w 2025 r. (dwie osoby przez cały rok według KRS), po równo: ok. 291 000 zł; jako wiceprezes zapewne mniej" } },
     ],
   },
   {
@@ -324,9 +348,21 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "AnMurCjHbeWcIe34usmK", name: "Piotr Krysiak", party: "Trzecia Droga", rz: 154,
+    seats: [
+      { krs: "0000162581", role: "członek zarządu", start: "2024-10-09", pay: 122000, basis: "sprawozdanie", evidence: { title: "Jednostkowe sprawozdanie finansowe Energop za 2025 r. (MSSF), nota 33.4 (KRS 0000162581)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "122 tys. zł, krótkoterminowe świadczenia dla zarządu w 2025 r.; zarząd jednoosobowy przez cały rok (nota 1.4)" } },
+    ],
+  },
+  {
     id: "dYDyEJhpEjzpw0EAfYD0", name: "Piotr Smogorzewski", party: "KO",
     seats: [
       { krs: "0000376721", role: "prezes zarządu", start: "2024-11-22", pay: 302359, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe PKS „Polonus” S.A. za 2025 r., informacja dodatkowa, nota 41 (KRS 0000376721)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "604 717,08 zł wypłacone organowi zarządzającemu w 2025 r. (dwie osoby przez cały rok, od 08.11.2024 według sprawozdania), po równo: ok. 302 400 zł; jako prezes zapewne więcej" } },
+    ],
+  },
+  {
+    id: "Hx1OgIMyC8NH4NAmr1cM", name: "Przemysław Mikołaj Majewicz", party: "KO", rz: 160,
+    seats: [
+      { krs: "0000073983", role: "członek zarządu", start: "2024-08-23", pay: 313493, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe ARR „Arleg” S.A. za 2025 r., informacja dodatkowa, pkt 5.4 (KRS 0000073983)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "626 985,78 zł dla członków zarządu w 2025 r. (dwie osoby przez cały rok według KRS), po równo: ok. 313 500 zł; jako członek zarządu zapewne mniej niż prezes" } },
     ],
   },
   {
@@ -349,9 +385,21 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "qhfgTBQtvbt827Kj2ZiN", name: "Michał Szczupaczyński", party: "KO", rz: 194,
+    seats: [
+      { krs: "0000033744", role: "członek zarządu", start: "2024-11-20", pay: 443856, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe Pomorskiej SSE za 2025 r., informacja dodatkowa, nota 32 (KRS 0000033744)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "1 331 568,85 zł dla organu zarządzającego w 2025 r. (trzy osoby przez cały rok według KRS), po równo: ok. 443 900 zł" } },
+    ],
+  },
+  {
     id: "WscQSdKsVETmsb6xCbdI", name: "Jacek Hynowski", party: "PSL", rz: 125,
     seats: [
       { krs: "0000673893", role: "członek zarządu", start: "2024-10-09", pay: 255337, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025, część VII", url: "https://bip.tarnobrzeski.pl/fck_pliki/2026/OM_za_2025/rada/J_Hynowski_za_2025.pdf", page: "https://bip.tarnobrzeski.pl/?c=mdTresc-cmPokaz-262", crop: "oswiadczenie-WscQSdKsVETmsb6xCbdI-2025", width: 1200, height: 374, reading: "dochód w roku ubiegłym 255 336,57 zł; oświadczenie z 29.04.2026, więc za 2025" } },
+    ],
+  },
+  {
+    id: "0RuUmKLN7z2j0BldnNi1", name: "Wojciech Krzysztof Huczyński", party: "KO", rz: 119,
+    seats: [
+      { krs: "0000114136", role: "członek zarządu", start: "2025-04-16", pay: 167133, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe ZC „Bolesławiec” za 2025 r., informacja dodatkowa, tabela 16 (KRS 0000114136)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "401 762,14 zł dla zarządu w 2025 r.; prezes przez cały rok, on w zarządzie od 16.04.2025 (KRS; wcześniej prokurent); podział według miesięcy: ok. 167 100 zł" } },
     ],
   },
   {
@@ -434,6 +482,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "yLPjF3Y00k9eycet0DYg", name: "Anetta Maria Sałacka", party: "KO", rz: 37,
+    seats: [
+      { krs: "0000134644", role: "prezes zarządu", start: "2024-07-08", pay: 207667, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe SK Prudnik za 2025 r., informacja dodatkowa, pkt 4.2 (KRS 0000134644)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "415 333,23 zł dla członków zarządu w 2025 r. (dwie osoby przez cały rok według KRS), po równo: ok. 207 700 zł; jako prezes zapewne więcej" } },
+    ],
+  },
+  {
     id: "MGDcXlKcgTGhIV6eMbDY", name: "Marcin Roman Majewski", party: "PSL", rz: 26,
     seats: [
       { krs: "0000050916", role: "prezes zarządu", start: "2024-08-22", pay: 249348, basis: "sprawozdanie", evidence: { title: "Sprawozdanie finansowe OHZ Dębołęka za 2025 r., informacja dodatkowa (plik DOCX), wynagrodzenia roczne członków zarządu (KRS 0000050916)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "249 347,51 zł brutto (oraz 4 424,94 zł zasiłku chorobowego) dla prezesa M. Majewskiego, w jednej kwocie z wynagrodzeniem uzupełniającym byłego prezesa L. Przybylskiego; rezerwę na roszczenie tego ostatniego rozwiązano w 2025 r. bez wypłaty" } },
@@ -464,6 +518,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "D1xY8tp3WnMX9ZGyKACF", name: "Witold Kwapiński", party: "Trzecia Droga", rz: 17,
+    seats: [
+      { krs: "0000014381", role: "wiceprezes zarządu", start: "2024-05-02", pay: 212042, basis: "sprawozdanie", evidence: { title: "Sprawozdanie finansowe OHZZ Chodeczek za 2025 r., nota 25 (skan, s. 15-16) (KRS 0000014381)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "212 042,00 zł: 123 874,07 zł jako prezes zarządu 1.01-1.08.2025 i 88 167,93 zł jako wiceprezes 1.08-31.12.2025" } },
+    ],
+  },
+  {
     id: "Ye9JZgActQHSp0O2E4tm", name: "Wojciech Wojtowicz", party: "KO",
     seats: [
       { krs: "0000035770", role: "prezes zarządu", start: "2024-08-12", end: "2025-08-20", pay: 278568, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe Chemobudowa-Kraków S.A. za 2025 r., informacja dodatkowa (KRS 0000035770)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "1 231 942,75 zł wypłacone członkom zarządu w 2025 r.; on prezes do 20.08.2025, dwóch wiceprezesów przez cały rok, nowy prezes od 29.10.2025 (KRS); podział według miesięcy: ok. 278 600 zł" } },
@@ -476,9 +536,33 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "YkiSSHdUtdEJ9wyJ22UM", name: "Antoni Józef Sołtys", party: "PSL", rz: 202,
+    seats: [
+      { krs: "0000066104", role: "członek zarządu", start: "2024-07-24", pay: 354695, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe Kostrzyńsko-Słubickiej SSE S.A. za 2025 r., informacja dodatkowa, pkt 4 (KRS 0000066104)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "stałe wynagrodzenie członka zarządu 5,5 × 4 403,78 zł × 12 mies. = 290 649,48 zł (krotności podane w informacji dodatkowej) oraz część wynagrodzenia zmiennego za 2024 r. (449 259,04 zł dla zarządu, wypłacone w 2025 r.) w proporcji do stałego wynagrodzenia z 2024 r.: ok. 64 000 zł; razem ok. 354 700 zł" } },
+    ],
+  },
+  {
+    id: "PCzw3ion04Jbn5i9podT", name: "Tomasz Pisarek", party: "KO", rz: 201,
+    seats: [
+      { krs: "0000066104", role: "członek zarządu", start: "2024-07-24", pay: 386940, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe Kostrzyńsko-Słubickiej SSE S.A. za 2025 r., informacja dodatkowa, pkt 4 (KRS 0000066104)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "stałe wynagrodzenie prezesa 6 × 4 403,78 zł × 12 mies. = 317 072,16 zł (krotności podane w informacji dodatkowej) oraz część wynagrodzenia zmiennego za 2024 r. (449 259,04 zł dla zarządu, wypłacone w 2025 r.) w proporcji do stałego wynagrodzenia z 2024 r.: ok. 69 900 zł; razem ok. 386 900 zł" } },
+    ],
+  },
+  {
+    id: "cmbe3qs4r7ylSVd1v1Hz", name: "Bolesław Ratajczak", party: "PSL", rz: 35,
+    seats: [
+      { krs: "0000085336", role: "wiceprezes zarządu", start: "2025-02-27", pay: 184959, basis: "sprawozdanie", evidence: { title: "Sprawozdanie finansowe SK „Racot” za 2025 r., informacja dodatkowa, pkt 4 (s. 20) (KRS 0000085336)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "184 958,76 zł, jedna z trzech nienazwanych pozycji „Zarządzający” (231 381,44, 184 958,76 i 20 000,00 zł); pasuje do wiceprezesa w zarządzie od 27.02.2025 obok prezesa przez cały rok (KRS)" } },
+    ],
+  },
+  {
     id: "dycNVusqrylw7jZsRuR2", name: "Anna Naszkiewicz", party: "KO", rz: 195,
     seats: [
       { krs: "0000044260", role: "członek zarządu", start: "2024-06-19", pay: 155536, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025 r., część VII", url: "https://bip.podlaskie.eu/wojewodztwo/oswiadczenia/oswiadczenia_majatkowe_od_2009/oswiadczenie-majatkowe-anna-naszkiewicz-19.html", reading: "155 536,08 zł, Suwalska SSE, zarząd od 04.2024" } },
+    ],
+  },
+  {
+    id: "JsEY4MDPSKvd3fu1rkCo", name: "Arkadiusz Andrzej Dybiec", party: "KO", rz: 210,
+    seats: [
+      { krs: "0000072790", role: "członek zarządu", start: "2024-06-07", pay: 266374, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe SSE Małej Przedsiębiorczości S.A. za 2025 r., informacja dodatkowa, pkt 5d (KRS 0000072790)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "532 748,70 zł wypłacone członkom zarządu w 2025 r. (dwie osoby przez cały rok według KRS, z wynagrodzeniem zmiennym za 2024 r.), po równo: ok. 266 400 zł; jako prezes zapewne więcej" } },
     ],
   },
   {
@@ -500,9 +584,33 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "RGAYeSqdMeblXxeEAPTo", name: "Kajetan Bator", party: "KO", rz: 191,
+    seats: [
+      { krs: "0000033018", role: "członek zarządu", start: "2024-09-11", pay: 418121, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe Legnickiej SSE S.A. za 2025 r., informacja dodatkowa (plik DOCX) (KRS 0000033018)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "836 241,79 zł wypłacone w 2025 r. członkom zarządu (dwie osoby przez cały rok według KRS), po równo: ok. 418 100 zł; jako prezes zapewne więcej" } },
+    ],
+  },
+  {
+    id: "qC5kcBprFv4XAhVAP8zk", name: "Krzysztof Andrzej Zięba", party: "KO", rz: 124,
+    seats: [
+      { krs: "0000478929", role: "prezes zarządu", start: "2024-06-06", pay: 243075, basis: "sprawozdanie", evidence: { title: "Sprawozdanie finansowe Kopalni Soli Bochnia za 2025 r., dodatkowe informacje, pkt 4 (KRS 0000478929)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "243 075,00 zł, wynagrodzenie zarządu od 1.01 do 31.12.2025; zarząd jednoosobowy przez cały rok (KRS)" } },
+    ],
+  },
+  {
+    id: "rnqmmfa5yX3ORkV3tlk8", name: "Krzysztof Ferensztajn", party: "PSL", rz: 141,
+    seats: [
+      { krs: "0000025769", role: "członek zarządu", start: "2024-07-10", pay: 282472, basis: "sprawozdanie", evidence: { title: "Sprawozdanie finansowe RSRH S.A. za 2025 r., informacja dodatkowa, s. 11 (skan) (KRS 0000025769)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "282 472,17 zł wypłacone zarządowi w 2025 r.; zarząd jednoosobowy przez cały rok (KRS)" } },
+    ],
+  },
+  {
     id: "FfUH9dKQqYq4cyEjQeAU", name: "Krzysztof Urbaś", party: "PSL", rz: 133,
     seats: [
       { krs: "0000047934", role: "członek zarządu", start: "2024-06-24", pay: 241978, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe Lubelskiego Rynku Hurtowego S.A. za 2025 r., noty (KRS 0000047934)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "483 955,55 zł wynagrodzenia członków zarządu w 2025 r. (dwie osoby przez cały rok według KRS), po równo: ok. 242 000 zł; jako prezes zapewne więcej" } },
+    ],
+  },
+  {
+    id: "ccXYLPX7XuCQXpgufyaD", name: "Patryk Wroński", party: "KO", rz: 136,
+    seats: [
+      { krs: "0000099256", role: "członek zarządu", start: "2024-06-18", pay: 349262, basis: "sprawozdanie" },
     ],
   },
   {
@@ -521,6 +629,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     id: "BedHNSmqX2P7rE6bJjYe", name: "Edyta Monika Lipniowiecka", party: "Polska 2050", rz: 85,
     seats: [
       { krs: "0000980496", role: "prokurent", start: "2025-04-01", pay: 150744, basis: "oświadczenie" },
+    ],
+  },
+  {
+    id: "HrZUq7l6ynSBgfdFdBTL", name: "Grzegorz Piotr Martyn", party: "Trzecia Droga", rz: 39,
+    seats: [
+      { krs: "0000148087", role: "członek zarządu", start: "2025-03-28", pay: 234269, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe PR Długie Stare za 2025 r., informacja dodatkowa, pkt 4 (KRS 0000148087)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "519 296,14 zł dla zarządu w 2025 r.; prezes M. Lorych przez cały rok, on wiceprezes od 07.03.2025 (według sprawozdania); podział według miesięcy: ok. 234 300 zł" } },
     ],
   },
   {
@@ -599,9 +713,27 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "mVL3ixG7rNLIuHGutREJ", name: "Mirosław Nowak", party: "KO", rz: 92,
+    seats: [
+      { krs: "0001065303", role: "członek zarządu", start: "2025-05-27", pay: 176302, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe SIM KZN Ziemi Podkarpackiej za 2025 r., informacja dodatkowa (plik DOCX), pkt 4 (KRS 0001065303)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "293 837,19 zł dla organu zarządzającego w 2025 r.; prezes do 27.05.2025, on od tego dnia jako członek rady nadzorczej delegowany do pełnienia funkcji prezesa (KRS); podział według miesięcy: ok. 176 300 zł" } },
+    ],
+  },
+  {
     id: "UK02PgkThPlJfk3MeJKs", name: "Rafał Ryszczuk", party: "Polska 2050", rz: 87,
     seats: [
       { krs: "0001094511", role: "prezes zarządu", start: "2025-06-03", pay: 79378, basis: "szacunek" },
+    ],
+  },
+  {
+    id: "8o1yyKH4kXOjtXMHsyvN", name: "Andrzej Ogłodziński", party: "PSL", rz: 174,
+    seats: [
+      { krs: "0000033768", role: "rada nadzorcza", start: "2024-02-09", pay: 79268, basis: "uchwała", evidence: { title: "Uchwała nr 4/2022 NWZ Zarządu Morskich Portów Szczecin i Świnoujście z 10.05.2022, s. 1 i 3", url: "https://www.gov.pl/attachment/dc95f102-72ee-47fe-b458-dca908a7223e", page: "https://www.gov.pl/web/infrastruktura/uchwaly-wzzw-w-sprawie-zasad-ksztaltowania-wynagrodzen-czlonkow-organow-spolek", crop: "uchwala-0000033768-rn", width: 1200, height: 1367, reading: "1,50 x 4 403,78 zł (podstawa wymiaru w 2025) x 12 mies. = 79 268 zł" } },
+    ],
+  },
+  {
+    id: "iZvQd9dG8ZOo1AkJPxxj", name: "Dorian Piotr Masłowski", party: "PSL", rz: 177,
+    seats: [
+      { krs: "0000040398", role: "rada nadzorcza", start: "2024-02-09", pay: 79268, basis: "uchwała", evidence: { title: "Uchwała nr 7/2022 NWZ Zarządu Morskiego Portu Gdańsk z 27.04.2022", url: "https://www.gov.pl/attachment/5f8484d8-efb9-4c38-855c-67372026718a", page: "https://www.gov.pl/web/infrastruktura/uchwaly-wzzw-w-sprawie-zasad-ksztaltowania-wynagrodzen-czlonkow-organow-spolek", crop: "uchwala-0000040398-rn", width: 1200, height: 1454, reading: "1,5 x 4 403,78 zł x 12 mies. = 79 268 zł" } },
     ],
   },
   {
@@ -695,6 +827,24 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "WqlgvGWLpV2PPIBarYDg", name: "Bartłomiej Jan Kocurek", party: "KO", rz: 120,
+    seats: [
+      { krs: "0000278401", role: "rada nadzorcza", start: "2024-04-12", pay: 52845, basis: "uchwała", evidence: { title: "Uchwała nr 9 ZWZ Kopalni Soli „Wieliczka” z 11.06.2019, s. 3-4", url: "https://www.gov.pl/attachment/d6dd332a-a889-49f4-92be-d3cd90634ea7", page: "https://www.gov.pl/web/aktywa-panstwowe/zasady", crop: "uchwala-0000278401-rn", width: 1200, height: 1138, reading: "1 x 4 403,78 zł x 12 mies. = 52 845 zł" } },
+    ],
+  },
+  {
+    id: "TWynnn8GYlPdXnWVAaGP", name: "Bożena Borkowska", party: "KO", rz: 113,
+    seats: [
+      { krs: "0000056964", role: "rada nadzorcza", start: "2024-04-24", pay: 55488, basis: "uchwała" },
+    ],
+  },
+  {
+    id: "Dg63A1qperuuL3NE7QGw", name: "Dariusz Dudojć", party: "KO", rz: 200,
+    seats: [
+      { krs: "0000059084", role: "rada nadzorcza", start: "2024-06-21", end: "2026-11-16", pay: 52845, basis: "uchwała", evidence: { title: "Uchwała nr 879 NZW Wałbrzyskiej Specjalnej Strefy Ekonomicznej „INVEST-PARK” z 06.09.2019", url: "https://www.gov.pl/attachment/4f19cdad-53fd-4fa4-9d16-863babd32a33", page: "https://www.gov.pl/web/rozwoj-technologia/zasady-ksztaltowania-wynagrodzen-w-spolkach", crop: "uchwala-0000059084-rn", width: 1200, height: 556, reading: "1 x 4 403,78 zł x 12 mies. = 52 845 zł (podstawa wymiaru z art. 1 ust. 3 pkt 11 ustawy, w 2025 4 403,78 zł)" } },
+    ],
+  },
+  {
     id: "dUw2ncaa9O10IxsYVx7l", name: "Jan Zbigniew Łopata", party: "PSL", rz: 142,
     seats: [
       { krs: "0000056031", role: "rada nadzorcza", start: "2024-08-28", pay: 58130, basis: "uchwała", evidence: { title: "Uchwała nr 7 NWZ Warszawskiego Rolno-Spożywczego Rynku Hurtowego z 23.10.2019 (akt notarialny, s. 18), z dodatkami za funkcje z uchwały nr 4 z 28.12.2016", url: "https://www.gov.pl/attachment/f6766419-7527-4d8d-87c3-a52026252553", page: "https://www.gov.pl/web/aktywa-panstwowe/zasady", crop: "uchwala-0000056031-rn", width: 1200, height: 1656, reading: "1 x podstawa + 10% dla przewodniczącego = 1,1 x 4 403,78 zł x 12 mies. = 58 130 zł" } },
@@ -737,6 +887,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "PdZFLH2hHgqPu0meIUug", name: "Zygmunt Kucharczyk", party: "KO", rz: 117,
+    seats: [
+      { krs: "0000100887", role: "rada nadzorcza", start: "2024-07-01", pay: 52845, basis: "uchwała", evidence: { title: "Uchwała nr 9 ZWZ Regionalnego Funduszu Gospodarczego z 11.06.2019 (wypis aktu notarialnego, s. 4-5)", url: "https://www.gov.pl/attachment/9b3553c4-387c-4df4-bedb-f1b093167141", page: "https://www.gov.pl/web/aktywa-panstwowe/zasady", crop: "uchwala-0000100887-rn", width: 1200, height: 1039, reading: "1 x 4 403,78 zł x 12 mies. = 52 845 zł" } },
+    ],
+  },
+  {
     id: "jabydWzG6zktT6yy3YIA", name: "Witold Drożdż", party: "KO",
     seats: [
       { krs: "0000347416", role: "rada nadzorcza", start: "2024-06-12", end: "2025-03-18", pay: 10857, basis: "inny członek" },
@@ -756,9 +912,21 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "uCaB9YeGbzTkP8rK0W3Z", name: "Robert Karpeta", party: "PSL", rz: 212,
+    seats: [
+      { krs: "0000106403", role: "rada nadzorcza", start: "2025-02-26", pay: 44919, basis: "uchwała", evidence: { title: "Uchwała nr 6 NWZ Katowickiej Specjalnej Strefy Ekonomicznej z 20.03.2017", url: "https://www.gov.pl/attachment/54c3eba7-ff55-43d3-8693-413004880a0f", page: "https://www.gov.pl/web/rozwoj-technologia/zasady-ksztaltowania-wynagrodzen-w-spolkach", crop: "uchwala-0000106403-rn", width: 1200, height: 713, reading: "1,0 x podstawa 4 403,78 zł (zamrożona w 2025) x 10,2 mies. (od 26.02.2025) = 44 919 zł" } },
+    ],
+  },
+  {
     id: "eIDYcRWf2NKYU3TzrCQx", name: "Witold Marek Wróblewski", party: "PSL",
     seats: [
       { krs: "0000064518", role: "rada nadzorcza", start: "2024-04-19", end: "2026-06-03", pay: 44109, basis: "szacunek" },
+    ],
+  },
+  {
+    id: "or8psw1hBz0jvcTnmhwy", name: "Witold Łacny", party: "PSL", rz: 43,
+    seats: [
+      { krs: "0000134644", role: "rada nadzorcza", start: "2024-08-11", pay: 44109, basis: "szacunek" },
     ],
   },
   {
@@ -872,9 +1040,27 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "UT2blM0AbpIJqngNtLD9", name: "Grzegorz Andrzej Żmuda", party: "KO", rz: 207,
+    seats: [
+      { krs: "0000070790", role: "rada nadzorcza", start: "2024-10-04", pay: 39634, basis: "uchwała", evidence: { title: "Uchwała nr 2/08/2019 NWZ Specjalnej Strefy Ekonomicznej „Starachowice” z 14.08.2019 (wyciąg z protokołu, s. 1-2)", url: "https://www.gov.pl/attachment/a8759214-c78f-47e9-bff9-51b26a05faa1", page: "https://www.gov.pl/web/rozwoj-technologia/zasady-ksztaltowania-wynagrodzen-w-spolkach", crop: "uchwala-0000070790-rn", width: 1200, height: 905, reading: "0,75 x 4 403,78 zł x 12 mies. = 39 634 zł" } },
+    ],
+  },
+  {
     id: "ZbRpD84xaZ7lrSzKyJvw", name: "Jakub Trenkner", party: "KO", rz: 126,
     seats: [
       { krs: "0000056440", role: "rada nadzorcza", start: "2024-05-13", pay: 39634, basis: "uchwała", evidence: { title: "Uchwała nr 21 ZZW spółki Textilimpex z 26.07.2019", url: "https://www.gov.pl/attachment/17c4ba2e-c43e-43f0-aef6-5b23bfb1a5ba", page: "https://www.gov.pl/web/aktywa-panstwowe/zasady", crop: "uchwala-0000056440-rn", width: 1200, height: 780, reading: "0,75 x 4 403,78 zł (podstawa wymiaru w 2025) x 12 mies. = 39 634 zł" } },
+    ],
+  },
+  {
+    id: "0izsdwurMKyVBDGidwqA", name: "Józef Adamczak", party: "KO", rz: 208,
+    seats: [
+      { krs: "0000070790", role: "rada nadzorcza", start: "2024-10-04", pay: 39634, basis: "uchwała", evidence: { title: "Uchwała nr 2/08/2019 NWZ Specjalnej Strefy Ekonomicznej „Starachowice” z 14.08.2019 (wyciąg z protokołu, s. 1-2)", url: "https://www.gov.pl/attachment/a8759214-c78f-47e9-bff9-51b26a05faa1", page: "https://www.gov.pl/web/rozwoj-technologia/zasady-ksztaltowania-wynagrodzen-w-spolkach", crop: "uchwala-0000070790-rn", width: 1200, height: 905, reading: "0,75 x 4 403,78 zł x 12 mies. = 39 634 zł" } },
+    ],
+  },
+  {
+    id: "s6vbuJiiHYvUUs3n2IBl", name: "Krzysztof Grzegorek", party: "KO", rz: 209,
+    seats: [
+      { krs: "0000070790", role: "rada nadzorcza", start: "2024-10-04", pay: 39634, basis: "uchwała", evidence: { title: "Uchwała nr 2/08/2019 NWZ Specjalnej Strefy Ekonomicznej „Starachowice” z 14.08.2019 (wyciąg z protokołu, s. 1-2)", url: "https://www.gov.pl/attachment/a8759214-c78f-47e9-bff9-51b26a05faa1", page: "https://www.gov.pl/web/rozwoj-technologia/zasady-ksztaltowania-wynagrodzen-w-spolkach", crop: "uchwala-0000070790-rn", width: 1200, height: 905, reading: "0,75 x 4 403,78 zł x 12 mies. = 39 634 zł" } },
     ],
   },
   {
@@ -884,9 +1070,33 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "8FZlsszd6nBzliextrGh", name: "Ryszard Zygmunt Kwiatkowski", party: "Lewica", rz: 159,
+    seats: [
+      { krs: "0000020227", role: "rada nadzorcza", start: "2024-07-17", pay: 39634, basis: "uchwała", evidence: { title: "Uchwała nr 3 NWZ spółki Dalmor z 15.11.2019", url: "https://www.gov.pl/attachment/5203ff76-19eb-4959-97b9-d597a05da6c7", page: "https://www.gov.pl/web/aktywa-panstwowe/zasady", crop: "uchwala-0000020227-rn", width: 1200, height: 634, reading: "0,75 x 4 403,78 zł (podstawa wymiaru w 2025) x 12 mies. = 39 634 zł" } },
+    ],
+  },
+  {
+    id: "jUuzDHBQJXvEZ81SdVuc", name: "Stanisław Jagiełło", party: "PSL", rz: 134,
+    seats: [
+      { krs: "0000047934", role: "rada nadzorcza", start: "2024-05-29", pay: 39634, basis: "uchwała", evidence: { title: "Uchwała nr 2 NWZ Lubelskiego Rynku Hurtowego z 7.11.2019, s. 3-4", url: "https://www.gov.pl/attachment/f64daa1b-fc85-4b66-b957-89a526fda597", page: "https://www.gov.pl/web/aktywa-panstwowe/zasady", crop: "uchwala-0000047934-rn", width: 1200, height: 942, reading: "0,75 x 4 403,78 zł x 12 mies. = 39 634 zł (członek)" } },
+    ],
+  },
+  {
     id: "ueJUJrpP2C4u56Zc3Lh2", name: "Sylwia Wojtasik", party: "KO",
     seats: [
       { krs: "0000086641", role: "rada nadzorcza", start: "2024-06-24", end: "2026-10-09", pay: 39634, basis: "uchwała", evidence: { title: "Uchwała nr 5 NWZ Zielonogórskiego Rynku Rolno-Towarowego z 30.12.2019 (protokół NWZ, s. 2-3)", url: "https://www.gov.pl/attachment/dd9e1d50-e9dd-4893-aabd-35cfe199d77d", page: "https://www.gov.pl/web/aktywa-panstwowe/zasady", crop: "uchwala-0000086641-rn", width: 1200, height: 901, reading: "0,75 x 4 403,78 zł x 12 mies. = 39 634 zł" } },
+    ],
+  },
+  {
+    id: "BdkFYWNP0PvR46pyQWik", name: "Sławomir Mitros", party: "KO", rz: 196,
+    seats: [
+      { krs: "0000044260", role: "rada nadzorcza", start: "2024-07-25", pay: 39634, basis: "uchwała", evidence: { title: "Uchwała nr 3/2019 NWZ Suwalskiej Specjalnej Strefy Ekonomicznej z 4.09.2019", url: "https://www.gov.pl/attachment/2b7cc7c7-fc88-40b4-b52f-c214dfa1072d", page: "https://www.gov.pl/web/rozwoj-technologia/zasady-ksztaltowania-wynagrodzen-w-spolkach", crop: "uchwala-0000044260-rn", width: 1200, height: 1111, reading: "0,75 x 4 403,78 zł x 12 mies. = 39 634 zł" } },
+    ],
+  },
+  {
+    id: "r8Inc4mdz65PFBXk32RY", name: "Wanda Gołębiowska", party: "PSL", rz: 127,
+    seats: [
+      { krs: "0000051042", role: "rada nadzorcza", start: "2024-06-17", pay: 39634, basis: "uchwała", evidence: { title: "Uchwała nr 7 ZZW Nadwiślańskiej Spółki Mieszkaniowej z 13.06.2019", url: "https://www.gov.pl/attachment/4ec9bb9e-c15e-4399-bb9a-682850cad77f", page: "https://www.gov.pl/web/aktywa-panstwowe/zasady", crop: "uchwala-0000051042-rn", width: 1200, height: 825, reading: "0,75 x 4 403,78 zł x 12 mies. = 39 634 zł" } },
     ],
   },
   {
@@ -923,6 +1133,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     id: "z3MT2GPs7UfRSP6yMCV9", name: "Arkadiusz Tomasz Baranowski", party: "KO", rz: 162,
     seats: [
       { krs: "0000073983", role: "rada nadzorcza", start: "2024-11-28", pay: 36634, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025, część VII", url: "https://um.bip.legnica.eu/download/107/65662/BaranowskiArkadiusz.pdf", page: "https://um.bip.legnica.eu/uml/rada-miejska/oswiadczenia-majatkowe/39064,Oswiadczenia-majatkowe-radnych-za-2025-rok.html", crop: "oswiadczenie-z3MT2GPs7UfRSP6yMCV9-2025", width: 1200, height: 352, reading: "36 634 zł, dochód z rady nadzorczej ARR „ARLEG” S.A. w roku ubiegłym, czyli 2025 (oświadczenie z 30.04.2026)" } },
+    ],
+  },
+  {
+    id: "Q4qgbl72Lu7xD30HAwHs", name: "Sebastian Ziemowit Sadziński", party: "Polska 2050", rz: 108,
+    seats: [
+      { krs: "0001196573", role: "członek zarządu", start: "2025-09-26", pay: 32164, basis: "sprawozdanie", evidence: { title: "Sprawozdanie finansowe SIM KZN Kujawy za 2025 r. (6.05-31.12.2025), informacja dodatkowa, s. 11 (skan) (KRS 0001196573)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "32 164,00 zł wypłacone członkom zarządu w 2025 r.; prezes od 26.09.2025 i jedyny członek zarządu (KRS)" } },
     ],
   },
   {
@@ -977,6 +1193,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "42byhIufk4EWN9NnKxcB", name: "Andrzej Włodzimierz Wyrobiec", party: "KO", rz: 186,
+    seats: [
+      { krs: "0000940597", role: "rada nadzorcza", start: "2025-07-02", pay: 29505, basis: "uchwała", evidence: { title: "Uchwała nr 2 NZW spółki Pałac Saski z 22.12.2021, s. 7", url: "https://www.gov.pl/attachment/dd8462e8-56f2-452c-9230-6be9456d1435", page: "https://www.gov.pl/web/kultura/zasady-wynagradzania-czlonkow-rad-nadzorczych-i-zarzadow", crop: "uchwala-0000940597-rn", width: 1200, height: 676, reading: "1,0 x 4 403,78 zł (podstawa zamrożona w 2025) x 6,7 mies. (w radzie co najmniej od 10.06.2025, BIP spółki) = 29 505 zł" } },
+    ],
+  },
+  {
     id: "zsoLcv8UDethTVBJD72O", name: "Roman Piotr Foksowicz", party: "KO",
     seats: [
       { krs: "0001055483", role: "rada nadzorcza", start: "2024-05-28", pay: 26423, basis: "uchwała", evidence: { title: "Uchwała nr 6 NWZ Funduszu Transformacji Województwa Śląskiego z 13.09.2024, s. 7", url: "https://www.gov.pl/attachment/3626aa6f-293e-4bf4-924a-7c161afe79ef", crop: "uchwala-0001055483-rn", width: 980, height: 999, reading: "0,5 x 4 403,78 zł (podstawa zamrożona w 2025) x 12 mies. = 26 423 zł" } },
@@ -986,6 +1208,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     id: "FTnGw6dSDLxAdC6C7Fmy", name: "Tomasz Ryszard Kacprzak", party: "KO", rz: 187,
     seats: [
       { krs: "0000940597", role: "rada nadzorcza", start: "2025-07-02", pay: 29505, basis: "uchwała", evidence: { title: "Uchwała nr 2 NZW spółki Pałac Saski z 22.12.2021, s. 7", url: "https://www.gov.pl/attachment/dd8462e8-56f2-452c-9230-6be9456d1435", page: "https://www.gov.pl/web/kultura/zasady-wynagradzania-czlonkow-rad-nadzorczych-i-zarzadow", crop: "uchwala-0000940597-rn", width: 1200, height: 676, reading: "1,0 x 4 403,78 zł (podstawa zamrożona w 2025) x 6,7 mies. (w radzie co najmniej od 10.06.2025, BIP spółki) = 29 505 zł" } },
+    ],
+  },
+  {
+    id: "xEH5aR5sgjF02SuuiEBB", name: "Tomasz Zbigniew Ciupka", party: "Lewica", rz: 122,
+    seats: [
+      { krs: "0000294679", role: "rada nadzorcza", start: "2024-10-18", pay: 26423, basis: "uchwała", evidence: { title: "Uchwała nr 11 ZZW Wojskowego Przedsiębiorstwa Handlowego z 14.07.2020, s. 1-2", url: "https://www.gov.pl/attachment/67320fc2-42af-466f-9d46-cfb72df189ed", page: "https://www.gov.pl/web/aktywa-panstwowe/zasady", crop: "uchwala-0000294679-rn", width: 1200, height: 892, reading: "0,5 x 4 403,78 zł x 12 mies. = 26 423 zł" } },
     ],
   },
   {
@@ -1085,6 +1313,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "Y8gTXSyyrGgnYzqb7CB3", name: "Karina Czyżewska", party: "Polska 2050", rz: 93,
+    seats: [
+      { krs: "0001065303", role: "rada nadzorcza", start: "2024-11-22", pay: 22909, basis: "szacunek" },
+    ],
+  },
+  {
     id: "MvUEE8dmUdGCVpcNyu4S", name: "Karolina Teresa Skrzetuska-Turska", party: "Polska 2050", rz: 47,
     seats: [
       { krs: "0000912786", role: "rada nadzorcza", start: "2024-10-21", pay: 24450, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025 r., części VII i VIII", url: "https://ugkonopnica.bip.lubelskie.pl/upload/pliki/20260811101514925.pdf", reading: "24 450,13 zł, w części VIII „Krajowy Zasób Nieruchomości”, udziałowiec SIM Stalowa Wola; część VII wymienia jej miejsce w radzie nadzorczej tej SIM (od 22.05.2024) bez kwoty" } },
@@ -1118,6 +1352,18 @@ export const PAY_PEOPLE: PayPerson[] = [
     id: "k5f4rHon2H8VAYkDmXMY", name: "Agnieszka Małgorzata Rupniewska", party: "KO", rz: 12,
     seats: [
       { krs: "0000069315", role: "prezes zarządu", start: "2025-12-02", pay: 19740, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe FPE S.A. za 2025 r., informacja dodatkowa (KRS 0000069315)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "240 165,67 zł dla członków zarządu w 2025 r.; prezes do 13.11.2025, delegowany członek rady nadzorczej do 2.12.2025, ona od 2.12.2025 (KRS); podział według miesięcy: ok. 19 700 zł" } },
+    ],
+  },
+  {
+    id: "hHYojObSKAxWYhUnEaK3", name: "Andrzej Kimbar", party: "Polska 2050", rz: 90,
+    seats: [
+      { krs: "0001005022", role: "rada nadzorcza", start: "2024-12-20", pay: 15513, basis: "inny członek" },
+    ],
+  },
+  {
+    id: "In2bPhLR1qAQfLjnkLhg", name: "Piotr Mazurkiewicz", party: "KO", rz: 67,
+    seats: [
+      { krs: "0000959255", role: "rada nadzorcza", start: "2025-04-29", pay: 15464, basis: "szacunek" },
     ],
   },
   {
@@ -1163,6 +1409,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "WhPZuhmaKkpYK6KHLUI4", name: "Przemysław Kazimierz Termiński", party: "Trzecia Droga", rz: 63,
+    seats: [
+      { krs: "0000942410", role: "rada nadzorcza", start: "2025-02-24", pay: 12958, basis: "uchwała", evidence: { title: "Wystąpienie pokontrolne NIK LBY.410.10.3.2024 w SIM „KZN-Toruński”, s. 12 (uchwała Zgromadzenia Wspólników z 1.07.2021)", url: "https://www.nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,lby~p_24_091_202407171232531721212373~id2~01,typ,kj.pdf", page: "https://www.nik.gov.pl/kontrole/P/24/091/LBY/", crop: "uchwala-0000942410-rn", width: 1200, height: 1224, reading: "do 0,25 x podstawa + 10% dla przewodniczącego = 0,275 x 4 403,78 zł x 10,7 mies. (w radzie co najmniej od 8.02.2025, BIP spółki) = 12 958 zł; uchwała podaje pułap, kwota zakłada, że go wypłacono" } },
+    ],
+  },
+  {
     id: "7BnpLoA2jv7OfEMLn8nC", name: "Kamil Ciupak", party: "PSL",
     seats: [
       { krs: "0001080140", role: "rada nadzorcza", start: "2025-10-14", pay: 10962, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025, część VII", url: "http://www.bip.powiatpolkowicki.pl/bip/1_ugpolkowice/fckeditor/file/o%C5%9Bwiadczenia%20zarz%C4%85du/2026/oswiadczenie_majatkowe_wg_stanu_na_31_12_2025_Ciupak-1.pdf", page: "http://www.bip.powiatpolkowicki.pl/index.php?func=selectsite&name=bt75&type=4&value%5B0%5D=mnu17&value%5B1%5D=314", crop: "oswiadczenie-7BnpLoA2jv7OfEMLn8nC-2025", width: 983, height: 534, reading: "10962 zł (zapis 10962ZŁ), dochód z rady nadzorczej SIM Zielona Dolina (od VII 2025) w roku ubiegłym, czyli 2025" } },
@@ -1175,9 +1427,27 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "JCvnDv8OcxcDsOaJyAee", name: "Paweł Długosz", party: "Polska 2050", rz: 88,
+    seats: [
+      { krs: "0000994076", role: "rada nadzorcza", start: "2025-02-13", pay: 10384, basis: "inny członek" },
+    ],
+  },
+  {
     id: "MSJeQWdKQQyCUIyg0KxZ", name: "Michał Godowski", party: "PSL", rz: 206,
     seats: [
       { krs: "0000070790", role: "prezes zarządu", start: "2025-12-11", pay: 21326, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025 r., część VII", url: "https://bip.powiat.kielce.pl/download/Oswiadczenie-Godowski,52690.pdf", reading: "21 325,91 zł, SSE „Starachowice”, zarząd od 25.11.2025 (wpis w KRS 11.12.2025), czyli ok. 1,2 miesiąca 2025 r." } },
+    ],
+  },
+  {
+    id: "k9IwZjergk2qHmmz7SoG", name: "Krystian Jerzy Jendrzejewski", party: "KO", rz: 56,
+    seats: [
+      { krs: "0000928790", role: "rada nadzorcza", start: "2025-04-30", pay: 8918, basis: "widełki", evidence: { title: "Wystąpienie pokontrolne NIK w SIM KZN-Północ z 21.10.2024, s. 10: uchwała nr 08/2021 NZW z 12.05.2021", url: "https://www.nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,lgd~p_24_091_202407171232531721212373~id0~01,typ,kj.pdf", page: "https://www.nik.gov.pl/kontrole/P/24/091/LGD/", crop: "uchwala-0000928790-rn", width: 1200, height: 636, reading: "do 0,25 x podstawa (członek Rady): 0,25 x 4 403,78 zł x 8,1 mies. = 8 918 zł, przy założeniu, że wypłacano górną granicę" } },
+    ],
+  },
+  {
+    id: "UEAWqdGBFJMeyjXy9RXT", name: "Radosław Krzemiński", party: "Polska 2050", rz: 54,
+    seats: [
+      { krs: "0000928790", role: "rada nadzorcza", start: "2025-04-30", pay: 8918, basis: "widełki", evidence: { title: "Wystąpienie pokontrolne NIK w SIM KZN-Północ z 21.10.2024, s. 10: uchwała nr 08/2021 NZW z 12.05.2021", url: "https://www.nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,lgd~p_24_091_202407171232531721212373~id0~01,typ,kj.pdf", page: "https://www.nik.gov.pl/kontrole/P/24/091/LGD/", crop: "uchwala-0000928790-rn", width: 1200, height: 636, reading: "do 0,25 x podstawa (członek Rady): 0,25 x 4 403,78 zł x 8,1 mies. = 8 918 zł, przy założeniu, że wypłacano górną granicę" } },
     ],
   },
   {
@@ -1187,9 +1457,27 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "1wpRGJwLYXnD0iIwPiuP", name: "Rafał Gil", party: "PSL", rz: 49,
+    seats: [
+      { krs: "0000920074", role: "rada nadzorcza", start: "2025-03-11", pay: 7566, basis: "inny członek" },
+    ],
+  },
+  {
+    id: "tzuASHrujLxoDpNfmb6N", name: "Sebastian Krzysztof Bryła", party: "Trzecia Droga", rz: 48,
+    seats: [
+      { krs: "0000920074", role: "rada nadzorcza", start: "2025-03-11", pay: 7566, basis: "inny członek" },
+    ],
+  },
+  {
     id: "rsPksNmtTUTImkxJDxjG", name: "Adam Swat", party: "KO", rz: 59,
     seats: [
       { krs: "0000936785", role: "rada nadzorcza", start: "2025-07-04", pay: 5816, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025 r., część VII", url: "https://eurzad.finn.pl/pzkolobrzeg/server/pobierz_rejestry_zalacznik/1214276", reading: "5 816,16 zł brutto, SIM KZN Zachodniopomorskie, rada nadzorcza od VI 2025" } },
+    ],
+  },
+  {
+    id: "8JGvLHrH7OYrt6GJA4UD", name: "Damian Krzysztof Świercz", party: "Lewica", rz: 58,
+    seats: [
+      { krs: "0000936785", role: "rada nadzorcza", start: "2025-07-04", pay: 6726, basis: "inny członek" },
     ],
   },
   {
@@ -1197,6 +1485,18 @@ export const PAY_PEOPLE: PayPerson[] = [
     seats: [
       { krs: "0000009831", role: "rada nadzorcza", start: "2024-03-06", end: "2025-01-22", pay: 6720, basis: "sprawozdanie", evidence: { title: "Sprawozdanie o wynagrodzeniach Zarządu i Rady Nadzorczej PZU za 2025, s. 10", url: "https://www.pzu.pl/_fileserver/item/1577592", page: "https://www.pzu.pl/relacje-inwestorskie/o-grupie/lad-korporacyjny", crop: "sprawozdanie-pzu_2025-s10-olejniczak", width: 1200, height: 320, reading: "6,72 tys. zł w kolumnie Suma wynagrodzeń (tabela podaje kwoty w tys. zł) = 6 720 zł" } },
       { krs: "0000009831", role: "członek zarządu", start: "2024-09-10", end: "2024-12-30", pay: 0, basis: "sprawozdanie" },
+    ],
+  },
+  {
+    id: "yDucfUkvPtib5Ryhuwde", name: "Andrzej Anczykowski", party: "Polska 2050", rz: 80,
+    seats: [
+      { krs: "0000991780", role: "rada nadzorcza", start: "2025-03-19", pay: 5999, basis: "inny członek" },
+    ],
+  },
+  {
+    id: "AR6bJPaFFT9bltRFsC3o", name: "Małgorzata Magdalena Wesołowska", party: "PSL", rz: 78,
+    seats: [
+      { krs: "0000991780", role: "rada nadzorcza", start: "2025-03-19", pay: 5999, basis: "inny członek" },
     ],
   },
   {
@@ -1218,6 +1518,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "QurlYnOXNTy6SbPlcF2S", name: "Maciej Goniszewski", party: "Polska 2050", rz: 101,
+    seats: [
+      { krs: "0001086684", role: "rada nadzorcza", start: "2025-04-23", pay: 4406, basis: "inny członek" },
+    ],
+  },
+  {
     id: "1f8shWZ3WYnvabgWlZit", name: "Robert Szwagierczak", party: "PSL",
     seats: [
       { krs: "0000050306", role: "rada nadzorcza", start: "2025-02-17", pay: 4383, basis: "inny członek" },
@@ -1236,6 +1542,18 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "zsR54ixIvkPhf6S5K4nr", name: "Piotr Wasześcik", party: "Polska 2050", rz: 55,
+    seats: [
+      { krs: "0000928790", role: "rada nadzorcza", start: "2025-09-30", pay: 3413, basis: "widełki", evidence: { title: "Wystąpienie pokontrolne NIK w SIM KZN-Północ z 21.10.2024, s. 10: uchwała nr 08/2021 NZW z 12.05.2021", url: "https://www.nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,lgd~p_24_091_202407171232531721212373~id0~01,typ,kj.pdf", page: "https://www.nik.gov.pl/kontrole/P/24/091/LGD/", crop: "uchwala-0000928790-rn", width: 1200, height: 636, reading: "do 0,25 x podstawa (członek Rady): 0,25 x 4 403,78 zł x 3,1 mies. = 3 413 zł, przy założeniu, że wypłacano górną granicę" } },
+    ],
+  },
+  {
+    id: "Moy8w4NDB12PLOiwQkJM", name: "Jędrzej Adam Tomella", party: "KO", rz: 61,
+    seats: [
+      { krs: "0000942410", role: "rada nadzorcza", start: "2025-10-02", pay: 3303, basis: "uchwała", evidence: { title: "Wystąpienie pokontrolne NIK LBY.410.10.3.2024 w SIM „KZN-Toruński”, s. 12 (uchwała Zgromadzenia Wspólników z 1.07.2021)", url: "https://www.nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,lby~p_24_091_202407171232531721212373~id2~01,typ,kj.pdf", page: "https://www.nik.gov.pl/kontrole/P/24/091/LBY/", crop: "uchwala-0000942410-rn", width: 1200, height: 1224, reading: "do 0,25 x 4 403,78 zł x 3,0 mies. = 3 303 zł (członek); uchwała podaje pułap, kwota zakłada, że go wypłacono" } },
+    ],
+  },
+  {
     id: "lFrTbAulc60bHkFpq48n", name: "Jarosław Wójcicki", party: "Polska 2050", rz: 97,
     seats: [
       { krs: "0001076629", role: "rada nadzorcza", start: "2025-11-25", pay: 3100, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025, część VII", url: "https://spchelm.bip.lubelskie.pl/upload/pliki/j._wojcicki_.pdf", page: "https://spchelm.bip.lubelskie.pl/index.php?id=211", crop: "oswiadczenie-lFrTbAulc60bHkFpq48n-2025", width: 1200, height: 449, reading: "dochód z rady nadzorczej SIM Wschód w roku ubiegłym: 3100,19 zł; oświadczenie z 24.04.2026, więc za 2025 (część VII przechodzi ze s. 3 na s. 4)" } },
@@ -1245,6 +1563,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     id: "RuHg90RU27V22dpL721Z", name: "Andrzej Frejno", party: "PSL",
     seats: [
       { krs: "0000087670", role: "rada nadzorcza", start: "2025-10-30", pay: 2369, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025, część VII", url: "https://eurzad.finn.pl/pzgliwice/server/pobierz_rejestry_zalacznik/1239392", page: "https://eurzad.finn.pl/pzgliwice/#!/rejestry/RORVII/10/1/default/_", crop: "oswiadczenie-RuHg90RU27V22dpL721Z-2025", width: 1200, height: 507, reading: "2 369,35 zł, dochód z rady nadzorczej w roku ubiegłym (2025); w radzie od 30.10.2025, czyli za ok. 2 mies." } },
+    ],
+  },
+  {
+    id: "pr5IOFqh6IhmnyxR3gk5", name: "Oktawian Pierożyński", party: "Polska 2050", rz: 89,
+    seats: [
+      { krs: "0001002763", role: "rada nadzorcza", start: "2025-12-05", pay: 1718, basis: "szacunek" },
     ],
   },
   {
@@ -1273,6 +1597,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "rAt02xQmvSpvhYbQKH8q", name: "Adrian Tumidański", party: "PSL", rz: 38,
+    seats: [
+      { krs: "0000142644", role: "członek zarządu", start: "2026-07-31", pay: 0, basis: "szacunek" },
+    ],
+  },
+  {
     id: "nV4rXzTW9cvUm22UBDb4", name: "Agnieszka Barbara Stolarczyk", party: "PSL",
     seats: [
       { krs: "0000025769", role: "rada nadzorcza", start: "2024-06-07", end: "2024-06-27", pay: 0, basis: "uchwała" },
@@ -1288,6 +1618,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     id: "Sa8KP3YKB0Po7OVBb0Rm", name: "Anna Drobek", party: "Lewica", rz: 182,
     seats: [
       { krs: "0000167073", role: "rada nadzorcza", start: "2026-05-26", pay: 0, basis: "uchwała" },
+    ],
+  },
+  {
+    id: "dODvGDKfGVaMl5lmysWd", name: "Anna Magdalena Czarnowska", party: "KO", rz: 183,
+    seats: [
+      { krs: "0000195933", role: "rada nadzorcza", start: "2026-02-23", pay: 0, basis: "uchwała" },
     ],
   },
   {
@@ -1315,6 +1651,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "Eim6JBCnU9bhyf2Bb599", name: "Dariusz Frejman", party: "Lewica", rz: 185,
+    seats: [
+      { krs: "0000082137", role: "rada nadzorcza", start: "2026-05-13", pay: 0, basis: "uchwała" },
+    ],
+  },
+  {
     id: "UtugUN6vBhw6LEApKD74", name: "Eliza Głowacka-Szprot", party: "PSL",
     seats: [
       { krs: "0000394569", role: "wiceprezes zarządu", start: "2026-08-24", pay: 0, basis: "szacunek" },
@@ -1327,9 +1669,21 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "t0w8RlIi8GLn4P42qGOJ", name: "Grzegorz Czajka", party: "PSL", rz: 73,
+    seats: [
+      { krs: "0000967973", role: "rada nadzorcza", start: "2026-08-13", pay: 0, basis: "inny członek" },
+    ],
+  },
+  {
     id: "PN0QO3y3h7w9RgWNG3bd", name: "Irena Teresa Krzyszkiewicz", party: "KO", rz: 137,
     seats: [
       { krs: "0000099256", role: "członek zarządu", start: "2026-07-24", pay: 0, basis: "widełki" },
+    ],
+  },
+  {
+    id: "GBqZ3hQe59kYLwOxCUbm", name: "Jacek Nowak", party: "PSL", rz: 28,
+    seats: [
+      { krs: "0000051416", role: "wiceprezes zarządu", start: "2026-07-06", pay: 0, basis: "szacunek" },
     ],
   },
   {
@@ -1375,6 +1729,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "U4qGBO4MOD96yz61lJ9h", name: "Krzysztof Bil-Jaruzelski", party: "Lewica", rz: 184,
+    seats: [
+      { krs: "0000037873", role: "rada nadzorcza", start: "2026-06-15", pay: 0, basis: "uchwała" },
+    ],
+  },
+  {
     id: "IjpbUfURDSHkA3UhfOhF", name: "Krzysztof Piotr Wojciechowski", party: "PSL", rz: 66,
     seats: [
       { krs: "0000981070", role: "prezes zarządu", start: "2026-08-20", pay: 0, basis: "szacunek" },
@@ -1390,6 +1750,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     id: "pGf1gLd9E5K9Wz9wYD2d", name: "Magdalena Roguska", party: "KO",
     seats: [
       { krs: "0000062594", role: "rada nadzorcza", start: "2024-01-31", end: "2024-03-14", pay: 0, basis: "uchwała" },
+    ],
+  },
+  {
+    id: "a3wXDv5QJo6WowaylWKK", name: "Marcin Adam Karlik", party: "Polska 2050", rz: 46,
+    seats: [
+      { krs: "0000852149", role: "rada nadzorcza", start: "2026-02-25", pay: 0, basis: "uchwała" },
     ],
   },
   {
@@ -1435,6 +1801,18 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "y60DLdtT0DPIMfzoG9qa", name: "Mariusz Przybyszewski", party: "Trzecia Droga", rz: 75,
+    seats: [
+      { krs: "0000977492", role: "prezes zarządu", start: "2026-07-06", pay: 0, basis: "szacunek" },
+    ],
+  },
+  {
+    id: "jMErO9420qBLHRAGFUkG", name: "Marta Panicz-Szajnkenig", party: "PSL", rz: 27,
+    seats: [
+      { krs: "0000051416", role: "prezes zarządu", start: "2026-07-06", pay: 0, basis: "szacunek" },
+    ],
+  },
+  {
     id: "2GG7U0nS4cWRiXs28C6V", name: "Mateusz Gołębiewski", party: "PSL",
     seats: [
       { krs: "0000033744", role: "członek zarządu", start: "2026-07-09", pay: 0, basis: "widełki" },
@@ -1444,6 +1822,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     id: "ZvnyYDwK1p4Sdn1LKzwS", name: "Mateusz Popławski", party: "KO",
     seats: [
       { krs: "0000980496", role: "rada nadzorcza", start: "2026-07-31", pay: 0, basis: "szacunek" },
+    ],
+  },
+  {
+    id: "C2hTk2rMiATmM5ko9vXE", name: "Małgorzata Czwarno-Sieroń", party: "KO", rz: 157,
+    seats: [
+      { krs: "0000004324", role: "rada nadzorcza", start: "2026-07-27", pay: 0, basis: "inny członek" },
     ],
   },
   {
@@ -1468,6 +1852,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     id: "NfUSSbzyataxW1CM3Ymc", name: "Paweł Wojtunik", party: "KO", rz: 151,
     seats: [
       { krs: "0000028860", role: "członek zarządu", start: "2026-04-07", pay: 0, basis: "inny członek" },
+    ],
+  },
+  {
+    id: "ScOlMBLsPD9Y1smej3xO", name: "Piotr Kraczkowski", party: "KO", rz: 11,
+    seats: [
+      { krs: "0000085139", role: "członek zarządu", start: "2026-07-08", pay: 0, basis: "szacunek" },
     ],
   },
   {
@@ -1519,6 +1909,12 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "zowKYMFddAE3YzyMw9py", name: "Sławomir Piotr Jaskólski", party: "Trzecia Droga", rz: 22,
+    seats: [
+      { krs: "0000505781", role: "rada nadzorcza", start: "2026-07-02", pay: 0, basis: "szacunek" },
+    ],
+  },
+  {
     id: "7NfYAeCGlZcfeZ0eztio", name: "Tadeusz Aziewicz", party: "KO", rz: 179,
     seats: [
       { krs: "0000082699", role: "rada nadzorcza", start: "2026-07-31", pay: 0, basis: "uchwała" },
@@ -1567,9 +1963,21 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
+    id: "KuZFgY2LQnUrE0P1fgJ8", name: "Łukasz Beniamin Kaliński", party: "Trzecia Droga", rz: 23,
+    seats: [
+      { krs: "0000505781", role: "rada nadzorcza", start: "2026-07-02", pay: 0, basis: "szacunek" },
+    ],
+  },
+  {
     id: "L2SeuGcfvSIibrZxtArP", name: "Łukasz Mirosław Gieroń", party: "KO",
     seats: [
       { krs: "0000056964", role: "rada nadzorcza", start: "2026-05-13", pay: 0, basis: "uchwała" },
+    ],
+  },
+  {
+    id: "CKJ59mk6K2AwozTl0Yvu", name: "Łukasz Sztubecki", party: "PSL", rz: 36,
+    seats: [
+      { krs: "0000085336", role: "prezes zarządu", start: "2026-09-25", pay: 0, basis: "szacunek" },
     ],
   },
   {
