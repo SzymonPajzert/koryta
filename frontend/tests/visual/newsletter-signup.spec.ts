@@ -21,7 +21,9 @@ const CONFIRM_LINK = "/newsletter/potwierdz?s=9f2c41&t=token";
 const UNSUBSCRIBE_LINK = "/wypisz?u=sub_9f2c41&t=token&k=callsToAction";
 
 async function homeForm(page: Page) {
-  await page.goto("/", { waitUntil: "domcontentloaded" });
+  // On the map, the panel the explorer opens on outside the pay week: the
+  // pay panel above the form moves it by a fraction of a pixel.
+  await page.goto("/?widok=mapa", { waitUntil: "domcontentloaded" });
   const form = page.locator("[data-newsletter-signup]");
   await expect(form).toBeVisible({ timeout: 30_000 });
   // Typed again until Vuetify marks the field filled, which only the hydrated

@@ -315,6 +315,7 @@ export { default as zadania_najnowsze } from "./items/zadania-najnowsze";
 export { default as zadania_priorytet_i_cele } from "./items/zadania-priorytet-i-cele";
 export { default as zadania_skupienie_na_mapie } from "./items/zadania-skupienie-na-mapie";
 export { default as zadania_zwijanie_mapy } from "./items/zadania-zwijanie-mapy";
+export { default as zarobki_2025_na_glownej } from "./items/zarobki-2025-na-glownej";
 export { default as zatrudnienia_z_rejestru_bez_przegladu } from "./items/zatrudnienia-z-rejestru-bez-przegladu";
 export { default as zespol_qa_i_problemy } from "./items/zespol-qa-i-problemy";
 export { default as zlecenie_czeka_na_kopie_bazy } from "./items/zlecenie-czeka-na-kopie-bazy";
