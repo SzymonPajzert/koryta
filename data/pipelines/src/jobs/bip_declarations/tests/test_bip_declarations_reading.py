@@ -19,6 +19,7 @@ from jobs.bip_declarations.reading import (
     name_in_text,
     name_matches,
     parse_date,
+    year_typo_date,
 )
 
 
@@ -332,3 +333,32 @@ def test_a_blotted_first_digit_of_the_month_is_zero_when_it_must_be(text, born):
 )
 def test_a_colon_or_a_run_of_separators_is_read_as_one(text, born):
     assert date_in(text, date(2024, 4, 30)) == born
+
+
+@pytest.mark.parametrize(
+    ("text", "suggested"),
+    [
+        # Powiat nyski's typed "23 lipca 19777 r." (corpus K38): either 7 out.
+        ("23 lipca 19777 r. w Ziebicach", date(1977, 7, 23)),
+        ("23.07.19777", date(1977, 7, 23)),
+        # No digit twice in a row: nothing to take out.
+        ("23.07.19785", None),
+        # 1966 and 1996 both make an adult: no suggestion.
+        ("10.05.19966", None),
+        # A year that reads as it is needs no suggestion.
+        ("23.07.1977", None),
+    ],
+)
+def test_a_year_with_a_digit_typed_twice_suggests_the_one_year_that_fits(
+    text, suggested
+):
+    assert year_typo_date(text, date(2025, 4, 30)) == suggested
+
+
+def test_a_year_typo_is_only_a_suggestion():
+    assert date_in("23 lipca 19777 r.", date(2025, 4, 30)) is None
+
+
+def test_a_month_in_the_nominative_is_read_as_in_the_genitive():
+    # Skarżysko-Kamienna's handwritten "3 maj 1982r" (corpus K39).
+    assert date_in("3 maj 1982r", date(2026, 3, 5)) == date(1982, 5, 3)

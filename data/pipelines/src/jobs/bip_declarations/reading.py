@@ -367,6 +367,30 @@ def blotted_month_date(text: str, on: date) -> date | None:
     return None
 
 
+#: "19777": a year with a digit typed twice (powiat nyski's "23 lipca 19777 r.").
+LONG_YEAR = re.compile(r"(?<!\d)(?:19|20)\d{3}(?!\d)")
+
+
+def year_typo_date(text: str, reference: date | None = None) -> date | None:
+    """The birth date a five-digit year gives with one of two equal digits
+    side by side taken out, when exactly one such year makes a date that can
+    be a birth date as of `reference`. A suggestion for an admin, never a
+    reading: the field still goes to readers (decision on 2026-11-30)."""
+    on = reference or date.today()
+    fits = set()
+    for match in LONG_YEAR.finditer(text):
+        year = match.group()
+        for at in range(len(year) - 1):
+            if year[at] != year[at + 1]:
+                continue
+            fixed = (
+                text[: match.start()] + year[:at] + year[at + 1 :] + text[match.end() :]
+            )
+            if found := date_in(fixed, on):
+                fits.add(found)
+    return fits.pop() if len(fits) == 1 else None
+
+
 def any_date_in(text: str) -> date | None:
     """The first date of any year in a piece of OCR, for what a birth field
     holds that cannot be a birth date."""
