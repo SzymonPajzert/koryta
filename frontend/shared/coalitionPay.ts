@@ -25,6 +25,7 @@ export type PayBasis =
   | "uchwała"
   | "widełki"
   | "inny członek"
+  | "ze sprawozdania"
   | "szacunek";
 
 export const PAY_BASES: Record<
@@ -41,6 +42,12 @@ export const PAY_BASES: Record<
   "inny członek": {
     documented: false,
     label: "szacunek z oświadczenia innej osoby z tego organu",
+  },
+  // A board's total in the company's statement split by people and months,
+  // or the pay multiples it gives: worked out, not read, so an estimate.
+  "ze sprawozdania": {
+    documented: false,
+    label: "szacunek z danych w sprawozdaniu finansowym spółki",
   },
   szacunek: { documented: false, label: "szacunek z podobnych posad" },
 };

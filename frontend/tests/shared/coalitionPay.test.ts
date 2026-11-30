@@ -247,6 +247,11 @@ describe("formatting", () => {
     ).toBe("/osoba/robert-marian-soszynski-PQYn");
   });
 
+  it("counts a figure worked out from a statement as an estimate", () => {
+    expect(PAY_BASES["ze sprawozdania"].documented).toBe(false);
+    expect(PAY_BASES["ze sprawozdania"].label).toMatch(/^szacunek /);
+  });
+
   it("says why someone has no 2025 figure", () => {
     const seat = {
       krs: "1",

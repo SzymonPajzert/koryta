@@ -66,7 +66,7 @@
           rounded="lg"
           class="text-none proof__btn"
           :append-icon="mdiOpenInNew"
-          text="Otwórz dokument"
+          :text="openLabel(item.seat.evidence.url)"
         />
         <v-btn
           v-if="item.seat.evidence.page"
@@ -136,6 +136,14 @@ function pending(seat: PaySeat): string | undefined {
     return isDocumented(seat) ? "Wycinek i link dodamy wkrótce." : undefined;
   if (failed.has(keyOf(seat))) return "Wycinek się nie wczytał.";
   return seat.evidence.crop ? undefined : "Wycinek dodamy wkrótce.";
+}
+
+/** A financial statement in the RDF has no address of its own: its link is
+ * the RDF search, where the KRS number in the title finds the company. */
+function openLabel(url: string): string {
+  return url.startsWith("https://rdf-przegladarka.ms.gov.pl/")
+    ? "Szukaj sprawozdania"
+    : "Otwórz dokument";
 }
 
 function sentence(text: string): string {
