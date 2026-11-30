@@ -91,7 +91,9 @@ export type DateKey = {
  * dots being the field's, a key that deletes only a dot deletes the digit
  * beside it too: Backspace after „15.” gives „1”, never a field that will not
  * shrink. A separator the reader types after a lone digit closes the day or
- * the month: „1.” is „01.”. Nothing else is taken, a letter or a ninth digit.
+ * the month: „1.” is „01.”. So does a digit typed at the end that the day or
+ * the month cannot go on with (`jumpPast`): „4” is „04.”, and „38” is
+ * „03.08.”. Nothing else is taken, a letter or a ninth digit.
  *
  * The caret stays after the digit it was after: at the end, where a reader
  * types, or wherever they went back to mend one.
@@ -120,6 +122,7 @@ export function dotTyped(
   ) {
     digits = `${digits.slice(0, -1)}0${digits.slice(-1)}`;
   }
+  if (atEnd && inserted && /^\d$/.test(inserted)) digits = jumpPast(digits);
   digits = digits.slice(0, DATE_DIGITS);
   let text = [digits.slice(0, 2), digits.slice(2, 4), digits.slice(4)]
     .filter(Boolean)
@@ -132,6 +135,33 @@ export function dotTyped(
     if (/\d/.test(text[at]!)) seen++;
   }
   return { text, caret: at };
+}
+
+/**
+ * The digits after one typed at the end, with the day or the month closed
+ * where that digit cannot belong to it, by the calendar alone (readers read
+ * blind: nothing here comes from the machine's reading):
+ *
+ * - a day starting with 4-9 is that day of a single digit: „4” is „04”;
+ * - a day of „3” followed by 2-9 is the 3rd, and the digit starts the month:
+ *   „38” is „03.08”, the month being closed by the rule below;
+ * - a month starting with 2-9 is that month: „15.4” is „15.04”;
+ * - a month of „1” followed by 3-9 is January, and the digit starts the year:
+ *   „15.13” is „15.01.3”.
+ */
+function jumpPast(digits: string): string {
+  const typed = Number(digits.at(-1));
+  let out = digits;
+  if (out.length === 1 && typed >= 4) out = `0${out}`;
+  else if (out.length === 2 && out[0] === "3" && typed >= 2) {
+    out = `03${out[1]}`;
+  }
+  if (out.length === 3 && Number(out[2]) >= 2)
+    out = `${out.slice(0, 2)}0${out[2]}`;
+  else if (out.length === 4 && out[2] === "1" && typed >= 3) {
+    out = `${out.slice(0, 2)}01${out[3]}`;
+  }
+  return out;
 }
 
 /** A stored reading as the reader would type it back, for a field refilled

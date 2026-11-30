@@ -172,12 +172,51 @@ describe("OswiadczeniaTaskCard", () => {
     ).toBe(false);
   });
 
-  it("skips when Enter is pressed in the empty field, as its button says", async () => {
+  // A stray Enter is no reason to lose the crop: the first one in the empty
+  // field says what a second one does, and only that one skips.
+  it("skips on a second Enter in the empty field, the first only says so", async () => {
+    vi.useFakeTimers();
     const wrapper = await mount();
+    const HINT = '[data-testid="declaration-skip-hint"]';
+
+    expect(wrapper.find(HINT).exists()).toBe(false);
+    await wrapper.get(DATE).trigger("keydown", { key: "Enter" });
+    expect(wrapper.emitted("answer")).toBeUndefined();
+    expect(wrapper.get(HINT).text()).toBe("Enter jeszcze raz = pomiń");
+
+    vi.advanceTimersByTime(1500);
+    await wrapper.get(DATE).trigger("keydown", { key: "Enter" });
+    expect(wrapper.emitted("answer")).toEqual([[task, { verdict: "skip" }]]);
+  });
+
+  it("forgets the first Enter after two seconds", async () => {
+    vi.useFakeTimers();
+    const wrapper = await mount();
+    const HINT = '[data-testid="declaration-skip-hint"]';
 
     await wrapper.get(DATE).trigger("keydown", { key: "Enter" });
+    vi.advanceTimersByTime(2100);
+    await nextTick();
+    expect(wrapper.find(HINT).exists()).toBe(false);
 
-    expect(wrapper.emitted("answer")).toEqual([[task, { verdict: "skip" }]]);
+    await wrapper.get(DATE).trigger("keydown", { key: "Enter" });
+    expect(wrapper.emitted("answer")).toBeUndefined();
+    expect(wrapper.find(HINT).exists()).toBe(true);
+  });
+
+  it("forgets the first Enter once a digit is typed", async () => {
+    const wrapper = await mount();
+    const input = wrapper.get(DATE);
+
+    await input.trigger("keydown", { key: "Enter" });
+    await input.setValue("1");
+    expect(wrapper.find('[data-testid="declaration-skip-hint"]').exists()).toBe(
+      false,
+    );
+    await input.setValue("");
+    await input.trigger("keydown", { key: "Enter" });
+
+    expect(wrapper.emitted("answer")).toBeUndefined();
   });
 
   it("keeps „Pomiń” until all eight digits are typed, and turns it into „Zapisz” then", async () => {

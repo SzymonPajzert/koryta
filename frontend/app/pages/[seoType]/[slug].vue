@@ -23,6 +23,7 @@ import {
 import { nodeUrlLocation, redirectToNodeUrl } from "~/composables/slugRedirect";
 import type { NodeType, Node } from "~~/shared/model";
 import { authFetch } from "@/composables/auth";
+import { nodeFetchKey } from "~/composables/nodeFetch";
 
 definePageMeta({
   validate: (route) => {
@@ -35,7 +36,9 @@ const { id } = parseEntityUrlSlug(route.params.slug as string);
 const type = slugPrefixToNodeType(route.params.seoType as SeoType) as NodeType;
 
 // Self-healing check
-const { data, status } = await authFetch<{ node: Node }>(`/api/nodes/${id}`);
+const { data, status } = await authFetch<{ node: Node }>(`/api/nodes/${id}`, {
+  key: nodeFetchKey(id),
+});
 
 if (status.value === "success" && data.value?.node?.name) {
   const expectedUrl = generateNodeUrl(data.value.node);

@@ -98,6 +98,57 @@ describe("dotTyped", () => {
     expect(typeKeys(keys)).toBe(shown);
   });
 
+  // A digit the day or the month cannot go on with closes it, as a
+  // separator would: the reader need not type the leading zero.
+  it.each([
+    // The day.
+    ["4", "04."],
+    ["9", "09."],
+    ["38", "03.08."],
+    ["32", "03.02."],
+    ["39", "03.09."],
+    ["30", "30."],
+    ["31", "31."],
+    ["3", "3"],
+    ["2", "2"],
+    ["29", "29."],
+    // The month.
+    ["152", "15.02."],
+    ["159", "15.09."],
+    ["1513", "15.01.3"],
+    ["1519", "15.01.9"],
+    ["1510", "15.10."],
+    ["1511", "15.11."],
+    ["1512", "15.12."],
+    ["151", "15.1"],
+    ["150", "15.0"],
+    ["1501", "15.01."],
+    // Whole dates, typed without a single zero.
+    ["381975", "03.08.1975"],
+    ["4121975", "04.12.1975"],
+    ["1531975", "15.03.1975"],
+    // The year takes its four digits as they come.
+    ["15071", "15.07.1"],
+    ["15079", "15.07.9"],
+  ])("closes the day or the month in %s: %s", (keys, shown) => {
+    expect(typeKeys(keys)).toBe(shown);
+  });
+
+  // A paste is read as it was before: the jump is for a digit typed at the
+  // end, one key at a time.
+  it("closes nothing for a digit typed in the middle, nor for a paste", () => {
+    // A „4” typed in front of „5.07.1979”, with the caret after it.
+    expect(dotTyped("45.07.1979", 1, { inserted: "4" })).toEqual({
+      text: "45.07.1979",
+      caret: 1,
+    });
+    expect(dotTyped("3.8.1975", 8, { inserted: "3.8.1975" })).toEqual({
+      text: "38.19.75",
+      caret: 8,
+    });
+    expect(dotTyped("38", 2)).toEqual({ text: "38.", caret: 3 });
+  });
+
   it("takes no ninth digit, and no letter", () => {
     expect(typeKeys("150719791")).toBe("15.07.1979");
     expect(typeKeys("15a0b7")).toBe("15.07.");

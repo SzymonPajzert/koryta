@@ -2,7 +2,9 @@ import type { MaybeRefOrGetter, Ref } from "vue";
 import { toValue } from "vue";
 import type { GraphLayout } from "~~/shared/graph/util";
 import type { Node as GraphNode, NodeStats, Edge } from "~~/shared/graph/model";
+import { useCurrentUser } from "vuefire";
 import { authFetch } from "@/composables/auth";
+import { localGraphUrl } from "@/composables/edges";
 
 export type GraphOptions = {
   focusNodeId: string;
@@ -19,21 +21,24 @@ export type GraphOptions = {
 };
 
 export function useGraph(opts: GraphOptions) {
+  const user = useCurrentUser();
+  // The same address `useEdges` asks for at one hop with nothing expanded,
+  // and the same key: the lists on the page and the canvas share one request.
   const url = computed(() => {
     if (opts.source) return opts.source;
-    let u = `/api/graph/local/${opts.focusNodeId}?distance=${toValue(opts.maxDepth) ?? 1}`;
-    if (opts.expandedNodes?.value && opts.expandedNodes.value.size > 0) {
-      const expand = Array.from(opts.expandedNodes.value)
-        .filter((id) => id !== opts.focusNodeId)
-        .join(",");
-      if (expand) {
-        u += `&expand=${expand}`;
-      }
-    }
-    return u;
+    return localGraphUrl(opts.focusNodeId, {
+      latest: !!user.value,
+      distance: toValue(opts.maxDepth) ?? 1,
+      expand: Array.from(opts.expandedNodes?.value ?? []).filter(
+        (id) => id !== opts.focusNodeId,
+      ),
+    });
   });
 
-  const { data: graph } = authFetch<GraphLayout>(url, { lazy: true });
+  // Not `lazy`: a lazy fetch asks again on mount even when the key already
+  // has its answer, and the canvas mounts after the lists have it. Nothing
+  // awaits this, so it holds up no navigation either way.
+  const { data: graph } = authFetch<GraphLayout>(url, { key: url });
 
   const nodeGroupsMap = computed(() => {
     const groups = graph.value?.nodeGroups;

@@ -36,6 +36,16 @@
           :stalled="stalled"
           compact
         />
+        <!-- Enter in the empty field asks to be pressed again before it
+             skips: a stray Enter does not lose the crop. -->
+        <span
+          v-if="skipArmed"
+          class="ow-card__skip-hint"
+          aria-live="polite"
+          data-testid="declaration-skip-hint"
+        >
+          Enter jeszcze raz = pomiń
+        </span>
       </div>
       <div class="ow-card__date-row">
         <!-- Digits only, on a phone's keypad and on a computer's keyboard:
@@ -219,10 +229,27 @@ function typeDate(event: Event) {
     input.setSelectionRange(next.caret, next.caret);
   }
   dateText.value = next.text;
+  disarmSkip();
   waitForStall();
 }
 
-onBeforeUnmount(() => clearTimeout(stallTimer));
+/** How long a first Enter in the empty field waits for the second one that
+ * skips the crop. */
+const SKIP_CONFIRM_MS = 2000;
+const skipArmed = ref(false);
+let skipTimer: ReturnType<typeof setTimeout> | undefined;
+
+function disarmSkip() {
+  clearTimeout(skipTimer);
+  skipArmed.value = false;
+}
+
+watch(name, disarmSkip);
+
+onBeforeUnmount(() => {
+  clearTimeout(stallTimer);
+  clearTimeout(skipTimer);
+});
 
 const nameImage = computed(() => {
   const { images, imageSize } = props.task;
@@ -244,16 +271,25 @@ function press() {
   else emit("answer", props.task, { verdict: "skip" });
 }
 
-/** Enter in a field: an empty field skips the crop and a whole date is saved,
- * as the button does. A date short of whole is not thrown away by the key
- * that saves: what is missing is said beside the label, and „Pomiń” is a tap
- * away. Enter on the button itself is the button's. */
+/** Enter in a field: a whole date is saved, as the button does. In an empty
+ * field the first Enter only says that a second one skips the crop, and a
+ * second within SKIP_CONFIRM_MS, with nothing typed in between, skips it. A
+ * date short of whole is not thrown away by the key that saves: what is
+ * missing is said beside the label, and „Pomiń” is a tap away. Enter on the
+ * button itself is the button's. */
 function enter(event: KeyboardEvent) {
   if (event.isComposing) return;
   event.preventDefault();
-  if (reading.value.state === "empty") {
+  if (reading.value.state !== "empty") {
+    disarmSkip();
+    save();
+  } else if (skipArmed.value) {
+    disarmSkip();
     emit("answer", props.task, { verdict: "skip" });
-  } else save();
+  } else {
+    skipArmed.value = true;
+    skipTimer = setTimeout(() => (skipArmed.value = false), SKIP_CONFIRM_MS);
+  }
 }
 
 function save() {
@@ -376,6 +412,12 @@ defineExpose({
   color: rgb(var(--v-theme-ink-neutral));
   font-size: 0.8125rem;
   font-weight: 500;
+  line-height: 1.25rem;
+}
+
+.ow-card__skip-hint {
+  color: rgb(var(--v-theme-ink-neutral));
+  font-size: 0.8125rem;
   line-height: 1.25rem;
 }
 

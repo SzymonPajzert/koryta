@@ -1,7 +1,7 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import { clearNuxtData } from "#app";
-import PolandMap from "../../../../app/components/chart/PolandMap.vue";
+import PolandMap from "~/components/chart/PolandMap.vue";
 import {
   choropleth,
   choroplethLead,

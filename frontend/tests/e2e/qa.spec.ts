@@ -1,6 +1,7 @@
 import { test, expect, type Page } from "@playwright/test";
 import { logIn, USERS } from "./helpers/auth";
-import { QA_ITEMS } from "../../shared/qa";
+import { deleteDocs } from "./helpers/db";
+import { QA_ITEMS, qaCheckId } from "../../shared/qa";
 
 /** A filter chip, by the filter it sets rather than by its name. Every row is
  * a button too, named after its entry, so the entry about „Problemy” on /qa
@@ -16,11 +17,22 @@ const NEWEST = QA_ITEMS[0]!;
  * one entry would overwrite each other's note. */
 const SECOND = QA_ITEMS[1]!;
 
+/** The uid scripts/seed-emulator.ts gives USERS.normal, who logIn signs in
+ * by default. */
+const NORMAL_UID = "test-user";
+/** The verdict the first spec leaves on NEWEST. */
+const NEWEST_VERDICT = qaCheckId(NEWEST.id, NORMAL_UID);
+
 test.describe("QA changelog", () => {
   test("a contributor checks a change and reports what is wrong", async ({
     page,
   }) => {
     test.setTimeout(180_000); // Logs in, then writes to firestore
+
+    // The verdict this spec leaves moves the entry out of „Do sprawdzenia”,
+    // where it looks for it: a run against the same database starts from
+    // none, and leaves none behind.
+    await deleteDocs("qaChecks", [NEWEST_VERDICT]);
 
     // Lands straight on /qa, so the spec does not race a second navigation.
     await logIn(page, undefined, "/qa");
@@ -36,7 +48,7 @@ test.describe("QA changelog", () => {
     const feedback = `nie działa ${Date.now()}`;
     await card.getByLabel("Uwagi", { exact: false }).fill(feedback);
     // Exact: the line is a button too, and it names the verdict already given
-    // - "Coś nie działa", after an earlier run against the same emulator.
+    // - "Coś nie działa", after an earlier run against the same database.
     await card
       .getByRole("button", { name: "Coś nie działa", exact: true })
       .click();
@@ -70,6 +82,10 @@ test.describe("QA changelog", () => {
     await expect(card.getByLabel("Uwagi", { exact: false })).toHaveValue(
       feedback,
     );
+
+    // Here rather than in an afterAll: the specs of this file run in parallel,
+    // and each worker runs the hooks after its own share of them.
+    await deleteDocs("qaChecks", [NEWEST_VERDICT]);
   });
 
   test("a reported problem reaches the same queue as the Zgłoś button", async ({
@@ -80,7 +96,7 @@ test.describe("QA changelog", () => {
 
     await logIn(page, undefined, "/qa");
 
-    // "Wszystkie", because a previous run against the same emulator may have
+    // "Wszystkie", because a previous run against the same database may have
     // moved this entry out of "Do sprawdzenia" for this account. Waiting for
     // the verdicts first: until they land the filter buttons are markup with
     // no listeners, and the click is dropped.

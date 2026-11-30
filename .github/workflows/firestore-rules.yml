@@ -3,6 +3,11 @@ name: Firestore Rules
 # firestore.rules sits at the repo root, so the frontend/** filters on the
 # other workflows never see it change - a rules edit could reach prod without
 # a single check running. This workflow watches the file itself.
+#
+# On Postgres nothing on the server reads Firestore any more, but the rules
+# still guard the production database until the cut-over freezes its writes
+# and removes them (docs/postgres/functions-removal.md). The Firestore
+# emulator, and so Java, stays here until then.
 
 on:
   push:

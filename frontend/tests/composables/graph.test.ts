@@ -41,7 +41,7 @@ describe("useGraph node expansion", () => {
       expandedNodes,
     } as any);
 
-    expect(url.value).toBe("/api/graph/local/A?distance=1");
+    expect(url.value).toBe("/api/graph/local/A?latest=false&distance=1");
   });
 
   it("should evaluate local endpoint correctly based on multiple expanded nodes", async () => {
@@ -52,7 +52,9 @@ describe("useGraph node expansion", () => {
       expandedNodes: expandedNodes2,
     } as any);
 
-    expect(url.value).toBe("/api/graph/local/A?distance=1&expand=C,D");
+    expect(url.value).toBe(
+      "/api/graph/local/A?latest=false&distance=1&expand=C,D",
+    );
   });
 });
 

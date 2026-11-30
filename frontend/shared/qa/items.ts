@@ -68,6 +68,7 @@ export { default as filtr_typu_faktow_na_stronie_osoby } from "./items/filtr-typ
 export { default as firma_z_wikipedii } from "./items/firma-z-wikipedii";
 export { default as formularz_spolki_branze_bez_skarbu_panstwa } from "./items/formularz-spolki-branze-bez-skarbu-panstwa";
 export { default as fundator_wsrod_wlascicieli } from "./items/fundator-wsrod-wlascicieli";
+export { default as glosy_notatki_profil_przez_api } from "./items/glosy-notatki-profil-przez-api";
 export { default as graf_legenda_bez_zwijania } from "./items/graf-legenda-bez-zwijania";
 export { default as graf_legenda_kolorow_partii } from "./items/graf-legenda-kolorow-partii";
 export { default as graf_legenda_rodzajow_linii } from "./items/graf-legenda-rodzajow-linii";
@@ -157,7 +158,9 @@ export { default as osoba_oswiadczenia_majatkowe } from "./items/osoba-oswiadcze
 export { default as osoba_rozpoznawana_po_rejestrze } from "./items/osoba-rozpoznawana-po-rejestrze";
 export { default as osoba_wspomniana_w_artykulach } from "./items/osoba-wspomniana-w-artykulach";
 export { default as oswiadczenia_czerwone_zaloguj_sie } from "./items/oswiadczenia-czerwone-zaloguj-sie";
+export { default as oswiadczenia_data_bez_zera_wiodacego } from "./items/oswiadczenia-data-bez-zera-wiodacego";
 export { default as oswiadczenia_data_osiem_cyfr } from "./items/oswiadczenia-data-osiem-cyfr";
+export { default as oswiadczenia_enter_dwa_razy_pomija } from "./items/oswiadczenia-enter-dwa-razy-pomija";
 export { default as oswiadczenia_imiennik_z_innego_miejsca } from "./items/oswiadczenia-imiennik-z-innego-miejsca";
 export { default as oswiadczenia_jeden_wycinek_na_osobe } from "./items/oswiadczenia-jeden-wycinek-na-osobe";
 export { default as oswiadczenia_link_do_biezacego_wycinka } from "./items/oswiadczenia-link-do-biezacego-wycinka";
@@ -185,6 +188,7 @@ export { default as polityka_prywatnosci_adres_kontaktowy } from "./items/polity
 export { default as polityka_prywatnosci_zapytania_wyszukiwarki } from "./items/polityka-prywatnosci-zapytania-wyszukiwarki";
 export { default as pomiar_tabeli_eksploruj } from "./items/pomiar-tabeli-eksploruj";
 export { default as pomiar_uzycia_strony } from "./items/pomiar-uzycia-strony";
+export { default as pomoc_i_slack_w_stopce_i_menu } from "./items/pomoc-i-slack-w-stopce-i-menu";
 export { default as poparcie_pkw_na_kandydaturach } from "./items/poparcie-pkw-na-kandydaturach";
 export { default as poprawianie_powiazan } from "./items/poprawianie-powiazan";
 export { default as porownanie_rewizji_da_sie_przewinac } from "./items/porownanie-rewizji-da-sie-przewinac";
@@ -264,6 +268,7 @@ export { default as tabela_columns_on_phone } from "./items/tabela-columns-on-ph
 export { default as tabela_dopasowane_firmy } from "./items/tabela-dopasowane-firmy";
 export { default as tabela_filtr_wyborow } from "./items/tabela-filtr-wyborow";
 export { default as tabela_firmy_wszystkich_wierszy } from "./items/tabela-firmy-wszystkich-wierszy";
+export { default as tabela_instytucje_z_serwera } from "./items/tabela-instytucje-z-serwera";
 export { default as tabela_kolory_partii_i_szkic } from "./items/tabela-kolory-partii-i-szkic";
 export { default as tabela_kontrast_i_kolory } from "./items/tabela-kontrast-i-kolory";
 export { default as tabela_na_calej_szerokosci } from "./items/tabela-na-calej-szerokosci";
@@ -296,6 +301,7 @@ export { default as wyslij_dane_na_zadanie } from "./items/wyslij-dane-na-zadani
 export { default as wyszukiwania_czytelnikow } from "./items/wyszukiwania-czytelnikow";
 export { default as wyszukiwania_jak_sie_koncza } from "./items/wyszukiwania-jak-sie-koncza";
 export { default as wyszukiwania_podpowiedz_udzialy } from "./items/wyszukiwania-podpowiedz-udzialy";
+export { default as wyszukiwanie_stron_z_serwera } from "./items/wyszukiwanie-stron-z-serwera";
 export { default as wyszukiwarka_drugi_czlon_nazwiska } from "./items/wyszukiwarka-drugi-czlon-nazwiska";
 export { default as wyszukiwarka_kategorie } from "./items/wyszukiwarka-kategorie";
 export { default as wyszukiwarka_kolejnosc_wedlug_liczby_osob } from "./items/wyszukiwarka-kolejnosc-wedlug-liczby-osob";
