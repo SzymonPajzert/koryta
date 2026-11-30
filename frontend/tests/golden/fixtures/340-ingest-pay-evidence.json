@@ -1,0 +1,25 @@
+{
+ "step": 340,
+ "name": "ingest pay evidence",
+ "request": {
+  "method": "POST",
+  "path": "/api/ingest/pay-evidence",
+  "as": "admin",
+  "body": {
+   "crops": [
+    {
+     "id": "golden-crop",
+     "webp": "UklGRgwAAABXRUJQVlA4IGdvbGRlbg=="
+    }
+   ],
+   "tag": "golden"
+  }
+ },
+ "status": 200,
+ "body": {
+  "stored": [
+   "golden-crop"
+  ],
+  "unchanged": []
+ }
+}
