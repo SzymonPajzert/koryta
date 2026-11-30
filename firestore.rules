@@ -184,6 +184,12 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // The crops behind the home page's 2025 pay figures: written by
+    // /api/ingest/pay-evidence, read by /api/pay-evidence/<id>, both server side.
+    match /payEvidenceImages/{imageId} {
+      allow read, write: if false;
+    }
+
     match /declarationAnswers/{answerId} {
       allow read, write: if false;
     }

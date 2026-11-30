@@ -966,6 +966,11 @@ const writes: Step[] = [
 const PNG =
   "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==";
 
+/** The smallest file /api/ingest/pay-evidence takes: a WebP header. */
+const WEBP = Buffer.from("RIFF\x0c\x00\x00\x00WEBPVP8 golden").toString(
+  "base64",
+);
+
 export const scenario: Step[] = [
   // Ids the rest of the run uses, from the deterministic seed.
   {
@@ -1045,4 +1050,28 @@ export const scenario: Step[] = [
   },
   // The search box's people per menu entry, as the seed's recount stored them.
   { name: "stats searchEntries", path: "/api/stats/searchEntries" },
+  // The home page's 2025 pay tab and the crops behind its figures (0955).
+  { name: "pay 2025", path: "/api/pay-2025" },
+  {
+    name: "ingest pay evidence",
+    as: "admin",
+    method: "POST",
+    path: "/api/ingest/pay-evidence",
+    body: { tag: "golden", crops: [{ id: "golden-crop", webp: WEBP }] },
+  },
+  {
+    name: "ingest pay evidence again",
+    as: "admin",
+    method: "POST",
+    path: "/api/ingest/pay-evidence",
+    body: { tag: "golden rerun", crops: [{ id: "golden-crop", webp: WEBP }] },
+  },
+  {
+    name: "ingest pay evidence as user",
+    as: "user",
+    method: "POST",
+    path: "/api/ingest/pay-evidence",
+    body: { tag: "golden", crops: [{ id: "golden-crop", webp: WEBP }] },
+  },
+  { name: "pay evidence missing", path: "/api/pay-evidence/nie-ma-takiego" },
 ];

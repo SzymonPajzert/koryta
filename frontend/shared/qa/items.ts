@@ -102,6 +102,7 @@ export { default as kategoria_w_likwidacji } from "./items/kategoria-w-likwidacj
 export { default as kategorie_firm_edytowalne } from "./items/kategorie-firm-edytowalne";
 export { default as kategorie_firm_na_listach } from "./items/kategorie-firm-na-listach";
 export { default as kategorie_spolek_wedlug_glownej_dzialalnosci } from "./items/kategorie-spolek-wedlug-glownej-dzialalnosci";
+export { default as kolejka_i_autograf_od_razu } from "./items/kolejka-i-autograf-od-razu";
 export { default as kolejka_imie_prowadzi_do_strony_osoby } from "./items/kolejka-imie-prowadzi-do-strony-osoby";
 export { default as kolejka_mowi_co_oznacza_glos } from "./items/kolejka-mowi-co-oznacza-glos";
 export { default as kolejka_strona_osoby } from "./items/kolejka-strona-osoby";
@@ -124,6 +125,7 @@ export { default as mapa_strony_bez_daty_24_pazdziernika_1408 } from "./items/ma
 export { default as mapa_strony_osobno_dla_kazdego_typu } from "./items/mapa-strony-osobno-dla-kazdego-typu";
 export { default as mapa_w_kolorach_partii } from "./items/mapa-w-kolorach-partii";
 export { default as miniatury_dla_botow_podgladu } from "./items/miniatury-dla-botow-podgladu";
+export { default as miniatury_linkow_na_x } from "./items/miniatury-linkow-na-x";
 export { default as mniej_miejsca_pod_danymi_osoby } from "./items/mniej-miejsca-pod-danymi-osoby";
 export { default as model_ocenia_po_artykulach } from "./items/model-ocenia-po-artykulach";
 export { default as model_posada_w_miejscu_kandydowania } from "./items/model-posada-w-miejscu-kandydowania";
@@ -278,6 +280,7 @@ export { default as tabela_podpis_ostatnie_zatrudnienie } from "./items/tabela-p
 export { default as tabela_sortowanie_po_liczbie_faktow } from "./items/tabela-sortowanie-po-liczbie-faktow";
 export { default as tabela_starts_at_the_table } from "./items/tabela-starts-at-the-table";
 export { default as tabela_wynik_wyborow } from "./items/tabela-wynik-wyborow";
+export { default as tabela_z_wyszukiwarki_od_razu } from "./items/tabela-z-wyszukiwarki-od-razu";
 export { default as tansze_liczniki_postepu } from "./items/tansze-liczniki-postepu";
 export { default as telefon_bez_przewijania_w_bok } from "./items/telefon-bez-przewijania-w-bok";
 export { default as typ_wyborow_przy_kandydaturze } from "./items/typ-wyborow-przy-kandydaturze";
@@ -320,6 +323,7 @@ export { default as zadania_najnowsze } from "./items/zadania-najnowsze";
 export { default as zadania_priorytet_i_cele } from "./items/zadania-priorytet-i-cele";
 export { default as zadania_skupienie_na_mapie } from "./items/zadania-skupienie-na-mapie";
 export { default as zadania_zwijanie_mapy } from "./items/zadania-zwijanie-mapy";
+export { default as zarobki_2025_na_glownej } from "./items/zarobki-2025-na-glownej";
 export { default as zatrudnienia_z_rejestru_bez_przegladu } from "./items/zatrudnienia-z-rejestru-bez-przegladu";
 export { default as zespol_qa_i_problemy } from "./items/zespol-qa-i-problemy";
 export { default as zlecenie_czeka_na_kopie_bazy } from "./items/zlecenie-czeka-na-kopie-bazy";

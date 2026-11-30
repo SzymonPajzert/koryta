@@ -38,8 +38,13 @@ const {
   party,
   tie = undefined,
   note = undefined,
+  paint = undefined,
 } = defineProps<{
   party: string;
+  /** The chip's paint, where its label is not a party the site paints: on
+   * the home page's 2025 pay tab KO wears PO's colours and Trzecia Droga
+   * stripes of PSL's and Polska 2050's (`coalitionPartyPaint`). */
+  paint?: { background: string; color: string };
   /** How the person is tied to the party, where it is not the plain way: a
    * backing PKW recorded is drawn as a frame with the party's colour down its
    * left edge (decision on 2026-11-17), and says so on hover (`note`). */
@@ -60,15 +65,14 @@ const kind = computed(() => (tie === "backing" ? "chip--backing" : undefined));
 // colour for, so that whatever surface the caller draws on shows through
 // rather than being overridden with the string "undefined".
 const style = computed(() => {
-  const paint = partyChipPaint(party);
-  if (tie !== "backing") return paint ?? { color: ink.strong };
+  if (paint) return paint;
+  const own = partyChipPaint(party);
+  if (tie !== "backing") return own ?? { color: ink.strong };
   // The party's own colour as the frame and the stripe, the rest of the fill
   // left to the surface. „Inne”'s fill is too pale to draw a line in, so its
   // ink draws it.
   const line =
-    party === OTHER_PARTY
-      ? paint?.color
-      : (paint?.backgroundColor ?? ink.strong);
+    party === OTHER_PARTY ? own?.color : (own?.backgroundColor ?? ink.strong);
   return { borderColor: line, color: ink.strong };
 });
 

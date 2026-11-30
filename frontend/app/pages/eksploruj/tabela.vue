@@ -531,15 +531,17 @@ const apiQuery = computed(
     }) as Query,
 );
 
-// TODO maybe it shouldn't be await?
-
 // We perform a double join in the composible
 // We query /api/nodes/uncached and /api/graph/local
 // to join the stats info with the node neighborhood.
+//
+// `lazy`, so a page picked from the search box opens with the table loading
+// rather than leaving the reader on the page they came from until the rows
+// are back.
 const { tableItems, totalItems, pending } = await useListWithStats(
   apiQuery,
   "eksploruj-tabela-data",
-  { server: false, companyLocations, companyRegions },
+  { server: false, lazy: true, companyLocations, companyRegions },
 );
 
 const openDrawer = shallowRef(false);
