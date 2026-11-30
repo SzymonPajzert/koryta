@@ -5,7 +5,7 @@ metadata:
   framework: nuxt
   frameworkVersion: 4.5.1
   adapterPackageName: nitropack
-  adapterVersion: 2.13.4
+  adapterVersion: 2.13.5
 outputFiles:
   serverApp:
     include:
