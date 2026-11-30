@@ -4,8 +4,8 @@ test.describe("Map Stats", () => {
   test("displays matching people count in map tooltip, sidepanel, and API for unlogged users", async ({
     page,
   }) => {
-    // Navigate to the home page
-    await page.goto("/");
+    // The home page on its map: another panel may open first.
+    await page.goto("/?widok=mapa");
 
     // The region stats are fetched during SSR and embedded in the payload,
     // so the browser never issues the request itself. Hit the API directly

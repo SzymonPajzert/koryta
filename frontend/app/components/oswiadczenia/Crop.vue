@@ -15,10 +15,11 @@
       class="ow-crop__scroller"
       :tabindex="panning ? 0 : undefined"
       :role="panning ? 'region' : undefined"
-      :aria-label="panning ? `${alt}, przewijana w bok` : undefined"
+      :aria-label="panning ? `${alt}, wycinek przewijany w bok` : undefined"
       @scroll.passive="measureScroll"
     >
       <img
+        ref="image"
         :src="src"
         :width="width"
         :height="height"
@@ -27,6 +28,7 @@
         class="ow-crop__img"
         :style="imageStyle"
         draggable="false"
+        @error="emit('error')"
       />
     </div>
     <!-- How much of the line is in view and where, under it rather than over
@@ -86,6 +88,10 @@ const props = withDefaults(
     maxScale?: number;
     /** On the <img>, which is what a test waits for and what it reads. */
     testid?: string;
+    /** Where a crop drawn larger than its column opens: at the start of its
+     * line, where a declaration's printed label is, or at its end, where a
+     * pay table's total is (the home page's 2025 pay proofs). */
+    start?: "start" | "end";
   }>(),
   {
     minHeight: 60,
@@ -93,11 +99,18 @@ const props = withDefaults(
     shown: 0.55,
     maxScale: 2,
     testid: undefined,
+    start: "start",
   },
 );
 
+const emit = defineEmits<{
+  /** The image did not load: the caller says so in its place. */
+  error: [];
+}>();
+
 const frame = useTemplateRef<HTMLElement>("frame");
 const scroller = useTemplateRef<HTMLElement>("scroller");
+const image = useTemplateRef<HTMLImageElement>("image");
 const { width: frameWidth } = useElementSize(frame);
 
 const atStart = ref(true);
@@ -182,17 +195,33 @@ function jumpTo(event: MouseEvent) {
 }
 
 // A new crop in the same frame starts from the beginning of its line.
+/** Puts a panned line where `start` says it opens. */
+function toStart() {
+  const el = scroller.value;
+  if (!el) return;
+  el.scrollLeft = props.start === "end" ? el.scrollWidth : 0;
+  measureScroll();
+}
+
 watch(
   () => props.src,
-  () => {
-    if (scroller.value) scroller.value.scrollLeft = 0;
-    void nextTick(measureScroll);
-  },
+  () => void nextTick(toStart),
 );
 
-watch(panning, () => void nextTick(measureScroll));
+// A line that starts at its end is put there once it pans; one that starts
+// at the start keeps wherever the reader moved it.
+watch(
+  panning,
+  () => void nextTick(props.start === "end" ? toStart : measureScroll),
+);
 
-onMounted(measureScroll);
+onMounted(() => {
+  measureScroll();
+  // An image the server's page asked for may have failed before the page
+  // came alive, when nothing listened for it yet.
+  const img = image.value;
+  if (img?.complete && img.naturalWidth === 0) emit("error");
+});
 </script>
 
 <style scoped>

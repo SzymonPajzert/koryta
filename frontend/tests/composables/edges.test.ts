@@ -1,5 +1,12 @@
-import { describe, it, expect } from "vitest";
-import { onePerNode, type EdgeNode } from "../../app/composables/edges";
+import { describe, it, expect, vi } from "vitest";
+import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
+import { flushPromises } from "@vue/test-utils";
+import { defineComponent, h, shallowRef } from "vue";
+import {
+  onePerNode,
+  useEdges,
+  type EdgeNode,
+} from "../../app/composables/edges";
 import type { EdgeType, Node } from "../../shared/model";
 
 function edge(
@@ -82,5 +89,53 @@ describe("onePerNode", () => {
       edge("second", "seat", "gmina"),
     ]);
     expect(ids(rows)).toEqual(["first"]);
+  });
+});
+
+/** Which local graphs were asked for, in order. */
+const graphsAsked: string[] = [];
+
+registerEndpoint("/api/graph/local/undefined", () => {
+  graphsAsked.push("undefined");
+  return { nodes: {}, edges: [] };
+});
+registerEndpoint("/api/graph/local/osoba1", () => {
+  graphsAsked.push("osoba1");
+  return {
+    nodes: {
+      osoba1: { id: "osoba1", name: "Jan Testowy", entityType: "person" },
+      firma1: { id: "firma1", name: "Firma Testowa", entityType: "place" },
+    },
+    edges: [
+      { id: "job1", source: "osoba1", target: "firma1", type: "employed" },
+    ],
+  };
+});
+
+describe("useEdges", () => {
+  it("asks for nothing until a node is chosen, then for that node", async () => {
+    // The table's drawer starts with nobody in it, and the page waits for
+    // this composable before it shows.
+    const nodeId = shallowRef<string | undefined>(undefined);
+    let edges: Awaited<ReturnType<typeof useEdges>> | undefined;
+    await mountSuspended(
+      defineComponent({
+        async setup() {
+          edges = await useEdges(nodeId);
+          return () => h("div");
+        },
+      }),
+    );
+    await flushPromises();
+    expect(graphsAsked).toEqual([]);
+    expect(edges?.targets.value).toEqual([]);
+
+    nodeId.value = "osoba1";
+    await vi.waitFor(() => expect(graphsAsked).toEqual(["osoba1"]));
+    await vi.waitFor(() =>
+      expect(edges?.targets.value.map((edge) => edge.target)).toEqual([
+        "firma1",
+      ]),
+    );
   });
 });
