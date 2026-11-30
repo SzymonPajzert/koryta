@@ -1,8 +1,5 @@
-import { createHash } from "node:crypto";
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
-import { getApp } from "firebase-admin/app";
 import { getUser, requireDatascience } from "~~/server/utils/auth";
-import { PAY_EVIDENCE_IMAGES } from "~~/server/utils/payEvidence";
+import { storePayEvidencePg } from "~~/server/db/payEvidence";
 import {
   isWebp,
   MAX_PAY_CROP_BYTES,
@@ -16,7 +13,7 @@ import {
  * predator, scoped like `/api/ingest/declarations`: a datascience caller and
  * fixed ids, so a resent batch overwrites instead of doubling. A crop whose
  * bytes are already stored is left alone, which keeps a rerun from touching
- * every document and every `updatedAt`.
+ * every row and every `updated_at`.
  */
 export default defineEventHandler(
   async (event): Promise<PayEvidenceIngestResult> => {
@@ -47,32 +44,10 @@ export default defineEventHandler(
       });
     }
 
-    const db = getFirestore(getApp(), "koryta-pl");
-    const refs = crops.map((crop) =>
-      db.collection(PAY_EVIDENCE_IMAGES).doc(crop.id),
-    );
-    const existing = await db.getAll(...refs);
-    const result: PayEvidenceIngestResult = { stored: [], unchanged: [] };
-    const batch = db.batch();
-    const now = Timestamp.now();
-    crops.forEach((crop, i) => {
-      const sha256 = createHash("sha256").update(crop.bytes).digest("hex");
-      if (existing[i]?.get("sha256") === sha256) {
-        result.unchanged.push(crop.id);
-        return;
-      }
-      batch.set(refs[i]!, {
-        image: crop.bytes,
-        contentType: "image/webp",
-        bytes: crop.bytes.length,
-        sha256,
-        tag: body.tag,
-        updatedAt: now,
-        updatedBy: user.uid,
-      });
-      result.stored.push(crop.id);
+    return await storePayEvidencePg(crops, {
+      tag: body.tag,
+      uid: user.uid,
+      now: new Date(),
     });
-    if (result.stored.length) await batch.commit();
-    return result;
   },
 );

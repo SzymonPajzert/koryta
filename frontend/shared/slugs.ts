@@ -152,6 +152,19 @@ export function nodeLinkUrl(node: Node): string {
   return generateNodeUrl(node) ?? `/entity/${node.type}/${node.id}`;
 }
 
+/** Whether a node id survives a page's address, `/<prefix>/<slug>-<id>`.
+ *
+ * `createSlug` joins the words of a name with dashes, so the id is whatever
+ * follows the last one and cannot hold a dash itself: `chain-person` came
+ * back as `person` and its page said „Dostęp zastrzeżony”. Every id the site
+ * makes has none (Firestore's ids, `newDocId`, teryt and KRS numbers), so
+ * the rule is the id's, and the seed checks its own against it. */
+export function nodeIdFitsUrl(id: string): boolean {
+  return id.length > 0 && !id.includes("-");
+}
+
+/** The slug and the id of `/<prefix>/<slug>-<id>`. The id is what follows
+ * the last dash: see `nodeIdFitsUrl`. */
 export function parseEntityUrlSlug(slugWithId: string): {
   slug: string;
   id: string;

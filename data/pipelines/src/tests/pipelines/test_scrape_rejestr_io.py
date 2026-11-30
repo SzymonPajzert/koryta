@@ -4,6 +4,10 @@ from conductor import setup_context
 from entities.person import RejestrIOKey
 from scrapers.krs.scrape import ScrapeRejestrIO
 
+#: Reads the output of a pipeline (`read_or_process`): `data`, out of the
+#: default run.
+pytestmark = pytest.mark.data
+
 
 @pytest.fixture(scope="module")
 def ctx():

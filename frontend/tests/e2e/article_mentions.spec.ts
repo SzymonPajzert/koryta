@@ -40,7 +40,7 @@ test("a mention added by hand reaches the article and topic graphs", async ({
 }) => {
   test.setTimeout(180_000);
 
-  // Unique, so parallel workers and repeat runs against a warm emulator do not
+  // Unique, so parallel workers and repeat runs against a warm database do not
   // collide on the topic name.
   const topicName = `Sprawa placeholder ${Date.now()}`;
 
@@ -108,9 +108,11 @@ test("a mention added by hand reaches the article and topic graphs", async ({
   await expect(label(page, "Anna Nowak").first()).toBeVisible({
     timeout: 60_000,
   });
-  // And her alone: a story already draws every one of its articles' people,
-  // so it does not take the hop out that a single article's page does.
-  await expect(label(page, "Jan Kowalski")).toHaveCount(0);
+  // With her network too: a story expands every person it draws, however
+  // they got in (decision on 2026-08-22, server/api/graph/topic/[id].get.ts).
+  await expect(label(page, "Jan Kowalski").first()).toBeVisible({
+    timeout: 60_000,
+  });
 
   // 4. Taking it back takes her off both.
   await page.goBack();

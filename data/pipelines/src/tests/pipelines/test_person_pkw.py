@@ -4,6 +4,10 @@ from pytest_check.context_manager import check
 from conductor import setup_context
 from pipelines import PeoplePKW
 
+#: Reads the output of a pipeline (`read_or_process`): `data`, out of the
+#: default run.
+pytestmark = pytest.mark.data
+
 
 @pytest.fixture(scope="module")
 def ctx():
@@ -85,13 +89,12 @@ def test_check_no_nulls(column, df):
     ],
 )
 def test_check_no_whitespaces(column, df):
-    for row in df.to_dict(orient="records"):
-        value = row[column]
-        if value is None:
-            continue
-        if not isinstance(value, str):
-            value = str(value)
-        assert value.strip() == value, f"whitespaces in {row}"
+    # One vectorised pass over the column: the frame row by row took 28 s a
+    # column on the full PKW output.
+    values = df[column].dropna().astype(str)
+    padded = values.index[values.str.strip() != values]
+    rows = df.loc[padded[:5]].to_dict(orient="records")
+    assert padded.empty, f"whitespaces in {rows}"
 
 
 #: The województwo of each European district's seat - see `european_districts`.

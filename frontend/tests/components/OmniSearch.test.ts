@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { searchTiming } from "~/utils/searchTiming";
 import { mount, flushPromises } from "@vue/test-utils";
 import { registerEndpoint } from "@nuxt/test-utils/runtime";
 import { clearNuxtData } from "#app";
@@ -137,8 +138,16 @@ vi.stubGlobal("useAuthState", () => ({
   }),
 }));
 
+/** The box's waits as it ships, and as these tests run it: a tenth, so that
+ * the file does not sleep through 300 ms on every keystroke. The margins
+ * below keep the shipped ratios: a search waits the debounce and half again,
+ * a settle two of each and half again. */
+const SHIPPED = { ...searchTiming };
+const SHORT = { debounceMs: 30, clearPickMs: 30 };
+
 describe("OmniSearch", () => {
   beforeEach(() => {
+    Object.assign(searchTiming, SHORT);
     document.body.innerHTML = "";
     searched = [];
     asked = [];
@@ -288,11 +297,12 @@ describe("OmniSearch", () => {
       { global: { plugins: [vuetify, router] }, attachTo: document.body },
     );
 
-  /** Types a query and waits out the 300ms debounce that gates the results.
+  /** Types a query and waits out the debounce that gates the results.
    *
    * Real time rather than fake timers: the debounce is @vueuse's
    * `refDebounced`, which vitest's clock does not drive - the search would
-   * never run and the menu would stay on the client-side entries. */
+   * never run and the menu would stay on the client-side entries. The wait
+   * is shortened instead (`SHORT`). */
   const searchFor = async (
     wrapper: ReturnType<typeof mountSearch>,
     term: string,
@@ -301,7 +311,9 @@ describe("OmniSearch", () => {
     // opens it for a field that has focus.
     await wrapper.find("input").trigger("focus");
     await wrapper.find("input").setValue(term);
-    await new Promise((resolve) => setTimeout(resolve, 450));
+    await new Promise((resolve) =>
+      setTimeout(resolve, searchTiming.debounceMs * 1.5),
+    );
     await flushPromises();
     await wrapper.vm.$nextTick();
   };
@@ -309,7 +321,12 @@ describe("OmniSearch", () => {
   /** Past the debounce of `search` and the timer behind it, both of which could
    * still answer what just happened with a search or a report of their own. */
   const settle = async () => {
-    await new Promise((resolve) => setTimeout(resolve, 750));
+    await new Promise((resolve) =>
+      setTimeout(
+        resolve,
+        (searchTiming.debounceMs + searchTiming.clearPickMs) * 1.25,
+      ),
+    );
     await flushPromises();
   };
 
@@ -318,6 +335,25 @@ describe("OmniSearch", () => {
 
   const hasRow = (title: string) =>
     rows().some((el) => el.textContent.includes(title));
+
+  it("asks the server once, 300 ms after the last keystroke", async () => {
+    // The one test on the shipped waits: typing on keeps the search back, and
+    // a word typed in one go is asked for once.
+    Object.assign(searchTiming, SHIPPED);
+    const wrapper = mountSearch();
+    await flushPromises();
+    await wrapper.find("input").trigger("focus");
+    await wrapper.find("input").setValue("ann");
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await wrapper.find("input").setValue("anna");
+    await new Promise((resolve) => setTimeout(resolve, 150));
+    await flushPromises();
+    expect(asked).toEqual([]);
+    await new Promise((resolve) => setTimeout(resolve, 300));
+    await flushPromises();
+    expect(asked).toEqual(["anna"]);
+    wrapper.unmount();
+  });
 
   it("shows a long name in full instead of clipping it", async () => {
     // Vuetify clips `.v-list-item-title` to one line with an ellipsis, and the

@@ -1,8 +1,8 @@
 import { test, expect } from "@playwright/test";
 
 /** Seeded place with no KRS number, standing in for a ministry or an urząd -
- * none of which are in the register. `chain-person` is its only employee. */
-const INSTITUTION = "chain-company";
+ * none of which are in the register. `chainPerson` is its only employee. */
+const INSTITUTION = "chainCompany";
 
 test("filters the table to an institution with no KRS number", async ({
   page,
