@@ -142,6 +142,7 @@ import type { ProposableNodeType } from "~~/shared/api";
 import { refDebounced } from "@vueuse/core";
 import { useCurrentUser } from "vuefire";
 import { authHeaders } from "~/composables/auth";
+import { searchTiming } from "~/utils/searchTiming";
 
 const router = useRouter();
 const { push, currentRoute } = router;
@@ -169,7 +170,7 @@ const autocompleteFocus = ref(false);
  * bound with `v-model:menu`: a bound `menu` reads the prop, a render behind what
  * VAutocomplete has just written. */
 const menuOpen = ref(false);
-const debouncedSearch = refDebounced(search, 300);
+const debouncedSearch = refDebounced(search, () => searchTiming.debounceMs);
 const createDialog = ref<{ open: () => void } | null>(null);
 
 /** The query to offer as a new person, empty when there is nothing to add.
@@ -372,7 +373,7 @@ onBeforeUnmount(() => {
 watch(debouncedSearch, async (val) => {
   if (!val) {
     leaveBox();
-    setTimeout(() => (nodeGroupPicked.value = null), 300);
+    setTimeout(() => (nodeGroupPicked.value = null), searchTiming.clearPickMs);
   } else {
     if (val !== nodeGroupPicked.value?.title) {
       await performSearch(val);

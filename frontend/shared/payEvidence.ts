@@ -2,9 +2,10 @@ import { z } from "zod";
 
 /** The crops that prove the home page's 2025 pay figures: the part of a pay
  * report, an asset declaration or a pay resolution that shows a figure. They
- * live in Firestore like the BIP declaration crops (decision on 2026-11-29),
- * in a collection of their own so that nothing that lists the graph loads
- * their bytes, and are public: a reader checks a figure without an account. */
+ * are stored beside the BIP declaration crops (decision on 2026-11-29), in a
+ * table of their own (`pay_evidence_images`) so that nothing that lists the
+ * graph loads their bytes, and are public: a reader checks a figure without
+ * an account. */
 
 /** Ascii letters, digits, hyphens and underscores, as the job names its
  * files: „sprawozdanie-orlen_2025-s10-soszynski”, „oswiadczenie-<personId>-2025”. */

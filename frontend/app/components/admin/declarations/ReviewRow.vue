@@ -35,6 +35,16 @@
       <template v-else>
         <span class="arow-fixed drev__readings">{{ readingsLine }}</span>
         <span class="arow-grow drev__where">{{ where }}</span>
+        <!-- Readers agreeing on a date nobody can be born on look like
+             agreement in the figures alone: the tag says why it is here. -->
+        <span
+          v-if="doubted"
+          class="arow-tag drev__doubt"
+          :class="toneClasses('warning')"
+          data-doubt-tag
+        >
+          podejrzana data
+        </span>
         <span class="arow-fixed text-medium-emphasis drev__answers">
           {{ answersText }}
         </span>
@@ -54,7 +64,16 @@
           declarationSettledByLabels[row.agreedBy]
         }}</span>
       </AdminRowFact>
+      <AdminRowFact v-if="row.filedOn" label="Data złożenia">
+        {{ declarationDateText(row.filedOn) }}
+      </AdminRowFact>
+      <AdminRowFact v-if="row.doubt" label="Podejrzana data">
+        <span data-birth-doubt>{{ doubtText }}</span>
+      </AdminRowFact>
       <AdminRowFact label="Odczyt maszyny">{{ machineText }}</AdminRowFact>
+      <AdminRowFact v-if="suggestionText" label="Sugestia maszyny">
+        <span data-machine-suggestion>{{ suggestionText }}</span>
+      </AdminRowFact>
       <AdminRowFact label="Ostatnia zmiana">
         {{ shortWarsawTime(row.updatedAt, now) }}
       </AdminRowFact>
@@ -470,7 +489,11 @@ const toggleLabel = computed(() => {
     );
   }
   const place = [row.unit, row.office].filter(Boolean).join(", ");
-  return `Sporny wycinek, ${place}. Odczyty: ${readings.join("; ") || "brak"}. ${answersText.value}`;
+  const why = doubtText.value;
+  const doubt = doubted.value
+    ? ` Podejrzana data: ${why}${why.endsWith("?") ? "" : "."}`
+    : "";
+  return `Sporny wycinek, ${place}.${doubt} Odczyty: ${readings.join("; ") || "brak"}. ${answersText.value}`;
 });
 
 const maxReaders = computed(() =>
@@ -491,12 +514,43 @@ const agreedTag = computed(() => {
   return "uzgodniony";
 });
 
+/** Why the date readers agreed on went to the admins rather than to the page:
+ * it cannot be the declarant's birth date, most often the document's error. */
+const doubtText = computed(() => {
+  const doubt = props.row.doubt;
+  if (!doubt) return "";
+  const date = declarationDateText(doubt.value);
+  if (doubt.reason === "filing_date") {
+    return `${date} to prawie data złożenia - błąd w dokumencie?`;
+  }
+  const years = polishCounting(doubt.age, "rok", "lata", "lat");
+  return doubt.reason === "too_young"
+    ? `${date}: osoba miałaby ${years}, mniej niż 18`
+    : `${date}: osoba miałaby ${years}, ponad 100`;
+});
+
+/** A dispute only because the date readers agreed on fails `birthDoubt`. */
+const doubted = computed(() => props.kind === "disputed" && !!props.row.doubt);
+
 const machineText = computed(() => {
   const machine = props.row.machine;
   if (!machine?.birthDate) return "brak";
   const confidence = declarationConfidenceLabel(machine.confidence);
   const date = declarationDateText(machine.birthDate);
   return confidence ? `${date}, ${confidence}` : date;
+});
+
+const suggestionText = computed(() => {
+  const suggestion = props.row.machine?.suggestion;
+  if (suggestion === "blank_field") return "pole wygląda na puste";
+  if (suggestion === "redacted_field") return "pole wygląda na zamazane";
+  if (suggestion === "year_typo") {
+    const day = props.row.machine?.suggestedDate;
+    return day
+      ? `literówka w roku? ${declarationDateText(day)}`
+      : "literówka w roku?";
+  }
+  return "";
 });
 
 const host = computed(() => {
@@ -784,7 +838,8 @@ const withdrawQuestion = computed(() =>
 
   .drev__where,
   .drev__who,
-  .drev__difference {
+  .drev__difference,
+  .drev__doubt {
     order: 2;
   }
 

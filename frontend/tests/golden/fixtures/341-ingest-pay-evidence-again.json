@@ -1,0 +1,25 @@
+{
+ "step": 341,
+ "name": "ingest pay evidence again",
+ "request": {
+  "method": "POST",
+  "path": "/api/ingest/pay-evidence",
+  "as": "admin",
+  "body": {
+   "crops": [
+    {
+     "id": "golden-crop",
+     "webp": "UklGRgwAAABXRUJQVlA4IGdvbGRlbg=="
+    }
+   ],
+   "tag": "golden rerun"
+  }
+ },
+ "status": 200,
+ "body": {
+  "stored": [],
+  "unchanged": [
+   "golden-crop"
+  ]
+ }
+}

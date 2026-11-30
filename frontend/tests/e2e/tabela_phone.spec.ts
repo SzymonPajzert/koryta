@@ -65,7 +65,7 @@ test.describe("the table on a phone", () => {
     // election edges and only one person with a `latestEmploymentStart`, so
     // the rest of that cell is covered by tests/components/explore/Table.test.ts
     // instead of here.
-    await page.goto("/eksploruj/tabela?place=chain-company", {
+    await page.goto("/eksploruj/tabela?place=chainCompany", {
       waitUntil: "load",
     });
     await expect(

@@ -48,6 +48,10 @@ from conductor import setup_context
 from scrapers.krs.columns import is_public
 from scrapers.krs.odpis_people import fold
 
+#: Reads the output of a pipeline (`read_or_process`): `data`, out of the
+#: default run.
+pytestmark = pytest.mark.data
+
 EXPECTED_FILE = Path(__file__).with_name("expected_public_companies.csv")
 
 STATUSES = ("public", "not_public", "formerly_public")

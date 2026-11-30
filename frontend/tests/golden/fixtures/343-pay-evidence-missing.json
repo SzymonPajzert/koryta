@@ -1,0 +1,17 @@
+{
+ "step": 343,
+ "name": "pay evidence missing",
+ "request": {
+  "method": "GET",
+  "path": "/api/pay-evidence/nie-ma-takiego",
+  "as": "anon"
+ },
+ "status": 404,
+ "body": {
+  "error": true,
+  "message": "Nie ma takiego dokumentu.",
+  "statusCode": 404,
+  "statusMessage": "Server Error",
+  "url": "<server>/api/pay-evidence/nie-ma-takiego"
+ }
+}

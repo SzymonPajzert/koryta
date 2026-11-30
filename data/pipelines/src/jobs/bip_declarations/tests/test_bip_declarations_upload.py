@@ -179,6 +179,61 @@ def test_a_typed_date_in_every_pkw_window_settles_without_readers(store):
     assert one["pageUrl"] == "https://bip.testowo.example/oswiadczenia"
 
 
+def test_a_turned_pages_rotation_goes_with_its_crop(store):
+    turned = replace(
+        crop(SHA_COUNCIL, 0, "handwritten", "", "Anna Przykladowa"), rotation=270
+    )
+    store.record_cut(DeclarationCutRow(SHA_COUNCIL, 1, "cut"), [turned])
+
+    _, extracts = plan(store)
+
+    assert by_id(extracts)[f"{SHA_COUNCIL}-p0"]["rotation"] == 270
+    assert "rotation" not in by_id(extracts)[f"{SHA_ONE}-p0"]
+
+
+def test_the_day_a_declaration_was_filed_goes_with_its_crop(store):
+    filed = replace(
+        crop(SHA_ONE, 0, "text_layer", "1965-03-12", "Jan Testowy"),
+        filed_on="2024-04-29",
+    )
+    store.record_cut(DeclarationCutRow(SHA_ONE, 1, "cut"), [filed])
+
+    _, extracts = plan(store)
+
+    assert by_id(extracts)[f"{SHA_ONE}-p0"]["filedOn"] == "2024-04-29"
+    assert "filedOn" not in by_id(extracts)[f"{SHA_COUNCIL}-p0"]
+
+
+def test_a_date_that_cannot_be_a_birth_date_loses_its_confidence(store):
+    # In every PKW window would be a typed date; held against the filing day
+    # it is the filing date itself.
+    filed = replace(
+        crop(SHA_ONE, 0, "text_layer", "2024-02-23", "Jan Testowy"),
+        filed_on="2024-02-29",
+    )
+    store.record_cut(DeclarationCutRow(SHA_ONE, 1, "cut"), [filed])
+
+    _, extracts = plan(store)
+
+    one = by_id(extracts)[f"{SHA_ONE}-p0"]
+    assert one["outcome"] == "crop"
+    assert (one["machine"]["confidence"], one["machine"]["doubt"]) == (
+        "low",
+        "filing_date",
+    )
+
+
+def test_without_a_filing_day_the_election_day_is_the_reference(store):
+    # Jan stood in 2018 and 2024: born 2003 he was 15 at the first.
+    young = crop(SHA_ONE, 0, "text_layer", "2003-01-01", "Jan Testowy")
+    store.record_cut(DeclarationCutRow(SHA_ONE, 1, "cut"), [young])
+
+    _, extracts = plan(store)
+
+    machine = by_id(extracts)[f"{SHA_ONE}-p0"]["machine"]
+    assert (machine["confidence"], machine["doubt"]) == ("low", "too_young")
+
+
 def test_a_typed_date_outside_a_window_goes_to_readers(store):
     store.people[1] = replace(JAN_2018, person={**JAN_2018.person, "pkw_age": 40})
 
@@ -207,6 +262,46 @@ def test_a_councils_page_goes_to_the_candidacy_whose_name_is_on_it(store):
         "failed",
         "blank_field",
     )
+
+
+@pytest.mark.parametrize(
+    ("sort", "suggestion"), [("redacted", "redacted_field"), ("blank", "blank_field")]
+)
+def test_a_field_that_looks_covered_or_empty_still_goes_to_readers(
+    store, sort, suggestion
+):
+    store.record_cut(
+        DeclarationCutRow(SHA_ONE, 1, "cut"),
+        [replace(crop(SHA_ONE, 0, sort, "", "Jan Testowy"), date_png=PNG)],
+    )
+
+    _, extracts = plan(store)
+
+    one = by_id(extracts)[f"{SHA_ONE}-p0"]
+    assert one["outcome"] == "crop"
+    assert "reason" not in one
+    assert one["machine"]["suggestion"] == suggestion
+
+
+def test_a_year_with_a_digit_typed_twice_is_suggested_not_read(store):
+    store.record_cut(
+        DeclarationCutRow(SHA_ONE, 1, "cut"),
+        [
+            replace(
+                crop(SHA_ONE, 0, "handwritten", "", "Jan Testowy"),
+                date_png=PNG,
+                year_typo="1977-07-23",
+            )
+        ],
+    )
+
+    _, extracts = plan(store)
+
+    one = by_id(extracts)[f"{SHA_ONE}-p0"]
+    assert one["outcome"] == "crop"
+    assert one["machine"]["birthDate"] is None
+    assert one["machine"]["suggestion"] == "year_typo"
+    assert one["machine"]["suggestedDate"] == "1977-07-23"
 
 
 def test_a_file_that_gave_no_crop_is_a_failed_extract(store):

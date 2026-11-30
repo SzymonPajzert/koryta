@@ -68,6 +68,7 @@ export { default as filtr_typu_faktow_na_stronie_osoby } from "./items/filtr-typ
 export { default as firma_z_wikipedii } from "./items/firma-z-wikipedii";
 export { default as formularz_spolki_branze_bez_skarbu_panstwa } from "./items/formularz-spolki-branze-bez-skarbu-panstwa";
 export { default as fundator_wsrod_wlascicieli } from "./items/fundator-wsrod-wlascicieli";
+export { default as glosy_notatki_profil_przez_api } from "./items/glosy-notatki-profil-przez-api";
 export { default as graf_legenda_bez_zwijania } from "./items/graf-legenda-bez-zwijania";
 export { default as graf_legenda_kolorow_partii } from "./items/graf-legenda-kolorow-partii";
 export { default as graf_legenda_rodzajow_linii } from "./items/graf-legenda-rodzajow-linii";
@@ -164,6 +165,8 @@ export { default as oswiadczenia_link_do_biezacego_wycinka } from "./items/oswia
 export { default as oswiadczenia_na_stronie_szkicu } from "./items/oswiadczenia-na-stronie-szkicu";
 export { default as oswiadczenia_odczytaj_date_urodzenia } from "./items/oswiadczenia-odczytaj-date-urodzenia";
 export { default as oswiadczenia_powod_logowania_po_dziesieciu } from "./items/oswiadczenia-powod-logowania-po-dziesieciu";
+export { default as oswiadczenia_sugestia_maszyny } from "./items/oswiadczenia-sugestia-maszyny";
+export { default as oswiadczenia_wiek_niemozliwy } from "./items/oswiadczenia-wiek-niemozliwy";
 export { default as oswiadczenia_znalezione_osoby } from "./items/oswiadczenia-znalezione-osoby";
 export { default as oswiadczenie_z_data_administratora } from "./items/oswiadczenie-z-data-administratora";
 export { default as panel_mowi_czym_rozni_sie_poprawka_od_zmiany } from "./items/panel-mowi-czym-rozni-sie-poprawka-od-zmiany";
@@ -264,6 +267,7 @@ export { default as tabela_columns_on_phone } from "./items/tabela-columns-on-ph
 export { default as tabela_dopasowane_firmy } from "./items/tabela-dopasowane-firmy";
 export { default as tabela_filtr_wyborow } from "./items/tabela-filtr-wyborow";
 export { default as tabela_firmy_wszystkich_wierszy } from "./items/tabela-firmy-wszystkich-wierszy";
+export { default as tabela_instytucje_z_serwera } from "./items/tabela-instytucje-z-serwera";
 export { default as tabela_kolory_partii_i_szkic } from "./items/tabela-kolory-partii-i-szkic";
 export { default as tabela_kontrast_i_kolory } from "./items/tabela-kontrast-i-kolory";
 export { default as tabela_na_calej_szerokosci } from "./items/tabela-na-calej-szerokosci";
@@ -296,6 +300,7 @@ export { default as wyslij_dane_na_zadanie } from "./items/wyslij-dane-na-zadani
 export { default as wyszukiwania_czytelnikow } from "./items/wyszukiwania-czytelnikow";
 export { default as wyszukiwania_jak_sie_koncza } from "./items/wyszukiwania-jak-sie-koncza";
 export { default as wyszukiwania_podpowiedz_udzialy } from "./items/wyszukiwania-podpowiedz-udzialy";
+export { default as wyszukiwanie_stron_z_serwera } from "./items/wyszukiwanie-stron-z-serwera";
 export { default as wyszukiwarka_drugi_czlon_nazwiska } from "./items/wyszukiwarka-drugi-czlon-nazwiska";
 export { default as wyszukiwarka_kategorie } from "./items/wyszukiwarka-kategorie";
 export { default as wyszukiwarka_kolejnosc_wedlug_liczby_osob } from "./items/wyszukiwarka-kolejnosc-wedlug-liczby-osob";

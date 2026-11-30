@@ -44,6 +44,7 @@ const REASON_LABELS: Record<string, string> = {
   scan_in_word: "skan zapisany jako Word",
   no_label: "nie znaleziono pola daty",
   blank_field: "puste pole daty",
+  redacted_field: "zamazane pole daty",
   no_date_line: "brak linii z datą",
   not_fetched: "nie pobrano",
   unreadable: "plik nieczytelny",

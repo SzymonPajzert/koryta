@@ -3,6 +3,10 @@ import pytest
 from koryta import setup_context
 from pipelines import KRSAlreadyScraped
 
+#: Reads the output of a pipeline (`read_or_process`): `data`, out of the
+#: default run.
+pytestmark = pytest.mark.data
+
 
 @pytest.fixture(scope="module")
 def ctx():

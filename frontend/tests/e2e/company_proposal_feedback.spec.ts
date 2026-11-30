@@ -7,7 +7,7 @@ const COMPANY_URL = "/instytucja/orlen-2";
 const UNTOUCHED_COMPANY_URL = "/instytucja/wojewodzki-zaklad-testowy-sukspolka";
 
 /** Every proposal the card lists, however many there are. Counted rather than
- * asserted at one: the emulator keeps what an earlier attempt wrote, so a
+ * asserted at one: the database keeps what an earlier attempt wrote, so a
  * retry would otherwise be measuring the previous run. */
 const proposalRows = (page: Page) =>
   page.locator('[data-testid^="node-proposal-preview-"]');
@@ -44,10 +44,19 @@ test.describe("What a company page says about a change you proposed", () => {
     // proposal, which only means anything if the first send is genuinely first.
     const content = `Opis zgłoszony przez test ${Date.now()}`;
 
+    // Counted once the card has had the answer: other specs and earlier
+    // attempts leave proposals on Orlen, and a count taken before it arrives
+    // is 0 whatever the database holds.
+    const mine = page.waitForResponse(
+      (response) =>
+        response.url().includes("/api/revisions/mine") && response.ok(),
+      { timeout: 60_000 },
+    );
     await logIn(page, USERS.normal, COMPANY_URL);
     await expect(page.getByText("Orlen").first()).toBeVisible({
       timeout: 30_000,
     });
+    await mine;
     const before = await proposalRows(page).count();
 
     await propose(page, content);
@@ -69,8 +78,9 @@ test.describe("What a company page says about a change you proposed", () => {
       timeout: 30_000,
     });
     await expect(proposalRows(page)).toHaveCount(before + 1);
+    // „czeka” for one, „czekają” when other runs left theirs beside it.
     await expect(page.getByTestId("node-proposals")).toContainText(
-      "czeka na redakcję",
+      /czek(a|ają) na redakcję/,
     );
 
     // Sending the same correction again lands on the one already waiting.

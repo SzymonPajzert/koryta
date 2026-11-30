@@ -21,9 +21,17 @@ Then the date is read, if anybody can read it but a person:
   typed text mostly, and neat handwriting (6 of 24 checked on 10-29, all read
   right);
 - `handwritten`: pen strokes taller than the dotted line's dots, but no clean date;
-- `blank`: nothing on the line but the printed dots.
+- `blank`: nothing on the line but the printed dots;
+- `redacted`: the office's own box over the field, nothing for a reader to
+  read: a solid dark one, or a white one, where the dotted line stops short
+  of the label and nothing is written on the line where it is missing.
 
-A declaration of one person has its part A on one of the first pages, so those
+A page without a text layer is first turned the way Tesseract's orientation
+detection (`tesseract --psm 0`) says, when it is sure enough, and read once.
+This needs the `tesseract` binary and its `osd.traineddata` on the host
+(Debian: `apt install tesseract-ocr`, which brings `tesseract-ocr-osd`;
+macOS: `brew install tesseract`). Without them, or below the confidence, a
+declaration of one person has its part A on one of the first pages, so those
 are read upright and then turned, until one has the label. A council's file
 holds every councillor's declaration one after another: every page is read
 upright, and each that has the label is a crop of its own, for the name on it
@@ -36,10 +44,14 @@ taken out of a Word file stays in memory.
 from __future__ import annotations
 
 import io
+import os
 import re
+import shutil
+import subprocess
 import zipfile
 from collections.abc import Callable, Iterator
 from dataclasses import dataclass, field
+from datetime import date
 from typing import Any, TypedDict
 
 import cv2
@@ -48,12 +60,17 @@ from PIL import Image, ImageOps
 
 from jobs.bip_declarations.reading import (
     LABEL,
+    any_date_in,
+    birth_doubt,
     born_in_text,
     date_in,
     declaration_year,
+    filed_on,
+    filed_on_in_name,
     fold,
     looks_typed,
     name_in_text,
+    year_typo_date,
 )
 
 #: The page's long side when rendered: 200 dpi for A4, what the geometry was tuned on.
@@ -82,6 +99,14 @@ UNDER_NAME_ANCHOR = re.compile(
     r"[il1]\s?m\s?[il1]\s?[o0]\s?n\w*\s?[il1y]?\s?nazw|nazwisk\w?\s?(?:oraz|g?oraz)?\s?nazwisk|rodow"
 )
 EMPLOYER_ANCHOR = re.compile(r"zatrud|stanowisk")
+#: Tesseract's orientation confidence from which a page is turned as it says.
+#: On 2026-11-28 it was right on 65 of 65 pages (25 real, 40 turned on
+#: purpose); the lowest right one was 2.69, on a nearly empty page.
+OSD_MIN_CONFIDENCE = 2.0
+#: One OSD takes ~0.3 s; a page it hangs on is read the old way.
+OSD_TIMEOUT_S = 30
+OSD_ROTATE = re.compile(r"Rotate:\s*(\d+)")
+OSD_CONFIDENCE = re.compile(r"Orientation confidence:\s*([\d.]+)")
 #: A Word file posted to be filled in, not a filled one.
 TEMPLATE_URL = re.compile(r"wz[oó]r|druk|formularz|szablon|template", re.I)
 
@@ -147,6 +172,47 @@ class Ocr:
 
     def text(self, piece: Image.Image) -> str:
         return " ".join(str(r[1]) for r in self._run(piece))
+
+
+# -- the page's orientation ------------------------------------------------------
+
+
+def orientation(image: Image.Image) -> tuple[int, float] | None:
+    """How far to turn the page counter-clockwise (as `Image.rotate` takes
+    it) to stand it upright, and Tesseract's confidence in that; None when
+    Tesseract is not there or says nothing."""
+    binary = shutil.which("tesseract")
+    if binary is None:
+        return None
+    buffer = io.BytesIO()
+    image.save(buffer, format="PNG")
+    try:
+        done = subprocess.run(  # noqa: S603 - our binary, a PNG we drew on stdin
+            [binary, "stdin", "stdout", "--psm", "0"],
+            input=buffer.getvalue(),
+            capture_output=True,
+            timeout=OSD_TIMEOUT_S,
+            env={**os.environ, "OMP_THREAD_LIMIT": "1"},
+            check=False,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    said = (done.stdout + done.stderr).decode("utf-8", "replace")
+    rotate, confidence = OSD_ROTATE.search(said), OSD_CONFIDENCE.search(said)
+    if rotate is None or confidence is None:
+        return None
+    # Tesseract's "Rotate: 90" is clockwise.
+    return (-int(rotate.group(1))) % 360, float(confidence.group(1))
+
+
+def stand_upright(image: Image.Image) -> tuple[Image.Image, int, bool]:
+    """The page turned as OSD says when it is sure, the turn, and whether OSD
+    decided (then the page is not turned any other way)."""
+    found = orientation(image)
+    if found is None or found[1] < OSD_MIN_CONFIDENCE:
+        return image, 0, False
+    turn = found[0]
+    return (image.rotate(turn, expand=True) if turn else image), turn, True
 
 
 # -- the file's pages -----------------------------------------------------------------
@@ -333,8 +399,11 @@ def label_end(folded: str, end: int) -> int:
 def find_label(
     lines: list[OcrLine], pattern: re.Pattern[str]
 ) -> tuple[int, int, int] | None:
-    """(line index, label start, label end) of the first line the pattern matches."""
+    """(line index, label start, label end) of the first line the pattern
+    matches, of the lines that run across the page."""
     for index, line in enumerate(lines):
+        if is_vertical(line):
+            continue
         folded = fold(line["text"])
         match = pattern.search(folded)
         if match:
@@ -345,14 +414,39 @@ def find_label(
     return None
 
 
+#: A line's box this many times taller than wide runs down the page: RapidOCR
+#: turns such a box and reads it, but the geometry here wants lines across.
+TALL_BOX = 1.5
+
+
+def is_vertical(line: OcrLine) -> bool:
+    x0, y0, x1, y1 = bounds(line["box"])
+    return y1 - y0 > TALL_BOX * (x1 - x0)
+
+
+def looks_sideways(lines: list[OcrLine]) -> bool:
+    """Most of the page's lines of a few letters run down it: it lies on its
+    side. On 2026-11-28 a page turned 90 degrees had 43 of its 47 lines so."""
+    worded = [line for line in lines if len(line["text"].strip()) >= 4]
+    return bool(worded) and 2 * sum(map(is_vertical, worded)) > len(worded)
+
+
 def has_label(lines: list[OcrLine]) -> bool:
-    return find_label(lines, LABEL) is not None
+    return not looks_sideways(lines) and find_label(lines, LABEL) is not None
 
 
 def looks_upright(lines: list[OcrLine]) -> bool:
-    """Ten or more long lines read with confidence: the page is the right way up."""
+    """Ten or more long lines across the page read with confidence: the page is
+    the right way up."""
+    if looks_sideways(lines):
+        return False
     return (
-        sum(1 for line in lines if line["score"] > 0.9 and len(line["text"]) > 15) >= 10
+        sum(
+            1
+            for line in lines
+            if line["score"] > 0.9 and len(line["text"]) > 15 and not is_vertical(line)
+        )
+        >= 10
     )
 
 
@@ -824,7 +918,7 @@ class PageCrop:
 
     page: int
     rotation: int
-    #: text_layer, ocr, handwritten or blank (see the module doc).
+    #: text_layer, ocr, handwritten, blank or redacted (see the module doc).
     sort: str
     #: The date as read, YYYY-MM-DD, or "" when only a person can read it.
     birth_date: str = ""
@@ -834,9 +928,14 @@ class PageCrop:
     name: str = ""
     #: "według stanu na dzień": the year the declaration is for.
     declaration_year: int | None = None
+    #: "..., dnia 29.02.2024 r.": the day the declaration was filed, or "".
+    filed_on: str = ""
     date_png: bytes = b""
     name_png: bytes = b""
     notes: list[str] = field(default_factory=list)
+    #: "19777": the date a year with one digit typed twice gives, YYYY-MM-DD,
+    #: or "". A suggestion for an admin, not a reading.
+    year_typo: str = ""
 
 
 def png(image: Image.Image) -> bytes:
@@ -850,6 +949,132 @@ def png(image: Image.Image) -> bytes:
         image = image.resize(
             (int(image.width * 0.8), int(image.height * 0.8)), Image.Resampling.LANCZOS
         )
+
+
+#: A blacking-out: one dark component at least this many label heights wide
+#: and this much of a label height tall, filling this much of its box. A
+#: handwritten date fills a fifth of its box at most; the box over Zelów's
+#: field on 2026-11-28 (a grey X on black), most of it.
+REDACTED_WIDTH, REDACTED_HEIGHT, REDACTED_FILL = 3.0, 0.8, 0.7
+#: Grey levels under this are a box's black, not a pen's.
+REDACTED_DARK = 90
+
+
+def _redacted(grey: np.ndarray, band: Band) -> bool:
+    """Whether a solid dark box covers the field between the label and the "w"."""
+    h = band.height
+    _, top, _, bottom = band.box
+    x0, x1 = int(band.label[2]), int(band.right)
+    piece = grey[max(0, int(top)) : int(bottom), max(0, x0) : x1]
+    if piece.size == 0:
+        return False
+    dark = (piece < REDACTED_DARK).astype(np.uint8)
+    # Close the lines drawn across a box (an X, a scanner's streak).
+    closed = cv2.morphologyEx(dark, cv2.MORPH_CLOSE, np.ones((5, 5), np.uint8))
+    count, _, stats, _ = cv2.connectedComponentsWithStats(closed, connectivity=8)
+    for label in range(1, count):
+        _, _, wide, tall, area = stats[label]
+        if (
+            wide >= REDACTED_WIDTH * h
+            and tall >= REDACTED_HEIGHT * h
+            and area >= REDACTED_FILL * wide * tall
+        ):
+            return True
+    return False
+
+
+#: A white box: the dotted line missing for this many label heights between
+#: the label and the "w", where an empty field has its dots all the way
+#: (Konopnica) and the boxes of Rudniki and Lidzbark Warmiński on 2026-11-28
+#: took 11 and 17.
+WHITED_GAP = 5.0
+#: ...with ink on the line along at most this share of the gap. Rudniki's and
+#: Lidzbark's gaps had 1-2% (the line below's handwriting reaching up); a date
+#: written on the line covers it digit by digit.
+WHITED_COVER = 0.25
+#: Columns of the gap with ink above the line: more is a field written in,
+#: unless the gap is this long. Olsztyn county's floating "10.04.75" left
+#: 5.4 label heights and 70% written; Lidzbark's box 16.8 and 46% (the
+#: printed caption and the name line's strokes); Rudniki's 11.5 and 2%.
+WHITED_WRITTEN = 0.15
+WHITED_SURE_GAP = 8.0
+
+
+def _whited_out(grey: np.ndarray, band: Band) -> bool:
+    """Whether a white box covers the field: the dotted line runs up to the "w"
+    (or on after it) but stops short of the label, and nothing is written on
+    the line where its dots are missing. A form without dots, or one whose "w"
+    was not found, says nothing either way."""
+    if band.how.endswith("half the page"):
+        return False
+    h = band.height
+    _, ly0, lx1, ly1 = band.label
+    x0, y0 = int(lx1), int(ly0)
+    width = int(band.right - lx1)
+    piece = grey[
+        y0 : int(ly1 + 0.8 * h), x0 : int(min(grey.shape[1], band.right + 4 * h))
+    ]
+    if width < (WHITED_GAP + 1) * h or piece.shape[0] < 0.5 * h:
+        return False
+    piece = piece.copy()
+    for bx0, by0, bx1, by1 in band.printed:
+        piece[
+            max(0, int(by0) - y0) : max(0, int(by1 + 0.1 * h) - y0),
+            max(0, int(bx0) - x0) : max(0, int(bx1) - x0),
+        ] = 255
+    ink = piece < dark_level(piece, 30)
+    count, _, stats, centres = cv2.connectedComponentsWithStats(
+        ink.astype(np.uint8), connectivity=8
+    )
+    # Dots, or dots run into a ruled line: lower than a fifth of the label.
+    dots = [
+        (int(stats[i][0]), int(stats[i][0] + stats[i][2]), float(centres[i][1]))
+        for i in range(1, count)
+        if stats[i][3] <= 0.2 * h
+    ]
+    by_w = [
+        cy
+        for left, _, cy in dots
+        if width - 2 * h <= left <= width - 0.1 * h
+        or width + 0.6 * h <= left <= width + 4 * h
+    ]
+    if len(by_w) < 3:
+        return False
+    # The line from the label's foot to the dots by the "w": scans run skewed
+    # (Lidzbark's by 2 degrees, the line 0.6 label heights lower at the "w").
+    at_label, at_w = ly1 - 0.2 * h - y0, float(np.median(by_w))
+
+    def line(x: float) -> float:
+        return at_label + (at_w - at_label) * x / width
+
+    start, end = 0.5 * h, width - 0.3 * h
+    on_line = sorted(
+        (left, right)
+        for left, right, cy in dots
+        if abs(cy - line((left + right) / 2)) <= 0.15 * h
+        and right > start
+        and left < end
+    )
+    edges = [start, *(v for pair in on_line for v in pair), end]
+    gap, g0, g1 = max(
+        (edges[i + 1] - edges[i], edges[i], edges[i + 1])
+        for i in range(0, len(edges), 2)
+    )
+    if gap < WHITED_GAP * h:
+        return False
+    covered = [
+        bool(ink[max(0, int(line(x) - 0.1 * h)) : int(line(x) + 0.1 * h) + 1, x].any())
+        for x in range(int(g0), int(g1))
+    ]
+    # Writing above the gap is a filled field whose digits hide the dots, not
+    # a box: Olsztyn county's "10.04.75" floats over the line (2026-11-29).
+    written = [
+        bool(ink[max(0, int(line(x) - h)) : max(0, int(line(x) - 0.15 * h)), x].any())
+        for x in range(int(g0), int(g1))
+    ]
+    return float(np.mean(covered)) < WHITED_COVER and (
+        float(np.mean(written)) < WHITED_WRITTEN or gap >= WHITED_SURE_GAP * h
+    )
 
 
 def _field_strokes(grey: np.ndarray, band: Band) -> int:
@@ -871,11 +1096,37 @@ def _field_strokes(grey: np.ndarray, band: Band) -> int:
     return strokes
 
 
+def date_in_pieces(
+    pieces: list[tuple[str, float]], reference: date | None = None
+) -> tuple[str, float, str]:
+    """The date in a field's OCR boxes, the score it counts with and what the
+    boxes say: the first box holding a date with that box's score, else all
+    of them read together with the lowest score."""
+    # The score of the box the date is in: a stray mark beside a typed date
+    # reads with a low score and should not make it handwriting.
+    said = " ".join(text for text, _ in pieces)
+    dated = [
+        (born, score)
+        for born, score in ((date_in(t, reference), s) for t, s in pieces)
+        if born
+    ]
+    if dated:
+        return dated[0][0].isoformat(), dated[0][1], said
+    whole = date_in(said, reference)
+    score = min((s for _, s in pieces), default=0.0)
+    return (whole.isoformat() if whole else ""), score, said
+
+
 def _read_field(
-    lines: list[OcrLine], grey: np.ndarray, band: Band, ocr: Ocr
-) -> tuple[str, float, list[str]]:
+    lines: list[OcrLine],
+    grey: np.ndarray,
+    band: Band,
+    ocr: Ocr,
+    reference: date | None = None,
+) -> tuple[str, float, list[str], str]:
     """The date the crop's OCR reads, with the score of the box it is in, else
-    a clean one the page's own OCR read inside the field."""
+    a clean one the page's own OCR read inside the field, and the field's text.
+    A date counts only if it can be a birth date as of `reference`."""
     h = band.height
     x0, top, x1, bottom = band.box
     left, right = band.label[2] + 0.3 * h, band.right - 0.2 * h
@@ -885,25 +1136,17 @@ def _read_field(
     field_piece = Image.fromarray(masked).crop(
         (int(left - 0.2 * h), top, int(right + 0.2 * h), bottom)
     )
-    pieces = ocr.read(field_piece)
-    # The score of the box the date is in: a stray mark beside a typed date
-    # reads with a low score and should not make it handwriting.
-    dated = [
-        (born, score) for born, score in ((date_in(t), s) for t, s in pieces) if born
-    ]
-    if dated:
-        return dated[0][0].isoformat(), dated[0][1], []
-    whole = date_in(" ".join(text for text, _ in pieces))
-    score = min((s for _, s in pieces), default=0.0)
-    if whole:
-        return whole.isoformat(), score, []
+    read, score, said = date_in_pieces(ocr.read(field_piece), reference)
+    if read:
+        return read, score, [], said
     for line in lines:
         ox0, oy0, ox1, oy1 = bounds(line["box"])
         if ox1 > left and ox0 < right and oy1 > top and oy0 < bottom:
-            found = date_in(line["text"])
+            found = date_in(line["text"], reference)
             if found and line["score"] >= 0.9:
-                return found.isoformat(), line["score"], ["date read in the page's OCR"]
-    return "", score, []
+                notes = ["date read in the page's OCR"]
+                return found.isoformat(), line["score"], notes, said
+    return "", score, [], said
 
 
 def cut_page(
@@ -913,6 +1156,7 @@ def cut_page(
     ocr: Ocr,
     page: int,
     rotation: int = 0,
+    named: date | None = None,
 ) -> PageCrop | None:
     """The page's crops and readings, or None when it has no date's line."""
     grey = np.array(image.convert("L"))
@@ -923,10 +1167,29 @@ def cut_page(
     crop = PageCrop(page, rotation, "handwritten", date_png=png(image.crop(band.box)))
     if band.baseline is None:
         crop.notes.append("no dotted line found")
-    read, crop.score, notes = _read_field(lines, grey, band, ocr)
+    read_lines = "\n".join(
+        line["text"] for line in sorted(lines, key=lambda line: bounds(line["box"])[1])
+    )
+    filed = (filed_on(text) if text else None) or filed_on(read_lines)
+    # The file name's day backs the form's, or stands in when it gives none.
+    if filed and named and filed != named:
+        crop.notes.append(f"file name says {named.isoformat()}")
+    elif not filed and named:
+        filed = named
+        crop.notes.append("filing date from the file name")
+    crop.filed_on = filed.isoformat() if filed else ""
+    redacted = _redacted(grey, band)
+    read, crop.score, notes, said = (
+        ("", 0.0, [], "") if redacted else _read_field(lines, grey, band, ocr, filed)
+    )
+    # A date the crop's OCR reads cleanly is not under a box.
+    if not redacted and not (read and crop.score >= 0.9) and _whited_out(grey, band):
+        redacted, read, crop.score, notes = True, "", 0.0, ["white box over the field"]
     crop.notes += notes
-    typed, field_text = born_in_text(text) if text else (None, "")
-    if typed and looks_typed(field_text) and read in ("", typed.isoformat()):
+    typed, field_text = born_in_text(text, filed) if text else (None, "")
+    if redacted:
+        crop.sort = "redacted"
+    elif typed and looks_typed(field_text) and read in ("", typed.isoformat()):
         crop.sort, crop.birth_date, crop.score = "text_layer", typed.isoformat(), 1.0
     elif read and crop.score >= 0.9:
         crop.sort, crop.birth_date = "ocr", read
@@ -934,6 +1197,17 @@ def cut_page(
             crop.notes.append(f"text layer reads {typed.isoformat()}")
     elif _field_strokes(grey, band) == 0:
         crop.sort = "blank"
+    if not crop.birth_date:
+        typo = year_typo_date(field_text or said, filed or date.today())
+        crop.year_typo = typo.isoformat() if typo else ""
+        stray = any_date_in(field_text or said)
+        doubt = stray and birth_doubt(stray, filed or date.today())
+        if stray and doubt:
+            crop.notes.append(
+                "birth looks like the filing date"
+                if doubt == "filing_date"
+                else f"birth date {stray.isoformat()} {doubt.replace('_', ' ')}"
+            )
     names = name_band(lines, width, height)
     if names:
         name_piece = image.crop(names)
@@ -942,9 +1216,7 @@ def cut_page(
     typed_name = name_in_text(text) if text else ""
     if typed_name:
         crop.name = typed_name
-    crop.declaration_year = declaration_year(text) or declaration_year(
-        " ".join(line["text"] for line in lines)
-    )
+    crop.declaration_year = declaration_year(text) or declaration_year(read_lines)
     return crop
 
 
@@ -987,7 +1259,7 @@ def cut_file(data: bytes, url: str, ocr: Ocr, *, council: bool = False) -> FileC
     except Exception as exc:  # noqa: BLE001 - a broken download is a result, not a crash
         return FileCut("unreadable", kind, error=f"{type(exc).__name__}: {exc}"[:300])
     try:
-        result = _cut_pages(pages, ocr, council)
+        result = _cut_pages(pages, ocr, council, filed_on_in_name(url))
     except Exception as exc:  # noqa: BLE001
         result = FileCut("unreadable", error=f"{type(exc).__name__}: {exc}"[:300])
     finally:
@@ -1005,29 +1277,41 @@ def cut_file(data: bytes, url: str, ocr: Ocr, *, council: bool = False) -> FileC
     return result
 
 
-def _cut_pages(pages: Pages, ocr: Ocr, council: bool) -> FileCut:
+def _cut_pages(
+    pages: Pages, ocr: Ocr, council: bool, named: date | None = None
+) -> FileCut:
     result = FileCut("no_label")
     if pages.count == 0:
         return result
     upright: set[int] = set()
+    sideways: set[int] = set()
     label_read = False
     for index in _upright(pages, council):
         text = pages.text(index)
         if council and text and not re.search(r"urodzon|podpisan", fold(text)):
             continue  # a page drawn from text, and not a form's part A
-        image = pages.image(index)
+        image, rotation, oriented = pages.image(index), 0, False
+        if not text.strip():
+            image, rotation, oriented = stand_upright(image)
         lines = ocr.lines(image)
         result.pages_read += 1
         label_read = label_read or has_label(lines)
-        crop = cut_page(image, lines, text, ocr, index)
+        if looks_sideways(lines):
+            sideways.add(index)
+            continue
+        crop = cut_page(image, lines, text, ocr, index, rotation, named)
         if crop is not None:
+            if oriented and rotation:
+                crop.notes.append(f"turned {rotation} by OSD")
             result.crops.append(crop)
             if not council:
                 break
-        elif looks_upright(lines):
+        elif oriented or looks_upright(lines):
+            # OSD said how the page stands: turning it other ways finds only
+            # the label read sideways.
             upright.add(index)
     if not result.crops and not council:
-        _cut_turned(pages, ocr, upright, result)
+        _cut_turned(pages, ocr, upright, result, sideways, named)
     if result.crops:
         result.status = "cut"
     elif label_read:
@@ -1035,22 +1319,32 @@ def _cut_pages(pages: Pages, ocr: Ocr, council: bool) -> FileCut:
     return result
 
 
-def _cut_turned(pages: Pages, ocr: Ocr, upright: set[int], result: FileCut) -> None:
+def _cut_turned(
+    pages: Pages,
+    ocr: Ocr,
+    upright: set[int],
+    result: FileCut,
+    sideways: set[int] = frozenset(),  # type: ignore[assignment]
+    named: date | None = None,
+) -> None:
     """Pages 1-2 turned 180, 90 and 270 degrees, where a scan was fed sideways.
 
     Only the label read as such counts on a turned page: on 10-29 eight pages
     "found" it at 270 degrees in sideways noise. A page that reads fine upright
-    is not turned at all."""
+    is not turned at all, and one whose lines run down it is not turned 180:
+    that only reads it sideways again."""
     for rotation in (180, 90, 270):
         for index in range(min(PAGES_TURNED, pages.count)):
-            if index in upright:
+            if index in upright or (rotation == 180 and index in sideways):
                 continue
             image = pages.image(index).rotate(rotation, expand=True)
             lines = ocr.lines(image)
             result.pages_read += 1
             if not has_label(lines):
                 continue
-            crop = cut_page(image, lines, pages.text(index), ocr, index, rotation)
+            crop = cut_page(
+                image, lines, pages.text(index), ocr, index, rotation, named
+            )
             if crop is not None:
                 result.crops.append(crop)
                 return

@@ -118,7 +118,7 @@ from stores.storage import Client, warsaw_tz
 
 #: The cutter's version. Raising it cuts every file again; the site sees the
 #: crops come from a new `tag` and keeps the pictures readers already answered.
-CUT_VERSION = 1
+CUT_VERSION = 2
 TAG = f"bip-declarations-cut-{CUT_VERSION}"
 EXIT_TRY_LATER = 75
 EXIT_INTERRUPTED = 130
@@ -190,6 +190,8 @@ def cut_one(
             c.date_png,
             c.name_png,
             notes="; ".join(c.notes),
+            filed_on=c.filed_on,
+            year_typo=c.year_typo,
         )
         for c in result.crops
     ]

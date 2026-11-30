@@ -1,11 +1,15 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { describe, it, expect, vi, beforeEach } from "vitest";
 import handler from "../../../server/api/_sitemap-urls/[source]";
 import { SITEMAP_NODE_TYPES } from "../../../shared/lastmod";
 
-type Event = { context: { params: { source?: string } }; path?: string };
+type Event = {
+  context: { params: { source?: string } };
+  path?: string;
+  query?: Record<string, string>;
+};
 type Entry = { loc: string; lastmod?: string };
 
-const { mockFetchNodes, cacheOptions, posts } = vi.hoisted(() => {
+const { mockFetchNodes, mockStarts, cacheOptions, posts } = vi.hoisted(() => {
   const globals = globalThis as Record<string, unknown>;
   const cacheOptions: { getKey?: (event: unknown) => string } = {};
   // The handler is wrapped in nitro's cache; here it runs straight through,
@@ -14,59 +18,26 @@ const { mockFetchNodes, cacheOptions, posts } = vi.hoisted(() => {
     Object.assign(cacheOptions, options);
     return fn;
   };
+  globals.defineCachedFunction = (fn: unknown) => fn;
+  globals.getQuery = (event: Event) => event.query ?? {};
   globals.getRouterParam = (event: Event, name: "source") =>
     event.context.params[name];
   globals.createError = (error: object) => Object.assign(new Error(), error);
 
   const mockFetchNodes = vi.fn();
-  globals.fetchNodes = mockFetchNodes;
+  const mockStarts = vi.fn();
   const posts: {
     path: string;
     date: string;
     title: string;
     draft?: boolean;
   }[] = [];
-  return { mockFetchNodes, cacheOptions, posts };
+  return { mockFetchNodes, mockStarts, cacheOptions, posts };
 });
 
-vi.mock("~~/server/utils/fetch", () => ({ fetchNodes: mockFetchNodes }));
-
-/** `stats` documents, where a list is stored for a six-hour window. */
-const { stats } = vi.hoisted(() => ({
-  stats: new Map<string, Record<string, unknown>>(),
-}));
-
-vi.mock("firebase-admin/firestore", () => {
-  const ref = (id: string) => ({
-    id,
-    get: async () => ({
-      exists: stats.has(id),
-      data: () => stats.get(id),
-    }),
-  });
-  const db = {
-    collection: (name: string) => {
-      if (name !== "stats") throw new Error(`read of ${name}`);
-      return { doc: ref };
-    },
-    getAll: async (...refs: { id: string }[]) =>
-      Promise.all(refs.map((r) => ref(r.id).get())),
-    batch: () => {
-      const writes: [string, Record<string, unknown>][] = [];
-      return {
-        set: (r: { id: string }, data: Record<string, unknown>) =>
-          writes.push([r.id, data]),
-        commit: async () => {
-          for (const [id, data] of writes) stats.set(id, data);
-        },
-      };
-    },
-  };
-  return { getFirestore: () => db };
-});
-
-vi.mock("firebase-functions/logger", () => ({
-  logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
+vi.mock("~~/server/db/nodes", () => ({
+  readSitemapPages: mockFetchNodes,
+  readSitemapPageStarts: mockStarts,
 }));
 
 // Blog posts reach the sitemap through Nuxt Content, which has no database
@@ -75,11 +46,16 @@ vi.mock("~~/server/utils/blog", () => ({
   blogPosts: () => ({ all: async () => posts }),
 }));
 
-const event = (source: string, path = `/api/_sitemap-urls/${source}`) =>
-  ({ context: { params: { source } }, path }) as Event;
+const event = (
+  source: string,
+  path = `/api/_sitemap-urls/${source}`,
+  query: Record<string, string> = {},
+) => ({ context: { params: { source } }, path, query }) as Event;
 
-const call = (source: string) =>
-  (handler as unknown as (event: Event) => Promise<Entry[]>)(event(source));
+const call = (source: string, query: Record<string, string> = {}) =>
+  (handler as unknown as (event: Event) => Promise<Entry[]>)(
+    event(source, undefined, query),
+  );
 
 const revisions = (latest_time: string, has_unapproved = false) => ({
   latest_id: "r1",
@@ -88,7 +64,7 @@ const revisions = (latest_time: string, has_unapproved = false) => ({
   has_unapproved,
 });
 
-/** Answers `fetchNodes(type)` from one flat map of nodes. */
+/** Answers `readSitemapPages(type)` from one flat map of nodes. */
 const nodesByType = (nodes: Record<string, Record<string, unknown>>) => {
   mockFetchNodes.mockImplementation(async (type: string) =>
     Object.fromEntries(
@@ -100,13 +76,8 @@ const nodesByType = (nodes: Record<string, Record<string, unknown>>) => {
 beforeEach(() => {
   vi.clearAllMocks();
   mockFetchNodes.mockResolvedValue({});
+  mockStarts.mockResolvedValue([]);
   posts.length = 0;
-  stats.clear();
-});
-
-afterEach(() => {
-  vi.unstubAllEnvs();
-  vi.useRealTimers();
 });
 
 describe("/api/_sitemap-urls/[source]", () => {
@@ -206,7 +177,7 @@ describe("/api/_sitemap-urls/[source]", () => {
     for (const type of SITEMAP_NODE_TYPES) {
       mockFetchNodes.mockClear();
       await call(type);
-      expect(mockFetchNodes.mock.calls).toEqual([[type]]);
+      expect(mockFetchNodes.mock.calls.map(([t]) => t)).toEqual([type]);
     }
 
     mockFetchNodes.mockClear();
@@ -252,93 +223,42 @@ describe("/api/_sitemap-urls/[source]", () => {
     expect(mockFetchNodes).not.toHaveBeenCalled();
   });
 
-  it("caches one answer per source, whatever the query string", () => {
+  it("caches one answer per source and page, whatever else the query says", () => {
     // Keyed on the path, a `?x=1` would be a fresh sweep of the type per
     // distinct query.
     const key = cacheOptions.getKey!;
-    expect(key(event("person", "/api/_sitemap-urls/person?x=1"))).toBe(
-      "person",
-    );
-    expect(key(event("person", "/api/_sitemap-urls/person?x=2"))).toBe(
-      "person",
-    );
-    expect(key(event("place"))).toBe("place");
+    const path = "/api/_sitemap-urls/person";
+    expect(key(event("person", `${path}?x=1`, { x: "1" }))).toBe("person-1");
+    expect(key(event("person", `${path}?x=2`, { x: "2" }))).toBe("person-1");
+    expect(key(event("person", path, { page: "abc" }))).toBe("person-1");
+    expect(key(event("person", path, { page: "2" }))).toBe("person-2");
+    expect(key(event("place"))).toBe("place-1");
   });
 
-  describe("stored once per backend and six-hour window", () => {
-    function onCloudRun(build = "prod-build-001") {
-      vi.stubEnv("K_SERVICE", "prod");
-      vi.stubEnv("K_REVISION", build);
-    }
+  it("reads one page, from its start to the next page's", async () => {
+    mockStarts.mockResolvedValue(["a", "m", "t"]);
 
-    beforeEach(() => {
-      vi.useFakeTimers();
-      // 12:30 in Warsaw.
-      vi.setSystemTime(new Date("2026-11-23T11:30:00Z"));
-      nodesByType({
-        p1: { type: "person", name: "Jan Kowalski", published: true },
-        c1: { type: "place", name: "Orlen", published: true },
-      });
+    await call("person", { page: "2" });
+    expect(mockFetchNodes).toHaveBeenLastCalledWith("person", {
+      from: "m",
+      to: "t",
+      limit: 50_000,
+    });
+    await call("person", { page: "3" });
+    expect(mockFetchNodes).toHaveBeenLastCalledWith("person", {
+      from: "t",
+      to: undefined,
+      limit: 50_000,
+    });
+  });
+
+  it("answers 404 for a page past the last, and page 1 of an empty type", async () => {
+    mockStarts.mockResolvedValue(["a", "m"]);
+    await expect(call("person", { page: "3" })).rejects.toMatchObject({
+      statusCode: 404,
     });
 
-    it("reads the nodes once, and every later instance the stored list", async () => {
-      onCloudRun();
-
-      const first = await call("person");
-      expect(stats.get("sitemapUrls_person_prod")).toMatchObject({
-        key: "prod-build-001|2026-11-23T12",
-        parts: 1,
-      });
-
-      mockFetchNodes.mockClear();
-      expect(await call("person")).toEqual(first);
-      expect(mockFetchNodes).not.toHaveBeenCalled();
-    });
-
-    it("keeps one list per page type", async () => {
-      onCloudRun();
-
-      for (const type of SITEMAP_NODE_TYPES) await call(type);
-
-      expect([...stats.keys()].sort()).toEqual([
-        "sitemapUrls_article_prod",
-        "sitemapUrls_person_prod",
-        "sitemapUrls_place_prod",
-      ]);
-    });
-
-    it("builds the list again in the next window", async () => {
-      onCloudRun();
-      await call("person");
-
-      vi.setSystemTime(new Date("2026-11-23T17:00:00Z"));
-      mockFetchNodes.mockClear();
-      await call("person");
-
-      expect(mockFetchNodes.mock.calls).toEqual([["person"]]);
-      expect(stats.get("sitemapUrls_person_prod")!.key).toBe(
-        "prod-build-001|2026-11-23T18",
-      );
-    });
-
-    it("stores nothing for the blog, which reads no database", async () => {
-      onCloudRun();
-      posts.push({ path: "/blog/nowy", date: "2026-10-01", title: "Nowy" });
-
-      await call("blog");
-
-      expect(stats.size).toBe(0);
-    });
-
-    it("builds the list on every call off Cloud Run", async () => {
-      vi.stubEnv("K_SERVICE", "");
-      vi.stubEnv("K_REVISION", "");
-
-      await call("person");
-      await call("person");
-
-      expect(mockFetchNodes).toHaveBeenCalledTimes(2);
-      expect(stats.size).toBe(0);
-    });
+    mockStarts.mockResolvedValue([]);
+    expect(await call("article")).toEqual([]);
   });
 });

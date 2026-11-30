@@ -1560,7 +1560,7 @@ class DeclarationCropRow:
     sha256: str
     page: int
     rotation: int = 0
-    #: text_layer, ocr, handwritten or blank.
+    #: text_layer, ocr, handwritten, blank or redacted.
     sort: str = ""
     birth_date: str = ""
     score: float = 0.0
@@ -1571,6 +1571,10 @@ class DeclarationCropRow:
     date_png_hash: str = ""
     name_png_hash: str = ""
     notes: str = ""
+    #: The day the declaration was filed, YYYY-MM-DD, or "" when not read.
+    filed_on: str = ""
+    #: The date a year with one digit typed twice gives (`PageCrop.year_typo`).
+    year_typo: str = ""
 
 
 @dataclass(frozen=True)

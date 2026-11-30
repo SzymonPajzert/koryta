@@ -65,6 +65,8 @@ CREATE TABLE IF NOT EXISTS bip_decl_crops (
   notes            text NOT NULL DEFAULT '',
   PRIMARY KEY (sha256, page)
 );
+ALTER TABLE bip_decl_crops ADD COLUMN IF NOT EXISTS filed_on text NOT NULL DEFAULT '';
+ALTER TABLE bip_decl_crops ADD COLUMN IF NOT EXISTS year_typo text NOT NULL DEFAULT '';
 CREATE TABLE IF NOT EXISTS bip_decl_sent (
   kind    text NOT NULL,
   id      text NOT NULL,
@@ -79,7 +81,7 @@ CREATE TABLE IF NOT EXISTS bip_decl_sent (
 
 _CROP_COLUMNS = (
     "sha256, page, rotation, sort, birth_date, score, name, declaration_year, "
-    "date_png_hash, name_png_hash, notes"
+    "date_png_hash, name_png_hash, notes, filed_on, year_typo"
 )
 
 
@@ -101,9 +103,21 @@ def with_hashes(crop: DeclarationCropRow) -> DeclarationCropRow:
 def _crop(
     row: tuple, date_png: bytes = b"", name_png: bytes = b""
 ) -> DeclarationCropRow:
-    sha, page, rotation, sort, born, score, name, year, date_hash, name_hash, notes = (
-        row
-    )
+    (
+        sha,
+        page,
+        rotation,
+        sort,
+        born,
+        score,
+        name,
+        year,
+        date_hash,
+        name_hash,
+        notes,
+        filed,
+        year_typo,
+    ) = row
     return DeclarationCropRow(
         sha,
         int(page),
@@ -118,6 +132,8 @@ def _crop(
         date_hash,
         name_hash,
         notes,
+        filed,
+        year_typo,
     )
 
 
@@ -212,7 +228,7 @@ class PostgresBipDeclarationStore(BipDeclarationStore):
                 cur.execute(
                     f"""
                     INSERT INTO bip_decl_crops ({_CROP_COLUMNS}, date_png, name_png)
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                    VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                     """,
                     (
                         crop.sha256,
@@ -226,6 +242,8 @@ class PostgresBipDeclarationStore(BipDeclarationStore):
                         crop.date_png_hash,
                         crop.name_png_hash,
                         crop.notes,
+                        crop.filed_on,
+                        crop.year_typo,
                         crop.date_png or None,
                         crop.name_png or None,
                     ),
@@ -269,7 +287,7 @@ class PostgresBipDeclarationStore(BipDeclarationStore):
             f"SELECT {_CROP_COLUMNS}{images} FROM bip_decl_crops ORDER BY sha256, page"
         )
         if with_images:
-            return [_crop(row[:11], row[11], row[12]) for row in rows]
+            return [_crop(row[:13], row[13], row[14]) for row in rows]
         return [_crop(row) for row in rows]
 
     def crop_images(

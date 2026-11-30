@@ -41,7 +41,12 @@ from typing import Any
 
 import requests
 
-from jobs.bip_declarations.reading import birth_window, in_windows, name_matches
+from jobs.bip_declarations.reading import (
+    birth_doubt,
+    birth_window,
+    in_windows,
+    name_matches,
+)
 from scrapers.stores import (
     BipDeclarationStore,
     DeclarationCropRow,
@@ -82,6 +87,18 @@ HTTP_URL = re.compile(r"^https?://", re.I)
 RETRIED_SKIPS = {"unknown_candidacy"}
 #: How long to wait before each try again of a request the site did not take.
 BACKOFF_S = (5, 15, 45)
+
+#: Local elections' first rounds (`ELECTION_DAYS` in frontend/shared/electionDays.ts):
+#: what a birth date is held against when the declaration's filing day was not read.
+LOCAL_ELECTION_DAYS = {
+    1998: date(1998, 10, 11),
+    2002: date(2002, 10, 27),
+    2006: date(2006, 11, 12),
+    2010: date(2010, 11, 21),
+    2014: date(2014, 11, 16),
+    2018: date(2018, 10, 21),
+    2024: date(2024, 4, 7),
+}
 
 METHODS = {"text_layer": "text_layer", "ocr": "ocr", "handwritten": "handwriting"}
 
@@ -181,7 +198,8 @@ def _machine(
     """What the job read, in the site's terms. Only a date a PDF's text layer
     gives, inside every PKW window of the person's candidacies, is "high": it
     settles without readers (Szymon, 2026-10-29). OCR cannot tell neat
-    handwriting from type, so a date it reads is at most "medium"."""
+    handwriting from type, so a date it reads is at most "medium". A date that
+    cannot be a birth date (`birth_doubt`) is "low", with the reason."""
     windows = [
         window
         for p in people
@@ -189,8 +207,11 @@ def _machine(
     ]
     born = date.fromisoformat(crop.birth_date) if len(crop.birth_date) == 10 else None
     in_window = in_windows(born, windows)
+    doubt = _doubt(born, crop.filed_on, people)
     confidence = None
-    if born and crop.sort == "text_layer":
+    if born and doubt:
+        confidence = "low"
+    elif born and crop.sort == "text_layer":
         confidence = "high" if in_window == "yes" else "medium"
     elif born and crop.sort == "ocr":
         confidence = "medium" if in_window == "yes" else "low"
@@ -202,7 +223,23 @@ def _machine(
         "name": crop.name[:200] or None,
         "nameMatches": name_match,
     }
+    if doubt:
+        machine["doubt"] = doubt
     return machine
+
+
+def _doubt(born: date | None, filed_on: str, people: list[PersonRow]) -> str | None:
+    """Why the date read cannot be the declarant's birth date: held against the
+    day the declaration was filed, else every candidacy's election day."""
+    if born is None:
+        return None
+    if filed_on:
+        references = [date.fromisoformat(filed_on)]
+    else:
+        references = [
+            day for p in people if (day := LOCAL_ELECTION_DAYS.get(p.election_year))
+        ]
+    return next((d for day in references if (d := birth_doubt(born, day))), None)
 
 
 def _int(value: object) -> int | None:
@@ -279,14 +316,29 @@ def _crop_extract(
     if not keys:
         return None
     record = _base(file, keys, crop.page, link_named)
+    if crop.rotation:
+        record["rotation"] = crop.rotation
     if crop.declaration_year:
         record["declarationYear"] = crop.declaration_year
+    if crop.filed_on:
+        record["filedOn"] = crop.filed_on
     machine = _machine(crop, [people[k] for k in keys], name_match)
-    if crop.sort == "blank":
-        record.update(outcome="failed", reason="blank_field", machine=machine)
-        return Extract(extract_id(file.sha256, crop.page), record, digest(record))
+    if crop.sort in ("blank", "redacted"):
+        # A guess, not a verdict: the detectors miss both ways (Olsztyn
+        # county's written "10.04.75" read as a white box), so the crop still
+        # goes to readers and an admin sees the guess (decision on 2026-11-29).
+        machine["suggestion"] = (
+            "blank_field" if crop.sort == "blank" else "redacted_field"
+        )
+    elif crop.year_typo and not crop.birth_date:
+        # "19777" with one 7 out: the date for an admin to check, never a
+        # reading of its own (decision on 2026-11-30).
+        machine["suggestion"] = "year_typo"
+        machine["suggestedDate"] = crop.year_typo
     if not crop.date_png_hash:
-        record.update(outcome="failed", reason="no_date_line", machine=machine)
+        # No picture to show anybody: the guess is all there is.
+        reason = machine.get("suggestion") or "no_date_line"
+        record.update(outcome="failed", reason=reason, machine=machine)
         return Extract(extract_id(file.sha256, crop.page), record, digest(record))
     settles = machine["confidence"] == "high" and len(crop.birth_date) == 10
     record.update(outcome="read" if settles else "crop", machine=machine)
@@ -572,7 +624,7 @@ def upload(
 
 
 #: Sweeps one `sweep` run makes at most. A sweep takes up 25 pages at most
-#: (`DRAIN_BATCH` in frontend/server/utils/declarationPublish.ts), and a page
+#: (`DRAIN_BATCH` in frontend/server/utils/declarationRules.ts), and a page
 #: held gives its slot back, so the day's 200 takes 8 sweeps or more; 16 has
 #: room for half of them held.
 MAX_SWEEPS = 16
