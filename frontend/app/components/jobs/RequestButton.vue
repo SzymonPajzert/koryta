@@ -85,7 +85,6 @@
             <v-alert
               v-if="error"
               type="error"
-              variant="tonal"
               density="compact"
               class="mt-3"
               data-testid="job-request-error"
@@ -95,12 +94,7 @@
           </template>
 
           <!-- Asked: where to follow it. -->
-          <v-alert
-            v-else
-            type="success"
-            variant="tonal"
-            data-testid="job-request-done"
-          >
+          <v-alert v-else type="success" data-testid="job-request-done">
             <p class="mb-2">
               {{
                 requested.reused

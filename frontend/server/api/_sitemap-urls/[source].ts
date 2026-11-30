@@ -1,19 +1,14 @@
 import type { H3Event } from "h3";
-import { generateEntityUrl } from "~~/shared/slugs";
-import {
-  SITEMAP_NODE_TYPES,
-  inSitemap,
-  sitemapLastmod,
-} from "~~/shared/lastmod";
+import { SITEMAP_NODE_TYPES } from "~~/shared/lastmod";
 import type { NodeType } from "~~/shared/model";
 import { listedPosts } from "~~/shared/blog";
 import { blogPosts } from "~~/server/utils/blog";
 import {
-  storedAggregate,
-  warsawSixHourWindow,
-} from "~~/server/utils/storedAggregate";
+  sitemapPageEntries,
+  type SitemapEntry,
+} from "~~/server/utils/sitemapPages";
 
-export type SitemapEntry = { loc: string; lastmod?: string };
+export type { SitemapEntry };
 
 /** The urls of one child sitemap: `/api/_sitemap-urls/<type>` for the pages of
  * one type in SITEMAP_NODE_TYPES, `/api/_sitemap-urls/blog` for the blog's
@@ -36,16 +31,14 @@ export type SitemapEntry = { loc: string; lastmod?: string };
  * for it. Uncached it was 118,055 Firestore reads in 28 hours across 24
  * requests, 6% of everything the site read, to answer a question whose answer
  * changes when somebody publishes a page and at no other time. The key is the
- * source alone, so a query string cannot make every request a cache miss.
+ * source and the page alone, so a query string cannot make every request a
+ * cache miss.
  *
- * `fetchNodes` has an hour-long cache of its own, but only per Cloud Run
- * instance, and a sitemap fetch is exactly the request most likely to land on
- * a cold one. So a type's list is built once per six-hour Warsaw window for
- * each backend and stored in `stats`, which every instance reads (see
- * `server/utils/storedAggregate.ts`). /api/nodes/[id]/url asks for every list,
- * and on a cold instance that was a read of every person, article and company.
- * The companies' list is the large one: 11,587 urls and 1.4 MB of JSON on
- * 2026-11-20, two documents.
+ * The pages are read as the fields an entry needs (`readSitemapPages`), not
+ * as whole served documents, and one sitemap page at a time (`?page=`, from
+ * 1, shared/sitemapPages.ts): the whole of `place` was 69.5 MB and 21.7 s at
+ * x50. The page types' XML is served by server/sitemap/pageXml.ts from the
+ * same pages; the module reads only the blog's source.
  *
  * `<lastmod>` added nothing to that bill, and that is a choice about where the
  * work happens rather than luck. Every way of computing the date here has to
@@ -62,11 +55,9 @@ export default defineCachedEventHandler(
     const source = getRouterParam(event, "source");
     if (source === "blog") return blogUrls(event);
     if (isSitemapNodeType(source)) {
-      return storedAggregate({
-        name: `sitemapUrls_${source}`,
-        period: warsawSixHourWindow(),
-        compute: () => nodeUrls(source),
-      });
+      const urls = await sitemapPageEntries(source, pageOf(event));
+      if (urls) return urls;
+      throw createError({ statusCode: 404, message: "No such page" });
     }
     throw createError({
       statusCode: 404,
@@ -77,7 +68,8 @@ export default defineCachedEventHandler(
     name: "sitemap-urls",
     maxAge: 21600,
     swr: true,
-    getKey: (event) => getRouterParam(event, "source") ?? "",
+    getKey: (event) =>
+      `${getRouterParam(event, "source") ?? ""}-${pageOf(event)}`,
   },
 );
 
@@ -87,21 +79,11 @@ function isSitemapNodeType(source: string | undefined): source is NodeType {
   );
 }
 
-async function nodeUrls(type: NodeType): Promise<SitemapEntry[]> {
-  const nodes = await fetchNodes(type);
-  const urls: SitemapEntry[] = [];
-  for (const [id, data] of Object.entries(nodes)) {
-    if (!inSitemap(data)) continue;
-    // Omitted rather than guessed where there is nothing to say: the module
-    // keeps the url and drops the element, and a url without a `lastmod` is
-    // one Google schedules exactly as it did before.
-    const lastmod = sitemapLastmod(data);
-    urls.push({
-      loc: generateEntityUrl(data.type, id, data.name),
-      ...(lastmod ? { lastmod } : {}),
-    });
-  }
-  return urls;
+/** `?page=`, a whole number from 1; anything else is page 1, so a query
+ * string cannot make a request a fresh read. */
+function pageOf(event: H3Event): number {
+  const page = Number(getQuery(event).page);
+  return Number.isInteger(page) && page >= 1 ? page : 1;
 }
 
 async function blogUrls(event: H3Event): Promise<SitemapEntry[]> {

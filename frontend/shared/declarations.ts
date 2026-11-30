@@ -964,7 +964,7 @@ export type DeclarationFinds = {
  *
  * `hasPublicPost` is `isPublicEmployment` over the page's own employment
  * edges, which only a caller with the graph can answer
- * (`pagesWithAPublicPost` in server/utils/publicPosts.ts).
+ * (`pagesWithAPublicPostPg` in server/db/publicPosts.ts).
  */
 export function readingPriority(
   page: { published?: unknown; deleted?: unknown; birthDate?: unknown },
@@ -1198,7 +1198,7 @@ export type PageMatch = "same" | "different" | "no_date";
  * the same election (`two_places`). Before the page is up, each of those holds
  * the whole page - except a run elsewhere that the place of the declaration
  * shows to be a namesake's, which comes off the page as it goes up
- * (`namesakeRuns` in server/utils/declarationPublish.ts). `needs_split` is
+ * (`namesakeRuns` in server/utils/declarationRules.ts). `needs_split` is
  * every relation of a page marked as two people after it went up. */
 export type PublicationEdgeHold =
   | "company_draft"

@@ -38,6 +38,8 @@ export { default as drugie_imie_z_rejestru } from "./items/drugie-imie-z-rejestr
 export { default as duplikaty_pod_paskiem_oswiadczen } from "./items/duplikaty-pod-paskiem-oswiadczen";
 export { default as dwa_miejsca_w_jednych_wyborach } from "./items/dwa-miejsca-w-jednych-wyborach";
 export { default as dwa_miejsca_wedlug_wyborow } from "./items/dwa-miejsca-wedlug-wyborow";
+export { default as dymki_jasne_fokus_esc } from "./items/dymki-jasne-fokus-esc";
+export { default as dymki_z_opoznieniem } from "./items/dymki-z-opoznieniem";
 export { default as dzialaj_z_nami_na_oswiadczenia } from "./items/dzialaj-z-nami-na-oswiadczenia";
 export { default as dzialaj_z_nami_na_telefonie } from "./items/dzialaj-z-nami-na-telefonie";
 export { default as dzien_wyborow_wedlug_rodzaju } from "./items/dzien-wyborow-wedlug-rodzaju";
@@ -68,6 +70,7 @@ export { default as filtr_typu_faktow_na_stronie_osoby } from "./items/filtr-typ
 export { default as firma_z_wikipedii } from "./items/firma-z-wikipedii";
 export { default as formularz_spolki_branze_bez_skarbu_panstwa } from "./items/formularz-spolki-branze-bez-skarbu-panstwa";
 export { default as fundator_wsrod_wlascicieli } from "./items/fundator-wsrod-wlascicieli";
+export { default as glosy_notatki_profil_przez_api } from "./items/glosy-notatki-profil-przez-api";
 export { default as graf_legenda_bez_zwijania } from "./items/graf-legenda-bez-zwijania";
 export { default as graf_legenda_kolorow_partii } from "./items/graf-legenda-kolorow-partii";
 export { default as graf_legenda_rodzajow_linii } from "./items/graf-legenda-rodzajow-linii";
@@ -128,6 +131,7 @@ export { default as model_ocenia_po_artykulach } from "./items/model-ocenia-po-a
 export { default as model_posada_w_miejscu_kandydowania } from "./items/model-posada-w-miejscu-kandydowania";
 export { default as my_contributions } from "./items/my-contributions";
 export { default as nazwisko_dwuczlonowe_z_lacznikiem } from "./items/nazwisko-dwuczlonowe-z-lacznikiem";
+export { default as nazwy_przyciskow_ikon } from "./items/nazwy-przyciskow-ikon";
 export { default as newsletter_bez_konta } from "./items/newsletter-bez-konta";
 export { default as newsletter_pytanie_przy_logowaniu } from "./items/newsletter-pytanie-przy-logowaniu";
 export { default as noc_dodaje_firmy_przed_osobami } from "./items/noc-dodaje-firmy-przed-osobami";
@@ -171,6 +175,7 @@ export { default as partia_imiennika_w_oknie_publikacji } from "./items/partia-i
 export { default as partia_inne } from "./items/partia-inne";
 export { default as partia_osoby_w_historii_powiazan } from "./items/partia-osoby-w-historii-powiazan";
 export { default as partie_nowoczesna_i_bezpartyjni_samorzadowcy } from "./items/partie-nowoczesna-i-bezpartyjni-samorzadowcy";
+export { default as partie_pelne_nazwy_legenda } from "./items/partie-pelne-nazwy-legenda";
 export { default as partie_w_czasie } from "./items/partie-w-czasie";
 export { default as partie_w_czasie_karta } from "./items/partie-w-czasie-karta";
 export { default as partie_wyrownane_z_nazwiskiem } from "./items/partie-wyrownane-z-nazwiskiem";
@@ -202,6 +207,7 @@ export { default as profil_osoby_mozliwe_powiazania } from "./items/profil-osoby
 export { default as profil_twoje_interakcje } from "./items/profil-twoje-interakcje";
 export { default as profile_proposal_filters } from "./items/profile-proposal-filters";
 export { default as prosba_o_odczyt_skanow_na_stronie_osoby } from "./items/prosba-o-odczyt-skanow-na-stronie-osoby";
+export { default as przejdz_do_tresci } from "./items/przejdz-do-tresci";
 export { default as przekierowanie_starego_adresu_nietrwale } from "./items/przekierowanie-starego-adresu-nietrwale";
 export { default as publikacja_strony_bez_powiazan_mowi_o_tym } from "./items/publikacja-strony-bez-powiazan-mowi-o-tym";
 export { default as publikacja_z_kolejki_liczy_sie } from "./items/publikacja-z-kolejki-liczy-sie";
@@ -264,6 +270,7 @@ export { default as tabela_columns_on_phone } from "./items/tabela-columns-on-ph
 export { default as tabela_dopasowane_firmy } from "./items/tabela-dopasowane-firmy";
 export { default as tabela_filtr_wyborow } from "./items/tabela-filtr-wyborow";
 export { default as tabela_firmy_wszystkich_wierszy } from "./items/tabela-firmy-wszystkich-wierszy";
+export { default as tabela_instytucje_z_serwera } from "./items/tabela-instytucje-z-serwera";
 export { default as tabela_kolory_partii_i_szkic } from "./items/tabela-kolory-partii-i-szkic";
 export { default as tabela_kontrast_i_kolory } from "./items/tabela-kontrast-i-kolory";
 export { default as tabela_na_calej_szerokosci } from "./items/tabela-na-calej-szerokosci";
@@ -296,6 +303,7 @@ export { default as wyslij_dane_na_zadanie } from "./items/wyslij-dane-na-zadani
 export { default as wyszukiwania_czytelnikow } from "./items/wyszukiwania-czytelnikow";
 export { default as wyszukiwania_jak_sie_koncza } from "./items/wyszukiwania-jak-sie-koncza";
 export { default as wyszukiwania_podpowiedz_udzialy } from "./items/wyszukiwania-podpowiedz-udzialy";
+export { default as wyszukiwanie_stron_z_serwera } from "./items/wyszukiwanie-stron-z-serwera";
 export { default as wyszukiwarka_drugi_czlon_nazwiska } from "./items/wyszukiwarka-drugi-czlon-nazwiska";
 export { default as wyszukiwarka_kategorie } from "./items/wyszukiwarka-kategorie";
 export { default as wyszukiwarka_kolejnosc_wedlug_liczby_osob } from "./items/wyszukiwarka-kolejnosc-wedlug-liczby-osob";

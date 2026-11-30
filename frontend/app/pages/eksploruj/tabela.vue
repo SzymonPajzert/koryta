@@ -44,9 +44,11 @@
         v-model:min-employment-date="filterMinEmploymentDate"
         v-model:min-votes="filterMinVotes"
         v-model:sort-by="sortBy"
+        v-model:company-search="placeSearch"
         :available-parties="availableParties"
         :available-regions="availableRegions"
         :available-companies="availableCompanies"
+        server-companies
         :show-visibility="!!user"
         :total-items="totalItems"
         :page="page"
@@ -102,7 +104,6 @@
         v-if="region && !company"
         type="warning"
         color="ink-warning"
-        variant="tonal"
         class="mt-4"
         :icon="mdiCash"
       >
@@ -118,6 +119,7 @@
               aspect-ratio="16/9"
               cover
               src="@/assets/zrzutka.png"
+              alt=""
             />
           </v-btn>
           <v-spacer />
@@ -140,15 +142,16 @@
 
 <script setup lang="ts">
 import { mdiCash } from "@mdi/js";
-import { computed } from "vue";
+import { computed, watch } from "vue";
 import { useRoute } from "vue-router";
 import { useListWithStats } from "~/composables/entity/listWithStats";
 import { hiddenTargetCount } from "~/utils/hiddenTargets";
 import { useQueryFilters } from "~/composables/queryFilters";
 import { external } from "~~/shared/colors";
 import { parties } from "~~/shared/misc";
+import { NODE_PAGE_LIMIT } from "~~/shared/nodePage";
 import { regionFilterOptions } from "~~/shared/teryt";
-import type { PersonRich } from "~~/shared/model";
+import type { Company, PersonRich } from "~~/shared/model";
 import type { Query } from "~~/server/api/nodes/index.get";
 import { useCurrentUser } from "vuefire";
 
@@ -197,10 +200,14 @@ const itemsPerPageParam = numberFilter("itemsPerPage");
 const itemsPerPage = computed<number>({
   // Not the param as it stands: a link shared while the table still offered
   // "Wszystkie" carries `itemsPerPage=-1`, which the api refuses. Such a link
-  // opens on the default page size instead of on an error.
+  // opens on the default page size instead of on an error. And never more
+  // than /api/nodes hands out in one page: past it the pager would skip the
+  // rows the server cut.
   get: () => {
     const requested = itemsPerPageParam.value;
-    return requested && requested > 0 ? requested : DEFAULT_ITEMS_PER_PAGE;
+    return requested && requested > 0
+      ? Math.min(requested, NODE_PAGE_LIMIT)
+      : DEFAULT_ITEMS_PER_PAGE;
   },
   set: (val) => {
     // Asking for more rows is the same intent as turning the page, so it is the
@@ -337,17 +344,14 @@ const hiddenCount = computed(() => {
   if (region.value) {
     stats = regions.value?.[region.value[0]]?.stats;
   } else if (company.value) {
-    stats = places.value?.[company.value[0]]?.stats;
+    stats = placeById(company.value[0])?.stats;
   }
 
   return hiddenTargetCount(stats);
 });
 
-// This page's whole template is a <ClientOnly>, so the server renders none of
-// it - but these two fetches still ran during SSR and their results were
-// serialised into __NUXT_DATA__, which is where most of an ~8 MB response came
-// from. Every reader waited on all of it before seeing anything.
-const { entities: places } = useEntities("place", {}, { server: false });
+const { places, placeSearch } = usePlaceOptions();
+const placeById = (id: string): Company | undefined => places.value[id];
 // Shared with the drawer and the table rows, which need the region each company
 // sits in rather than the region nodes themselves.
 const { regions, companyRegions, companyLocations } = useCompanyLocations();
@@ -366,15 +370,15 @@ const region = computed<[string, string] | undefined>(() => {
 
 const company = computed<[string, string] | undefined>(() => {
   const id = filterPlace.value?.[0];
-  const place = id ? places.value?.[id] : undefined;
+  const place = id ? placeById(id) : undefined;
   return id && place ? [id, place.name] : undefined;
 });
 
 const selectedCompaniesData = computed(() => {
-  if (!filterPlace.value || !places.value) return [];
+  if (!filterPlace.value) return [];
   const selected = [];
   for (const id of filterPlace.value) {
-    const place = places.value[id];
+    const place = placeById(id);
     if (place) {
       selected.push({ id, ...place, location: companyLocations.value[id] });
     }

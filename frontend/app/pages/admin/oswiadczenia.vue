@@ -36,13 +36,7 @@
       </div>
     </header>
 
-    <v-alert
-      v-if="error"
-      type="error"
-      variant="tonal"
-      class="mb-6"
-      data-overview-error
-    >
+    <v-alert v-if="error" type="error" class="mb-6" data-overview-error>
       {{ error }}
       <template #append>
         <v-btn variant="text" size="small" :disabled="loading" @click="load">
@@ -155,8 +149,6 @@
               v-model="heldReason"
               :items="reasonOptions"
               label="Powód"
-              density="compact"
-              variant="outlined"
               hide-details
               class="dheld__reason"
               data-held-reason

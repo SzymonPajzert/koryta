@@ -41,7 +41,6 @@
           v-model="teryt"
           :items="availableRegions"
           label="Region osoby"
-          variant="outlined"
           density="comfortable"
           hide-details
           clearable
@@ -52,7 +51,6 @@
           v-model="category"
           :items="availableCategories"
           label="Typ podmiotu"
-          variant="outlined"
           density="comfortable"
           hide-details
           clearable
@@ -67,7 +65,6 @@
             { title: 'Teraz w wyszukanych podmiotach', value: 'selected' },
           ]"
           label="Zatrudnienie"
-          variant="outlined"
           density="comfortable"
           hide-details
         />
@@ -87,7 +84,6 @@
           :items="electionOptions"
           :label="electionLabel"
           no-data-text="Nie ma takich wyborów"
-          variant="outlined"
           density="comfortable"
           hide-details
           clearable
@@ -189,7 +185,6 @@
                 v-model="party"
                 :items="availableParties"
                 label="Partia"
-                variant="outlined"
                 density="comfortable"
                 hide-details
                 clearable
@@ -223,7 +218,6 @@
                 v-model="companyTeryt"
                 :items="availableRegions"
                 label="Siedziba spółki"
-                variant="outlined"
                 density="comfortable"
                 hide-details
                 clearable
@@ -232,9 +226,10 @@
             <v-col cols="12" md="6">
               <v-autocomplete
                 v-model="place"
+                v-model:search="companySearch"
                 :items="availableCompanies"
+                :no-filter="serverCompanies"
                 label="Instytucje"
-                variant="outlined"
                 density="comfortable"
                 hide-details
                 clearable
@@ -286,6 +281,10 @@ const props = withDefaults(
     availableParties: { title: string; value: string }[] | string[];
     availableRegions: { title: string; value: string }[];
     availableCompanies: { title: string; value: string }[];
+    /** `availableCompanies` already match what is typed (the page asks the
+     * server for them by `companySearch`), so the field does not filter
+     * them again. */
+    serverCompanies?: boolean;
     /** The reader is signed in, so the verification filters are theirs to
      * use. */
     showVisibility?: boolean;
@@ -296,7 +295,7 @@ const props = withDefaults(
      * has a toolbar for that. */
     showHeader?: boolean;
   }>(),
-  { showVisibility: true, totalItems: undefined },
+  { showVisibility: true, totalItems: undefined, serverCompanies: false },
 );
 
 const emit = defineEmits<{ close: []; clear: [] }>();
@@ -312,6 +311,8 @@ const teryt = defineModel<string | null>("teryt");
 const companyTeryt = defineModel<string | null>("companyTeryt");
 /** Selected employers, by place node id. */
 const place = defineModel<string[] | null>("place");
+/** What the reader has typed into the employer field. */
+const companySearch = defineModel<string>("companySearch");
 const category = defineModel<string | null>("category");
 const hideVoted = defineModel<"all" | "no_votes" | "has_votes">("hideVoted");
 const currentlyEmployed = defineModel<"all" | "any" | "selected">(

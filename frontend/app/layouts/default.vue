@@ -1,4 +1,7 @@
 <template>
+  <!-- The first stop of Tab (WCAG 2.4.1): past the bar, the search and the
+       contributor toolbar straight to the page. Off screen until focused. -->
+  <a href="#tresc" class="skip-link">Przejdź do treści</a>
   <v-app-bar :height="APP_BAR_HEIGHT">
     <NuxtLink to="/">
       <NuxtImg
@@ -35,20 +38,40 @@
            linked from the bottom of it for everything else. -->
       <v-btn v-if="mdAndUp" text to="/oswiadczenia">Działaj z nami</v-btn>
       <ClientOnly>
-        <v-btn v-if="user && pictureURL" icon to="/profil" size="32">
+        <v-btn
+          v-if="user && pictureURL"
+          icon
+          to="/profil"
+          size="32"
+          aria-label="Twój profil"
+        >
           <v-avatar :image="pictureURL" size="32" />
         </v-btn>
-        <v-btn v-if="user && !pictureURL" icon to="/profil">
+        <v-btn
+          v-if="user && !pictureURL"
+          icon
+          to="/profil"
+          aria-label="Twój profil"
+        >
           <v-icon :icon="mdiAccount" />
         </v-btn>
-        <v-btn v-if="!user" :icon="!mdAndUp" @click="loginDialog = true">
+        <v-btn
+          v-if="!user"
+          :icon="!mdAndUp"
+          aria-label="Zaloguj się"
+          @click="loginDialog = true"
+        >
           <v-icon v-if="!mdAndUp" :icon="mdiAccount" />
           <span class="d-none d-md-inline">Zaloguj się</span>
         </v-btn>
         <v-btn v-if="user && mdAndUp" text @click="logout">Wyloguj</v-btn>
         <DialogLogin v-model="loginDialog" hide-activator />
         <template #fallback>
-          <v-btn :icon="!mdAndUp" @click="loginDialog = true">
+          <v-btn
+            :icon="!mdAndUp"
+            aria-label="Zaloguj się"
+            @click="loginDialog = true"
+          >
             <v-icon v-if="!mdAndUp" :icon="mdiAccount" />
             <span class="d-none d-md-inline">Zaloguj się</span>
           </v-btn>
@@ -56,7 +79,12 @@
       </ClientOnly>
     </template>
   </v-app-bar>
-  <v-main class="d-flex flex-column" :style="ssrLayoutTop">
+  <v-main
+    id="tresc"
+    class="d-flex flex-column"
+    tabindex="-1"
+    :style="ssrLayoutTop"
+  >
     <ClientOnly>
       <v-toolbar
         v-if="user"
@@ -300,7 +328,7 @@ const onAdminPage = computed(() => {
     !onTeamPage.value
   );
 });
-const pictureURL = computed(() => userConfig?.data?.value?.photoURL);
+const pictureURL = computed(() => userConfig.data.value?.photoURL);
 </script>
 
 <style scoped>

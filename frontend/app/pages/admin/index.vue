@@ -36,13 +36,7 @@
       />
     </div>
 
-    <v-alert
-      v-if="error"
-      type="error"
-      variant="tonal"
-      class="mb-4"
-      :text="error"
-    />
+    <v-alert v-if="error" type="error" class="mb-4" :text="error" />
 
     <v-row>
       <!-- Untriaged feedback -->
@@ -81,7 +75,6 @@
             <template v-else-if="summary && summary.feedback.needsAction === 0">
               <v-alert
                 type="success"
-                variant="tonal"
                 density="compact"
                 :icon="mdiCheckCircleOutline"
                 text="Brak nowych zgłoszeń."
@@ -161,7 +154,6 @@
             <template v-else-if="summary && summary.notes.needsAction === 0">
               <v-alert
                 type="success"
-                variant="tonal"
                 density="compact"
                 :icon="mdiCheckCircleOutline"
                 text="Brak nierozwiązanych zgłoszeń."
@@ -277,7 +269,6 @@
             >
               <v-alert
                 type="success"
-                variant="tonal"
                 density="compact"
                 :icon="mdiCheckCircleOutline"
                 text="Brak ręcznych rewizji do akceptacji."

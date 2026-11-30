@@ -54,13 +54,7 @@
             przyszedł link. Piszemy raz na jakiś czas, kogo ostatnio znaleźliśmy
             na stanowiskach w publicznych spółkach i gdzie przyda się pomoc.
           </p>
-          <v-alert
-            v-if="error"
-            type="error"
-            variant="tonal"
-            class="mt-4"
-            data-confirm-error
-          >
+          <v-alert v-if="error" type="error" class="mt-4" data-confirm-error>
             {{ error }}
           </v-alert>
         </v-card-text>

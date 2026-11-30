@@ -52,12 +52,7 @@
 
         <!-- Only in dev: the message can carry internals we do not want to
              hand to whoever tripped the error in production. -->
-        <v-alert
-          v-if="devMessage"
-          type="error"
-          variant="tonal"
-          class="mt-10 text-left"
-        >
+        <v-alert v-if="devMessage" type="error" class="mt-10 text-left">
           <pre class="text-caption text-wrap mb-0">{{ devMessage }}</pre>
         </v-alert>
       </div>

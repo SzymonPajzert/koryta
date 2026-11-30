@@ -152,12 +152,7 @@
             <!-- The server's reason when it gave one (a limit of the day, an
                  address to confirm), the page's own line when it did not
                  answer. -->
-            <v-alert
-              type="error"
-              color="ink-danger"
-              variant="tonal"
-              density="compact"
-            >
+            <v-alert type="error" color="ink-danger" density="compact">
               <template v-for="(part, i) in loadFailureParts" :key="i">
                 <span v-if="part.whole" class="text-no-wrap">{{
                   part.text

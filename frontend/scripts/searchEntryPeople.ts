@@ -1,9 +1,9 @@
 import type { SearchEntryCounts } from "../server/utils/searchEntryStats";
 
 /** People per party and category on the search box's menu, for the emulator
- * seed (scripts/seed-emulator.ts writes it to stats/search_entry_people, as
- * /api/stats/computeNodes does each night) and the tests that order the menu
- * by it. Production's counts on the 2026-11-28 export rather than the seeded
+ * seed (scripts/seed-emulator.ts writes it over the recount's
+ * search_entry_counts, as /api/stats/computeNodes does each night) and the
+ * tests that order the menu by it. Production's counts on the 2026-11-28 export rather than the seeded
  * world's, whose handful of people would tie most entries at none. */
 export const SEEDED_SEARCH_ENTRY_PEOPLE: SearchEntryCounts = {
   parties: {

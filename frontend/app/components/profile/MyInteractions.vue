@@ -16,7 +16,6 @@
       <v-alert
         v-if="failed"
         type="error"
-        variant="tonal"
         density="compact"
         class="mb-4"
         text="Nie udało się wczytać Twoich interakcji. Odśwież stronę."
@@ -24,7 +23,6 @@
       <v-alert
         v-else-if="votesFailed"
         type="warning"
-        variant="tonal"
         density="compact"
         class="mb-4"
         text="Nie udało się wczytać Twoich głosów. Poniżej są same propozycje."
@@ -72,12 +70,7 @@
         Razem z zastąpionymi - dla bazy to jedno i to samo „zatwierdzone”.
       </div>
 
-      <v-alert
-        v-if="loaded && !anyInteractions"
-        type="info"
-        variant="tonal"
-        density="compact"
-      >
+      <v-alert v-if="loaded && !anyInteractions" type="info" density="compact">
         <!-- A pipeline account's newest 300 writes are all automatic, so it
              lands here with nothing to show. Saying "you have never proposed
              anything" would be a guess about the 299th record back. -->
@@ -169,7 +162,6 @@
           <v-alert
             v-if="item.proposal.status === 'rejected'"
             type="error"
-            variant="tonal"
             density="compact"
             class="mt-2"
             :text="
@@ -367,7 +359,7 @@ const mailWillBeSent = computed(
   () =>
     !!user.value?.emailVerified &&
     notificationKinds.every((kind) =>
-      notificationEnabled(kind, userConfig?.data?.value?.notifications),
+      notificationEnabled(kind, userConfig.data.value?.notifications),
     ),
 );
 

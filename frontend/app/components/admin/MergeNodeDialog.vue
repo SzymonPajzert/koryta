@@ -64,7 +64,6 @@
         <v-alert
           v-if="sameNode"
           type="warning"
-          variant="tonal"
           class="mb-2"
           data-testid="merge-same-node"
         >
@@ -83,12 +82,7 @@
         </v-btn>
 
         <template v-if="plan">
-          <v-alert
-            type="info"
-            variant="tonal"
-            class="mb-2"
-            data-testid="merge-plan"
-          >
+          <v-alert type="info" class="mb-2" data-testid="merge-plan">
             <p class="mb-1">
               <strong>{{ movingCount }}</strong>
               {{ relationsPlural(movingCount) }} przeniesie się na stronę, która
@@ -137,7 +131,6 @@
         <v-alert
           v-if="error"
           type="error"
-          variant="tonal"
           class="mt-4"
           data-testid="merge-error"
         >

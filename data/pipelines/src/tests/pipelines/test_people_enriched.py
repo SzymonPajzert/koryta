@@ -12,6 +12,10 @@ from scrapers.stores import CloudStorage
 from scrapers.stores.file import DownloadableFile
 from stores.config import tests
 
+#: Reads the output of a pipeline (`read_or_process`): `data`, out of the
+#: default run.
+pytestmark = pytest.mark.data
+
 
 # TODO split it already as another column
 @pytest.fixture(scope="module")
