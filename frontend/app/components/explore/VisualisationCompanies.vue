@@ -66,16 +66,13 @@
 
 <script setup lang="ts">
 import { computed } from "vue";
-import type { Company, PersonRich } from "~~/shared/model";
+import type { PersonRich } from "~~/shared/model";
 import { partyColors } from "~~/shared/misc";
 import { partyRemainder } from "~/utils/chartTheme";
 
 const props = defineProps<{
   people: PersonRich[];
   allowedCompanies?: string[] | null;
-  /** The page's place list, which it fetches anyway: fetched here as well, it
-   * was a second request for every place the site holds. */
-  places?: Record<string, Company>;
 }>();
 
 interface CompanyData {
@@ -111,26 +108,18 @@ const companies = computed(() => {
         continue;
       }
       if (!stats.has(companyName)) {
-        let placeId: string | undefined = undefined;
-        if (props.places) {
-          for (const [id, place] of Object.entries(props.places)) {
-            if (place.name === companyName) {
-              placeId = id;
-              break;
-            }
-          }
-        }
-
         stats.set(companyName, {
           name: companyName,
           totalPeople: 0,
           affiliatedPeople: 0,
           partyCounts: {},
-          placeId,
         });
       }
 
       const company = stats.get(companyName)!;
+      // The employer the row names, rather than whichever place in the base
+      // carries the name: the bar links to the company these people work at.
+      company.placeId ??= person.companyIds?.[companyName];
       company.totalPeople++;
 
       if (hasAffiliation) {

@@ -1,0 +1,16 @@
+# compose.coolify.yaml on the golden fixtures' clock, for recording and
+# replaying them (frontend/scripts/golden/run.ts). The environment comes
+# from frontend/scripts/golden/frozen-clock.sh; the Auth emulator is left on
+# the real clock.
+x-frozen-clock: &frozen-clock
+  environment:
+    LD_PRELOAD: /faketime/libfaketime.so.1
+    FAKETIME: ${GOLDEN_FAKETIME:?run frontend/scripts/golden/frozen-clock.sh first}
+    FAKETIME_DONT_FAKE_MONOTONIC: "1"
+  volumes:
+    - ${GOLDEN_FAKETIME_DIR:?run frontend/scripts/golden/frozen-clock.sh first}:/faketime:ro
+
+services:
+  postgres: *frozen-clock
+  migrate: *frozen-clock
+  app: *frozen-clock

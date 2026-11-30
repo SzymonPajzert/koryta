@@ -128,6 +128,7 @@ dependencies = [
     "pymupdf==1.28.2",
     "pypdfium2==5.13.0",
     "rapidocr-onnxruntime==1.4.4",
+    "zstandard>=0.23 ; python_full_version < '3.14'",
 ]
 
 [project.scripts]
@@ -145,6 +146,7 @@ koryta_scrape_krs_paid = "jobs.krs_scrape_paid:main"
 koryta_scrape_krs_updates = "jobs.krs_bulletin:main"
 koryta_krs_register_owners = "jobs.krs_register_owners:main"
 koryta_krs_odpis = "jobs.krs_odpis:main"
+koryta_pkw_postgres = "jobs.pkw_postgres:main"
 koryta_krs_nip = "jobs.krs_nip:main"
 koryta_people_import = "jobs.people_import:main"
 koryta_company_import = "jobs.company_import:main"
@@ -200,6 +202,12 @@ test = [
 ]
 render = [
     "playwright==1.62.0",
+]
+tracing = [
+    "opentelemetry-exporter-otlp-proto-http>=1.45.2,<2",
+    "opentelemetry-instrumentation-httpx==0.66b2",
+    "opentelemetry-instrumentation-requests==0.66b2",
+    "opentelemetry-sdk>=1.45.2,<2",
 ]
 
 # rapidocr-onnxruntime 1.4.4 declares Python <3.13 and the GUI opencv-python,
@@ -292,9 +300,10 @@ max-branches = 15
 markers = [
     "parametrize_skip_if",
     "e2e: needs state this repository does not carry -- versioned/ output from a completed pipeline run, or the production Firestore export read from GCS. Deselected by default; run with `pytest -m e2e <path>`.",
+    "data: checks a pipeline's output, which its fixture reads or computes through read_or_process (src/tests/pipelines, src/tests/test_extract.py, src/tests/test_data.py). Minutes, and data from GCS; deselected by default. The pipeline step of CI and the night's `tests` run them with `-m 'not e2e'`.",
 ]
 # addopts = "--cov=src --cov-report=term:skip-covered --durations=5"
-addopts = "--durations=5 --ff-group-by-module -m 'not e2e'"
+addopts = "--durations=5 --ff-group-by-module -m 'not e2e and not data'"
 
 [tool.importlinter]
 root_packages = ["jobs", "analysis", "stores", "scrapers", "util", "entities"]
@@ -311,6 +320,8 @@ layers = ["jobs", "analysis", "stores", "scrapers", "util", "entities"]
 ignore_imports = [
     "scrapers.krs.scrape -> analysis.*",
     "scrapers.stores -> stores.config",
+    # Where KORYTA_EXPORT points, and its bytes.
+    "scrapers.koryta.pg_export -> stores.pg_export",
     # PeopleAffairTags chains the ArticlePersonMentions output as a pipeline
     # source instead of hardcoding its jsonl path.
     "scrapers.article.pipelines.people_affair_tags_pipeline -> analysis.article_person_mentions",
@@ -363,6 +374,8 @@ ignore_imports = [
     "entities.util -> urllib",
     "scrapers.stores -> io",
     "scrapers.stores -> stores.config",
+    # Where KORYTA_EXPORT points, and its bytes.
+    "scrapers.koryta.pg_export -> stores.pg_export",
     # Joining local versioned output paths for --force-download-shared-cache
     "scrapers.stores -> os",
     "scrapers.cru.config -> os",

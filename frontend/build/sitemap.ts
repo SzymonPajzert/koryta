@@ -1,5 +1,6 @@
 import type { NitroConfig } from "nitropack";
 import type { NodeType } from "../shared/model";
+import { SITEMAP_PAGE_FILES } from "../shared/sitemapPages";
 
 /** What a child sitemap is read from: the pages of one node type, or the blog.
  * Each is a route of server/api/_sitemap-urls/[source].ts. */
@@ -28,12 +29,16 @@ export type SitemapSource = NodeType | "blog";
  *
  * Every type in SITEMAP_NODE_TYPES has exactly one file here; the test in
  * tests/build/sitemap.test.ts holds that, so a type added there cannot fall out
- * of every sitemap. A name must not end in "-<number>": the module reads that
- * as a chunk of a chunked sitemap. */
+ * of every sitemap. A name must not end in "-<number>": that is a page of a
+ * page type's file.
+ *
+ * The page types' files are split into pages of at most 50,000 urls, read a
+ * page at a time from Postgres (shared/sitemapPages.ts): served by
+ * server/sitemap/pageXml.ts and added to the index by
+ * server/plugins/sitemapIndex.ts, not by the module, whose own chunking
+ * reads every url of a file first. Only `sitemap-strony` is the module's. */
 export const SITEMAP_FILES = {
-  "sitemap-osoby": "person",
-  "sitemap-instytucje": "place",
-  "sitemap-artykuly": "article",
+  ...SITEMAP_PAGE_FILES,
   "sitemap-strony": "blog",
 } as const satisfies Record<string, SitemapSource>;
 
@@ -42,8 +47,8 @@ export function sitemapSourceUrl(source: SitemapSource): string {
   return `/api/_sitemap-urls/${source}`;
 }
 
-/** The `sitemap` options for @nuxtjs/sitemap: one child per `SITEMAP_FILES`
- * entry, each reading its own source.
+/** The `sitemap` options for @nuxtjs/sitemap: its one child, the static
+ * pages and the blog.
  *
  * `includeAppSources` only on the blog's file, so the static pages land in
  * exactly one sitemap. They are what the module calls app sources (pages
@@ -63,17 +68,12 @@ export function sitemapOptions(): {
 } {
   return {
     sitemapsPathPrefix: "/",
-    sitemaps: Object.fromEntries(
-      Object.entries(SITEMAP_FILES).map(
-        ([name, source]): [string, ChildSitemap] => [
-          name,
-          {
-            sources: [sitemapSourceUrl(source)],
-            ...(source === "blog" ? { includeAppSources: true } : {}),
-          },
-        ],
-      ),
-    ),
+    sitemaps: {
+      "sitemap-strony": {
+        sources: [sitemapSourceUrl("blog")],
+        includeAppSources: true,
+      },
+    },
   };
 }
 
@@ -139,4 +139,18 @@ export function serveSitemapIndexAtSitemapXml(nitroConfig: NitroConfig): void {
       ),
     ];
   }
+}
+
+/** Appends server/sitemap/pageXml.ts (`handler`, an absolute path) to the
+ * middleware, after every module's own: it reads the site's url, which
+ * nuxt-site-config's middleware sets up per request. A `nitro:config` hook
+ * in nuxt.config.ts. */
+export function addSitemapPageMiddleware(
+  nitroConfig: NitroConfig,
+  handler: string,
+): void {
+  nitroConfig.handlers = [
+    ...(nitroConfig.handlers ?? []),
+    { middleware: true, handler },
+  ];
 }

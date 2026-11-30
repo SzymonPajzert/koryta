@@ -334,6 +334,9 @@ def test_the_checks_write_nothing_and_the_invariants_read_tonights_export(world)
     for check in night.CHECKS:
         _, env = world.command(f"pytest {check}")
         assert env["DISABLE_BACKUP"] == "1"
+    argv, _ = world.command("pytest tests")
+    # The `data` tests: the default run of pyproject.toml leaves them out.
+    assert ["-m", "not e2e"] in [argv[i : i + 2] for i in range(len(argv))]
     argv, env = world.command("pytest invariants")
     assert env["KORYTA_EXPORT"] == FRESH
     assert "--ignore=src/tests/pipelines/test_rejestrio_coverage.py" in argv

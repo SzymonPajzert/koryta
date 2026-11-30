@@ -147,7 +147,7 @@ const pages: {
     // is - but is still where "Eksploruj powiązania" leads, and still the only
     // place the identifiers a ministry or an urząd does have get drawn.
     name: "instytucja",
-    path: "/eksploruj/tabela?place=chain-company",
+    path: "/eksploruj/tabela?place=chainCompany",
     file: "eksploruj/tabela",
     // Rendered entirely client side, so none of it exists until two separate
     // responses have arrived: the place list the card is drawn from, and the
@@ -170,7 +170,7 @@ const pages: {
     // that a table filtered on a dozen of them still starts above the fold.
     // The seed has exactly three places, which is the threshold.
     name: "instytucje-zwiniete",
-    path: "/eksploruj/tabela?place=2&place=company-empty&place=chain-company",
+    path: "/eksploruj/tabela?place=2&place=companyEmpty&place=chainCompany",
     file: "eksploruj/tabela",
     settled: ["Wybrane firmy (3)"],
     // Desktop only, for the reason the single institution above is.
@@ -180,7 +180,7 @@ const pages: {
     // The other half of that card: the summaries are not in the document at
     // all until this button puts them there.
     name: "instytucje-rozwiniete",
-    path: "/eksploruj/tabela?place=2&place=company-empty&place=chain-company",
+    path: "/eksploruj/tabela?place=2&place=companyEmpty&place=chainCompany",
     file: "eksploruj/tabela",
     settled: ["Wybrane firmy (3)"],
     act: async (page) => {

@@ -13,6 +13,10 @@ from koryta import setup_context
 from pipelines import PeoplePayloads
 from util.polish import format_person_name
 
+#: Reads the output of a pipeline (`read_or_process`): `data`, out of the
+#: default run.
+pytestmark = pytest.mark.data
+
 
 @pytest.fixture
 def ctx():
