@@ -459,12 +459,13 @@ export default defineEventHandler(async (event) => {
   // Throttled as Firestore asks, 500 writes a second to start with: the
   // updates go in id order, so each stretch of them lands on one key range.
   const writer = db.bulkWriter();
-  let failed = 0;
+  const failedIds: string[] = [];
   let firstFailure: unknown;
   let writes: Promise<void>[] = [];
   // The rows /api/stats/regions serves, taken from the same stats being
   // written to the region nodes rather than recomputed, so the two cannot
-  // disagree. See server/utils/regionStats.ts.
+  // disagree short of a region node whose write fails. See
+  // server/utils/regionStats.ts.
   const regionRows: RegionStat[] = [];
   // The search box's menu order, from the same stats (see
   // server/utils/searchEntryStats.ts).
@@ -513,7 +514,7 @@ export default defineEventHandler(async (event) => {
       writer.update(db.collection("nodes").doc(node.id), updateData).then(
         () => undefined,
         (error: unknown) => {
-          failed++;
+          failedIds.push(node.id);
           firstFailure ??= error;
         },
       ),
@@ -525,17 +526,20 @@ export default defineEventHandler(async (event) => {
   }
 
   await Promise.all([writer.close(), ...writes]);
-  if (failed > 0) {
-    throw createError({
-      statusCode: 500,
-      message: `${failed} of ${nodes.length} nodes were not updated: ${String(firstFailure)}`,
-    });
-  }
+  // Written even when a node failed, as they come from the stats computed
+  // above: one node past a Firestore limit left the home map and the search
+  // box stale for everybody (decision on 2026-12-03).
   await writeRegionStats(db, regionRows, new Date());
   await writeSearchEntryCounts(db, searchEntries.counts(), new Date());
   // The cached handlers and the cached home page serve what this just
   // rewrote; the home map kept its counts from before the recount for hours.
   await dropCachedResponses("nitro:handlers", "nitro:routes");
+  if (failedIds.length > 0) {
+    throw createError({
+      statusCode: 500,
+      message: `${failedIds.length} of ${nodes.length} nodes were not updated (${failedIds.slice(0, 10).join(", ")}): ${String(firstFailure)}`,
+    });
+  }
 
   return {
     status: "success",
