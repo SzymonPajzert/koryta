@@ -132,22 +132,7 @@
              relations are already a board's worth of names, and the second ring
              is every other seat each of them holds. It is a click away in the
              bar above the canvas for a reader who wants it. -->
-        <LazyGraphContainer
-          v-if="!smAndDown || showGraph"
-          :key="nodeId"
-          class="mt-6"
-          :focus-node-id="nodeId"
-          :max-depth="1"
-        />
-        <div v-else class="mt-6 d-flex justify-center">
-          <v-btn
-            color="primary"
-            variant="flat"
-            :prepend-icon="mdiGraphOutline"
-            text="Pokaż graf powiązań"
-            @click="showGraph = true"
-          />
-        </div>
+        <GraphSection class="mt-6" :focus-node-id="nodeId" :max-depth="1" />
 
         <!-- The press on this company: the same section a person's page
              carries, off the same endpoint. `mentions` is declared for both. -->
@@ -220,7 +205,6 @@ import {
   mdiHome,
   mdiRefresh,
 } from "@mdi/js";
-import { useDisplay } from "vuetify";
 import {
   edgeCompany,
   onePerNode,
@@ -249,11 +233,6 @@ const nodeId = props.nodeId;
 const route = useRoute();
 const router = useRouter();
 const { user } = useAuthState();
-const { smAndDown } = useDisplay();
-
-// The graph is the heaviest thing on the page and a phone shows one node at a
-// time anyway, so a narrow screen asks for it rather than being given it.
-const showGraph = ref(false);
 
 function handleLoginRedirect() {
   router.push({ path: "/login", query: { redirect: route.fullPath } });
