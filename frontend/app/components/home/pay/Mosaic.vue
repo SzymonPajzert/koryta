@@ -95,13 +95,7 @@
       </p>
     </div>
 
-    <div
-      v-if="tip"
-      class="mosaic__tip"
-      :class="{ 'mosaic__tip--left': tip.left, 'mosaic__tip--up': tip.up }"
-      :style="{ left: `${tip.x}px`, top: `${tip.y}px` }"
-      aria-hidden="true"
-    >
+    <div v-if="tip" class="mosaic__tip" :style="tipStyle" aria-hidden="true">
       <p class="mosaic__tip-name">{{ tip.row.person.name }}</p>
       <p class="mosaic__tip-seat"><HomePaySeatLine :row="tip.row" /></p>
       <p class="mosaic__tip-pay">
@@ -438,6 +432,20 @@ function onMove(event: PointerEvent) {
   });
 }
 
+/** Where the tooltip goes, as a transform from the mosaic's corner: 14px
+ * below and right of the pointer, or above and to its left where it would
+ * run out of the mosaic. Moved with `left` and `top` it was a layout shift on
+ * every frame the mouse moved, and pointer moves are not input to Chrome's
+ * layout-shift count: a few seconds over the tiles scored 0.13 against the
+ * home page, more than Google allows a whole visit. */
+const tipStyle = computed(() => {
+  const at = tip.value;
+  if (!at) return undefined;
+  const x = at.left ? `calc(${at.x}px - 100% - 14px)` : `${at.x + 14}px`;
+  const y = at.up ? `calc(${at.y}px - 100% - 14px)` : `${at.y + 14}px`;
+  return { transform: `translate(${x}, ${y})` };
+});
+
 function hide() {
   cancelAnimationFrame(frame);
   tip.value = null;
@@ -716,21 +724,10 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
   padding: 10px 12px;
   pointer-events: none;
   position: absolute;
-  transform: translate(14px, 14px);
+  left: 0;
+  top: 0;
   width: max-content;
   z-index: 3;
-}
-
-.mosaic__tip--left {
-  transform: translate(calc(-100% - 14px), 14px);
-}
-
-.mosaic__tip--up {
-  transform: translate(14px, calc(-100% - 14px));
-}
-
-.mosaic__tip--left.mosaic__tip--up {
-  transform: translate(calc(-100% - 14px), calc(-100% - 14px));
 }
 
 .mosaic__tip-name {
