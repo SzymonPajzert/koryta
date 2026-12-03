@@ -193,20 +193,27 @@ describe("POST /api/stats/computeNodes", () => {
     expect(writerClose).toHaveBeenCalledTimes(1);
   });
 
-  it("fails when a node could not be written, before the region rows", async () => {
+  /** Warszawa's node went past Firestore's index entry limit, and failing
+   * before these left the home map and the search box stale for everybody
+   * (decision on 2026-12-03). */
+  it("writes the region rows and the search counts when a node fails, then fails naming it", async () => {
     collections.nodes = [
       { id: "person-1", data: () => ({ type: "person", name: "A" }) },
       { id: "person-2", data: () => ({ type: "person", name: "B" }) },
     ];
     writerUpdate
       .mockResolvedValueOnce({})
-      .mockRejectedValueOnce(new Error("NOT_FOUND"));
+      .mockRejectedValueOnce(new Error("too many index entries"));
 
     await expect(handler({} as never)).rejects.toMatchObject({
       statusCode: 500,
+      message: expect.stringContaining(
+        "1 of 2 nodes were not updated (person-2): Error: too many index entries",
+      ),
     });
     expect(writerClose).toHaveBeenCalled();
-    expect(statsDocSet).not.toHaveBeenCalled();
+    expect(statsDocSet).toHaveBeenCalledTimes(2);
+    expect(cacheRemove).toHaveBeenCalled();
   });
 
   /** `stats` is written as one map, so a pass that did not count the facts
