@@ -253,7 +253,7 @@
     >
       <slot />
     </v-container>
-    <HomeAppFooter class="mt-auto w-100" />
+    <HomeAppFooter class="mt-auto w-100 site-footer" />
     <FeedbackLauncher />
     <MailOptInPrompt />
   </v-main>
@@ -351,6 +351,15 @@ const pictureURL = computed(() => userConfig?.data?.value?.photoURL);
    it. A page that fills the column is not moved. */
 .v-container.fill-height {
   justify-content: center;
+}
+
+/* Hidden in the frame where a client-side navigation draws the next page,
+   so its jump to the new page's end is never painted as a move
+   (plugins/footer-settles.client.ts). The whole selector inside :global:
+   `:global(html.page-settling) .site-footer` compiles to the html element
+   alone and hid the whole page for that frame. */
+:global(html.page-settling .site-footer) {
+  visibility: hidden;
 }
 
 /* Vuetify clips the toolbar content, so on narrow screens the trailing
