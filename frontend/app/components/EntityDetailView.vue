@@ -295,26 +295,11 @@
              `expandableFrontier` refuses to walk into, entered from the other
              end. Either way the reader can change it in the bar above the
              canvas. -->
-        <LazyGraphContainer
-          v-if="!smAndDown || showGraph"
-          :key="node"
+        <GraphSection
           class="mt-4"
           :focus-node-id="node"
           :max-depth="entity?.type === 'person' ? 2 : 1"
         />
-        <div v-else class="mt-4 d-flex justify-center">
-          <!-- Flat, not tonal: tonal draws the label in the theme's pale sage
-               on a wash of the same sage, which is 1.73:1. Flat is black on
-               sage. -->
-          <v-btn
-            color="primary"
-            variant="flat"
-            :prepend-icon="mdiGraphOutline"
-            @click="showGraph = true"
-          >
-            Pokaż graf powiązań
-          </v-btn>
-        </div>
 
         <!-- Under the graph. The facts themselves are for logged in readers
              only - they are a model's reading of a newspaper, matched by name
@@ -468,7 +453,6 @@
 import {
   mdiArrowRight,
   mdiFormatListBulleted,
-  mdiGraphOutline,
   mdiHome,
   mdiRefresh,
 } from "@mdi/js";
@@ -504,7 +488,6 @@ import CommentsSection from "@/components/comment/CommentsSection.vue";
 import FormAddRelationDialog from "~/components/form/AddRelationDialog.vue";
 import type { edgeTypeExt } from "~/composables/useEdgeTypes";
 import type { PersonTeaser } from "~~/shared/personTeaser";
-import { useDisplay } from "vuetify";
 import { useIsCurrentUserLoaded } from "vuefire";
 import { usePersonDeclarations } from "~/composables/personDeclarations";
 
@@ -536,9 +519,6 @@ const { user } = useAuthState();
  * has, `user` is null for everybody, the signed in included. */
 const authReady = useIsCurrentUserLoaded();
 const router = useRouter();
-
-const { smAndDown } = useDisplay();
-const showGraph = ref(false);
 
 const handleLoginRedirect = () => {
   router.push({
