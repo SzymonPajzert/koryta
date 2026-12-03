@@ -1,4 +1,4 @@
-import { authRequest } from "~/composables/auth";
+import { anonymousRequest } from "~/composables/auth";
 import type { PersonDeclarations } from "~~/shared/declarations";
 
 /** The anchor the header's line points down to, on the section that lists
@@ -10,22 +10,42 @@ export const DECLARATIONS_ANCHOR = "oswiadczenia-majatkowe";
  * the section that lists the documents with the articles: one key, so the two
  * share one request.
  *
- * Asked for in the browser only and never awaited: it is a footnote to the
- * page, all `data-nosnippet`, and must not hold up the rest of it. The
- * endpoint answers 404 for a page that is not public or has nothing to show,
- * which here is simply nothing.
+ * Fetched with the page - by the server for a reader who lands on it, and
+ * awaited with the node by EntityDetailView on a client-side navigation - so
+ * the line and the documents are in the first render. Asked for in the
+ * browser only, they arrived after the page was drawn and pushed everything
+ * under the facts down: 0.17 of layout shift on a desktop, 0.05 on a phone,
+ * on every page with a declaration. Without a token: the endpoint answers
+ * everybody alike, and `authRequest` waits for Firebase, which never settles
+ * on the server. The endpoint answers 404 for a page that is not public or has
+ * nothing to show, which here is simply nothing; any other failure stays an
+ * error rather than passing for that.
  *
- * `dedupe: "defer"`: the line and the section mount in one pass, and under
- * the default ("cancel") the second one's first fetch cancelled the first
- * one's and asked again - two requests a page view, the first thrown away. */
+ * `dedupe: "defer"`, and within one render the answer reused: the view, the
+ * line and the section each ask under the one key, and the server asked again
+ * for each one that came after the first answer. Only in the server's render
+ * and in hydration - on a later visit the page asks afresh, so a declaration
+ * published in between shows. */
 export function usePersonDeclarations(nodeId: string) {
   return useAsyncData<PersonDeclarations | null>(
     `person-declarations-${nodeId}`,
     () =>
-      authRequest<PersonDeclarations>(`/api/nodes/${nodeId}/declarations`, {
-        method: "GET",
-      }).catch(() => null),
-    { server: false, lazy: true, dedupe: "defer" },
+      anonymousRequest<PersonDeclarations>(
+        `/api/nodes/${nodeId}/declarations`,
+        { method: "GET" },
+      ).catch((error: { statusCode?: number }) => {
+        if (error.statusCode === 404) return null;
+        throw error;
+      }),
+    {
+      dedupe: "defer",
+      default: () => null,
+      getCachedData: (key, nuxtApp) =>
+        (import.meta.server || nuxtApp.isHydrating) &&
+        key in nuxtApp.payload.data
+          ? nuxtApp.payload.data[key]
+          : undefined,
+    },
   );
 }
 
