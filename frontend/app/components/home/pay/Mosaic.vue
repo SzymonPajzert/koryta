@@ -152,14 +152,11 @@ interface Placed {
   height: number;
 }
 
-/** The two shapes, in the pixels they are laid out at: the desktop column
- * beside the totals, and a phone. Each scales to its real width, from
- * `minScale` (a 960 desktop, a 320 phone) to `maxScale` (a tablet's single
- * column, the widest phone layout). */
 /** The one shape the mosaic is drawn in, from a computer's width: a phone
- * gets the party bar instead (decision on 2026-11-30). */
+ * gets the party bar instead (decision on 2026-11-30). It is drawn 571px
+ * wide from 960 to 1279, 765px from 1280: `minScale` is the narrower. */
 const SHAPES = [
-  { name: "wide", width: 812, height: 590, minScale: 0.64, maxScale: 1.15 },
+  { name: "wide", width: 812, height: 590, minScale: 0.7, maxScale: 1.15 },
 ] as const;
 
 /** Gaps between parties and between people, in layout pixels. */
@@ -331,10 +328,19 @@ const groups = computed<Group[]>(() => {
   return [...byKey.values()].sort((a, b) => b.total - a.total);
 });
 
-/** A group's tag in px: 12px bold runs about 7.2px a letter, plus the
- * tag's padding. */
+/** Each group's tag in px, measured in Roboto 12px bold with its padding:
+ * a guess per letter is 20px too wide for the two long names. */
+const TAG_WIDTH: Record<CoalitionParty, number> = {
+  KO: 28,
+  PSL: 34,
+  Lewica: 49,
+  "Polska 2050": 79,
+  "Trzecia Droga": 85,
+  Agrounia: 61,
+};
+
 function tagWidth(group: Group): number {
-  return group.label.length * 7.2 + 12;
+  return TAG_WIDTH[group.party];
 }
 
 /** Room at the smallest scale for its tag and its 5px inset. */
