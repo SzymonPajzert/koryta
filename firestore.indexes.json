@@ -1502,6 +1502,25 @@
       "collectionGroup": "declarationPeople",
       "fieldPath": "entries",
       "indexes": []
+    },
+    {
+      "collectionGroup": "newsletterSubscribers",
+      "fieldPath": "expireAt",
+      "ttl": true,
+      "indexes": [
+        {
+          "order": "ASCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "order": "DESCENDING",
+          "queryScope": "COLLECTION"
+        },
+        {
+          "arrayConfig": "CONTAINS",
+          "queryScope": "COLLECTION"
+        }
+      ]
     }
   ]
 }
