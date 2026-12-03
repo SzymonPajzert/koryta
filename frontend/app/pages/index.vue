@@ -210,9 +210,13 @@ definePageMeta({
    inset the button stood 8px left of the search, which is what read as
    „dziwnie po lewej” and took it off phones in August. The 100% basis is what
    makes it wrap, at any width up to `sm`, rather than squeeze in beside the
-   search. 44px, a thumb's height, where it is the only thing on its line. */
+   search. 44px, a thumb's height, where it is the only thing on its line.
+   Two classes deep: as one, the height tied VBtn's own two-class rule, and
+   the server's html puts this page's styles before Vuetify's stylesheets, so
+   the first paint drew a 36px button that grew when the page's own
+   stylesheet loaded, moving everything under it. */
 @media (max-width: 599.98px) {
-  .home-cta {
+  .home-actions .home-cta {
     flex: 1 1 100%;
     max-width: 400px;
     height: 44px;
