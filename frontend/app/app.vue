@@ -13,6 +13,59 @@ html {
   scroll-behavior: smooth;
 }
 
+/* Vuetify's indeterminate loading bar moves its two strips with left and
+   right, so every frame of a running bar is a layout shift - too small to
+   count alone, but frequent enough to hold Chrome's layout-shift window open:
+   two separate jumps seconds apart, with a bar running between them, counted
+   as one, 0.54 becoming 0.82 on /eksploruj/tabela on a phone. The same motion
+   as a transform, which is never a layout shift: each strip spans the track
+   and is scaled to the width Vuetify's offsets give it and moved to where
+   they put it, keyframe for keyframe (indeterminate-ltr and
+   indeterminate-short-ltr in VProgressLinear.css). A reversed bar keeps
+   Vuetify's own; nothing on the site draws one. */
+.v-progress-linear:not(.v-progress-linear--reverse)
+  .v-progress-linear__indeterminate
+  :is(.long, .short) {
+  left: 0;
+  right: 0;
+  /* Nothing to see where the animation does not run (a screenshot with
+     animations off), as with Vuetify's 0px-wide strips. */
+  transform: scaleX(0);
+  transform-origin: left center;
+}
+
+.v-progress-linear:not(.v-progress-linear--reverse)
+  .v-progress-linear__indeterminate
+  .long {
+  animation-name: indeterminate-ltr-by-transform;
+}
+
+.v-progress-linear:not(.v-progress-linear--reverse)
+  .v-progress-linear__indeterminate
+  .short {
+  animation-name: indeterminate-short-ltr-by-transform;
+}
+
+@keyframes indeterminate-ltr-by-transform {
+  0%,
+  60% {
+    transform: translateX(-90%) scaleX(0.9);
+  }
+  100% {
+    transform: translateX(100%) scaleX(0.35);
+  }
+}
+
+@keyframes indeterminate-short-ltr-by-transform {
+  0% {
+    transform: translateX(-200%) scaleX(2);
+  }
+  60%,
+  100% {
+    transform: translateX(107%) scaleX(0.01);
+  }
+}
+
 /* Vuetify tints disabled filled buttons by laying a dark overlay over the
    button colour, which turns our sage primary into an unreadable olive.
    Use a neutral grey container + label instead. */
