@@ -268,12 +268,12 @@ const user = useCurrentUser();
 // on the two columns that absorbed them.
 //
 // A stylesheet rather than `useDisplay().smAndDown` and a shorter array:
-// under SSR Vuetify builds its display state from a placeholder width of
-// 1280px and only measures the window when the app's suspense resolves, so a
-// width-driven header list renders the full desktop table first and corrects
-// itself afterwards - and never corrects it at all if that one update does
-// not run. `hidden-sm-and-down` is Vuetify's own utility, `display: none`
-// under `(max-width: 959.98px)`, and it is right before the first paint.
+// under SSR Vuetify's display state reads a width of 0 and only measures the
+// window when the app's suspense resolves, so a width-driven header list
+// renders the phone's short table first and corrects itself afterwards - and
+// never corrects it at all if that one update does not run.
+// `hidden-sm-and-down` is Vuetify's own utility, `display: none` under
+// `(max-width: 959.98px)`, and it is right before the first paint.
 const PHONE_HIDDEN = {
   headerProps: { class: "hidden-sm-and-down" },
   cellProps: { class: "hidden-sm-and-down" },
