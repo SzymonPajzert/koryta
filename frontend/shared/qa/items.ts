@@ -117,6 +117,7 @@ export { default as linki_do_statystyk } from "./items/linki-do-statystyk";
 export { default as linki_relacji_bez_przekierowania } from "./items/linki-relacji-bez-przekierowania";
 export { default as lista_wszystkich_osob_zdejmuje_filtry } from "./items/lista-wszystkich-osob-zdejmuje-filtry";
 export { default as logo_prowadzi_do_pomocy } from "./items/logo-prowadzi-do-pomocy";
+export { default as logowanie_cli_czeka_na_potwierdzenie } from "./items/logowanie-cli-czeka-na-potwierdzenie";
 export { default as maile_pytanie_i_wypisywanie } from "./items/maile-pytanie-i-wypisywanie";
 export { default as mapa_strony_bez_daty_24_pazdziernika_1408 } from "./items/mapa-strony-bez-daty-24-pazdziernika-1408";
 export { default as mapa_strony_osobno_dla_kazdego_typu } from "./items/mapa-strony-osobno-dla-kazdego-typu";
