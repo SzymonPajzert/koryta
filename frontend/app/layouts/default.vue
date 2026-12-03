@@ -248,8 +248,8 @@
     </ClientOnly>
     <v-container
       class="position-relative fill-height"
-      :max-width="maxWidth"
-      :style="{ padding: rootPadding }"
+      max-width="none"
+      :style="{ padding: columnPadding }"
     >
       <slot />
     </v-container>
@@ -290,10 +290,18 @@ const { user, userConfig, logout, isAdmin, isOwner, isDatascience } =
   useAuthState();
 const route = useRoute();
 const loginDialog = ref(false);
-const maxWidth = computed(() =>
-  route?.meta?.fullWidth ? "none" : (route?.meta?.maxWidth ?? 1200),
-);
-const rootPadding = computed(() => (route?.meta?.fullWidth ? 0 : undefined));
+/** The page's column, drawn as padding on a container that always spans the
+ * main area, rather than as the container's max-width. The container outlives
+ * a client-side navigation, so with a max-width it slid sideways whenever the
+ * next page asked for another one - 83px at 1366px from the full-width home
+ * page to a person - and the slide counted as a layout shift of everything in
+ * it. The content box is the same at every width: the column less its 16px
+ * padding, or the window less 16px a side where the column does not fit. */
+const columnPadding = computed(() => {
+  if (route?.meta?.fullWidth) return "0";
+  const column = route?.meta?.maxWidth ?? 1200;
+  return `16px max(16px, calc(50% - ${column / 2 - 16}px))`;
+});
 const affineLink = computed(() => route?.meta?.affineLink);
 /** The pages the "Zespół" menu leads to on this site, which light it while it
  * is closed, as "Admin" is lit by hand below. /qa is one page whichever tab is
