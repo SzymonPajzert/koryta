@@ -60,7 +60,10 @@
         @share="trackGoal('tabela:shared')"
       />
 
-      <v-card class="table-card">
+      <v-card
+        class="table-card"
+        :class="{ 'table-card--first-rows': waitingForRows }"
+      >
         <ExploreTable
           v-model:items-per-page="itemsPerPage"
           v-model:page="page"
@@ -88,10 +91,14 @@
            selected companies repeats what the „Firmy” chips on the bar now
            say. A reader who has read a screenful of rows is exactly the one
            who might log in or donate. -->
+      <!-- The three below, the table's paging and the site's footer wait
+           for the first rows unseen (`waitingForRows`), and appear with them
+           rather than being pushed out of view by them. -->
       <ExploreLoginBanner
         v-if="!user"
         :hidden-count="hiddenCount"
         class="mt-6"
+        :class="{ 'tabela-under--waiting': waitingForRows }"
       />
 
       <!-- `color`, because `type="warning"` alone paints the text in Vuetify's
@@ -104,6 +111,7 @@
         color="ink-warning"
         variant="tonal"
         class="mt-4"
+        :class="{ 'tabela-under--waiting': waitingForRows }"
         :icon="mdiCash"
       >
         <div class="d-flex align-center w-100">
@@ -133,8 +141,25 @@
       <ExploreSelectedCompanies
         :companies="selectedCompaniesData"
         class="mt-4"
+        :class="{ 'tabela-under--waiting': waitingForRows }"
       />
     </div>
+    <!-- What the server sends of this page, which needs the reader's browser
+         for its table: the heading, holding the screen. The first paint used
+         to be the app bar with the footer right under it, where the table
+         would land, and the table then pushed it away. The heading is the
+         query bar's own default (EksplorujTabelaFilters). -->
+    <template #fallback>
+      <div class="pa-4 w-100 tabela-fallback">
+        <v-sheet border rounded="lg" class="px-2 mb-3">
+          <div class="d-flex align-center tabela-fallback__bar">
+            <h1 class="text-subtitle-2 text-truncate mb-0">
+              Powiązania osób i spółek publicznych
+            </h1>
+          </div>
+        </v-sheet>
+      </div>
+    </template>
   </ClientOnly>
 </template>
 
@@ -534,11 +559,40 @@ const apiQuery = computed(
 // `lazy`, so a page picked from the search box opens with the table loading
 // rather than leaving the reader on the page they came from until the rows
 // are back.
-const { tableItems, totalItems, pending } = await useListWithStats(
+const { tableItems, totalItems, pending, status } = await useListWithStats(
   apiQuery,
   "eksploruj-tabela-data",
   { server: false, lazy: true, companyLocations, companyRegions },
 );
+
+/** No rows yet: the first answer is still out. Until it lands, what sits
+ * under the table - the login banner, the zrzutka alert, the selected
+ * companies, the table's paging and the site's footer - is laid out but not
+ * drawn, so it appears in the same frame as the rows. Drawn, it stood under
+ * a short loading row and was pushed out of view when the rows came: 0.54 of
+ * layout shift on a phone, and again on every client-side visit, which Chrome
+ * charges to the page the reader came from. */
+const waitingForRows = computed(
+  () =>
+    tableItems.value.length === 0 &&
+    (status.value === "idle" || status.value === "pending"),
+);
+/** The layout's footer is not this page's, so it is told through shared
+ * state. Only after mount: the server's html keeps its footer, and a style
+ * set while hydrating would not reach the server's element. */
+const footerWaiting = useState<boolean>("layout:footer-waiting", () => false);
+onMounted(() => {
+  watch(
+    waitingForRows,
+    (waiting) => {
+      footerWaiting.value = waiting;
+    },
+    { immediate: true },
+  );
+});
+onBeforeUnmount(() => {
+  footerWaiting.value = false;
+});
 
 const openDrawer = shallowRef(false);
 const focusedPerson = shallowRef<PersonRich | undefined>(undefined);
@@ -604,6 +658,31 @@ watch(pending, (isPending, was) => {
 </script>
 
 <style scoped>
+/* The screen under the 64px app bar, held from the first paint. */
+.tabela-fallback {
+  min-height: calc(100vh - 64px);
+}
+
+/* The query bar's own height, so the heading starts where the real one is. */
+.tabela-fallback__bar {
+  min-height: 44px;
+}
+
+/* The first load's „Ładowanie...” row reaches the bottom of the screen, so
+   nothing under the table is on screen to be pushed away by the rows. Only
+   the first: a table with rows keeps them while it loads the next page.
+   Three classes deep against VDataTable's own row height. */
+.table-card :deep(.v-data-table-rows-loading > td) {
+  height: calc(100vh - 150px);
+  padding-top: 16px;
+  vertical-align: top;
+}
+
+.table-card--first-rows :deep(.v-data-table-footer),
+.tabela-under--waiting {
+  visibility: hidden;
+}
+
 /* The sage band the entity pages put behind a section heading, here behind the
  * column titles - which above 960px stick to the app bar as the reader scrolls
  * and have to stay opaque over the rows passing under them. Sage as a fill,
