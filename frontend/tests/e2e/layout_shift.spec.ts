@@ -8,18 +8,16 @@ import { test, expect, type Page } from "@playwright/test";
  * from the page a moment later: the server drew the phone's app bar and a
  * desktop swapped in its own, the footer logo had no height until it loaded,
  * the page column slid sideways when a navigation changed its width, the
- * footer jumped into view as a short page replaced a long one. Each fix keeps
- * the final layout, so nothing else notices if one is undone - a single `v-if`
- * on `useDisplay()` brings the jump back. This does.
+ * footer jumped into view as a short page replaced a long one, a desktop's
+ * graph replaced the phone's button, the table's rows pushed down what sat
+ * under them. Each fix keeps the final layout, so nothing else notices if one
+ * is undone - a single `v-if` on `useDisplay()` brings the jump back. This
+ * does.
  *
  * Counted the way Chrome counts CLS: the largest burst of shifts less than a
  * second apart, shifts within half a second of a click or a key left out.
  * Web fonts are blocked, so a font arriving late is not mistaken for a layout
- * that moved - a machine without Roboto draws the fallback twice as wide.
- *
- * Not here yet: a person's or a company's page on a desktop, whose graph still
- * replaces the phone's button after hydration (task
- * stop-desktop-person-pages-jumping-on-load). */
+ * that moved - a machine without Roboto draws the fallback twice as wide. */
 
 type Shift = {
   t: number;
@@ -110,12 +108,32 @@ const listed = (shifts: Shift[]) =>
     )
     .join("\n");
 
-const STILL_PAGES = ["/", "/o-nas", "/tematy", "/pomoc"];
+type Screen = "desktop" | "phone";
+
+const ROWS = ".table-card tbody tr:not(.v-data-table-rows-loading)";
+const GRAPH = ".graph-panel";
+
+/** The pages, and what of each arrives after its html, on the screens it
+ * arrives on: a page is not done moving until that has landed. A phone keeps
+ * the graph behind a button. */
+const STILL_PAGES: {
+  path: string;
+  arrives?: Partial<Record<Screen, string>>;
+}[] = [
+  { path: "/" },
+  { path: "/o-nas" },
+  { path: "/tematy" },
+  { path: "/pomoc" },
+  { path: "/eksploruj/tabela", arrives: { desktop: ROWS, phone: ROWS } },
+  { path: "/osoba/jan-kowalski-1", arrives: { desktop: GRAPH } },
+  { path: "/instytucja/orlen-2", arrives: { desktop: GRAPH } },
+];
 
 /** What a page may still shift while it loads. Each cause this guards was
  * 0.006 or more on its own (the app bar 0.011-0.031 on a desktop, the home
- * page's button 0.006 and the footer logo 0.011 on a phone); fixed, the pages
- * read 0.000-0.001. */
+ * page's button 0.006 and the footer logo 0.011 on a phone, the graph 0.07-0.58
+ * on a desktop, the table's rows 0.44-0.79); fixed, the pages read
+ * 0.000-0.001. */
 const LIMIT = 0.005;
 
 for (const [screen, viewport] of [
@@ -125,10 +143,15 @@ for (const [screen, viewport] of [
   test.describe(`loading on a ${screen}`, () => {
     test.use({ viewport });
 
-    for (const path of STILL_PAGES) {
+    for (const { path, arrives } of STILL_PAGES) {
       test(`${path} does not move while it loads`, async ({ page }) => {
         await recordShifts(page);
         await page.goto(path, { waitUntil: "load" });
+        const last = arrives?.[screen];
+        if (last)
+          await expect(page.locator(last).first()).toBeVisible({
+            timeout: 30_000,
+          });
         await settle(page);
         const shifts = await shiftsOf(page);
         expect(cls(shifts), listed(shifts)).toBeLessThanOrEqual(LIMIT);
@@ -136,18 +159,6 @@ for (const [screen, viewport] of [
     }
   });
 }
-
-test.describe("loading a person's page on a phone", () => {
-  test.use({ viewport: PHONE });
-
-  test("does not move while it loads", async ({ page }) => {
-    await recordShifts(page);
-    await page.goto("/osoba/jan-kowalski-1", { waitUntil: "load" });
-    await settle(page);
-    const shifts = await shiftsOf(page);
-    expect(cls(shifts), listed(shifts)).toBeLessThanOrEqual(LIMIT);
-  });
-});
 
 /** A client-side navigation from the home page, as wide as the window, to a
  * person, drawn more than half a second after it started, as most are on a
