@@ -35,12 +35,7 @@ const COMPANY = "/instytucja/wojewodzki-zaklad-testowy-sukspolka";
 
 /** The bar, over a graph that has loaded. On a phone the graph is opened with
  * „Pokaż graf powiązań” first - in a retry, because before hydration the click
- * lands on a button nothing listens to yet.
- *
- * The desktop is sent that button too: the server has no width to ask, so it
- * renders the page as a phone and hydration swaps the button for the graph. A
- * click that finds it just before then waits for a button that is gone, which
- * is why the click has a timeout of its own - the retry then finds the bar. */
+ * lands on a button nothing listens to yet. */
 async function openBar(page: Page) {
   await page.goto(COMPANY);
 

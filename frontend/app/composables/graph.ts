@@ -33,7 +33,9 @@ export function useGraph(opts: GraphOptions) {
     return u;
   });
 
-  const { data: graph } = authFetch<GraphLayout>(url, { lazy: true });
+  const { data: graph, status } = authFetch<GraphLayout>(url, {
+    lazy: true,
+  });
 
   const nodeGroupsMap = computed(() => {
     const groups = graph.value?.nodeGroups;
@@ -49,6 +51,11 @@ export function useGraph(opts: GraphOptions) {
 
   const nodes = computed(() => graph.value?.nodes);
   const ready = computed(() => !!nodes.value);
+  /** The request has answered, either way: a panel held back until its data
+   * is in must not wait for ever on a graph that failed. */
+  const settled = computed(
+    () => status.value === "success" || status.value === "error",
+  );
   const edgesRaw = computed(() => graph.value?.edges);
   const edges = useEntitiesFiltering(edgesRaw);
   const nodesFiltered1 = useEntitiesFiltering(nodes);
@@ -123,6 +130,7 @@ export function useGraph(opts: GraphOptions) {
     nodeGroupsMap,
     edgesFiltered,
     ready,
+    settled,
     omitted,
     url,
   };
