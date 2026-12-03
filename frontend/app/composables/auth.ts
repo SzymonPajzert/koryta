@@ -229,11 +229,13 @@ export async function authHeaders(
 /** The counterpart to `authRequest`: a request sent deliberately without
  * credentials, even when somebody is signed in.
  *
- * The only caller is the feedback form, when the reporter has cleared their
- * address to send anonymously. Going through here rather than reaching for
- * `$fetch` at the call site is what makes that promise checkable in one place:
- * there is no token to attach, so the server cannot attribute the report even
- * if it wanted to.
+ * The feedback form calls it when the reporter has cleared their address to
+ * send anonymously. Going through here rather than reaching for `$fetch` at
+ * the call site is what makes that promise checkable in one place: there is no
+ * token to attach, so the server cannot attribute the report even if it
+ * wanted to. A person's declarations are asked for through it too, during the
+ * server's render, where `authRequest` would wait for a Firebase that never
+ * settles there.
  */
 export async function anonymousRequest<T>(
   url: string,

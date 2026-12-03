@@ -6,10 +6,10 @@ import PersonDeclarationNote from "../../../app/components/person/DeclarationNot
 import MentionArticleList from "../../../app/components/mention/ArticleList.vue";
 import type { PersonDeclarations } from "../../../shared/declarations";
 
-const { mockAuthRequest } = vi.hoisted(() => ({ mockAuthRequest: vi.fn() }));
+const { mockRequest } = vi.hoisted(() => ({ mockRequest: vi.fn() }));
 
 vi.mock("~/composables/auth", () => ({
-  authRequest: mockAuthRequest,
+  anonymousRequest: mockRequest,
   // The articles, for the section the note shares its request with.
   authFetch: vi.fn(() => ({ data: ref({ mentions: [] }) })),
   useAuthState: () => ({ user: ref(null) }),
@@ -44,7 +44,7 @@ const byHand: PersonDeclarations = {
 
 /** The endpoint, by node: a declarations answer, or its 404. */
 function answer(byNode: Record<string, PersonDeclarations>) {
-  mockAuthRequest.mockImplementation(async (url: string) => {
+  mockRequest.mockImplementation(async (url: string) => {
     const node = /^\/api\/nodes\/([^/]+)\/declarations$/.exec(url)?.[1];
     const found = node ? byNode[node] : undefined;
     if (found) return found;
@@ -53,7 +53,7 @@ function answer(byNode: Record<string, PersonDeclarations>) {
 }
 
 const declarationCalls = (node: string) =>
-  mockAuthRequest.mock.calls.filter(
+  mockRequest.mock.calls.filter(
     ([url]) => url === `/api/nodes/${node}/declarations`,
   );
 
