@@ -217,7 +217,7 @@ const onExpandNode = (nodeId: string) => {
 // Getters rather than a spread: `/graf` swaps its focus node from the query
 // string without remounting this component, and a snapshot of the props would
 // leave the url pointing at whichever node was first.
-const { nodesFiltered, edgesFiltered, ready, omitted } = useGraph({
+const { nodesFiltered, edgesFiltered, ready, settled, omitted } = useGraph({
   get focusNodeId() {
     return props.focusNodeId;
   },
@@ -227,6 +227,18 @@ const { nodesFiltered, edgesFiltered, ready, omitted } = useGraph({
   maxDepth: depth,
   expandedNodes,
 });
+
+/** The panel's first answer is in, so a page holding its place can show it
+ * whole (graph/Section.vue): the legend fills in with the parties and the
+ * lines the answer has, and drawn before it, it moved the canvas under it. */
+const emit = defineEmits<{ settled: [] }>();
+watch(
+  settled,
+  (now) => {
+    if (now) emit("settled");
+  },
+  { immediate: true },
+);
 
 /** Whether each line says what kind of relation it is. Off by default: at two
  * hops there are more labels than there is room for, and the legend names the
