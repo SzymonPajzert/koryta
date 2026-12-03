@@ -28,6 +28,12 @@ vi.mock("~/composables/auth", () => ({
   })),
   authFetch: vi.fn(),
   authRequest: vi.fn(),
+  // A person's declarations, which no page here has: the endpoint's 404.
+  anonymousRequest: vi.fn(() =>
+    Promise.reject(
+      Object.assign(new Error("Page not found"), { statusCode: 404 }),
+    ),
+  ),
 }));
 
 /** What /api/nodes/[id]/teaser answers, or null for its 404. Each test of a
