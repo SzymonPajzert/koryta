@@ -253,7 +253,10 @@
     >
       <slot />
     </v-container>
-    <HomeAppFooter class="mt-auto w-100 site-footer" />
+    <HomeAppFooter
+      class="mt-auto w-100 site-footer"
+      :style="footerWaiting ? { visibility: 'hidden' } : undefined"
+    />
     <FeedbackLauncher />
     <MailOptInPrompt />
   </v-main>
@@ -286,6 +289,10 @@ import { useAuthState } from "@/composables/auth";
 import { APP_BAR_HEIGHT, useSsrLayoutTop } from "~/composables/appBar";
 
 const ssrLayoutTop = useSsrLayoutTop();
+/** A page whose content arrives after it is drawn holds the footer back
+ * until it has (eksploruj/tabela.vue), so the footer appears in place
+ * instead of being pushed out of view. */
+const footerWaiting = useState<boolean>("layout:footer-waiting", () => false);
 const { user, userConfig, logout, isAdmin, isOwner, isDatascience } =
   useAuthState();
 const route = useRoute();
