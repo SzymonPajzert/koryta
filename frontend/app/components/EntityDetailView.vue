@@ -506,6 +506,7 @@ import type { edgeTypeExt } from "~/composables/useEdgeTypes";
 import type { PersonTeaser } from "~~/shared/personTeaser";
 import { useDisplay } from "vuetify";
 import { useIsCurrentUserLoaded } from "vuefire";
+import { usePersonDeclarations } from "~/composables/personDeclarations";
 
 definePageMeta({
   affineLink: "0Jk7aUVzpBbKpnGw-NNqZ",
@@ -547,6 +548,13 @@ const handleLoginRedirect = () => {
 };
 
 const sourcePath = computed(() => `/api/nodes/${node}`);
+// Asked for here, beside the node, and awaited after the edges, so it runs
+// alongside both and the line under the facts and the documents beside the
+// articles are in the page's first render - after a client-side navigation
+// too - rather than pushed in under the header a moment later. The line and
+// the section read the same answer (usePersonDeclarations).
+const declarationsLoad =
+  type === "person" ? usePersonDeclarations(node) : undefined;
 const {
   data: response,
   status,
@@ -649,6 +657,7 @@ const {
   referencedIn,
   refresh: refreshEdges,
 } = await useEdges(node);
+await declarationsLoad;
 const edges = computed(() => [...sources.value, ...targets.value]);
 
 /** How many rows the relation history lists, for the coverage line of

@@ -4,7 +4,11 @@ import { flushPromises } from "@vue/test-utils";
 import { computed, nextTick, ref } from "vue";
 import * as firestore from "firebase/firestore";
 import EntityDetailsCard from "../../app/components/EntityDetailsCard.vue";
-import { authRequest, useAuthState } from "~/composables/auth";
+import {
+  anonymousRequest,
+  authRequest,
+  useAuthState,
+} from "~/composables/auth";
 import type { Article, Person } from "../../shared/model";
 import type { PersonDeclarations } from "../../shared/declarations";
 
@@ -14,8 +18,10 @@ vi.mock("~/composables/auth", () => ({
     isAdmin: ref(false),
   })),
   authFetch: vi.fn(),
-  // A person's declarations, for the line under the facts.
+  // A draft's declaration crops, for a signed-in reader.
   authRequest: vi.fn(),
+  // A person's declarations, for the line under the facts.
+  anonymousRequest: vi.fn(),
 }));
 
 vi.mock("@plausible-analytics/tracker", () => ({
@@ -69,8 +75,11 @@ const mountCard = (isAdmin: boolean, extraLocations?: string[]) => {
 describe("EntityDetailsCard", () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    // What the endpoint says of a page with no declaration on record.
+    // What the endpoints say of a page with no declaration on record.
     vi.mocked(authRequest).mockRejectedValue(new Error("Page not found"));
+    vi.mocked(anonymousRequest).mockRejectedValue(
+      Object.assign(new Error("Page not found"), { statusCode: 404 }),
+    );
   });
 
   it("shows a signed-in reader a draft's declarations under the facts, and asks nothing of a public page", async () => {
@@ -160,9 +169,9 @@ describe("EntityDetailsCard", () => {
         },
       ],
     };
-    vi.mocked(authRequest).mockImplementation(async (url: string) => {
+    vi.mocked(anonymousRequest).mockImplementation(async (url: string) => {
       if (url === "/api/nodes/jan-bip/declarations") return declarations;
-      throw new Error("Page not found");
+      throw Object.assign(new Error("Page not found"), { statusCode: 404 });
     });
     // Its own id: the declarations are kept under the node's key. Public, as
     // a page whose date a declaration confirmed is.
@@ -179,7 +188,7 @@ describe("EntityDetailsCard", () => {
     });
     await flushPromises();
 
-    expect(authRequest).toHaveBeenCalledWith(
+    expect(anonymousRequest).toHaveBeenCalledWith(
       "/api/nodes/jan-bip/declarations",
       { method: "GET" },
     );
