@@ -13,7 +13,12 @@
       />
     </NuxtLink>
 
-    <v-app-bar-title v-if="mdAndUp">
+    <!-- The desktop's title, links and login are picked by Vuetify's display
+         classes, not by useDisplay(): on the server and until hydration ends
+         useDisplay() reads a width of 0, so every v-if on it put the phone bar
+         into the html and a desktop swapped in its own a second later, moving
+         the search box and everything else in that frame. -->
+    <v-app-bar-title class="hidden-sm-and-down">
       <NuxtLink
         to="/"
         class="text-decoration-none"
@@ -27,13 +32,15 @@
     <v-spacer />
 
     <template #append>
-      <v-btn v-if="mdAndUp" text to="/tematy">Tematy</v-btn>
-      <v-btn v-if="mdAndUp" text to="/blog">Blog</v-btn>
-      <v-btn v-if="mdAndUp" text to="/o-nas">O nas</v-btn>
+      <v-btn class="hidden-sm-and-down" text to="/tematy">Tematy</v-btn>
+      <v-btn class="hidden-sm-and-down" text to="/blog">Blog</v-btn>
+      <v-btn class="hidden-sm-and-down" text to="/o-nas">O nas</v-btn>
       <!-- To the reading of declarations, not to /pomoc: it is the one task
            anybody can start on the spot, without an account, and /pomoc is
            linked from the bottom of it for everything else. -->
-      <v-btn v-if="mdAndUp" text to="/oswiadczenia">Działaj z nami</v-btn>
+      <v-btn class="hidden-sm-and-down" text to="/oswiadczenia">
+        Działaj z nami
+      </v-btn>
       <ClientOnly>
         <v-btn v-if="user && pictureURL" icon to="/profil" size="32">
           <v-avatar :image="pictureURL" size="32" />
@@ -41,16 +48,28 @@
         <v-btn v-if="user && !pictureURL" icon to="/profil">
           <v-icon :icon="mdiAccount" />
         </v-btn>
-        <v-btn v-if="!user" :icon="!mdAndUp" @click="loginDialog = true">
-          <v-icon v-if="!mdAndUp" :icon="mdiAccount" />
-          <span class="d-none d-md-inline">Zaloguj się</span>
+        <!-- The words first: a test that takes the first „Zaloguj się”
+             button finds the one a desktop shows. -->
+        <template v-if="!user">
+          <v-btn class="hidden-sm-and-down" @click="loginDialog = true">
+            <span>Zaloguj się</span>
+          </v-btn>
+          <v-btn icon class="hidden-md-and-up" @click="loginDialog = true">
+            <v-icon :icon="mdiAccount" />
+            <span class="d-sr-only">Zaloguj się</span>
+          </v-btn>
+        </template>
+        <v-btn v-if="user" class="hidden-sm-and-down" text @click="logout">
+          Wyloguj
         </v-btn>
-        <v-btn v-if="user && mdAndUp" text @click="logout">Wyloguj</v-btn>
         <DialogLogin v-model="loginDialog" hide-activator />
         <template #fallback>
-          <v-btn :icon="!mdAndUp" @click="loginDialog = true">
-            <v-icon v-if="!mdAndUp" :icon="mdiAccount" />
-            <span class="d-none d-md-inline">Zaloguj się</span>
+          <v-btn class="hidden-sm-and-down" @click="loginDialog = true">
+            <span>Zaloguj się</span>
+          </v-btn>
+          <v-btn icon class="hidden-md-and-up" @click="loginDialog = true">
+            <v-icon :icon="mdiAccount" />
+            <span class="d-sr-only">Zaloguj się</span>
           </v-btn>
         </template>
       </ClientOnly>
@@ -264,11 +283,9 @@ import {
 } from "@mdi/js";
 import { computed, ref } from "vue";
 import { useAuthState } from "@/composables/auth";
-import { useDisplay } from "vuetify";
 import { APP_BAR_HEIGHT, useSsrLayoutTop } from "~/composables/appBar";
 
 const ssrLayoutTop = useSsrLayoutTop();
-const { mdAndUp } = useDisplay();
 const { user, userConfig, logout, isAdmin, isOwner, isDatascience } =
   useAuthState();
 const route = useRoute();

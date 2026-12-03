@@ -21,11 +21,10 @@
       </h1>
 
       <!-- Two activators for one panel, sorted out by Vuetify's display
-           classes rather than by `useDisplay()`: under SSR Vuetify builds its
-           display state from a placeholder 1280px and corrects it only when
-           the app's suspense resolves, so a width-driven `v-if` renders the
-           desktop overlay into the phone's html and sometimes never takes it
-           back.
+           classes rather than by `useDisplay()`: under SSR Vuetify's display
+           state reads a width of 0 and is corrected only when the app's
+           suspense resolves, so a width-driven `v-if` renders the phone's
+           dialog into a desktop's html and sometimes never takes it back.
 
            `width` and not `min-width`: for a menu opening below its button
            Vuetify 3.13 caps the minimum at the button's own width
@@ -780,8 +779,8 @@ function openFilters() {
   // Both activators are in the DOM at once and a display class picks which one
   // is visible, so opening the menu below 960px would anchor an overlay to a
   // `display: none` button - it opens in the top left corner of the page.
-  // Measured at click time rather than through `useDisplay()`, whose value
-  // under SSR is a placeholder 1280px.
+  // Measured at click time rather than through `useDisplay()`, whose width
+  // reads 0 under SSR and until hydration ends.
   const desktop =
     typeof window === "undefined" ||
     window.matchMedia("(min-width: 960px)").matches;

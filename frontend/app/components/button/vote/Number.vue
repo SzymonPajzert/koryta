@@ -65,6 +65,11 @@
         {{ currentLabel }}
       </span>
     </div>
+    <!-- The pill's own box until it mounts, so the controls beside it on a
+         person's page are not pushed aside a moment after the page shows. -->
+    <template #fallback>
+      <div class="vote-pill-slot" aria-hidden="true" />
+    </template>
   </client-only>
 </template>
 
@@ -115,3 +120,12 @@ const handleVote = async (value: number) => {
 
 const isHoveringContainer = ref(false);
 </script>
+
+<style scoped>
+/* Two x-small icon buttons (32px each), the 28px count and the 1px border. */
+.vote-pill-slot {
+  display: inline-block;
+  width: 94px;
+  height: 34px;
+}
+</style>

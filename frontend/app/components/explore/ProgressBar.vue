@@ -208,9 +208,10 @@
       <!-- The legend is the only line here that is reference rather than news,
            and it is the one that wraps to three rows on a 390px phone - which
            is the height this band exists to give back. Hidden by class and not
-           by useDisplay(), because under SSR Vuetify's display state starts at
-           a placeholder 1280px and a v-if on it would render the desktop
-           branch into the phone's HTML. -->
+           by useDisplay(), because under SSR and until hydration ends
+           Vuetify's display state reads a width of 0, so a v-if on it would
+           leave the legend out of a desktop's HTML and add it a moment
+           later. -->
       <div class="d-none d-md-flex flex-wrap align-center gc-3 mt-1">
         <span
           v-for="segment in segments"

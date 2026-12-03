@@ -180,10 +180,10 @@
                `--v-btn-height + 0`, so the circle is the 28px the size already
                asked for and the only gap left is the row's own `ga-1`.
                `hidden-sm-and-down` rather than a `useDisplay()` test: under
-               SSR Vuetify builds its display state from a placeholder 1280px
-               and corrects it only when suspense resolves, so a phone would
-               get the button for as long as that takes and keep it if that
-               update never runs. And there is no room for it down there - the
+               SSR Vuetify's display state reads a width of 0 and is corrected
+               only when suspense resolves, so a desktop would lack the button
+               for as long as that takes and never get it if that update never
+               runs. And there is no room for it down there - the
                cell is capped at 120px and shares 343px with the history one.
                The tooltip opens after 200ms, the delay the election chips in
                the next cell already use. It was 2000 in the „Eksploruj” column

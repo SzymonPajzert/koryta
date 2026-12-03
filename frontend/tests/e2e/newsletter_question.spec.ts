@@ -112,6 +112,9 @@ test.describe("Newsletter question", () => {
         await page
           .locator(".v-app-bar button")
           .filter({ has: page.locator("span", { hasText: "Zaloguj się" }) })
+          // Both the phone's icon and the desktop's words are in the bar;
+          // a display class shows one of them.
+          .filter({ visible: true })
           .first()
           .click({ timeout: 2_000 });
         await expect(dialog).toBeVisible({ timeout: 1_000 });
