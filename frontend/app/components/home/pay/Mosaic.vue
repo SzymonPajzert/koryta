@@ -76,23 +76,6 @@
           <span v-if="group.tagged" class="mosaic__tag">{{ group.label }}</span>
         </div>
       </div>
-      <!-- The groups with no room for their name inside, in the mosaic's
-           order. -->
-      <p v-if="layout.key.length" class="mosaic__key">
-        <span
-          v-for="group in layout.key"
-          :key="group.key"
-          class="mosaic__key-party"
-        >
-          <PartyChip
-            :party="group.party"
-            :paint="coalitionPartyPaint(group.party)"
-          />
-          <!-- Two groups can wear the same grey: their sums tell them
-               apart, and the eye finds the block of that size. -->
-          <span class="mosaic__key-total">{{ compactTotal(group.total) }}</span>
-        </span>
-      </p>
     </div>
 
     <div
@@ -152,14 +135,11 @@ interface Placed {
   height: number;
 }
 
-/** The two shapes, in the pixels they are laid out at: the desktop column
- * beside the totals, and a phone. Each scales to its real width, from
- * `minScale` (a 960 desktop, a 320 phone) to `maxScale` (a tablet's single
- * column, the widest phone layout). */
 /** The one shape the mosaic is drawn in, from a computer's width: a phone
- * gets the party bar instead (decision on 2026-11-30). */
+ * gets the party bar instead (decision on 2026-11-30). It is drawn 571px
+ * wide from 960 to 1279, 765px from 1280: `minScale` is the narrower. */
 const SHAPES = [
-  { name: "wide", width: 812, height: 590, minScale: 0.64, maxScale: 1.15 },
+  { name: "wide", width: 812, height: 590, minScale: 0.7, maxScale: 1.15 },
 ] as const;
 
 /** Gaps between parties and between people, in layout pixels. */
@@ -265,13 +245,6 @@ function place(box: Placed) {
   };
 }
 
-/** A group's sum in the key: „1,3 mln”, „213 tys.”. */
-function compactTotal(total: number): string {
-  return (total >= 1_000_000 ? formatMillions(total) : formatThousands(total))
-    .replace(/\s*zł$/, "")
-    .replace(/ /g, "\u00a0");
-}
-
 /** A surname as it may break: after the hyphen of a double one. */
 function surnameParts(row: PayRow): string[] {
   const surname = row.person.name.trim().split(/\s+/).at(-1) ?? "";
@@ -331,13 +304,24 @@ const groups = computed<Group[]>(() => {
   return [...byKey.values()].sort((a, b) => b.total - a.total);
 });
 
-/** A group's tag in px: 12px bold runs about 7.2px a letter, plus the
- * tag's padding. */
+/** Each group's tag in px, measured in Roboto 12px bold with its padding:
+ * a guess per letter is 20px too wide for the two long names. */
+const TAG_WIDTH: Record<CoalitionParty, number> = {
+  KO: 28,
+  PSL: 34,
+  Lewica: 49,
+  "Polska 2050": 79,
+  "Trzecia Droga": 85,
+  Agrounia: 61,
+};
+
 function tagWidth(group: Group): number {
-  return group.label.length * 7.2 + 12;
+  return TAG_WIDTH[group.party];
 }
 
-/** Room at the smallest scale for its tag and its 5px inset. */
+/** Room at the smallest scale for its tag and its 5px inset. A group without
+ * it goes unnamed: the party table pairs each colour with its party
+ * (decision on 2026-12-09). */
 function fitsTag(group: Group, box: Box, scale: number): boolean {
   return box.w * scale >= tagWidth(group) + 10 && box.h * scale >= 30;
 }
@@ -365,8 +349,6 @@ const layouts = computed(() =>
       return {
         key: group.key,
         label: group.label,
-        party: group.party,
-        total: group.total,
         background: group.background,
         ink: group.ink,
         tagged,
@@ -388,11 +370,7 @@ const layouts = computed(() =>
         }),
       };
     });
-    return {
-      ...shape,
-      groups: placed,
-      key: placed.filter((group) => !group.tagged),
-    };
+    return { ...shape, groups: placed };
   }),
 );
 
@@ -683,26 +661,6 @@ onBeforeUnmount(() => cancelAnimationFrame(frame));
   position: absolute;
   top: 5px;
   white-space: nowrap;
-}
-
-.mosaic__key-party {
-  align-items: center;
-  display: inline-flex;
-  gap: 4px;
-}
-
-.mosaic__key-total {
-  color: rgb(var(--v-theme-ink-neutral));
-  font-variant-numeric: tabular-nums;
-}
-
-.mosaic__key {
-  align-items: center;
-  display: flex;
-  flex-wrap: wrap;
-  font-size: 13px;
-  gap: 6px 8px;
-  margin: 8px 0 0;
 }
 
 .mosaic__tip {
