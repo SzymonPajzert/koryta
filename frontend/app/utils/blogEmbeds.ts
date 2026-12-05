@@ -4,6 +4,7 @@ import BlogCallout from "~/components/blog/Callout.vue";
 import BlogChart from "~/components/blog/Chart.vue";
 import BlogComposition from "~/components/blog/Composition.vue";
 import BlogEntity from "~/components/blog/Entity.vue";
+import BlogGroup from "~/components/blog/Group.vue";
 import BlogStats from "~/components/blog/Stats.vue";
 
 /** The component behind each name a post can write - `::chart` is BlogChart.
@@ -18,5 +19,6 @@ export const blogEmbedComponents: Record<BlogEmbedName, Component> = {
   chart: BlogChart,
   composition: BlogComposition,
   entity: BlogEntity,
+  group: BlogGroup,
   stats: BlogStats,
 };

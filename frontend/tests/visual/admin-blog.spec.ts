@@ -1,13 +1,19 @@
 import type { Page } from "@playwright/test";
 import { test, expect } from "./test";
 import { logIn, USERS } from "../e2e/helpers/auth";
-import { editedPost, editorPosts, editorPreview } from "./fixtures/blogEditor";
+import {
+  editedPost,
+  editorGroup,
+  editorPosts,
+  editorPreview,
+} from "./fixtures/blogEditor";
 import { readyForFullPage } from "./fullPage";
 import { pageTag } from "./pageTags";
 import { expectFitsThePhone } from "./phoneWidth";
 
 /** /admin/blog with a saved draft open: the fields beside the post as readers
- * would see it on a desktop, and one of the two at a time on a phone.
+ * would see it on a desktop, and one of the two at a time on a phone, over the
+ * panel with the post's group.
  *
  * Answered from ./fixtures/blogEditor.ts: /admin/** is drawn in the browser
  * only (`ssr: false`), where a route can answer it. */
@@ -18,6 +24,7 @@ async function openEditor(page: Page) {
   const answers: Record<string, unknown> = {
     "/api/admin/blog/posts": editorPosts,
     "/api/admin/blog/post": editedPost,
+    "/api/admin/blog/group": editorGroup,
     "/api/admin/blog/preview": editorPreview,
   };
   await page.route("**/api/admin/blog/**", (route) => {
@@ -32,6 +39,9 @@ async function openEditor(page: Page) {
     { timeout: 30_000 },
   );
   await expect(page.getByTestId("blog-callout")).toHaveCount(1);
+  await expect(page.locator("[data-group-member]")).toHaveCount(6);
+  // The preview draws the panel's group.
+  await expect(page.getByTestId("blog-group-row")).toHaveCount(4);
 }
 
 test("admin-blog", BLOG, async ({ page }, testInfo) => {

@@ -39,6 +39,8 @@ const MAY_GO: Record<string, () => Promise<unknown>> = {
     import("../../../server/api/nodes/[id]/declarations.get"),
   "api/topics/[id].get.ts": () => import("../../../server/api/topics/[id].get"),
   "api/blog/[slug].get.ts": () => import("../../../server/api/blog/[slug].get"),
+  "api/blog/[slug]/group.get.ts": () =>
+    import("../../../server/api/blog/[slug]/group.get"),
 };
 
 /** The cached routes whose 404 never follows a 200 for the same url. */

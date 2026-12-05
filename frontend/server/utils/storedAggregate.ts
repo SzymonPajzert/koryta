@@ -70,6 +70,11 @@ export function warsawSixHourWindow(now: Date = new Date()): string {
   return `${warsawDate(now)}T${String(hour).padStart(2, "0")}`;
 }
 
+/** The hour of a Warsaw clock that `now` falls in, as `2026-11-23T12`. */
+export function warsawHourWindow(now: Date = new Date()): string {
+  return `${warsawDate(now)}T${String(warsawHour(now)).padStart(2, "0")}`;
+}
+
 /** Where this process keeps `name` for `period`, or null off Cloud Run: nuxt
  * dev, the emulators and the tests compute on every call, so a local change
  * never hides behind a stored result. */

@@ -259,6 +259,15 @@ describe("readingMinutes", () => {
   it("never says zero", () => {
     expect(readingMinutes(body(["p", {}, "Krótko."]))).toBe(1);
   });
+
+  it("says nothing for a post holding a group, which is browsed", () => {
+    expect(
+      readingMinutes(body(["p", {}, "Wstęp."], ["group", { label: "za" }])),
+    ).toBeNull();
+    expect(
+      readingMinutes(body(["callout", {}, ["group", {}], ["p", {}, "x"]])),
+    ).toBeNull();
+  });
 });
 
 describe("localizeFootnotes", () => {
@@ -393,6 +402,35 @@ describe("parseEmbedProps", () => {
     });
     expect(result.success).toBe(false);
   });
+
+  it("takes a group with nothing, or with its texts", () => {
+    expect(parseEmbedProps("group", {})).toEqual({ success: true, data: {} });
+    expect(
+      parseEmbedProps("group", {
+        title: "Posłowie",
+        label: "za",
+        source: "Sejm RP",
+      }),
+    ).toEqual({
+      success: true,
+      data: { title: "Posłowie", label: "za", source: "Sejm RP" },
+    });
+  });
+
+  it("reads a group's label written in YAML as a year", () => {
+    expect(parseEmbedProps("group", { ":label": "2023" })).toEqual({
+      success: true,
+      data: { label: "2023" },
+    });
+  });
+
+  it("refuses a group asked for more than it takes", () => {
+    // A group is the post's own members: nothing picks or limits them here,
+    // and `{.szeroki}` arrives as a className.
+    for (const props of [{ limit: "10" }, { className: "szeroki" }]) {
+      expect(parseEmbedProps("group", props).success).toBe(false);
+    }
+  });
 });
 
 describe("validatePostBody", () => {
@@ -450,6 +488,15 @@ describe("validatePostBody", () => {
     ]);
   });
 
+  it("refuses a group written inside a paragraph", () => {
+    expect(
+      validatePostBody(body(["p", {}, "Oto lista: ", ["group", {}]])),
+    ).toEqual([
+      "„group” stoi w akapicie. Napisz go w osobnej linii, od „::group”.",
+    ]);
+    expect(validatePostBody(body(["group", {}]))).toEqual([]);
+  });
+
   it("finds a block embed at any depth of a paragraph", () => {
     const problems = validatePostBody(
       body(["p", {}, "Tekst ", ["strong", {}, ["callout", {}]]]),
@@ -474,6 +521,7 @@ describe("validatePostBody", () => {
       "chart",
       "composition",
       "entity",
+      "group",
       "stats",
     ]);
   });

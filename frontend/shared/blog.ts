@@ -185,9 +185,19 @@ function textOf(nodes: MinimarkNode[]): string {
     .join(" ");
 }
 
+function holds(nodes: MinimarkNode[], tag: string): boolean {
+  return nodes.some(
+    (node) =>
+      isElement(node) &&
+      (node[0] === tag || holds(node.slice(2) as MinimarkNode[], tag)),
+  );
+}
+
 /** Minutes a reader needs, at 200 words a minute. Only the text counts: an
- * embed's data travels in its props, which are not read as words. */
-export function readingMinutes(body: MinimarkBody): number {
+ * embed's data travels in its props, which are not read as words. None for a
+ * post holding a group: a list of people is browsed, not read. */
+export function readingMinutes(body: MinimarkBody): number | null {
+  if (holds(body.value, "group")) return null;
   const words = textOf(body.value).split(/\s+/).filter(Boolean).length;
   return Math.max(1, Math.round(words / 200));
 }
@@ -325,6 +335,17 @@ export const blogEmbeds = {
   /** A link to a person's, a company's or an article's page on the site,
    * written as `:entity[Jan Kowalski]{id="…"}`. */
   entity: z.object({ id: label }).strict(),
+  /** The people the post's own group holds, with who each is tied to. It
+   * names nobody: the group is the post node's `mentions`, set in the editor
+   * at /admin/blog, so a file post has none. */
+  group: z
+    .object({
+      title: label.optional(),
+      /** Only the members with this label, „za”. */
+      label: label.optional(),
+      source: z.string().optional(),
+    })
+    .strict(),
 } satisfies Record<string, z.ZodTypeAny>;
 
 export type BlogEmbedName = keyof typeof blogEmbeds;

@@ -20,6 +20,18 @@ registerEndpoint("/api/nodes/ukryty", () => {
   throw createError({ statusCode: 404 });
 });
 
+/** The slugs whose group was asked for. */
+const groupsAsked: string[] = [];
+registerEndpoint("/api/blog/z-grupa/group", () => {
+  groupsAsked.push("z-grupa");
+  return {
+    members: [],
+    totals: { members: 0, withConnections: 0, connectedPeople: 0 },
+    computedAt: "2026-12-05T10:00:00.000Z",
+    includesDrafts: false,
+  };
+});
+
 describe("BlogStats", () => {
   it("draws a tile per number", async () => {
     const wrapper = await mountSuspended(BlogStats, {
@@ -106,6 +118,25 @@ describe("BlogEntity", () => {
 });
 
 describe("BlogBody", () => {
+  it("hands its post to a group, which asks for that post's", async () => {
+    const post: BlogPost = {
+      slug: "z-grupa",
+      path: "/blog/z-grupa",
+      title: "Z grupą",
+      description: "Opis",
+      date: "2026-12-05",
+      authors: ["Autor"],
+      draft: false,
+      readingMinutes: null,
+      body: { type: "minimark", value: [["group", {}]] },
+    };
+    const wrapper = await mountSuspended(BlogBody, { global, props: { post } });
+    await flushPromises();
+    expect(groupsAsked).toEqual(["z-grupa"]);
+    expect(wrapper.find("[data-testid=blog-group-empty]").exists()).toBe(true);
+    expect(wrapper.find("[data-testid=blog-embed-error]").exists()).toBe(false);
+  });
+
   it("draws a post's embeds with the blog's components", async () => {
     const post: BlogPost = {
       slug: "test",

@@ -130,6 +130,13 @@ vi.mock("firebase-admin/firestore", () => {
         query(name, [], undefined).where(path, op, value),
       orderBy: (path: string) => query(name, [], path),
     }),
+    // The fields are not cut: no test reads past them.
+    getAll: async (...args: unknown[]) =>
+      Promise.all(
+        (args as { get?: () => Promise<unknown> }[])
+          .filter((arg) => typeof arg.get === "function")
+          .map((arg) => arg.get!()),
+      ),
     batch: () => ({
       set: (target: { path: string }, data: Doc) => {
         writes.push({ op: "set", path: target.path, data });
@@ -484,6 +491,18 @@ describe("POST /api/admin/blog/save", () => {
     expect(stored["nodes/p1"]).toMatchObject({ published: false });
   });
 
+  it("stores no reading time for a post holding a group", async () => {
+    storePost("p1");
+
+    await save({
+      id: "p1",
+      baseRevisionId: "rev-p1",
+      content: "::group\n::\n",
+    });
+
+    expect(stored["nodes/p1"]?.blog).toEqual(BLOG);
+  });
+
   it("drops a field the form no longer sends", async () => {
     storePost("p1", {}, { image: "/stary.png", tags: ["sejm"] });
 
@@ -515,6 +534,14 @@ describe("POST /api/admin/blog/preview", () => {
     expect(preview).toMatchObject({ readingMinutes: 1 });
     expect(getFirestore).not.toHaveBeenCalled();
   });
+
+  it("states no reading time for a post holding a group", async () => {
+    expect(
+      await call(previewHandler, {
+        body: { content: "Wstęp.\n\n::group\n::\n" },
+      }),
+    ).toMatchObject({ problems: [], readingMinutes: null });
+  });
 });
 
 describe("POST /api/admin/blog/publish", () => {
@@ -523,7 +550,7 @@ describe("POST /api/admin/blog/publish", () => {
 
     expect(
       await call(publishHandler, { body: { id: "p1", published: true } }),
-    ).toEqual({ id: "p1", published: true });
+    ).toEqual({ id: "p1", published: true, membersPublished: 0 });
     expect(nodeWrites()).toEqual([
       {
         op: "update",
@@ -560,13 +587,55 @@ describe("POST /api/admin/blog/publish", () => {
 
     expect(
       await call(publishHandler, { body: { id: "p1", published: false } }),
-    ).toEqual({ id: "p1", published: false });
+    ).toEqual({ id: "p1", published: false, membersPublished: 0 });
     expect(stored["edges/member"]).toMatchObject({ published: false });
     expect(stored["nodes/p1"]).toMatchObject({ published: false });
     expect(auditWrites().map((write) => write.data.action)).toEqual([
       "unpublish",
       "unpublish",
     ]);
+  });
+
+  it("puts live with it the members whose pages are public", async () => {
+    storePost("p1");
+    stored["nodes/person-1"] = {
+      type: "person",
+      name: "Anna",
+      published: true,
+    };
+    stored["nodes/person-2"] = {
+      type: "person",
+      name: "Jan",
+      published: false,
+    };
+    for (const target of ["person-1", "person-2"]) {
+      stored[`edges/to-${target}`] = {
+        source: "p1",
+        target,
+        type: "mentions",
+        published: false,
+        revision_id: { path: `revisions/rev-${target}` },
+      };
+    }
+
+    expect(
+      await call(publishHandler, { body: { id: "p1", published: true } }),
+    ).toMatchObject({ published: true, membersPublished: 1 });
+    expect(stored["edges/to-person-1"]).toMatchObject({ published: true });
+    expect(stored["edges/to-person-2"]).toMatchObject({ published: false });
+    expect(
+      auditWrites().map((write) => [write.data.action, write.data.target_id]),
+    ).toEqual([
+      ["publish", "p1"],
+      ["publish", "to-person-1"],
+    ]);
+
+    // Asked again of the live post, once the page went live too.
+    (stored["nodes/person-2"] as Record<string, unknown>).published = true;
+    expect(
+      await call(publishHandler, { body: { id: "p1", published: true } }),
+    ).toMatchObject({ membersPublished: 1 });
+    expect(stored["edges/to-person-2"]).toMatchObject({ published: true });
   });
 
   it("refuses to put live a post whose markdown no longer passes", async () => {

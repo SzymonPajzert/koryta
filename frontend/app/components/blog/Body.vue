@@ -8,11 +8,15 @@
 
 <script setup lang="ts">
 import type { BlogPost } from "~~/shared/blog";
+import { BLOG_POST_CONTEXT } from "~/composables/blogGroup";
 import { blogEmbedComponents } from "~/utils/blogEmbeds";
 
 /** A post's text, with its embeds drawn by the components in
  * utils/blogEmbeds.ts. */
-defineProps<{ post: BlogPost }>();
+const props = defineProps<{ post: BlogPost }>();
+
+// Read once, like the embeds' attributes: a body is keyed by its post.
+provide(BLOG_POST_CONTEXT, { slug: props.post.slug });
 </script>
 
 <style scoped>

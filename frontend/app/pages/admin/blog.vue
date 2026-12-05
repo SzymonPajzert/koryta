@@ -258,6 +258,15 @@
       </v-col>
     </v-row>
 
+    <AdminBlogGroupPanel
+      v-model:group="groupAdmin"
+      :post-id="postId"
+      :live="published"
+      :inert="loading"
+      class="mt-8"
+      @notify="notify"
+    />
+
     <v-dialog v-model="confirmOpen" max-width="480">
       <v-card
         :title="confirmCopy.title"
@@ -300,6 +309,8 @@ import {
 } from "~~/shared/blog";
 import { longDate, warsawDate } from "~~/shared/dates";
 import { blogPostPath, createSlug } from "~~/shared/slugs";
+import { BLOG_GROUP_PRESET } from "~/composables/blogGroup";
+import type { BlogGroupAdmin } from "~~/server/api/admin/blog/group.get";
 import type { BlogEditable } from "~~/server/api/admin/blog/post.get";
 import type { BlogPostListed } from "~~/server/api/admin/blog/posts.get";
 import type { BlogPreview } from "~~/server/api/admin/blog/preview.post";
@@ -530,6 +541,14 @@ const previewPost = computed<BlogPost | null>(() => {
     body: answer.body,
   };
 });
+
+/** The post's group as the panel last read or changed it, which the preview
+ * draws rather than asking the public route, which serves no draft post. */
+const groupAdmin = ref<BlogGroupAdmin | null>(null);
+provide(
+  BLOG_GROUP_PRESET,
+  computed(() => groupAdmin.value?.view ?? null),
+);
 
 // --- opening a post ------------------------------------------------------------
 

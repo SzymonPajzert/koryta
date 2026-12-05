@@ -6,6 +6,7 @@ import {
   splitUtf8,
   storedAggregate,
   storedAggregateKey,
+  warsawHourWindow,
   warsawSixHourWindow,
 } from "../../../server/utils/storedAggregate";
 
@@ -111,6 +112,21 @@ describe("warsawSixHourWindow", () => {
     ["2026-07-01T22:30:00Z", "2026-07-02T00"],
   ])("puts %s in %s", (instant, window) => {
     expect(warsawSixHourWindow(new Date(instant))).toBe(window);
+  });
+});
+
+describe("warsawHourWindow", () => {
+  it.each([
+    // Winter: Warsaw is UTC+1.
+    ["2026-11-23T10:59:59Z", "2026-11-23T11"],
+    ["2026-11-23T11:00:00Z", "2026-11-23T12"],
+    // Already the next day in Warsaw.
+    ["2026-12-05T23:30:00Z", "2026-12-06T00"],
+    // Summer: UTC+2.
+    ["2026-07-01T03:59:00Z", "2026-07-01T05"],
+    ["2026-07-01T22:30:00Z", "2026-07-02T00"],
+  ])("puts %s in %s", (instant, window) => {
+    expect(warsawHourWindow(new Date(instant))).toBe(window);
   });
 });
 

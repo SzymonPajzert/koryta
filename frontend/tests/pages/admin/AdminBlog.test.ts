@@ -3,6 +3,7 @@ import { mockNuxtImport, mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { useRouter } from "#app";
 import BlogPage from "../../../app/pages/admin/blog.vue";
+import type { BlogGroupAdmin } from "../../../server/api/admin/blog/group.get";
 import type { BlogEditable } from "../../../server/api/admin/blog/post.get";
 import type { BlogPreview } from "../../../server/api/admin/blog/preview.post";
 
@@ -73,6 +74,40 @@ const previewOf = (content: string, problems: string[] = []): BlogPreview => ({
   readingMinutes: 1,
 });
 
+/** The group the panel reads, which the preview draws. Invented people. */
+const GROUP: BlogGroupAdmin = {
+  view: {
+    members: [
+      {
+        person: {
+          id: "anna",
+          name: "Anna Wzorowa",
+          url: "/osoba/anna",
+          parties: [],
+        },
+        label: null,
+        connectionCount: 1,
+        connections: [
+          {
+            person: {
+              id: "jan",
+              name: "Jan Wzorowy",
+              url: "/osoba/jan",
+              parties: [],
+            },
+            relation: "brat",
+            job: null,
+          },
+        ],
+      },
+    ],
+    totals: { members: 1, withConnections: 1, connectedPeople: 1 },
+    computedAt: "2026-12-05T10:00:00.000Z",
+    includesDrafts: true,
+  },
+  counts: { total: 1, public: 0, ready: 0, waiting: 0 },
+};
+
 /** Answers by url; a test replaces one with `answer`. */
 let answers: Record<string, (request: Request) => unknown> = {};
 const answer = (url: string, reply: (request: Request) => unknown) => {
@@ -139,7 +174,9 @@ beforeEach(() => {
   answer("publish", ({ body }) => ({
     id: body!.id,
     published: body!.published,
+    membersPublished: 0,
   }));
+  answer("group", () => GROUP);
   mockAuthRequest.mockImplementation(async (url: string, request: Request) => {
     const reply = answers[url];
     if (!reply) throw new Error(`no answer for ${url}`);
@@ -204,6 +241,27 @@ describe("/admin/blog", () => {
     expect(wrapper.find("[data-blog-panes]").exists()).toBe(false);
     expect(wrapper.text()).toContain("Edycja");
     expect(wrapper.text()).toContain("Podgląd");
+  });
+
+  it("draws the post's group in the preview from what the panel read", async () => {
+    // The public route serves no draft post, and the auth mock here has no
+    // `authFetch`: a group asking it would fail to draw.
+    answer("preview", () => ({
+      body: { type: "minimark", value: [["group", {}]] },
+      problems: [],
+      readingMinutes: null,
+    }));
+    const wrapper = await mountPage();
+
+    expect(calls("group")).toEqual([{ method: "GET", query: { id: "p1" } }]);
+    await vi.waitFor(() =>
+      expect(
+        wrapper.get("[data-blog-preview] [data-testid=blog-group-row]").text(),
+      ).toContain("Anna Wzorowa"),
+    );
+    expect(wrapper.get("[data-blog-group-panel]").text()).toContain(
+      "Anna Wzorowa",
+    );
   });
 
   it("opens the post the address names", async () => {

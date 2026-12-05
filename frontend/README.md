@@ -272,6 +272,26 @@ there is no colour to pick, and a chart stops at eight series. `:entity` takes
 the id at the end of the page's url; the link follows the page if it is renamed
 or merged, and drops to plain text if the page is unpublished.
 
+**A group of people.** A post written on the site (see below) can show the
+people it is about, each with how many people are tied to them and the best of
+those ties:
+
+```mdc
+::group{title="Posłowie, którzy głosowali za" source="Sejm RP, 3.12.2026"}
+::
+```
+
+The group is the post's own `mentions` edges, set in the editor's „Grupa”
+panel: one person at a time, or a pasted list, one person a line (the page's
+address or id, then a tab, `;`, `,` or a space, and an optional label such as
+„za”). `label="za"` shows only the people with that label. Ties are
+`connection` edges; the best one is a current post at a public company, the
+newest appointment first, else the newest post (decision on 2026-12-05).
+Logged-out readers see only what is published; signed-in readers see drafts
+too, marked „szkic”. People with no known tie are one line under the list. The
+list is recomputed hourly for logged-out readers, and within five minutes of a
+publish or a change to the group. A file cannot use `::group`: it has no group.
+
 **Checking a post.** `tests/content/blogPosts.test.ts` holds every file to the
 rules above - the front matter, the url, no raw html, only the embeds above and
 only with the props they take - and names what is wrong:

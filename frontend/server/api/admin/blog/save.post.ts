@@ -115,7 +115,7 @@ export default defineEventHandler(async (event): Promise<BlogSaved> => {
       authors: meta.authors,
       ...(meta.tags ? { tags: meta.tags } : {}),
       ...(meta.image ? { image: meta.image } : {}),
-      readingMinutes,
+      ...(readingMinutes !== null ? { readingMinutes } : {}),
     },
   } satisfies Article;
   const published = stored?.published === true;

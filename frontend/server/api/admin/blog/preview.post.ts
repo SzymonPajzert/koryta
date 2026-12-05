@@ -7,7 +7,8 @@ import { blogContentProblems } from "~~/server/utils/blogMarkdown";
 export type BlogPreview = {
   body: MinimarkBody;
   problems: string[];
-  readingMinutes: number;
+  /** None for a post holding a group. */
+  readingMinutes: number | null;
 };
 
 const bodySchema = z

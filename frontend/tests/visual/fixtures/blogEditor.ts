@@ -1,9 +1,13 @@
 import type { BlogEditable } from "../../../server/api/admin/blog/post.get";
 import type { BlogPostListed } from "../../../server/api/admin/blog/posts.get";
 import type { BlogPreview } from "../../../server/api/admin/blog/preview.post";
+import type { BlogGroupAdmin } from "../../../server/api/admin/blog/group.get";
+import { groupTotals } from "../../../shared/blogGroup";
+import { draftsGroup } from "./blogGroup";
 
-/** What /admin/blog is answered with: a saved draft open in the editor, and a
- * published post under it in the picker. Everything in them is invented. */
+/** What /admin/blog is answered with: a saved draft with its group open in the
+ * editor, and a published post under it in the picker. Everything in them is
+ * invented. */
 
 export const editedPost: BlogEditable = {
   id: "wpis1",
@@ -26,6 +30,9 @@ export const editedPost: BlogEditable = {
     "## Jak głosowali",
     "",
     "Za było 14 radnych z 21.",
+    "",
+    '::group{title="Radni za"}',
+    "::",
     "",
     '::callout{title="Metoda"}',
     "Liczymy tylko osoby z KRS.",
@@ -64,9 +71,22 @@ export const editorPreview: BlogPreview = {
       ["p", {}, "Wymyślony wpis testowy."],
       ["h2", { id: "jak-głosowali" }, "Jak głosowali"],
       ["p", {}, "Za było 14 radnych z 21."],
+      ["group", { title: "Radni za" }],
       ["callout", { title: "Metoda" }, "Liczymy tylko osoby z KRS."],
     ],
   },
   problems: [],
-  readingMinutes: 1,
+  // A post that holds a group states no reading time.
+  readingMinutes: null,
+};
+
+/** The first and the last of the group in ./blogGroup.ts: rows of each kind
+ * the panel draws, without its whole length. */
+const members = draftsGroup.members.filter(({ person }) =>
+  ["anna", "barbara", "cezary", "danuta", "leon", "maria"].includes(person.id),
+);
+
+export const editorGroup: BlogGroupAdmin = {
+  view: { ...draftsGroup, members, totals: groupTotals(members) },
+  counts: { total: members.length, public: 4, ready: 0, waiting: 1 },
 };
