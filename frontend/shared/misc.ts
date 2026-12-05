@@ -30,6 +30,9 @@ export const OTHER_PARTY = "Inne";
  * Nowoczesna stays separate from PO on the same reasoning as SLD: somebody who
  * stood on a .Nowoczesna list in 2015 stood for a party that was its own then.
  *
+ * Centrum is a Sejm club of 2026, not a PKW list: the MP import files a member
+ * under their club (decision on 2026-12-05).
+ *
  * Order is the graph legend's rank - `graph/Container.vue` sorts by
  * `parties.indexOf` - so a name goes on the end rather than in its historical
  * place. `OTHER_PARTY` stays last of all, behind any party added later: it is
@@ -46,6 +49,7 @@ export const parties = [
   "Razem",
   "Nowoczesna",
   "Bezpartyjni Samorządowcy",
+  "Centrum",
   OTHER_PARTY,
 ];
 
@@ -138,6 +142,10 @@ export const partyColors: Record<string, string> = {
   // other fill here is orange, yellow, red, green, navy or Razem's wine, and it
   // stays clear of the wine. White on it: 7.64:1.
   "Bezpartyjni Samorządowcy": "#6A3D9A",
+  // Unia Centrum's blue and green, as the teal between them: darker and greener
+  // than Nowoczesna's turquoise, and clear of PiS's navy and PSL's mint at
+  // graph-dot size. White on it: 5.74:1.
+  Centrum: "#027369",
   // The chart palette's axis grey (`ink.axis` in app/utils/chartTheme.ts), the
   // colour /eksploruj/szpitale already gave a party the site has no colour
   // for - which is what this is. Lighter than the #898781 that stands for

@@ -123,6 +123,7 @@ export const choroplethLead: Record<string, readonly [string, string, string]> =
     Razem: ["#e9a7c4", "#c05a8d", "#871057"],
     Nowoczesna: ["#b7e9ee", "#00A9B7", "#017782"],
     "Bezpartyjni Samorządowcy": ["#c8b2e8", "#9a74c9", "#6A3D9A"],
+    Centrum: ["#9dc8c1", "#539f95", "#027369"],
   };
 
 /** One party's map: its share of a powiat's people with a party, in four
@@ -142,6 +143,7 @@ export const choroplethShare: Record<
   Razem: ["#f9d1e2", "#dd9ab8", "#b55986", "#871057"],
   Nowoczesna: ["#c7edf1", "#81cad3", "#00A9B7", "#02717b"],
   "Bezpartyjni Samorządowcy": ["#e4d7f7", "#bca5dc", "#9270bd", "#6A3D9A"],
+  Centrum: ["#cce4e0", "#8fbcb5", "#54978e", "#027369"],
   [OTHER_PARTY]: ["#ecebe8", "#c3c2b7", "#9d9c92", "#797870"],
 };
 

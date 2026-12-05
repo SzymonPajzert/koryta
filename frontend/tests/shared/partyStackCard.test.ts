@@ -96,6 +96,19 @@ describe("encodeStack and decodeStack", () => {
     });
   });
 
+  /** Cards shared before Centrum was added call „Inne” 10, and a platform
+   * may fetch one again long after: 10 still has to draw „Inne”. */
+  it("keeps the numbers urls already carry", () => {
+    expect(decodeStack("0.9.10!0a!0b!0c").keys).toEqual([
+      "PO",
+      "Bezpartyjni Samorządowcy",
+      "Inne",
+    ]);
+    const stack = { keys: ["Centrum", "Inne"], heights: [[1], [2]] };
+    expect(encodeStack(stack)).toBe("11.10!01!02");
+    expect(decodeStack(encodeStack(stack))).toEqual(stack);
+  });
+
   it("draws nothing from nothing", () => {
     expect(decodeStack(undefined)).toEqual({ keys: [], heights: [] });
     expect(decodeStack("")).toEqual({ keys: [], heights: [] });
