@@ -5,7 +5,7 @@ import {
   wantsLatest,
 } from "~~/server/utils/handlers";
 import { fetchEdgesForNode } from "~~/server/utils/edgePublication";
-import { pageIsPublic } from "~~/shared/model";
+import { isDraftBlogPost, pageIsPublic } from "~~/shared/model";
 import type { NodeType } from "~~/shared/model";
 
 /** The far end of one of an article's own edges. */
@@ -66,10 +66,14 @@ export default editorFreshCachedEventHandler(async (event) => {
   const farIds = Array.from(new Set(edges.map(farId)));
   const snaps = farIds.length
     ? await db.getAll(
-        ...farIds.map((nodeId) => db.collection("nodes").doc(nodeId)),
+        ...[id, ...farIds].map((nodeId) => db.collection("nodes").doc(nodeId)),
       )
     : [];
   const nodes = new Map(snaps.map((snap) => [snap.id, snap.data()]));
+  // A draft post's group is for the blog editor alone to show.
+  if (isDraftBlogPost(nodes.get(id))) {
+    return { topics: [], mentions: [] } satisfies ArticleRelations;
+  }
   // A relation can stay published after the page it names was taken down, and a
   // removed page is named to nobody, signed in or not.
   const shown = edges.filter((edge) => {

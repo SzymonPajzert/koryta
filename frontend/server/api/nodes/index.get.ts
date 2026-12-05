@@ -28,7 +28,7 @@ import {
   wantsLatest,
 } from "~~/server/utils/handlers";
 import { getUser } from "~~/server/utils/auth";
-import { nodeTypes, pageIsPublic } from "~~/shared/model";
+import { isBlogPostNode, nodeTypes, pageIsPublic } from "~~/shared/model";
 import { tableSortOptions } from "~~/shared/queryUrl";
 import { defineEventHandler } from "h3";
 import { logger } from "firebase-functions/logger";
@@ -85,9 +85,20 @@ const cachedHandler = editorFreshCachedEventHandler(async (event) => {
 
   // The typeless caller is rejected before we get here, so there is always a
   // type to fetch.
-  const nodes = await fetchNodes(query.type!, opts);
+  const nodes = withoutPosts(await fetchNodes(query.type!, opts));
   return { nodes: latest ? nodes : publicNodes(nodes) };
 });
+
+/** `nodes` less the blog posts written on the site. The pickers of a source
+ * list the articles from here, and what the site says cannot rest on its own
+ * writing. The blog has its own list. */
+function withoutPosts<N extends { type?: unknown; blog?: unknown }>(
+  nodes: Record<string, N>,
+): Record<string, N> {
+  return Object.fromEntries(
+    Object.entries(nodes).filter(([, node]) => !isBlogPostNode(node)),
+  );
+}
 
 /** The pages anybody may read, as anybody may read them.
  *
@@ -109,7 +120,7 @@ function publicNodes<N extends { visibility?: boolean }>(
   );
 }
 
-type NodeRow = { id: string; [field: string]: any };
+type NodeRow = { id: string; type?: string; [field: string]: any };
 
 function approvedOp(approved: boolean): NodeFilterOp {
   return {
@@ -211,9 +222,13 @@ function toNodeRow(doc: FirebaseFirestore.QueryDocumentSnapshot): NodeRow {
  * neither `== false` nor `!= true` matches them, and a mem-only op here would
  * push the sort and every structural filter out of their indexes - reading
  * every unpublished person to serve a page of ten. The price is that an
- * indexed page can come back a row short and `total` still counts it. */
-function notMergedAway(node: NodeRow): boolean {
-  return (node as { deleted?: boolean }).deleted !== true;
+ * indexed page can come back a row short and `total` still counts it.
+ *
+ * A blog post is no row either (`withoutPosts`), at the same price. */
+function isListed(node: NodeRow): boolean {
+  return (
+    (node as { deleted?: boolean }).deleted !== true && !isBlogPostNode(node)
+  );
 }
 
 /** The page and the count straight from Firestore, a page past `DEEP_OFFSET`
@@ -242,7 +257,7 @@ async function readIndexedPage(
       fsQuery.count().get(),
     ]);
     return {
-      rows: snap.docs.map(toNodeRow).filter(notMergedAway),
+      rows: snap.docs.map(toNodeRow).filter(isListed),
       total: countSnap.data().count,
     };
   } catch (error) {
@@ -329,7 +344,7 @@ async function readList(
   for (const op of ops) {
     rows = op.applyMem(rows);
   }
-  return rows.filter(notMergedAway);
+  return rows.filter(isListed);
 }
 
 /** The page `query` asks for, or all of `rows` without a limit. */
@@ -375,7 +390,7 @@ async function readRows(
       }
     }
   }
-  return rows.filter(notMergedAway);
+  return rows.filter(isListed);
 }
 
 /** A signed-in reader's page of a list put together in memory: the list from

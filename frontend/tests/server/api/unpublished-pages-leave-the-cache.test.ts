@@ -46,6 +46,8 @@ const NEVER_AFTER_A_200: Record<string, string> = {
   "api/_sitemap-urls/[source].ts": "a source the build has no list for",
   "api/extractions/[id].get.ts":
     "signed-in readers only, whose answers no cache keeps",
+  "api/graph/article/[id].get.ts":
+    "a blog post, which is one from the day it is written",
 };
 
 const SERVER = fileURLToPath(new URL("../../../server", import.meta.url));

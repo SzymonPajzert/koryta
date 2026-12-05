@@ -427,8 +427,15 @@ def articles(nodes) -> list[dict]:
     them from whatever `getPageMeta` could read off the page, approves them on
     the spot and never comes back. So a field it failed to fill stays empty, and
     the tests below are about the fields the site then needs.
+
+    Not a blog post written on the site, an article carrying `blog`: it has no
+    `publishedDate`, which is what keeps it off /zrodla.
     """
-    return [document for document in nodes if document.get("type") == "article"]
+    return [
+        document
+        for document in nodes
+        if document.get("type") == "article" and "blog" not in document
+    ]
 
 
 @pytest.fixture(scope="session")

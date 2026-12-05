@@ -15,11 +15,42 @@
  */
 import { z } from "zod";
 import { isoDay } from "./dates";
+import { blogPostPath } from "./slugs";
+import { normalizeUrl } from "./url";
 
 export const BLOG_PATH = "/blog";
 
 /** A post's file name, which is its url: `/blog/<slug>`. */
 export const BLOG_SLUG = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
+
+/** The origin of a post node's `sourceURL`, the same in every environment. */
+export const BLOG_POST_ORIGIN = "https://koryta.pl";
+
+/** The most markdown one post node holds, in characters. */
+export const BLOG_CONTENT_MAX = 200_000;
+
+/** The refusal of every generic write path that would change a post node or
+ * its group. */
+export const BLOG_EDITOR_ONLY =
+  "To wpis bloga. Zmienia się go w edytorze bloga.";
+
+/** The refusal of everything that files a source, for the address of a post or
+ * a post picked as one: what the site says cannot rest on its own writing. */
+export const BLOG_URL_NOT_A_SOURCE =
+  "To adres wpisu na blogu koryta.pl, nie źródło.";
+
+export const blogPostSourceUrl = (slug: string) =>
+  `${BLOG_POST_ORIGIN}${blogPostPath(slug)}`;
+
+/** The slug a koryta.pl post url names (any *.koryta.pl host, any scheme), or
+ * null. */
+export function blogSlugOfUrl(url: string): string | null {
+  const match =
+    /^(?:[a-z0-9-]+\.)*koryta\.pl\/blog\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\?.*)?$/.exec(
+      normalizeUrl(url),
+    );
+  return match?.[1] ?? null;
+}
 
 /** The front matter of a post. Nuxt Content stores whatever it is given, so
  * this is what holds a post to it: tests/content/blogPosts.test.ts runs every
@@ -44,6 +75,46 @@ export const blogPostMetaSchema = z.object({
 });
 
 export type BlogPostMeta = z.infer<typeof blogPostMetaSchema>;
+
+/** What the editor at /admin/blog sends besides the markdown. Strict, unlike
+ * the front matter: a misspelt key is an error rather than a field dropped. */
+export const blogPostInputSchema = blogPostMetaSchema
+  .omit({ draft: true })
+  .extend({
+    title: z
+      .string()
+      .trim()
+      .min(1, "Wpisz tytuł")
+      .max(200, "najwyżej 200 znaków"),
+    description: z
+      .string()
+      .trim()
+      .min(1, "Wpisz opis")
+      .max(400, "najwyżej 400 znaków"),
+    slug: z
+      .string()
+      .max(80, "najwyżej 80 znaków")
+      .regex(BLOG_SLUG, "małe litery bez polskich znaków, cyfry i myślniki"),
+    authors: z
+      .array(z.string().trim().min(1).max(100, "najwyżej 100 znaków"))
+      .min(1, "Dodaj autora")
+      .max(10, "najwyżej 10 autorów"),
+    tags: z
+      .array(z.string().trim().min(1).max(50, "najwyżej 50 znaków"))
+      .max(10, "najwyżej 10 tagów")
+      .optional(),
+  })
+  .strict();
+
+export type BlogPostInput = z.infer<typeof blogPostInputSchema>;
+
+/** Zod's issues as lines a person can act on: `path: message`. */
+export function issueLines(issues: z.ZodIssue[]): string[] {
+  return issues.map(
+    (issue) =>
+      `${issue.path.length ? `${issue.path.join(".")}: ` : ""}${issue.message}`,
+  );
+}
 
 /** A node of a minimark tree: text, or `[tag, props, ...children]`. */
 export type MinimarkNode = string | MinimarkElement;
@@ -298,13 +369,7 @@ export function parseEmbedProps<N extends BlogEmbedName>(
   if (result.success) {
     return { success: true, data: result.data as BlogEmbedProps<N> };
   }
-  return {
-    success: false,
-    errors: result.error.issues.map(
-      (issue) =>
-        `${issue.path.length ? `${issue.path.join(".")}: ` : ""}${issue.message}`,
-    ),
-  };
+  return { success: false, errors: issueLines(result.error.issues) };
 }
 
 /** The html markdown turns into, footnotes and highlighted code included. A
@@ -341,11 +406,16 @@ const MARKDOWN_TAGS = new Set([
   "input",
 ]);
 
+/** The embeds written inside a sentence. Every other one is a block, which a
+ * paragraph cannot hold: the browser closes the `<p>` before it, and the page
+ * then fails to hydrate. */
+const INLINE_EMBEDS: ReadonlySet<string> = new Set<BlogEmbedName>(["entity"]);
+
 /** Everything wrong with a post's body, as lines a person can act on - an
  * empty list for a post that is fine. */
 export function validatePostBody(body: MinimarkBody): string[] {
   const problems: string[] = [];
-  const visit = (node: MinimarkNode) => {
+  const visit = (node: MinimarkNode, inParagraph: boolean) => {
     if (!isElement(node)) return;
     const [tag, props, ...children] = node;
     if (tag === "h1") {
@@ -353,6 +423,11 @@ export function validatePostBody(body: MinimarkBody): string[] {
         "Nagłówek „#” w treści: tytuł wpisu jest już nagłówkiem pierwszego stopnia - śródtytuły zaczynaj od „##”.",
       );
     } else if (isEmbed(tag)) {
+      if (inParagraph && !INLINE_EMBEDS.has(tag)) {
+        problems.push(
+          `„${tag}” stoi w akapicie. Napisz go w osobnej linii, od „::${tag}”.`,
+        );
+      }
       const result = parseEmbedProps(tag, props);
       if (!result.success) {
         problems.push(...result.errors.map((error) => `„${tag}”: ${error}`));
@@ -362,8 +437,8 @@ export function validatePostBody(body: MinimarkBody): string[] {
         `Nieznany element „${tag}”. Wpis może używać markdownu i tych osadzeń: ${Object.keys(blogEmbeds).join(", ")}.`,
       );
     }
-    children.forEach(visit);
+    children.forEach((child) => visit(child, inParagraph || tag === "p"));
   };
-  body.value.forEach(visit);
+  body.value.forEach((node) => visit(node, false));
   return problems;
 }

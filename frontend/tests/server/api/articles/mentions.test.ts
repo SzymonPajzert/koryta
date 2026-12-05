@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import handler from "../../../../server/api/articles/[id]/mentions.post";
+import { BLOG_EDITOR_ONLY } from "../../../../shared/blog";
 
 /** The firestore double is the one `topics.test.ts` uses: both handlers are
  * `changeArticleEdges` with a different kind of far end, and the point of these
@@ -218,6 +219,31 @@ describe("POST /api/articles/[id]/mentions", () => {
     await expect(handler({} as never)).rejects.toMatchObject({
       statusCode: 404,
     });
+  });
+
+  it("leaves a blog post's group to the blog editor", async () => {
+    // Anybody signed in could otherwise grow it, or take members off it for
+    // everybody at once.
+    stored["nodes/article-1"] = {
+      type: "article",
+      name: "Wzór grupy",
+      blog: { slug: "wzor-grupy" },
+    };
+    stored["edges/member"] = {
+      source: "article-1",
+      target: "person-1",
+      type: "mentions",
+      published: true,
+    };
+
+    for (const change of [{ add: ["place-1"] }, { remove: ["person-1"] }]) {
+      body = change;
+      await expect(handler({} as never)).rejects.toMatchObject({
+        statusCode: 409,
+        message: BLOG_EDITOR_ONLY,
+      });
+    }
+    expect(writes).toHaveLength(0);
   });
 
   it("rejects a request that changes nothing", async () => {

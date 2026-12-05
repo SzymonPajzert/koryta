@@ -1,6 +1,6 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
-import { nodeTypes, pageIsPublic } from "~~/shared/model";
+import { isDraftBlogPost, nodeTypes, pageIsPublic } from "~~/shared/model";
 import {
   editorFreshCachedEventHandler,
   wantsLatest,
@@ -61,11 +61,13 @@ export default editorFreshCachedEventHandler(async (event) => {
   // 500 that tells a crawler to come back and try again.
   //
   // A removed page is gone for a signed in reader too. Only an admin still
-  // opens it, to see what was taken down or to put it back.
+  // opens it, to see what was taken down or to put it back. A draft post is
+  // gone for everybody: its text is the blog editor's to show.
   const mayRead =
-    node.deleted === true
+    !isDraftBlogPost(node) &&
+    (node.deleted === true
       ? latest && (await getOptionalUser(event))?.admin === true
-      : latest || pageIsPublic(node);
+      : latest || pageIsPublic(node));
   if (!mayRead) {
     throw createError({
       statusCode: 404,

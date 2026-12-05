@@ -9,6 +9,8 @@ const state = vi.hoisted(() => {
   const state = {
     reads: 0,
     cacheControl: undefined as string | undefined,
+    /** What every query and every read by id answers with. */
+    docs: [] as { id: string; data: () => Record<string, unknown> }[],
   };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   globalThis.defineEventHandler = (fn: any) => fn;
@@ -27,8 +29,9 @@ const state = vi.hoisted(() => {
   return state;
 });
 
-/** A Firestore that answers every query with nothing, and counts the asking. */
-function emptyQuery(): unknown {
+/** A Firestore that answers every query with `state.docs`, nothing unless a
+ * test says so, and counts the asking. */
+function fakeQuery(): unknown {
   const query = {
     where: () => query,
     orderBy: () => query,
@@ -37,12 +40,14 @@ function emptyQuery(): unknown {
     count: () => ({ get: async () => ({ data: () => ({ count: 0 }) }) }),
     get: async () => {
       state.reads += 1;
-      return { docs: [], empty: true, size: 0 };
+      const { docs } = state;
+      return { docs, empty: docs.length === 0, size: docs.length };
     },
     doc: () => ({
       get: async () => {
         state.reads += 1;
-        return { exists: false, data: () => undefined };
+        const [doc] = state.docs;
+        return { exists: !!doc, data: () => doc?.data() };
       },
     }),
   };
@@ -50,7 +55,7 @@ function emptyQuery(): unknown {
 }
 
 vi.mock("firebase-admin/firestore", () => ({
-  getFirestore: () => ({ collection: () => emptyQuery() }),
+  getFirestore: () => ({ collection: () => fakeQuery() }),
   Timestamp: { now: () => "now" },
   FieldValue: { delete: () => "DELETED" },
 }));
@@ -61,7 +66,10 @@ vi.mock("../../../server/utils/auth", () => ({
     if (!event.headers?.authorization) {
       throw { statusCode: 401, message: "brak tokenu" };
     }
-    return { uid: "reader" };
+    return {
+      uid: "reader",
+      admin: event.headers.authorization === "Bearer admin",
+    };
   },
 }));
 vi.mock("h3", async (importOriginal) => ({
@@ -83,18 +91,49 @@ const routes = {
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
-const call = (route: any, signedIn: boolean) =>
+const call = (route: any, signedIn: boolean, token = "token") =>
   route({
-    headers: signedIn ? { authorization: "Bearer token" } : {},
+    headers: signedIn ? { authorization: `Bearer ${token}` } : {},
     context: {},
   });
 
-describe.each(Object.entries(routes))("%s", (_url, route) => {
+beforeEach(() => {
+  state.reads = 0;
+  state.cacheControl = undefined;
+  state.docs = [];
+});
+
+describe("a draft blog post", () => {
   beforeEach(() => {
-    state.reads = 0;
-    state.cacheControl = undefined;
+    state.docs = [
+      {
+        id: "post-1",
+        data: () => ({
+          type: "article",
+          name: "Wzór grupy",
+          content: "Tajny szkic.",
+          blog: { slug: "wzor-grupy" },
+          published: false,
+        }),
+      },
+    ];
   });
 
+  it("is not among the pages with revisions", async () => {
+    expect((await call(nodesWithRevisions, true)).nodes).toEqual({});
+  });
+
+  it("shows its revisions to an admin alone", async () => {
+    await expect(call(revisionsByNode, true)).rejects.toMatchObject({
+      statusCode: 404,
+    });
+    expect((await call(revisionsByNode, true, "admin")).revisions).toHaveLength(
+      1,
+    );
+  });
+});
+
+describe.each(Object.entries(routes))("%s", (_url, route) => {
   it("refuses a logged out caller before reading anything", async () => {
     // /api/revisions/byNode answered a curl with no token on production on
     // 2026-10-01 and again on 2026-10-14, every revision's parties included,
