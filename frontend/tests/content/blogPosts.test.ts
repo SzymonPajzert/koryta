@@ -10,6 +10,7 @@ import {
   blogPostMetaSchema,
   validatePostBody,
   type MinimarkBody,
+  type MinimarkNode,
 } from "../../shared/blog";
 
 /** Every post under content/blog, held to what the site needs of it.
@@ -63,5 +64,18 @@ describe.each(posts.map((p) => p.name))("content/blog/%s", (file) => {
   it("uses only markdown and the embeds the site has", async () => {
     const parsed = await parseMarkdown(source);
     expect(validatePostBody(fromHast(parsed.body) as MinimarkBody)).toEqual([]);
+  });
+
+  it("holds no group: a file has no node, so no members", async () => {
+    const parsed = await parseMarkdown(source);
+    const tags = (nodes: MinimarkNode[]): string[] =>
+      nodes.flatMap((node) =>
+        Array.isArray(node)
+          ? [node[0], ...tags(node.slice(2) as MinimarkNode[])]
+          : [],
+      );
+    expect(tags((fromHast(parsed.body) as MinimarkBody).value)).not.toContain(
+      "group",
+    );
   });
 });

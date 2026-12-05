@@ -43,7 +43,7 @@ export async function parseBlogMarkdown(source: string): Promise<MinimarkBody> {
 export async function blogContentProblems(source: string): Promise<{
   problems: string[];
   body: MinimarkBody;
-  readingMinutes: number;
+  readingMinutes: number | null;
 }> {
   const text = source.replace(/\r\n?/g, "\n");
   const problems: string[] = [];

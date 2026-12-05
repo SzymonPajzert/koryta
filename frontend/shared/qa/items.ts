@@ -31,6 +31,8 @@ export { default as automat_publikuje_tylko_z_platna_posada } from "./items/auto
 export { default as automat_w_aktywnosci_i_statystykach } from "./items/automat-w-aktywnosci-i-statystykach";
 export { default as bez_edit_node } from "./items/bez-edit-node";
 export { default as bez_liczby_osob_przy_wlascicielach } from "./items/bez-liczby-osob-przy-wlascicielach";
+export { default as blog_grupa_osob } from "./items/blog-grupa-osob";
+export { default as blog_grupa_w_edytorze } from "./items/blog-grupa-w-edytorze";
 export { default as blog_w_co_nowego } from "./items/blog-w-co-nowego";
 export { default as blog_wpisy_w_bazie } from "./items/blog-wpisy-w-bazie";
 export { default as blog_wpisy_z_wykresami } from "./items/blog-wpisy-z-wykresami";
