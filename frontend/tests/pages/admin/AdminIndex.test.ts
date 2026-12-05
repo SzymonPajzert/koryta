@@ -105,4 +105,16 @@ describe("/admin", () => {
     expect(tile?.props("to")).toBe("/admin/oswiadczenia");
     expect(tile?.text()).toContain("Daty urodzenia odczytane z oświadczeń");
   });
+
+  it("has a tile for the blog editor", async () => {
+    claims.current = { admin: true };
+    const wrapper = await mountSuspended(AdminPage);
+    await flushPromises();
+
+    const tile = wrapper
+      .findAllComponents({ name: "VCard" })
+      .find((card) => card.text().startsWith("Blog"));
+    expect(tile?.props("to")).toBe("/admin/blog");
+    expect(tile?.text()).toContain("Wpisy pisane na stronie.");
+  });
 });

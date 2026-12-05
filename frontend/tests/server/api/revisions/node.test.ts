@@ -256,6 +256,20 @@ describe("api/revisions/node", () => {
     expect(row!.reviewUser).toBeNull();
   });
 
+  it("shows a blog post's revisions to an admin alone, live or not", async () => {
+    targets["nodes/node-1"] = {
+      name: "Wzór grupy",
+      type: "article",
+      blog: { slug: "wzor-grupy" },
+      published: true,
+    };
+    addRevision("rev-1");
+    expect(ids((await call()).revisions)).toEqual(["rev-1"]);
+
+    mockGetUser.mockResolvedValue({ uid: "volunteer-uid" });
+    await expect(call()).rejects.toMatchObject({ statusCode: 404 });
+  });
+
   it("lists every changed field, not the queue's first six", async () => {
     addRevision("rev-1", {
       data: {

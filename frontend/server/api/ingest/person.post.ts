@@ -43,6 +43,7 @@ import type {
   NodeType,
 } from "~~/shared/model";
 import { approvedRevisionId, pageIsPublic } from "~~/shared/model";
+import { blogSlugOfUrl } from "~~/shared/blog";
 import { registerEntry } from "~~/shared/identifiers";
 import {
   learnsName,
@@ -207,6 +208,12 @@ export default defineEventHandler(async (event) => {
     );
 
     for (const article of assertArray(body.sources, "articles")) {
+      // Our own post is no source, and a mention pointing at it would make
+      // it a hub joining everyone it lists.
+      if (blogSlugOfUrl(article)) {
+        console.info(`Skipped blog post ${article} in sources of ${personId}`);
+        continue;
+      }
       articlesResult.push(await createArticle(ctx, personId, article));
     }
     const elections = assertArray(body.elections, "elections");

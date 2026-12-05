@@ -3,7 +3,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { fetchOptionsValidator, paginate } from "~~/server/utils/fetch";
 import { defineEventHandler, setResponseHeader } from "h3";
 import { getUser } from "~~/server/utils/auth";
-import { nodeTypes, pageIsPublic } from "~~/shared/model";
+import { isDraftBlogPost, nodeTypes, pageIsPublic } from "~~/shared/model";
 import { normalizeUpdateTime } from "~~/shared/revisions";
 
 const queryValidator = z.object({
@@ -60,9 +60,14 @@ export default defineEventHandler(async (event) => {
     fsQuery.count().get(),
   ]);
 
-  const listed = snap.docs.filter(
-    (doc) => user.admin === true || doc.data().deleted !== true,
-  );
+  // Less the removed pages, for anybody but an admin, and the draft posts,
+  // which only the blog editor shows. Here rather than in the query, as on
+  // /api/nodes: a page can come back a row short.
+  const listed = snap.docs.filter((doc) => {
+    const data = doc.data();
+    if (isDraftBlogPost(data)) return false;
+    return user.admin === true || data.deleted !== true;
+  });
   const nodesArray = listed.map((doc) => {
     const data = doc.data();
     if (data.revision_id) {

@@ -2,6 +2,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import handler from "../../../../server/api/edges/create.post";
 import { recordAudit } from "../../../../server/utils/audit";
 import { getUser } from "../../../../server/utils/auth";
+import {
+  BLOG_EDITOR_ONLY,
+  BLOG_URL_NOT_A_SOURCE,
+} from "../../../../shared/blog";
 
 /** Every document, keyed by `collection/id`. */
 let stored: Record<string, Record<string, unknown> | undefined> = {};
@@ -250,6 +254,83 @@ describe("POST /api/edges/create", () => {
     await handler({} as never);
 
     expect(edgeWrites()[0]?.data.references).toEqual(["article-1"]);
+  });
+
+  it("does not take a blog post of ours as a source", async () => {
+    stored["nodes/article-1"] = { type: "article", name: "Artykuł" };
+    stored["nodes/post-1"] = {
+      type: "article",
+      name: "Wzór grupy",
+      blog: { slug: "wzor-grupy" },
+      published: true,
+    };
+    body = {
+      source: "person-1",
+      target: "place-1",
+      type: "employed",
+      references: ["article-1", "post-1"],
+    };
+
+    await expect(handler({} as never)).rejects.toMatchObject({
+      statusCode: 422,
+      message: BLOG_URL_NOT_A_SOURCE,
+    });
+    expect(edgeWrites()).toHaveLength(0);
+  });
+
+  it("leaves a blog post's group to the blog editor, from either end", async () => {
+    // Pointing at a post, a mention would make it a hub joining its group.
+    stored["nodes/post-1"] = {
+      type: "article",
+      name: "Wzór grupy",
+      blog: { slug: "wzor-grupy" },
+    };
+    stored["nodes/person-1"] = { type: "person", name: "Anna Nowak" };
+
+    for (const [source, target] of [
+      ["post-1", "person-1"],
+      ["person-1", "post-1"],
+    ]) {
+      body = { source, target, type: "mentions" };
+      await expect(handler({} as never)).rejects.toMatchObject({
+        statusCode: 409,
+        message: BLOG_EDITOR_ONLY,
+      });
+    }
+    expect(edgeWrites()).toHaveLength(0);
+
+    // Every other relation of the person is written as ever.
+    body = { source: "person-1", target: "place-1", type: "employed" };
+    expect((await handler({} as never)).created).toBe(true);
+  });
+
+  it("still takes a mention between a plain article and a person", async () => {
+    stored["nodes/article-1"] = { type: "article", name: "Artykuł" };
+    body = { source: "article-1", target: "person-1", type: "mentions" };
+
+    expect((await handler({} as never)).created).toBe(true);
+  });
+
+  it("does not tag a blog post into a topic", async () => {
+    // Tagged, a post would draw its whole group into the topic's graph.
+    stored["nodes/post-1"] = {
+      type: "article",
+      name: "Wzór grupy",
+      blog: { slug: "wzor-grupy" },
+    };
+    stored["nodes/topic-1"] = { type: "topic", name: "Temat" };
+    body = { source: "post-1", target: "topic-1", type: "tagged" };
+
+    await expect(handler({} as never)).rejects.toMatchObject({
+      statusCode: 409,
+      message: BLOG_EDITOR_ONLY,
+    });
+    expect(edgeWrites()).toHaveLength(0);
+
+    // A plain article is tagged as ever.
+    stored["nodes/article-1"] = { type: "article", name: "Artykuł" };
+    body = { source: "article-1", target: "topic-1", type: "tagged" };
+    expect((await handler({} as never)).created).toBe(true);
   });
 
   describe("made from an extracted fact", () => {

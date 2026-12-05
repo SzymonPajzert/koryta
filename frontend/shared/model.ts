@@ -720,6 +720,17 @@ export function isBlogPostNode<T extends { type?: unknown; blog?: unknown }>(
   return typeof slug === "string" && slug !== "";
 }
 
+/** Whether a node is a blog post that is not on the site. The editor at
+ * /admin/blog is the one place that shows it, whoever is asking. */
+export function isDraftBlogPost(
+  node:
+    | { type?: unknown; blog?: unknown; published?: unknown; deleted?: unknown }
+    | null
+    | undefined,
+): boolean {
+  return isBlogPostNode(node) && !pageIsPublic(node);
+}
+
 export interface Region extends Omit<Node, "type"> {
   type: "region";
   teryt: string;

@@ -5,6 +5,7 @@ import {
 } from "../../../../server/utils/revisions";
 import { getUser } from "../../../../server/utils/auth";
 import handler from "../../../../server/api/revisions/create.post";
+import { BLOG_EDITOR_ONLY } from "../../../../shared/blog";
 
 const mockSet = vi.fn();
 const mockCommit = vi.fn();
@@ -1378,6 +1379,81 @@ describe("api/revisions/create, an admin's own edit", () => {
       categoriesSource: "manual",
       published: true,
     });
+  });
+});
+
+describe("api/revisions/create, a blog post", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    mockGet.mockResolvedValue({ exists: false });
+    mockDoc.mockImplementation((id?: string) => ({
+      id: id ?? "generated-id",
+      get: mockGet,
+    }));
+  });
+
+  it.each([
+    [
+      "an edit",
+      {
+        node_id: "post-1",
+        name: "Wzór grupy",
+        sourceURL: "https://example.pl/inny-adres",
+        content: "<iframe></iframe>",
+      },
+    ],
+    [
+      "a removal",
+      { node_id: "post-1", deleted: true, delete_reason: "Duplikat" },
+    ],
+  ])("leaves %s to the blog editor", async (_what, request) => {
+    // Approved from the queue, either would skip the editor's checks.
+    vi.mocked(baseNodeFields).mockResolvedValueOnce({
+      type: "article",
+      name: "Wzór grupy",
+      sourceURL: "https://koryta.pl/blog/wzor-grupy",
+      content: "Tekst wpisu.",
+      blog: { slug: "wzor-grupy" },
+    });
+    mockReadBody.mockResolvedValue(request);
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await expect(handler({} as any)).rejects.toMatchObject({
+      statusCode: 409,
+      message: BLOG_EDITOR_ONLY,
+    });
+    expect(mockSet).not.toHaveBeenCalled();
+  });
+
+  it("leaves an admin's edit to the blog editor too, applied at once or not", async () => {
+    // `apply` reads the post itself, not through `baseNodeFields`.
+    vi.mocked(getUser).mockResolvedValueOnce({
+      uid: "admin-uid",
+      admin: true,
+    } as never);
+    mockGet.mockResolvedValue({
+      exists: true,
+      data: () => ({
+        type: "article",
+        name: "Wzór grupy",
+        sourceURL: "https://koryta.pl/blog/wzor-grupy",
+        content: "Tekst wpisu.",
+        blog: { slug: "wzor-grupy" },
+        published: true,
+      }),
+    });
+    mockReadBody.mockResolvedValue({
+      node_id: "post-1",
+      content: "<iframe></iframe>",
+      apply: true,
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await expect(handler({} as any)).rejects.toMatchObject({
+      statusCode: 409,
+      message: BLOG_EDITOR_ONLY,
+    });
+    expect(mockSet).not.toHaveBeenCalled();
   });
 });
 

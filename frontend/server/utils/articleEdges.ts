@@ -7,7 +7,8 @@ import {
   createRevisionTransaction,
   withoutInternalFields,
 } from "~~/server/utils/revisions";
-import { pageIsPublic } from "~~/shared/model";
+import { BLOG_EDITOR_ONLY } from "~~/shared/blog";
+import { isBlogPostNode, pageIsPublic } from "~~/shared/model";
 import type { EdgeType, NodeType } from "~~/shared/model";
 
 const bodyValidator = z.object({
@@ -79,6 +80,11 @@ export async function changeArticleEdges(
       statusCode: 404,
       message: "Nie ma takiego artykułu.",
     });
+  }
+  // A post's mentions are its group, the editor's to change; tagged into a
+  // topic, it would draw every member into the topic's graph.
+  if (isBlogPostNode(articleSnap.data())) {
+    throw createError({ statusCode: 409, message: BLOG_EDITOR_ONLY });
   }
 
   const targetSnaps = add.length

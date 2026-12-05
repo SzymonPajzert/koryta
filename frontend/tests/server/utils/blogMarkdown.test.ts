@@ -4,7 +4,10 @@ import { fileURLToPath } from "node:url";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { parseMarkdown } from "@nuxtjs/mdc/runtime/parser/index";
 import { fromHast } from "minimark/hast";
-import { parseBlogMarkdown } from "../../../server/utils/blogMarkdown";
+import {
+  blogContentProblems,
+  parseBlogMarkdown,
+} from "../../../server/utils/blogMarkdown";
 import { localizeFootnotes, type MinimarkBody } from "../../../shared/blog";
 
 const dir = fileURLToPath(new URL("../../../content/blog", import.meta.url));
@@ -85,5 +88,59 @@ describe("parseBlogMarkdown", () => {
     expect(
       await parseBlogMarkdown("Pierwszy\rwiersz.\r\rDrugi akapit.\r"),
     ).toEqual(lf);
+  });
+});
+
+describe("blogContentProblems", () => {
+  it("finds nothing wrong with a plain post, and times it", async () => {
+    const words = Array.from({ length: 400 }, (_, i) => `słowo${i}`).join(" ");
+    const checked = await blogContentProblems(`## Śródtytuł\n\n${words}\n`);
+
+    expect(checked.problems).toEqual([]);
+    expect(checked.readingMinutes).toBe(2);
+    expect(checked.body.value).toContainEqual([
+      "h2",
+      expect.any(Object),
+      "Śródtytuł",
+    ]);
+  });
+
+  it("refuses front matter, which MDC would drop unread", async () => {
+    const checked = await blogContentProblems(
+      "---\ntitle: Tytuł\n---\nTekst wpisu.\n",
+    );
+
+    expect(checked.problems).toEqual([
+      expect.stringMatching(/zaczyna się blokiem „---”/),
+    ]);
+    // A line of dashes further down is a rule, not front matter.
+    expect(
+      (await blogContentProblems("Tekst.\n\n---\n\nDalej.\n")).problems,
+    ).toEqual([]);
+  });
+
+  it("sees front matter behind CRLF line ends too", async () => {
+    expect(
+      (await blogContentProblems("---\r\ntitle: x\r\n---\r\nTekst.\r\n"))
+        .problems,
+    ).toEqual([expect.stringMatching(/„---”/)]);
+  });
+
+  it("refuses a post with no text", async () => {
+    expect((await blogContentProblems("  \n\n")).problems).toEqual([
+      "Wpis nie ma treści.",
+    ]);
+  });
+
+  it("lists what validatePostBody finds", async () => {
+    const { problems } = await blogContentProblems(
+      '# Tytuł\n\n<iframe src="x"></iframe>\n\nTekst :callout i dalej.\n',
+    );
+
+    expect(problems).toEqual([
+      expect.stringMatching(/Nagłówek „#”/),
+      expect.stringMatching(/Nieznany element „iframe”/),
+      expect.stringMatching(/„callout” stoi w akapicie/),
+    ]);
   });
 });

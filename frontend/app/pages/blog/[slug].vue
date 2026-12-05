@@ -2,17 +2,7 @@
   <article v-if="post" class="blog-column py-4 py-sm-8">
     <NuxtLink to="/blog" class="text-body-2 blog-post__back"> ← Blog </NuxtLink>
 
-    <h1 class="text-h4 font-weight-bold mt-4 mb-2 blog-post__title">
-      {{ post.title }}
-    </h1>
-    <BlogPostMeta :post="post" class="mb-6" />
-    <p class="text-h6 font-weight-regular mb-8 blog-post__lead">
-      {{ post.description }}
-    </p>
-
-    <!-- Keyed by the post: its embeds read their attributes once, so another
-         post is a new body rather than this one handed new attributes. -->
-    <BlogBody :key="post.slug" :post="post" />
+    <BlogArticle :post="post" />
   </article>
 </template>
 
@@ -87,14 +77,5 @@ useRobotsRule(
 
 .blog-post__back:hover {
   text-decoration: underline;
-}
-
-.blog-post__title {
-  line-height: 1.25;
-}
-
-.blog-post__lead {
-  line-height: 1.5;
-  color: rgb(var(--v-theme-ink-neutral));
 }
 </style>

@@ -3,6 +3,7 @@ import { requireAdmin } from "../../../../server/utils/auth";
 import { afterHandPublication } from "../../../../server/utils/declarationDecisions";
 import { notifyRevisionReviewed } from "../../../../server/utils/revisionNotifications";
 import handler from "../../../../server/api/nodes/publish.post";
+import { BLOG_EDITOR_ONLY } from "../../../../shared/blog";
 
 const mockBatchUpdate = vi.fn();
 const mockBatchSet = vi.fn();
@@ -288,6 +289,25 @@ describe("api/nodes/publish", () => {
     await expect(handler({} as never)).rejects.toMatchObject({
       statusCode: 404,
     });
+    expect(mockCommit).not.toHaveBeenCalled();
+  });
+
+  it("leaves a blog post to the blog editor, up and down", async () => {
+    // Put live here, a post would show its readers an empty group.
+    const post = {
+      type: "article",
+      name: "Wzór grupy",
+      blog: { slug: "wzor-grupy" },
+      revision_id: { path: "revisions/r" },
+    };
+    for (const published of [true, false]) {
+      stored["nodes/node-1"] = { ...post, published: !published };
+      requestPublished(published);
+      await expect(handler({} as never)).rejects.toMatchObject({
+        statusCode: 409,
+        message: BLOG_EDITOR_ONLY,
+      });
+    }
     expect(mockCommit).not.toHaveBeenCalled();
   });
 

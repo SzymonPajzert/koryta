@@ -369,6 +369,21 @@ describe("api/nodes/merge", () => {
     expect(mockCommit).not.toHaveBeenCalled();
   });
 
+  it("refuses to merge an article into a blog post", async () => {
+    stored["nodes/dup"] = { type: "article", name: "Artykuł" };
+    stored["nodes/surv"] = {
+      type: "article",
+      name: "Wzór grupy",
+      blog: { slug: "wzor-grupy" },
+    };
+
+    await expect(handler({} as never)).rejects.toMatchObject({
+      statusCode: 400,
+      message: "Wpisów bloga nie scala się.",
+    });
+    expect(mockCommit).not.toHaveBeenCalled();
+  });
+
   it("refuses a duplicate that has already been merged away", async () => {
     stored["nodes/dup"] = {
       type: "person",

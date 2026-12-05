@@ -10,6 +10,7 @@ import {
   uploadCapturedPage,
 } from "~~/server/utils/crawledBucket";
 import { dispatchExtraction } from "~~/server/utils/extractor";
+import { BLOG_URL_NOT_A_SOURCE, blogSlugOfUrl } from "~~/shared/blog";
 import { normalizeUrl } from "~~/shared/url";
 import {
   MAX_CAPTURE_HTML_BYTES,
@@ -92,6 +93,11 @@ export default defineEventHandler(async (event) => {
   const { hostname, full } = parseCrawlUrl(body.url);
   const url = full;
   const normalizedUrl = normalizeUrl(url);
+  // As in `ensureArticleNode`, but before the upload, so that the bucket
+  // keeps no copy of our own post.
+  if (blogSlugOfUrl(url)) {
+    throw createError({ statusCode: 422, message: BLOG_URL_NOT_A_SOURCE });
+  }
 
   const db = getFirestore(getApp(), "koryta-pl");
   const htmlSha256 = sha256(html);

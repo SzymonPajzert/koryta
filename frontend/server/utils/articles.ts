@@ -1,5 +1,7 @@
 import type { Firestore, WriteBatch } from "firebase-admin/firestore";
 import { Timestamp } from "firebase-admin/firestore";
+import { createError } from "h3";
+import { BLOG_URL_NOT_A_SOURCE, blogSlugOfUrl } from "~~/shared/blog";
 import { pageIsPublic, type Article } from "~~/shared/model";
 import { normalizeUrl } from "~~/shared/url";
 import { composedArticleTitle, isUrlShapedName } from "~~/shared/articleTitle";
@@ -104,6 +106,11 @@ export async function ensureArticleNode(
     about?: readonly string[];
   },
 ): Promise<{ nodeId: string; created: boolean }> {
+  // Found by its url, a post would take the caller's mentions into its group,
+  // and a capture would run the extraction over it.
+  if (blogSlugOfUrl(article.url)) {
+    throw createError({ statusCode: 422, message: BLOG_URL_NOT_A_SOURCE });
+  }
   const existing = await findArticleNodeId(db, article.url);
   if (existing) return { nodeId: existing, created: false };
 

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { gzipSync } from "node:zlib";
 import handler from "../../../../server/api/ingest/page.post";
+import { BLOG_URL_NOT_A_SOURCE } from "../../../../shared/blog";
 
 const {
   mockReadBody,
@@ -339,6 +340,20 @@ describe("api/ingest/page", () => {
       statusCode: 413,
     });
     expect(mockSave).not.toHaveBeenCalled();
+  });
+
+  it("refuses a post on our own blog before storing anything", async () => {
+    mockReadBody.mockResolvedValue(
+      body({ url: "https://koryta.pl/blog/wzor-grupy" }),
+    );
+
+    await expect(handler({} as never)).rejects.toMatchObject({
+      statusCode: 422,
+      message: BLOG_URL_NOT_A_SOURCE,
+    });
+    expect(mockSave).not.toHaveBeenCalled();
+    expect(ensureArticleNode).not.toHaveBeenCalled();
+    expect(dispatchExtraction).not.toHaveBeenCalled();
   });
 
   it("refuses a url the bucket layout cannot be built from", async () => {

@@ -2,7 +2,13 @@
 import { createMarkdownParser } from "@nuxtjs/mdc/runtime/parser/index";
 import { fromHast } from "minimark/hast";
 import remarkEmoji from "remark-emoji";
-import { localizeFootnotes, type MinimarkBody } from "~~/shared/blog";
+import { parseFrontMatter } from "remark-mdc";
+import {
+  localizeFootnotes,
+  readingMinutes,
+  validatePostBody,
+  type MinimarkBody,
+} from "~~/shared/blog";
 
 /** One parser for the process: `parseMarkdown` builds a new one per call. */
 let parser: ReturnType<typeof createMarkdownParser> | undefined;
@@ -29,4 +35,26 @@ export async function parseBlogMarkdown(source: string): Promise<MinimarkBody> {
     type: "minimark",
     value: fromHast(parsed.body).value,
   });
+}
+
+/** Everything wrong with a post node's markdown, with the tree it parses to
+ * and its reading time: what the editor's preview shows, and what a save and
+ * a publish refuse. */
+export async function blogContentProblems(source: string): Promise<{
+  problems: string[];
+  body: MinimarkBody;
+  readingMinutes: number;
+}> {
+  const text = source.replace(/\r\n?/g, "\n");
+  const problems: string[] = [];
+  // MDC takes a leading "---" block for front matter and drops it unread.
+  if (parseFrontMatter(text).content !== text) {
+    problems.push(
+      "Treść zaczyna się blokiem „---”. Tytuł, opis i datę wpisz w polach formularza.",
+    );
+  }
+  const body = await parseBlogMarkdown(text);
+  if (body.value.length === 0) problems.push("Wpis nie ma treści.");
+  problems.push(...validatePostBody(body));
+  return { problems, body, readingMinutes: readingMinutes(body) };
 }

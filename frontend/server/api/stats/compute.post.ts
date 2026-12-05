@@ -2,7 +2,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getEdges } from "~~/shared/graph/util";
 import { requireAdmin } from "~~/server/utils/auth";
 import { fetchNodes, fetchEdges } from "~~/server/utils/fetch";
-import type { Article } from "~~/shared/model";
+import { isBlogPostNode, type Article } from "~~/shared/model";
 import type { SourceStat } from "~~/server/api/nodes/articles/index.get";
 
 /** Counts again what each source's articles name, for /zrodla. Reads every
@@ -22,7 +22,9 @@ export default defineEventHandler(async (event) => {
 
   Object.entries(articles).forEach(([id, article]) => {
     const art = article as Article;
-    if (!art.sourceURL) return;
+    // A blog post is no source, and counted here it would list its group,
+    // drafts included, under „koryta.pl” on /zrodla.
+    if (!art.sourceURL || isBlogPostNode(art)) return;
 
     let url: URL;
     try {

@@ -289,7 +289,20 @@ embed as a list and rewrites it into something else.
 list and serve drafts, marked „szkic”. A draft is not secret: the repository is
 public, and so is the build's content dump.
 
-**Publishing** is merging the file to `main` and rolling the site out.
+**Publishing** a file is merging it to `main` and rolling the site out.
+
+**Posts written on the site.** A post can also live in the database (decision
+on 2026-12-05): `/admin/blog` writes, previews, saves and publishes it, with no
+deploy, for admins. It is an `article` node whose `blog` field holds the front
+matter and whose `content` holds the markdown, served at `/blog/<slug>` like a
+file (a file wins a clash of slugs). A save is held to the same rules as the
+test above (`blogContentProblems` in `server/utils/blogMarkdown.ts`). A draft is
+seen only in the editor, never on `/blog`, in a list or on the page of somebody
+it names, whoever is signed in. The generic paths (the article form, the publish
+button, mentions, tags, merges, the ingests) refuse a post node: change a post
+in the editor. A post, live or not, is never a source: the pickers do not list
+it, and a relation does not take it. `/api/blog` and a post are cached for five
+minutes, so a publish reaches every server within that.
 
 **How it is served.** Nuxt Content parses the files at build time. The pages
 read them through `/api/blog` and `/api/blog/[slug]`, not with

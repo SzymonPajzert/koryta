@@ -8,6 +8,7 @@ import {
 } from "../../../../server/utils/merge";
 import { notifyRevisionReviewed } from "../../../../server/utils/revisionNotifications";
 import handler from "../../../../server/api/revisions/approve.post";
+import { BLOG_EDITOR_ONLY } from "../../../../shared/blog";
 
 const mockBatchSet = vi.fn();
 const mockBatchUpdate = vi.fn();
@@ -407,6 +408,30 @@ describe("api/revisions/approve", () => {
     await expect(handler({} as never)).rejects.toMatchObject({
       statusCode: 404,
     });
+  });
+
+  it("leaves a revision of a blog post to the blog editor", async () => {
+    // An old text approved from here would skip the checks of its address and
+    // its markdown; the editor brings one back by saving it.
+    const post = {
+      type: "article",
+      name: "Wzór grupy",
+      content: "<iframe></iframe>",
+      blog: { slug: "wzor-grupy" },
+    };
+    stored["revisions/rev-1"] = {
+      node_id: "post-1",
+      collection: "nodes",
+      data: post,
+    };
+    stored["nodes/post-1"] = { ...post, content: "Tekst.", published: true };
+
+    await expect(handler({} as never)).rejects.toMatchObject({
+      statusCode: 409,
+      message: BLOG_EDITOR_ONLY,
+    });
+    expect(mockBatchSet).not.toHaveBeenCalled();
+    expect(notifyRevisionReviewed).not.toHaveBeenCalled();
   });
 
   it("is refused to everyone but an admin", async () => {

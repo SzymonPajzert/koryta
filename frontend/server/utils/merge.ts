@@ -20,7 +20,7 @@ import { recordAudit } from "./audit";
 // runtime that typecheck cannot see.
 import { registerEntry } from "../../shared/identifiers";
 import { sortParties } from "../../shared/misc";
-import { asArray } from "../../shared/model";
+import { asArray, isBlogPostNode } from "../../shared/model";
 import { isPipelineUid } from "../../shared/stats";
 
 /** What becomes of one relation when the page it hangs off is merged away.
@@ -505,6 +505,11 @@ export function mergeRefusal(
   const duplicateData = duplicate.data() ?? {};
   const survivorData = survivor.data() ?? {};
 
+  // A post is an article like any other to the check below, and a merge
+  // would carry its group off with it.
+  if (isBlogPostNode(duplicateData) || isBlogPostNode(survivorData)) {
+    return "Wpisów bloga nie scala się.";
+  }
   if (duplicateData.type !== survivorData.type) {
     return (
       `Strony są różnego rodzaju: ${duplicateData.type} i ` +

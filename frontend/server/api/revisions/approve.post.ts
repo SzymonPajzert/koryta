@@ -12,7 +12,8 @@ import { notifyRevisionReviewed } from "~~/server/utils/revisionNotifications";
 import { resolveEdgeEndpoints } from "~~/server/utils/edgePublication";
 import { forgetQueued } from "~~/server/utils/queueScan";
 import { fileApprovedParties } from "~~/server/utils/pageParties";
-import type { Edge, Revision } from "~~/shared/model";
+import { BLOG_EDITOR_ONLY } from "~~/shared/blog";
+import { isBlogPostNode, type Edge, type Revision } from "~~/shared/model";
 import { z } from "zod";
 
 const bodyValidator = z.object({
@@ -99,6 +100,11 @@ export default defineEventHandler(async (event) => {
       statusCode: 422,
       message: `Rewizja ${body.revision_id} nie ma danych do zatwierdzenia.`,
     });
+  }
+  // Applied from here, an old text of a post would skip the editor's checks
+  // of its address and markdown; to bring one back, save it in the editor.
+  if (isBlogPostNode(revision.data)) {
+    throw createError({ statusCode: 409, message: BLOG_EDITOR_ONLY });
   }
 
   // Approving an edge revision can leave it published two ways: because the

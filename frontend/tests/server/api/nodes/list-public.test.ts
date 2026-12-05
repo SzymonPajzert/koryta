@@ -164,6 +164,36 @@ describe("GET /api/nodes", () => {
     expect(page.matched).toEqual({});
   });
 
+  it("lists no blog post of ours to anybody, live or not", async () => {
+    // Every picker of a source reads its articles from here.
+    const article = (name: string, published: boolean, extra = {}) => ({
+      id: name,
+      data: () => ({
+        type: "article",
+        name,
+        published,
+        stats: { isApproved: published },
+        ...extra,
+      }),
+    });
+    const blog = { slug: "wzor-grupy" };
+    state.docs = [
+      article("press", true),
+      article("draft-post", false, { blog, content: "Tajny szkic." }),
+      article("live-post", true, { blog, content: "Wpis." }),
+    ];
+
+    for (const signedIn of [false, true]) {
+      for (const paged of [{}, { limit: "10" }, { sortBy: "name" }]) {
+        const { nodes } = await list(
+          { type: "article", latest: "true", ...paged },
+          signedIn,
+        );
+        expect(Object.keys(nodes)).toEqual(["press"]);
+      }
+    }
+  });
+
   it("says nothing of matches where no company or region filter is set", async () => {
     const page = await list({ type: "person", limit: "10" }, true);
     expect(page).not.toHaveProperty("matched");

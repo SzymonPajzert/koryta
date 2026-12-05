@@ -10,7 +10,8 @@ import {
   sanitizeFirestoreData,
   withSeededNodeStats,
 } from "~~/server/utils/revisions";
-import { asArray, revisionIsPending } from "~~/shared/model";
+import { BLOG_EDITOR_ONLY } from "~~/shared/blog";
+import { asArray, isBlogPostNode, revisionIsPending } from "~~/shared/model";
 import { withRegisterFactsFrom } from "~~/shared/companyCategories";
 import {
   editSchemas,
@@ -64,6 +65,11 @@ export default defineEventHandler(async (event): Promise<RevisionCreated> => {
     : storedSnapshot
       ? withoutInternalFields(storedSnapshot.data() ?? {})
       : await baseNodeFields(nodeRef);
+  // The blog editor's alone: approved from here, an edit would put markdown
+  // nothing checked live, and a removal would take the post down.
+  if (!isNewNode && isBlogPostNode(baseFields)) {
+    throw createError({ statusCode: 409, message: BLOG_EDITOR_ONLY });
+  }
 
   // Which fields are on offer depends on what is being edited: a place takes a
   // KRS number and an ownership answer, a person a party and its source links,

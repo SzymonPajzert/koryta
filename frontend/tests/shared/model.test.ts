@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   approvedRevisionId,
   isBlogPostNode,
+  isDraftBlogPost,
   noteNeedsAction,
   pageIsPublic,
   revisionCollection,
@@ -50,6 +51,24 @@ describe("isBlogPostNode", () => {
     expect(isBlogPostNode({ type: "article", blog: { slug: "" } })).toBe(false);
     expect(isBlogPostNode({ type: "article", blog: null })).toBe(false);
     expect(isBlogPostNode(undefined)).toBe(false);
+  });
+});
+
+describe("isDraftBlogPost", () => {
+  const post = { type: "article", blog: { slug: "grupa-wzor" } };
+
+  it("is a post that is not on the site", () => {
+    expect(isDraftBlogPost(post)).toBe(true);
+    expect(isDraftBlogPost({ ...post, published: false })).toBe(true);
+    expect(isDraftBlogPost({ ...post, published: true, deleted: true })).toBe(
+      true,
+    );
+  });
+
+  it("is not a live post, nor any other draft", () => {
+    expect(isDraftBlogPost({ ...post, published: true })).toBe(false);
+    expect(isDraftBlogPost({ type: "article", published: false })).toBe(false);
+    expect(isDraftBlogPost(undefined)).toBe(false);
   });
 });
 

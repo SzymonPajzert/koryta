@@ -397,6 +397,7 @@ import {
   mdiRefresh,
   mdiMessageAlertOutline,
   mdiFileDocumentCheckOutline,
+  mdiPostOutline,
 } from "@mdi/js";
 import { authRequest, useAuthState } from "~/composables/auth";
 import { noteAdminTypeLabel, noteKindConfig } from "~/composables/notes";
@@ -444,6 +445,12 @@ const subpages = [
     to: "/admin/oswiadczenia",
     icon: mdiFileDocumentCheckOutline,
     desc: "Daty urodzenia odczytane z oświadczeń radnych: spory, niezgodności ze stroną i to, co automat dziś opublikował.",
+  },
+  {
+    title: "Blog",
+    to: "/admin/blog",
+    icon: mdiPostOutline,
+    desc: "Wpisy pisane na stronie.",
   },
   {
     title: "QA",

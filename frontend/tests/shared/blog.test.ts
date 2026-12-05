@@ -1,7 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
   blogEmbeds,
+  blogPostInputSchema,
   blogPostMetaSchema,
+  blogPostSourceUrl,
+  blogSlugOfUrl,
   listedPosts,
   localizeFootnotes,
   mergeBlogSources,
@@ -55,6 +58,116 @@ describe("blogPostMetaSchema", () => {
     expect(
       blogPostMetaSchema.safeParse({ ...meta, image: "okladka.png" }).success,
     ).toBe(false);
+  });
+});
+
+describe("blogPostInputSchema", () => {
+  const input = {
+    title: "Wzór grupy",
+    slug: "wzor-grupy",
+    description: "Osoby i ich powiązania.",
+    date: "2026-12-05",
+    authors: ["Zespół Koryta.pl"],
+  };
+  /** What a parse refused, in its messages, or null. */
+  const refusal = (fields: Record<string, unknown>) => {
+    const result = blogPostInputSchema.safeParse({ ...input, ...fields });
+    return result.success ? null : result.error.issues.map((i) => i.message);
+  };
+
+  it("takes what the editor sends", () => {
+    expect(blogPostInputSchema.parse(input)).toEqual(input);
+    expect(refusal({ tags: ["sejm"], image: "/social-card.png" })).toBeNull();
+  });
+
+  it("refuses a misspelt key, where the front matter drops it", () => {
+    // `drafts: true` in a file passes and the post goes live.
+    expect(
+      blogPostInputSchema.safeParse({ ...input, drafts: true }).success,
+    ).toBe(false);
+    expect(
+      blogPostInputSchema.safeParse({ ...input, draft: true }).success,
+    ).toBe(false);
+  });
+
+  it("wants an address of small letters, digits and single hyphens", () => {
+    for (const slug of ["Wzor", "wzór", "a--b", "-a", "a_b", "a b", ""]) {
+      expect(refusal({ slug })).toEqual([
+        "małe litery bez polskich znaków, cyfry i myślniki",
+      ]);
+    }
+    expect(refusal({ slug: "a".repeat(81) })).toEqual(["najwyżej 80 znaków"]);
+    expect(refusal({ slug: "2026-wzor-3" })).toBeNull();
+  });
+
+  it("wants a calendar day and a picture under public/", () => {
+    expect(refusal({ date: "2026-02-31" })).toEqual([
+      "data w formacie RRRR-MM-DD",
+    ]);
+    expect(refusal({ image: "okladka.png" })).toHaveLength(1);
+  });
+
+  it("says in Polish what is missing or too long", () => {
+    expect(refusal({ title: "  " })).toEqual(["Wpisz tytuł"]);
+    expect(refusal({ description: "" })).toEqual(["Wpisz opis"]);
+    expect(refusal({ authors: [] })).toEqual(["Dodaj autora"]);
+    expect(refusal({ title: "x".repeat(201) })).toEqual([
+      "najwyżej 200 znaków",
+    ]);
+    expect(refusal({ description: "x".repeat(401) })).toEqual([
+      "najwyżej 400 znaków",
+    ]);
+    expect(refusal({ authors: Array(11).fill("A") })).toEqual([
+      "najwyżej 10 autorów",
+    ]);
+    expect(refusal({ tags: Array(11).fill("t") })).toEqual([
+      "najwyżej 10 tagów",
+    ]);
+  });
+
+  it("trims what it keeps", () => {
+    expect(
+      blogPostInputSchema.parse({
+        ...input,
+        title: " Wzór ",
+        authors: [" A "],
+      }),
+    ).toMatchObject({ title: "Wzór", authors: ["A"] });
+  });
+});
+
+describe("blogSlugOfUrl", () => {
+  it.each([
+    "https://koryta.pl/blog/wzor-grupy",
+    "http://koryta.pl/blog/wzor-grupy",
+    "koryta.pl/blog/wzor-grupy",
+    "https://www.koryta.pl/blog/wzor-grupy",
+    "https://autopush.koryta.pl/blog/wzor-grupy",
+    "https://koryta.pl/blog/wzor-grupy/",
+    "https://koryta.pl/blog/wzor-grupy?utm_source=x",
+    "https://koryta.pl/blog/wzor-grupy#przypisy",
+  ])("reads the slug out of %s", (url) => {
+    expect(blogSlugOfUrl(url)).toBe("wzor-grupy");
+  });
+
+  it.each([
+    "https://example.pl/blog/wzor-grupy",
+    "https://notkoryta.pl/blog/wzor-grupy",
+    "https://koryta.pl.example.pl/blog/wzor-grupy",
+    "https://koryta.pl/blog/",
+    "https://koryta.pl/blog",
+    "https://koryta.pl/blog/wzor/dalej",
+    "https://koryta.pl/osoba/jan-kowalski-1",
+    "nie ma tu adresu",
+  ])("finds no post in %s", (url) => {
+    expect(blogSlugOfUrl(url)).toBeNull();
+  });
+
+  it("is the reverse of the address a post node stores", () => {
+    expect(blogPostSourceUrl("wzor-grupy")).toBe(
+      "https://koryta.pl/blog/wzor-grupy",
+    );
+    expect(blogSlugOfUrl(blogPostSourceUrl("wzor-grupy"))).toBe("wzor-grupy");
   });
 });
 
@@ -325,6 +438,34 @@ describe("validatePostBody", () => {
     expect(problems).toHaveLength(1);
     expect(problems[0]).toMatch(/stats/);
     expect(problems[0]).toMatch(/items\.0\.value/);
+  });
+
+  it("refuses a block embed written inside a paragraph", () => {
+    // `Tekst :chart i dalej.` - the browser would close the paragraph before
+    // the figure, and the page would fail to hydrate.
+    expect(
+      validatePostBody(body(["p", {}, "Tekst ", ["callout", {}], " i dalej."])),
+    ).toEqual([
+      "„callout” stoi w akapicie. Napisz go w osobnej linii, od „::callout”.",
+    ]);
+  });
+
+  it("finds a block embed at any depth of a paragraph", () => {
+    const problems = validatePostBody(
+      body(["p", {}, "Tekst ", ["strong", {}, ["callout", {}]]]),
+    );
+    expect(problems).toEqual([expect.stringMatching(/w akapicie/)]);
+  });
+
+  it("takes a block embed on its own line, in a callout or a list", () => {
+    expect(
+      validatePostBody(
+        body(
+          ["callout", {}, ["callout", {}, ["p", {}, "x"]]],
+          ["ul", {}, ["li", {}, ["callout", {}, ["p", {}, "y"]]]],
+        ),
+      ),
+    ).toEqual([]);
   });
 
   it("knows every embed it validates", () => {

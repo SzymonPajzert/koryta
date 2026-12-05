@@ -14,7 +14,8 @@ import {
 } from "~~/server/utils/edgePublication";
 import { edgeDocumentId } from "~~/server/utils/edges";
 import { fileApprovedParties } from "~~/server/utils/pageParties";
-import { edgeTypes, pageIsPublic } from "~~/shared/model";
+import { BLOG_EDITOR_ONLY, BLOG_URL_NOT_A_SOURCE } from "~~/shared/blog";
+import { edgeTypes, isBlogPostNode, pageIsPublic } from "~~/shared/model";
 import type { Edge, ElectionPosition, ExtractionFact } from "~~/shared/model";
 import { factEdgeRule } from "~~/shared/factPromotion";
 import { electionPositions } from "~~/shared/misc";
@@ -120,6 +121,28 @@ export default defineEventHandler(async (event) => {
       term: revisionData.term,
     }),
   );
+
+  // A post's mentions are its group, the blog editor's to change, and one
+  // pointing at a post would make it a hub joining every member. Tagged into
+  // a topic, a post would draw every member into the topic's graph.
+  if (body.type === "mentions" || body.type === "tagged") {
+    const ends = await db.getAll(
+      db.collection("nodes").doc(body.source),
+      db.collection("nodes").doc(body.target),
+    );
+    if (ends.some((end) => isBlogPostNode(end.data()))) {
+      throw createError({ statusCode: 409, message: BLOG_EDITOR_ONLY });
+    }
+  }
+  // Nor is a post what a relation rests on, as on /api/edges/[id]/references.
+  if (revisionData.references.length > 0) {
+    const sources = await db.getAll(
+      ...revisionData.references.map((id) => db.collection("nodes").doc(id)),
+    );
+    if (sources.some((source) => isBlogPostNode(source.data()))) {
+      throw createError({ statusCode: 422, message: BLOG_URL_NOT_A_SOURCE });
+    }
+  }
 
   // A promotion is checked against the fact before anything is written: the
   // relation has to be the one the fact's kind becomes (`factEdgeRule`, the

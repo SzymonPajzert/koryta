@@ -4210,6 +4210,24 @@ describe("api/ingest/person, jobs from the register entry a published page links
       ]);
       expect(result.articles[0]).not.toHaveProperty("published");
     });
+
+    it("skips a post on our own blog among the sources, and writes the rest", async () => {
+      // A mention pointing at the post would make it a hub joining its group.
+      payload({
+        sources: ["https://koryta.pl/blog/wzor-grupy", "https://example.pl/b"],
+      });
+
+      const result = await handler({} as never);
+
+      expect(result.articles).toEqual([
+        expect.objectContaining({ nodeId: "new-nodes-id", created: true }),
+      ]);
+      const written = vi
+        .mocked(createRevisionTransaction)
+        .mock.calls.map(([, , , , data]) => JSON.stringify(data));
+      expect(written.join()).not.toContain("koryta.pl/blog");
+      expect(job(result, "0000023302")).toMatchObject({ created: true });
+    });
   });
 
   describe("a job at a company the site has no page for", () => {

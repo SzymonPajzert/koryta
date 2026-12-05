@@ -6,7 +6,7 @@ import {
 } from "~~/server/utils/handlers";
 import { fetchEdgesForNode } from "~~/server/utils/edgePublication";
 import { isNonArticleUrl } from "~~/shared/articleUrl";
-import { asArray, pageIsPublic } from "~~/shared/model";
+import { asArray, isDraftBlogPost, pageIsPublic } from "~~/shared/model";
 import { normalizeUrl, normalizeUrlIgnoringPage } from "~~/shared/url";
 
 /** One article that names this node. */
@@ -102,8 +102,9 @@ export default editorFreshCachedEventHandler(async (event) => {
     // does a removed article.
     if (node?.type !== "article" || node.deleted === true) continue;
     // A draft article is not something to show the public even when the edge
-    // saying it is live.
+    // saying it is live, and a draft post is nobody's to see but its editor's.
     if (!includeDrafts && !pageIsPublic(node)) continue;
+    if (isDraftBlogPost(node)) continue;
     const sourceURL =
       typeof node.sourceURL === "string" ? node.sourceURL : null;
     if (sourceURL && isNonArticleUrl(sourceURL)) continue;

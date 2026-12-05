@@ -172,6 +172,12 @@
               title="Oświadczenia majątkowe"
             />
             <v-list-item
+              v-if="isAdmin"
+              :prepend-icon="mdiPostOutline"
+              to="/admin/blog"
+              title="Blog"
+            />
+            <v-list-item
               v-if="isOwner"
               :prepend-icon="mdiSitemapOutline"
               to="/admin/zadania"
@@ -311,6 +317,7 @@ import {
   mdiCogSyncOutline,
   mdiEmailFastOutline,
   mdiFileDocumentCheckOutline,
+  mdiPostOutline,
 } from "@mdi/js";
 import { computed, mergeProps, ref, watch } from "vue";
 import { useAuthState } from "@/composables/auth";

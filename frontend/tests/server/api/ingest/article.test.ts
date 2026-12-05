@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import handler from "../../../../server/api/ingest/article.post";
+import { BLOG_URL_NOT_A_SOURCE } from "../../../../shared/blog";
 
 /** The firestore double from `articles/mentions.test.ts`: this endpoint writes
  * the same `mentions` edges, through the same helper, and the point of these
@@ -272,6 +273,27 @@ describe("POST /api/ingest/article", () => {
 
       expect(articleWrites()[0]?.data.name).toBe("Oświadczenie");
     });
+  });
+
+  it("refuses a post on our own blog, which is no source", async () => {
+    // Found by its url, the post would take the person into its group.
+    stored["nodes/post-1"] = {
+      type: "article",
+      name: "Wzór grupy",
+      sourceURL: "https://koryta.pl/blog/wzor-grupy",
+      blog: { slug: "wzor-grupy" },
+    };
+    body = {
+      url: "https://autopush.koryta.pl/blog/wzor-grupy/",
+      name: "Wzór grupy",
+      mentions: ["person-1"],
+    };
+
+    await expect(handler({} as never)).rejects.toMatchObject({
+      statusCode: 422,
+      message: BLOG_URL_NOT_A_SOURCE,
+    });
+    expect(writes).toHaveLength(0);
   });
 
   it("refuses something that is not an address at all", async () => {

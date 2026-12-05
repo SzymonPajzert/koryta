@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import handler from "../../../../server/api/edges/[id]/references.post";
+import { BLOG_URL_NOT_A_SOURCE } from "../../../../shared/blog";
 
 let stored: Record<string, Record<string, unknown> | undefined> = {};
 let writes: { path: string; data: Record<string, unknown> }[] = [];
@@ -143,6 +144,22 @@ describe("POST /api/edges/[id]/references", () => {
 
     await expect(handler({} as never)).rejects.toMatchObject({
       statusCode: 422,
+    });
+    expect(writes).toHaveLength(0);
+  });
+
+  it("refuses a blog post of ours as a source", async () => {
+    stored["nodes/post-1"] = {
+      type: "article",
+      name: "Wzór grupy",
+      blog: { slug: "wzor-grupy" },
+      published: true,
+    };
+    body = { add: ["article-2", "post-1"] };
+
+    await expect(handler({} as never)).rejects.toMatchObject({
+      statusCode: 422,
+      message: BLOG_URL_NOT_A_SOURCE,
     });
     expect(writes).toHaveLength(0);
   });
