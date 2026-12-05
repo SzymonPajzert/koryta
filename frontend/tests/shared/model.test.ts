@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   approvedRevisionId,
+  isBlogPostNode,
   noteNeedsAction,
   pageIsPublic,
   revisionCollection,
@@ -31,6 +32,24 @@ describe("pageIsPublic", () => {
 
   it("an approved removal outranks everything", () => {
     expect(pageIsPublic({ deleted: true, published: true })).toBe(false);
+  });
+});
+
+describe("isBlogPostNode", () => {
+  it("is an article with a blog slug, published or not", () => {
+    expect(
+      isBlogPostNode({ type: "article", blog: { slug: "grupa-wzor" } }),
+    ).toBe(true);
+  });
+
+  it("is not an article without one, a person with a blog map, or an empty slug", () => {
+    expect(isBlogPostNode({ type: "article" })).toBe(false);
+    expect(
+      isBlogPostNode({ type: "person", blog: { slug: "grupa-wzor" } }),
+    ).toBe(false);
+    expect(isBlogPostNode({ type: "article", blog: { slug: "" } })).toBe(false);
+    expect(isBlogPostNode({ type: "article", blog: null })).toBe(false);
+    expect(isBlogPostNode(undefined)).toBe(false);
   });
 });
 

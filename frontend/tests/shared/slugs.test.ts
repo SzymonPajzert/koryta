@@ -76,6 +76,30 @@ describe("generateNodeUrl", () => {
     expect(slugRedirectCode(after)).toBe(301);
   });
 
+  it("sends a blog post written on the site to the blog, draft or not", () => {
+    const post = {
+      type: "article",
+      id: "Pq7RsT2uVw9XyZ0aBc1D",
+      name: "Wzór grupy",
+      blog: { slug: "grupa-wzor" },
+    };
+    expect(generateNodeUrl(post as unknown as Node)).toBe("/blog/grupa-wzor");
+    expect(
+      generateNodeUrl({ ...post, published: false } as unknown as Node),
+    ).toBe("/blog/grupa-wzor");
+  });
+
+  it("keeps an article whose blog map has no slug at /artykul", () => {
+    expect(
+      generateNodeUrl({
+        type: "article",
+        id: "Pq7RsT2uVw9XyZ0aBc1D",
+        name: "Wzór grupy",
+        blog: { slug: "" },
+      } as unknown as Node),
+    ).toBe("/artykul/wzor-grupy-Pq7RsT2uVw9XyZ0aBc1D");
+  });
+
   it("keeps the id's case, which the document id depends on", () => {
     const url = generateNodeUrl({
       type: "person",
@@ -131,6 +155,11 @@ describe("isNodePageUrl", () => {
   it("is true for the one region with a page", () => {
     expect(isNodePageUrl(regionUrl("teryt1261"))).toBe(true);
   });
+
+  it("is true for a blog post's place on the blog", () => {
+    // [seoType]/[slug].vue answers a crawler with a 404 for any other url.
+    expect(isNodePageUrl("/blog/grupa-wzor")).toBe(true);
+  });
 });
 
 describe("slugRedirectCode", () => {
@@ -143,6 +172,8 @@ describe("slugRedirectCode", () => {
       slugRedirectCode("/instytucja/amw-invest-warszawa-aRhVbgfIke5i6PqDBZY5"),
     ).toBe(301);
     expect(slugRedirectCode("/region/krakow-teryt1261")).toBe(301);
+    // Where the /artykul/ url of a post written on the site goes.
+    expect(slugRedirectCode("/blog/grupa-wzor")).toBe(301);
   });
 
   it("only borrows the table for a region with no page of its own", () => {
