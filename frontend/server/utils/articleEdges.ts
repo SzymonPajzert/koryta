@@ -100,7 +100,7 @@ export async function changeArticleEdges(
     }
   }
 
-  const existing = await existingEdges(db, articleId, kind);
+  const existing = await articleEdgesByFarEnd(db, articleId, kind);
 
   const batch = db.batch();
 
@@ -146,7 +146,7 @@ export async function changeArticleEdges(
 
   await batch.commit();
 
-  const after = await existingEdges(db, articleId, kind);
+  const after = await articleEdgesByFarEnd(db, articleId, kind);
   return Array.from(after.entries()).map(([nodeId, docs]) => {
     // The published one is what the public would be shown, so it is the one
     // that decides whether the caller renders this as a draft.
@@ -195,7 +195,7 @@ export async function addArticleMentions(
   if (wanted.length === 0) return [];
 
   const [existing, snaps] = await Promise.all([
-    existingEdges(db, articleId, MENTIONS),
+    articleEdgesByFarEnd(db, articleId, MENTIONS),
     db.getAll(...wanted.map((id) => db.collection("nodes").doc(id))),
   ]);
 
@@ -232,7 +232,7 @@ export async function addArticleMentions(
  *
  * A list rather than one document per node, because two writers who do not know
  * about each other can each have recorded the same thing. */
-async function existingEdges(
+export async function articleEdgesByFarEnd(
   db: FirebaseFirestore.Firestore,
   articleId: string,
   kind: ArticleEdgeKind,

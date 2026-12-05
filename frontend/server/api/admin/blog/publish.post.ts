@@ -6,6 +6,7 @@ import { CONTENT_CHANGED_AT } from "~~/shared/lastmod";
 import { pageIsPublic } from "~~/shared/model";
 import { recordAudit } from "~~/server/utils/audit";
 import { requireAdmin } from "~~/server/utils/auth";
+import { publishReadyBlogMembers } from "~~/server/utils/blogGroup";
 import { blogContentProblems } from "~~/server/utils/blogMarkdown";
 import { blogProblemsError, requireBlogPost } from "~~/server/utils/blogNodes";
 import { dropCachedResponses } from "~~/server/utils/cachedResponses";
@@ -14,6 +15,8 @@ import { cascadeUnpublishEdges } from "~~/server/utils/edgePublication";
 export type BlogPublished = {
   id: string;
   published: boolean;
+  /** Members put live with the post: their pages are public. */
+  membersPublished: number;
 };
 
 const bodySchema = z
@@ -24,7 +27,11 @@ const bodySchema = z
  *
  * Not /api/nodes/publish: its approval of the newest revision, its
  * declaration hold and its notification are for pages others propose, and a
- * post always has an approved revision. */
+ * post always has an approved revision.
+ *
+ * Putting it live puts live its members whose pages are public. Asked again of
+ * a live post, it does that alone: „Opublikuj gotowych”, for pages published
+ * since. */
 export default defineEventHandler(async (event): Promise<BlogPublished> => {
   const user = await requireAdmin(event);
   const { id, published } = await readValidatedBody(event, (body) =>
@@ -60,6 +67,8 @@ export default defineEventHandler(async (event): Promise<BlogPublished> => {
     );
     await batch.commit();
   }
+  // After the post: an edge goes live only once both its pages are.
+  const members = published ? await publishReadyBlogMembers(db, user, id) : [];
   await dropCachedResponses("nitro:handlers:blog", "nitro:routes");
-  return { id, published };
+  return { id, published, membersPublished: members.length };
 });
