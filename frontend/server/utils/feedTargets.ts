@@ -1,6 +1,6 @@
 import type { Firestore } from "firebase-admin/firestore";
 import { generateEntityUrl } from "~~/shared/slugs";
-import { nodeTypes, type NodeType } from "~~/shared/model";
+import { isDraftBlogPost, nodeTypes, type NodeType } from "~~/shared/model";
 import type { FeedTargetType } from "~~/shared/activityFeed";
 
 /** Where a feed line's target lives: a page, a relation, or a fact the
@@ -90,7 +90,14 @@ const MAX_MERGE_HOPS = 8;
 const FALLBACK_LOOKUP_CAP = 200;
 const FALLBACK_CONCURRENCY = 20;
 
-const NODE_FIELDS = ["name", "type", "merged_into", "deleted"];
+const NODE_FIELDS = [
+  "name",
+  "type",
+  "merged_into",
+  "deleted",
+  "published",
+  "blog.slug",
+];
 const EDGE_FIELDS = ["source", "target", "type", "deleted"];
 const FACT_FIELDS = [
   "personNodeName",
@@ -106,6 +113,9 @@ type NodeInfo = {
   type: string | null;
   mergedInto: string | null;
   deleted: boolean;
+  /** A blog post that is not on the site: named on no line, nor is a relation
+   * with one at its end. */
+  draftPost: boolean;
 };
 type EdgeInfo = {
   source: string | null;
@@ -486,7 +496,7 @@ class Reads {
     const end = this.walk(id).id;
     const final = follow ? end : id;
     const node = this.nodes.get(final);
-    if (node === undefined) return null;
+    if (node === undefined || node?.draftPost) return null;
     const info = node ?? this.proposed.get(final);
     if (!info) return null;
 
@@ -517,6 +527,7 @@ function nodeInfo(data: Record<string, unknown>): NodeInfo {
     type: text(data.type),
     mergedInto: text(data.merged_into),
     deleted: data.deleted === true,
+    draftPost: isDraftBlogPost(data),
   };
 }
 

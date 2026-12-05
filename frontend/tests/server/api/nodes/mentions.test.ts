@@ -147,6 +147,21 @@ describe("GET /api/nodes/[id]/mentions", () => {
     expect((await call()).mentions).toEqual([]);
   });
 
+  it("leaves a draft blog post off the pages of its group, for everybody", async () => {
+    // A live one is listed as any article is.
+    const blog = { slug: "wzor-grupy" };
+    nodes["article-1"] = article("a", { published: false, blog });
+    nodes["article-2"] = article("b", { blog });
+    const member = { target: "person-1", type: "mentions", published: true };
+    edges.m1 = { ...member, source: "article-1" };
+    edges.m2 = { ...member, source: "article-2" };
+
+    const ids = async () => (await call()).mentions.map((m) => m.nodeId);
+    expect(await ids()).toEqual(["article-2"]);
+    latest = true;
+    expect(await ids()).toEqual(["article-2"]);
+  });
+
   it("ignores relations that are not mentions, and ends that are not articles", async () => {
     nodes["place-1"] = { type: "place", name: "Spółka", published: true };
     edges.e1 = {

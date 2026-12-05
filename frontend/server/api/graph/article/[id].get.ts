@@ -6,6 +6,7 @@ import {
   wantsLatest,
 } from "~~/server/utils/handlers";
 import { graphForArticles } from "~~/server/utils/articleGraph";
+import { isBlogPostNode } from "~~/shared/model";
 import type { H3Event } from "h3";
 
 /** The people one article puts on the record.
@@ -29,6 +30,14 @@ async function articleGraph(event: H3Event): Promise<GraphLayout> {
   const includeDrafts = await wantsLatest(event);
 
   const db = getFirestore(getApp(), "koryta-pl");
+  // A post's mentions are its group, and one hop out from every member is
+  // the graph of everyone they know. Its page never asks for this.
+  const [article] = await db.getAll(db.collection("nodes").doc(articleId), {
+    fieldMask: ["type", "blog.slug"],
+  });
+  if (isBlogPostNode(article?.data())) {
+    throw createError({ statusCode: 404, message: "Nie ma takiego artykułu." });
+  }
   // One hop out from everybody the article names, so that somebody recorded as
   // mentioned arrives with the network they sit in rather than as a lone dot.
   return graphForArticles(db, [articleId], includeDrafts, {

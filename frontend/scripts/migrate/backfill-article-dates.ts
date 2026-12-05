@@ -1,5 +1,6 @@
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { isBlogPostNode } from "../../shared/model";
 
 /**
  * Gives every article node a `publishedDate`, and optionally publishes the ones
@@ -310,11 +311,18 @@ async function migrate() {
   let alreadyDated = 0;
   let deferred = 0;
   let removed = 0;
+  let posts = 0;
 
   for (const doc of snap.docs) {
     const data = doc.data();
     if (data.deleted === true) {
       removed += 1;
+      continue;
+    }
+    // Written on the site and undated on purpose: with a date it would join
+    // the sources on /zrodla.
+    if (isBlogPostNode(data)) {
+      posts += 1;
       continue;
     }
     if (data.publishedDate) {
@@ -345,7 +353,7 @@ async function migrate() {
 
   console.log(
     `\n${alreadyDated} already dated, ${removed} removed, ` +
-      `${candidates.length} to date` +
+      `${posts} blog posts left alone, ${candidates.length} to date` +
       (deferred
         ? `, ${deferred} never approved and left alone (pass --publish to include them)`
         : ""),

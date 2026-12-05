@@ -12,7 +12,8 @@ import {
   type ErasedFieldsRefusal,
 } from "~~/server/utils/revisions";
 import { notifyRevisionReviewed } from "~~/server/utils/revisionNotifications";
-import type { Revision } from "~~/shared/model";
+import { BLOG_EDITOR_ONLY } from "~~/shared/blog";
+import { isBlogPostNode, type Revision } from "~~/shared/model";
 import { z } from "zod";
 
 const bodyValidator = z.object({
@@ -40,6 +41,10 @@ export default defineEventHandler(async (event) => {
       statusCode: 404,
       message: `Node not found for id=${body.node_id}`,
     });
+  }
+  // A post goes up and down with its group, from the blog editor.
+  if (isBlogPostNode(nodeDoc.data())) {
+    throw createError({ statusCode: 409, message: BLOG_EDITOR_ONLY });
   }
 
   // Approved on the way up, not refused: see `latestApplicableRevision`. It is

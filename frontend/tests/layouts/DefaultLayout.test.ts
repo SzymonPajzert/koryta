@@ -210,6 +210,7 @@ describe("DefaultLayout", () => {
       "Kolejka zmian",
       "Notatki",
       "Oświadczenia majątkowe",
+      "Blog",
     ]);
   });
 
@@ -227,6 +228,18 @@ describe("DefaultLayout", () => {
     ).not.toContain("Oświadczenia majątkowe");
   });
 
+  // Posts written on the site are an administrator's to write and publish.
+  it("lists the blog editor under Admin, for administrators only", async () => {
+    expect(await menuEntries(mountLayout(true), "Admin")).toContainEqual({
+      title: "Blog",
+      to: "/admin/blog",
+    });
+    const member = mountLayout(false, { isDatascience: true });
+    expect(
+      (await menuEntries(member, "Admin")).map((entry) => entry.title),
+    ).not.toContain("Blog");
+  });
+
   // /admin/procesy is the datascience group's, and the group is not only
   // administrators: its entry is under Admin for an administrator in it, and
   // somebody in it alone gets the menu with that entry and none of the panel's.
@@ -239,6 +252,7 @@ describe("DefaultLayout", () => {
       "Kolejka zmian",
       "Notatki",
       "Oświadczenia majątkowe",
+      "Blog",
       "Procesy",
     ]);
 
@@ -256,6 +270,7 @@ describe("DefaultLayout", () => {
     ["/admin/notatki", "admin"],
     ["/admin/krawedzie/", "admin"],
     ["/admin/krawedzie", ["auth", "admin"]],
+    ["/admin/blog", "admin"],
   ])("lights the Admin menu on %s", async (path, middleware) => {
     route.path = path;
     route.meta = { middleware };

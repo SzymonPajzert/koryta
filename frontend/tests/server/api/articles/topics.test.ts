@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import handler from "../../../../server/api/articles/[id]/topics.post";
+import { BLOG_EDITOR_ONLY } from "../../../../shared/blog";
 
 /** Every document, keyed by `collection/id`. */
 let stored: Record<string, Record<string, unknown> | undefined> = {};
@@ -165,6 +166,21 @@ describe("POST /api/articles/[id]/topics", () => {
       statusCode: 404,
     });
     globalThis.getRouterParam = vi.fn(() => "article-1");
+  });
+
+  it("does not tag a blog post, which would draw its group into the topic", async () => {
+    stored["nodes/article-1"] = {
+      type: "article",
+      name: "Wzór grupy",
+      blog: { slug: "wzor-grupy" },
+    };
+    body = { add: ["topic-a"] };
+
+    await expect(handler({} as never)).rejects.toMatchObject({
+      statusCode: 409,
+      message: BLOG_EDITOR_ONLY,
+    });
+    expect(writes).toHaveLength(0);
   });
 
   it("marks a removed tag deleted", async () => {

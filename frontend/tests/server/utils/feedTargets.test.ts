@@ -301,6 +301,37 @@ describe("resolveFeedTargets", () => {
     ).toEqual([null]);
   });
 
+  it("drops a draft blog post and what its group holds, not a live one", async () => {
+    // The editor saves and fills a post for days before it goes out.
+    const post = (name: string, published: boolean) => ({
+      name,
+      type: "article",
+      published,
+      blog: { slug: "wzor-grupy" },
+    });
+    const { db } = fakeDb({
+      nodes: { ...NODES, b1: post("Szkic", false), b2: post("Wpis", true) },
+      edges: {
+        m1: { source: "b1", target: "p1", type: "mentions" },
+        m2: { source: "b2", target: "p1", type: "mentions" },
+      },
+    });
+
+    const targets = await resolveFeedTargets(db, [
+      { collection: "nodes", id: "b1" },
+      { collection: "edges", id: "m1" },
+      { collection: "nodes", id: "b2" },
+      { collection: "edges", id: "m2" },
+    ]);
+
+    expect(targets.map((target) => target?.name ?? null)).toEqual([
+      null,
+      null,
+      "Wpis",
+      "Wpis → Jan Kowalski",
+    ]);
+  });
+
   it("names a fact after its person and organisation", async () => {
     const { db } = fakeDb({
       extractions: {
@@ -463,6 +494,8 @@ describe("resolveFeedTargets", () => {
       "type",
       "merged_into",
       "deleted",
+      "published",
+      "blog.slug",
     ]);
   });
 

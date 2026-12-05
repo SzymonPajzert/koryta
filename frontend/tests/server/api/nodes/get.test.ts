@@ -194,6 +194,24 @@ describe("GET /api/nodes/[id]", () => {
     await expect(call()).rejects.toMatchObject({ statusCode: 404 });
   });
 
+  it("gives a draft blog post to nobody, a signed in reader included", async () => {
+    const post = {
+      type: "article",
+      name: "Wzór grupy",
+      content: "Tajny szkic.",
+      blog: { slug: "wzor-grupy" },
+    };
+    nodes["person-1"] = { ...post, published: false };
+    revisions["person-1"] = [{ data: post }];
+
+    await expect(call()).rejects.toMatchObject({ statusCode: 404 });
+    asSignedInEditor();
+    await expect(call()).rejects.toMatchObject({ statusCode: 404 });
+
+    nodes["person-1"]!.published = true;
+    expect((await call()).node.name).toBe("Wzór grupy");
+  });
+
   it("keeps the signed in reader's answer out of every cache", async () => {
     asSignedInEditor();
     await call();

@@ -1,5 +1,6 @@
-import type { Firestore } from "firebase-admin/firestore";
+import type { DocumentReference, Firestore } from "firebase-admin/firestore";
 import { logger } from "firebase-functions/logger";
+import { createError } from "h3";
 import type { BlogPostSummary } from "~~/shared/blog";
 import {
   asArray,
@@ -76,6 +77,30 @@ export async function blogPostNodeBySlug(
     });
   }
   return found[0] ?? null;
+}
+
+/** The live post node `id`, whole, for the editor to change: 404 for anything
+ * else, a plain article or a removed post included. */
+export async function requireBlogPost(
+  db: Firestore,
+  id: string,
+): Promise<{ ref: DocumentReference; data: BlogPostNode["data"] }> {
+  const ref = db.collection("nodes").doc(id);
+  const post = live(id, (await ref.get()).data());
+  if (!post) {
+    throw createError({ statusCode: 404, message: "Nie ma takiego wpisu." });
+  }
+  return { ref, data: post.data };
+}
+
+/** What a save or a publish answers for markdown or fields it refuses: one
+ * line a problem, for the editor to list. */
+export function blogProblemsError(problems: string[]) {
+  return createError({
+    statusCode: 400,
+    message: "Wpis ma błędy.",
+    data: { problems },
+  });
 }
 
 /** A post node as /blog lists it. */

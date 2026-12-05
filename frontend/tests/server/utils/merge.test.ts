@@ -602,6 +602,24 @@ describe("mergeRefusal", () => {
       expect(refusal(duplicate, survivor)).toBeUndefined();
     });
   });
+
+  it("refuses to merge a blog post, into an article or out of one", async () => {
+    // Both are articles, and the merge would carry the post's group off.
+    const post = nodeSnap({
+      type: "article",
+      name: "Wzór grupy",
+      blog: { slug: "wzor-grupy" },
+    });
+    const article = nodeSnap({ type: "article", name: "Artykuł" });
+    const ids = { duplicate_id: "a", survivor_id: "b" };
+
+    expect(mergeRefusal(ids, post, article)).toBe(
+      "Wpisów bloga nie scala się.",
+    );
+    expect(mergeRefusal(ids, article, post)).toBe(
+      "Wpisów bloga nie scala się.",
+    );
+  });
 });
 
 describe("applyNodeMerge", () => {

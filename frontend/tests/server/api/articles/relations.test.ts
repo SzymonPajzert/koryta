@@ -136,6 +136,22 @@ describe("GET /api/articles/[id]/relations", () => {
     expect((await call()).mentions).toMatchObject([{ nodeId: "person-2" }]);
   });
 
+  it("shows a blog post's group once the post is live, and to nobody before", async () => {
+    const post = { type: "article", name: "Wpis", blog: { slug: "wpis" } };
+    edges.m1 = {
+      source: "article-1",
+      target: "person-1",
+      type: "mentions",
+      published: true,
+    };
+    latest = true;
+
+    nodes["article-1"] = { ...post, published: false };
+    expect(await call()).toEqual({ topics: [], mentions: [] });
+    nodes["article-1"] = { ...post, published: true };
+    expect((await call()).mentions).toMatchObject([{ nodeId: "person-1" }]);
+  });
+
   it("names nobody to the public whose page is not public", async () => {
     // Taking a page down leaves its relations as they were, so a published
     // mention of a removed person still names them.

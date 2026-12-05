@@ -9,6 +9,7 @@ import { refuseRemovedPage } from "~~/server/utils/removedPages";
 import { describeRevisions } from "~~/server/utils/revisionQueue";
 import {
   approvedRevisionId,
+  isBlogPostNode,
   pageIsPublic,
   revisionCollection,
 } from "~~/shared/model";
@@ -68,6 +69,10 @@ export default defineEventHandler(
       db.collection("revisions").where("nodeId", "==", nodeId).get(),
       db.collection("nodes").doc(nodeId).get(),
     ]);
+    // A post's revisions hold every draft of it, which only its editors see.
+    if (isBlogPostNode(node.data()) && caller.admin !== true) {
+      throw createError({ statusCode: 404, message: "Nie ma takiej strony." });
+    }
 
     const docs = new Map<string, QueryDocumentSnapshot>();
     for (const doc of [...byUnderscore.docs, ...byCamel.docs]) {

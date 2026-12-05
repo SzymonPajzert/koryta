@@ -6,6 +6,8 @@ import {
   createRevisionTransaction,
   withoutInternalFields,
 } from "~~/server/utils/revisions";
+import { BLOG_URL_NOT_A_SOURCE } from "~~/shared/blog";
+import { isBlogPostNode } from "~~/shared/model";
 
 const bodyValidator = z.object({
   /** Article node ids to cite. Checked to exist and to be articles. */
@@ -67,6 +69,9 @@ export default defineEventHandler(async (event) => {
         statusCode: 422,
         message: `Źródło ${snap.id} nie jest artykułem w bazie.`,
       });
+    }
+    if (isBlogPostNode(snap.data())) {
+      throw createError({ statusCode: 422, message: BLOG_URL_NOT_A_SOURCE });
     }
   }
 
