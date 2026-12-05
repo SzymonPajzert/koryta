@@ -17,7 +17,7 @@ import {
   shareOf,
   shareStep,
 } from "../../app/utils/regionMap";
-import { partyColors } from "../../shared/misc";
+import { canonicalParty, OTHER_PARTY, partyColors } from "../../shared/misc";
 
 describe("leadOf", () => {
   it("names the party most people with a party have, and its share of them", () => {
@@ -156,5 +156,15 @@ describe("the ramps", () => {
         ramp.map((c) => c.toLowerCase()),
         party,
       ).toContain(partyColors[party]!.toLowerCase());
+  });
+
+  /** A party with a colour and no ramps reads as a tie on the map and gets
+   * no chip there. „Inne” never leads, so it needs a share ramp only. */
+  it("exist for every party with a colour", () => {
+    for (const party of new Set(Object.keys(partyColors).map(canonicalParty))) {
+      expect(choroplethShare[party], party).toBeDefined();
+      if (party !== OTHER_PARTY)
+        expect(choroplethLead[party], party).toBeDefined();
+    }
   });
 });

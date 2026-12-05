@@ -131,6 +131,7 @@ const GENITIVE: Record<string, string> = {
   Konfederacja: "Konfederacji",
   Nowoczesna: "Nowoczesnej",
   "Bezpartyjni Samorządowcy": "Bezpartyjnych Samorządowców",
+  Centrum: "Centrum",
   [OTHER_PARTY]: "innych partii",
 };
 

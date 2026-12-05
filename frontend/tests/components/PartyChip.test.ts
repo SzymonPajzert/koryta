@@ -101,6 +101,14 @@ describe("PartyChip", () => {
     },
   );
 
+  /** A fill of its own, not the bare word a party with no colour gets. */
+  it("paints Centrum in its own colour, readable", () => {
+    expect(fillOf("Centrum")).toBe(partyColors.Centrum);
+    expect(
+      contrastRatio(inkOf("Centrum"), fillOf("Centrum")),
+    ).toBeGreaterThanOrEqual(AA_TEXT);
+  });
+
   /** „Inne” names no party, so it is drawn greyed out - neither black nor
    * white ink, and not the #c3c2b7 its graph dot is - and says on hover what
    * it stands for. No other chip carries a title. */
