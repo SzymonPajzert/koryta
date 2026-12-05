@@ -1,6 +1,6 @@
 import { categoryTitle, isKnownCategory } from "./companyCategories";
 import type { TimelineSeries } from "./homeTimeline";
-import { parties } from "./misc";
+import { OTHER_PARTY, parties } from "./misc";
 
 /** How many points the share card draws the stack through. Each point costs
  * every band two characters of the card's url, which a platform has to be
@@ -54,11 +54,21 @@ function encodeNumber(value: number): string {
   return kept.toString(36).padStart(DIGITS, "0");
 }
 
-/** `0.1.2.10!000a0b…!…`: the bands' places in `parties`, then each band's
+/** A band's number on a card's url, which has to name the same party for as
+ * long as the url is out there: `parties` in its order, except that „Inne”
+ * keeps the 10 it had on the first cards and a party added in front of it
+ * since comes after it. */
+const BAND_KEYS = [
+  ...parties.slice(0, 10),
+  OTHER_PARTY,
+  ...parties.slice(10, -1),
+];
+
+/** `0.1.2.10!000a0b…!…`: the bands' numbers in `BAND_KEYS`, then each band's
  * heights, two characters apiece. */
 export function encodeStack({ keys, heights }: CardStack): string {
   return [
-    keys.map((key) => parties.indexOf(key)).join("."),
+    keys.map((key) => BAND_KEYS.indexOf(key)).join("."),
     ...heights.map((row) => row.map(encodeNumber).join("")),
   ].join("!");
 }
@@ -70,7 +80,7 @@ export function decodeStack(encoded: unknown): CardStack {
   const keys: string[] = [];
   const heights: number[][] = [];
   head.split(".").forEach((index, band) => {
-    const key = /^\d+$/.test(index) ? parties[Number(index)] : undefined;
+    const key = /^\d+$/.test(index) ? BAND_KEYS[Number(index)] : undefined;
     const row = rows[band];
     if (key === undefined || row === undefined) return;
     keys.push(key);

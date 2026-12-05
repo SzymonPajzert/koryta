@@ -18,6 +18,12 @@ describe("parties", () => {
     expect(parties).toContain("Bezpartyjni Samorządowcy");
   });
 
+  /** The MP import files a member under their Sejm club, and Centrum is the
+   * one club the site had no party for (decision on 2026-12-05). */
+  it("offers Centrum", () => {
+    expect(parties).toContain("Centrum");
+  });
+
   /** The graph legend ranks a party by `parties.indexOf`, and the first item
    * of the dropdown is what tests/e2e/tabela_suggest_changes.spec.ts clicks -
    * so a name is appended, never inserted. */
