@@ -31,9 +31,15 @@ const { mockFetchNodes, cacheOptions, posts } = vi.hoisted(() => {
 
 vi.mock("~~/server/utils/fetch", () => ({ fetchNodes: mockFetchNodes }));
 
-/** `stats` documents, where a list is stored for a six-hour window. */
-const { stats } = vi.hoisted(() => ({
+/** `stats` documents, where a list is stored for a six-hour window, and the
+ * blog's post nodes in `nodes`. */
+const { stats, postNodes, nodeReads } = vi.hoisted(() => ({
   stats: new Map<string, Record<string, unknown>>(),
+  postNodes: new Map<
+    string,
+    Record<string, unknown> & { blog: { date: string } }
+  >(),
+  nodeReads: { fail: false },
 }));
 
 vi.mock("firebase-admin/firestore", () => {
@@ -44,8 +50,24 @@ vi.mock("firebase-admin/firestore", () => {
       data: () => stats.get(id),
     }),
   });
+  // What the blog reads of `nodes`: every post node, newest first.
+  const nodes = {
+    orderBy: () => ({
+      select: () => ({
+        get: async () => {
+          if (nodeReads.fail) throw new Error("UNAVAILABLE");
+          return {
+            docs: [...postNodes.entries()]
+              .sort(([, a], [, b]) => b.blog.date.localeCompare(a.blog.date))
+              .map(([id, data]) => ({ id, data: () => data })),
+          };
+        },
+      }),
+    }),
+  };
   const db = {
     collection: (name: string) => {
+      if (name === "nodes") return nodes;
       if (name !== "stats") throw new Error(`read of ${name}`);
       return { doc: ref };
     },
@@ -64,6 +86,8 @@ vi.mock("firebase-admin/firestore", () => {
   };
   return { getFirestore: () => db };
 });
+
+vi.mock("firebase-admin/app", () => ({ getApp: () => ({}) }));
 
 vi.mock("firebase-functions/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -97,11 +121,26 @@ const nodesByType = (nodes: Record<string, Record<string, unknown>>) => {
   );
 };
 
+/** A blog post written on the site: an article node with a `blog` map. */
+const postNode = (
+  slug: string,
+  date: string,
+  extra: Record<string, unknown> = {},
+) => ({
+  type: "article",
+  name: `Wpis ${slug}`,
+  published: true,
+  blog: { slug, date, description: "Opis.", authors: ["Autor"] },
+  ...extra,
+});
+
 beforeEach(() => {
   vi.clearAllMocks();
   mockFetchNodes.mockResolvedValue({});
   posts.length = 0;
   stats.clear();
+  postNodes.clear();
+  nodeReads.fail = false;
 });
 
 afterEach(() => {
@@ -245,6 +284,56 @@ describe("/api/_sitemap-urls/[source]", () => {
     ]);
   });
 
+  it("lists the published post nodes after the files, dated by their last change", async () => {
+    posts.push({ path: "/blog/plik", date: "2026-10-01", title: "Plik" });
+    postNodes.set(
+      "p1",
+      postNode("zmieniony", "2026-11-01", {
+        content_changed_at: "2026-11-20T10:00:00.000Z",
+        revisions: revisions("2026-11-02T08:00:00.000Z"),
+      }),
+    );
+    // Nothing recorded a change: the post's own date.
+    postNodes.set("p2", postNode("swiezy", "2026-12-01"));
+
+    expect(await call("blog")).toEqual([
+      { loc: "/blog/plik", lastmod: "2026-10-01" },
+      { loc: "/blog/swiezy", lastmod: "2026-12-01" },
+      { loc: "/blog/zmieniony", lastmod: "2026-11-20T10:00:00.000Z" },
+    ]);
+  });
+
+  it("leaves out a post node in draft, a removed one, and one whose slug a file holds", async () => {
+    posts.push({ path: "/blog/wspolny", date: "2026-10-01", title: "Plik" });
+    postNodes.set("p1", postNode("szkic", "2026-12-01", { published: false }));
+    postNodes.set("p2", postNode("usuniety", "2026-12-01", { deleted: true }));
+    postNodes.set("p3", postNode("wspolny", "2026-12-02"));
+
+    expect(await call("blog")).toEqual([
+      { loc: "/blog/wspolny", lastmod: "2026-10-01" },
+    ]);
+  });
+
+  it("fails rather than list the files alone when the post nodes cannot be read", async () => {
+    // An answer would sit in the six-hour cache without the post nodes.
+    posts.push({ path: "/blog/plik", date: "2026-10-01", title: "Plik" });
+    nodeReads.fail = true;
+
+    await expect(call("blog")).rejects.toThrow("UNAVAILABLE");
+  });
+
+  it("keeps a post node out of the articles' list: /blog lists it", async () => {
+    nodesByType({
+      a1: { type: "article", name: "Artykuł", published: true },
+      post: postNode("wpis", "2026-12-01"),
+    });
+
+    const articles = await call("article");
+
+    expect(articles).toHaveLength(1);
+    expect(articles[0]!.loc).toContain("/artykul/artykul-a1");
+  });
+
   it("answers 404 for a source that is not a page type", async () => {
     for (const source of ["region", "edges", ""]) {
       await expect(call(source)).rejects.toMatchObject({ statusCode: 404 });
@@ -321,9 +410,10 @@ describe("/api/_sitemap-urls/[source]", () => {
       );
     });
 
-    it("stores nothing for the blog, which reads no database", async () => {
+    it("stores nothing for the blog, which reads one document a post", async () => {
       onCloudRun();
       posts.push({ path: "/blog/nowy", date: "2026-10-01", title: "Nowy" });
+      postNodes.set("p1", postNode("z-bazy", "2026-12-01"));
 
       await call("blog");
 

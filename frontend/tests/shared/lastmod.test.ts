@@ -1,5 +1,9 @@
 import { describe, it, expect } from "vitest";
-import { pagesChangedByEdgeWrite, sitemapLastmod } from "../../shared/lastmod";
+import {
+  inSitemap,
+  pagesChangedByEdgeWrite,
+  sitemapLastmod,
+} from "../../shared/lastmod";
 
 const NOW = new Date("2026-09-18T12:00:00.000Z");
 
@@ -144,6 +148,29 @@ describe("sitemapLastmod", () => {
     expect(
       sitemapLastmod({ content_changed_at: "2026-09-17T09:00:00.000Z" }, NOW),
     ).toMatch(W3C);
+  });
+});
+
+describe("inSitemap", () => {
+  it("takes a live, named page of a type with a page of its own", () => {
+    expect(
+      inSitemap({ type: "article", name: "Artykuł", published: true }),
+    ).toBe(true);
+    expect(inSitemap({ type: "region", name: "Łódź", published: true })).toBe(
+      false,
+    );
+  });
+
+  it("leaves out a blog post written on the site, which the blog's own sitemap lists", () => {
+    // Its /artykul/ url only redirects to /blog/<slug>.
+    expect(
+      inSitemap({
+        type: "article",
+        name: "Wzór grupy",
+        published: true,
+        blog: { slug: "grupa-wzor" },
+      }),
+    ).toBe(false);
   });
 });
 

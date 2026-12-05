@@ -678,6 +678,24 @@ export function publicSectorKnown(company: {
   return company.isPublic === true || company.isPublicSource === "manual";
 }
 
+/** A blog post written on the site (decision on 2026-12-05): an article whose
+ * `name` is the title and `content` the markdown. Only /api/admin/blog writes
+ * it. */
+export type BlogPostFields = {
+  /** BLOG_SLUG; unique across content/blog files (drafts too) and live post
+   * nodes. */
+  slug: string;
+  description: string;
+  /** RRRR-MM-DD; lists sort on it. */
+  date: string;
+  authors: string[];
+  tags?: string[];
+  /** "/..." under frontend/public, as for files. */
+  image?: string;
+  /** From `content` on save; absent when the body holds a group. */
+  readingMinutes?: number;
+};
+
 export interface Article extends Omit<Node, "type"> {
   type: "article";
   sourceURL: string;
@@ -687,6 +705,19 @@ export interface Article extends Omit<Node, "type"> {
   // TODO add shape to this field
   /** Field containing data from script[type="application/ld+json"] */
   meta?: unknown;
+
+  /** Set on a blog post written on the site, and only there. */
+  blog?: BlogPostFields;
+}
+
+/** Whether a node is a blog post written on the site: an article with a
+ * `blog.slug`. Its page is /blog/<slug>, never /artykul/... */
+export function isBlogPostNode<T extends { type?: unknown; blog?: unknown }>(
+  node: T | null | undefined,
+): node is T & { type: "article"; blog: { slug: string } } {
+  if (!node || node.type !== "article") return false;
+  const slug = (node.blog as { slug?: unknown } | null | undefined)?.slug;
+  return typeof slug === "string" && slug !== "";
 }
 
 export interface Region extends Omit<Node, "type"> {

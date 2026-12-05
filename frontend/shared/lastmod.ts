@@ -1,5 +1,10 @@
 import { isListedSource } from "./articleListing";
-import { pageIsPublic, type NodeRevisions, type NodeType } from "./model";
+import {
+  isBlogPostNode,
+  pageIsPublic,
+  type NodeRevisions,
+  type NodeType,
+} from "./model";
 import { normalizeUpdateTime } from "./revisions";
 
 /** When a page last said something different, and how the sitemap says so.
@@ -54,20 +59,25 @@ export const SITEMAP_NODE_TYPES: readonly NodeType[] = [
  * with a name to make its url from, and not an article whose source is a
  * social network (`isListedSource`, which also marks such a page noindex). The
  * pages a change to the whole site is dated on
- * (scripts/migrate/stamp-site-changes.ts) are these too. */
+ * (scripts/migrate/stamp-site-changes.ts) are these too.
+ *
+ * Not a blog post written on the site: its /artykul/ url only redirects, and
+ * the blog's own sitemap lists it at /blog/<slug>. */
 export function inSitemap(node: {
   type?: unknown;
   name?: unknown;
   published?: unknown;
   deleted?: unknown;
   sourceURL?: unknown;
+  blog?: unknown;
 }): node is { type: NodeType; name: string } {
   return (
     pageIsPublic(node) &&
     typeof node.name === "string" &&
     node.name.length > 0 &&
     (SITEMAP_NODE_TYPES as readonly unknown[]).includes(node.type) &&
-    isListedSource(node)
+    isListedSource(node) &&
+    !isBlogPostNode(node)
   );
 }
 

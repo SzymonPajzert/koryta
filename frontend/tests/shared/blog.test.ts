@@ -4,6 +4,7 @@ import {
   blogPostMetaSchema,
   listedPosts,
   localizeFootnotes,
+  mergeBlogSources,
   parseEmbedProps,
   readingMinutes,
   slugFromPath,
@@ -91,6 +92,34 @@ describe("listedPosts", () => {
     expect(
       listedPosts(posts, { includeDrafts: true }).map((p) => p.title),
     ).toEqual(["Szkic", "Gotowy"]);
+  });
+});
+
+describe("mergeBlogSources", () => {
+  it("puts the post nodes after the files, and a file keeps its slug", () => {
+    const { posts, shadowed } = mergeBlogSources(
+      [
+        { slug: "plik", from: "file" },
+        { slug: "wspolny", from: "file" },
+      ],
+      [
+        { slug: "wspolny", from: "node" },
+        { slug: "z-bazy", from: "node" },
+      ],
+    );
+
+    expect(posts).toEqual([
+      { slug: "plik", from: "file" },
+      { slug: "wspolny", from: "file" },
+      { slug: "z-bazy", from: "node" },
+    ]);
+    expect(shadowed).toEqual(["wspolny"]);
+  });
+
+  it("names no clash where there is none", () => {
+    expect(
+      mergeBlogSources([{ slug: "plik" }], [{ slug: "z-bazy" }]).shadowed,
+    ).toEqual([]);
   });
 });
 

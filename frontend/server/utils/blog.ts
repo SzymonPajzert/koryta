@@ -7,6 +7,7 @@ import {
   type BlogPostSummary,
   type MinimarkBody,
 } from "~~/shared/blog";
+import { blogPostPath } from "~~/shared/slugs";
 
 /** A post as the `blog` collection stores it (content.config.ts).
  *
@@ -34,7 +35,8 @@ export type StoredPost = {
  * into it. On a server render that never happens, but every click from one
  * post to another, or from the home page to /blog, is a navigation in the
  * browser. The routes keep the database on the server, and give the posts one
- * door, which is where posts kept anywhere else will come in too. */
+ * door, which the post nodes written on the site come in by too
+ * (server/utils/blogNodes.ts). */
 export function blogPosts(event: H3Event): CollectionQueryBuilder<StoredPost> {
   return queryCollection(event, "blog");
 }
@@ -43,6 +45,17 @@ export function blogPosts(event: H3Event): CollectionQueryBuilder<StoredPost> {
  * The production build has `isLocal` false and serves none of them. */
 export function blogShowsDrafts(event: H3Event): boolean {
   return useRuntimeConfig(event).public.isLocal === true;
+}
+
+/** The file post this build serves at /blog/<slug>: none for a draft outside
+ * a local build, which then leaves the address to a post node. */
+export async function servedFile(
+  event: H3Event,
+  slug: string,
+): Promise<StoredPost | undefined> {
+  const post = await blogPosts(event).path(blogPostPath(slug)).first();
+  if (!post || (post.draft && !blogShowsDrafts(event))) return undefined;
+  return post;
 }
 
 export function blogSummary(post: StoredPost): BlogPostSummary {

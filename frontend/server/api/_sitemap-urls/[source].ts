@@ -1,13 +1,16 @@
 import type { H3Event } from "h3";
-import { generateEntityUrl } from "~~/shared/slugs";
+import { getApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
+import { blogPostPath, generateEntityUrl } from "~~/shared/slugs";
 import {
   SITEMAP_NODE_TYPES,
   inSitemap,
   sitemapLastmod,
 } from "~~/shared/lastmod";
-import type { NodeType } from "~~/shared/model";
-import { listedPosts } from "~~/shared/blog";
+import { pageIsPublic, type NodeType } from "~~/shared/model";
+import { listedPosts, mergeBlogSources, slugFromPath } from "~~/shared/blog";
 import { blogPosts } from "~~/server/utils/blog";
+import { blogPostNodes } from "~~/server/utils/blogNodes";
 import {
   storedAggregate,
   warsawSixHourWindow,
@@ -104,12 +107,30 @@ async function nodeUrls(type: NodeType): Promise<SitemapEntry[]> {
   return urls;
 }
 
+/** The files of content/blog, then the published post nodes. A failed read of
+ * the nodes throws rather than leaving a list of the files alone in the cache
+ * for six hours. */
 async function blogUrls(event: H3Event): Promise<SitemapEntry[]> {
+  const [files, nodes] = await Promise.all([
+    blogPosts(event).all(),
+    blogPostNodes(getFirestore(getApp(), "koryta-pl")),
+  ]);
   // Never a draft, not even from a local build: a sitemap only names pages
   // that are meant to be found.
-  const posts = await blogPosts(event).all();
-  return listedPosts(posts, { includeDrafts: false }).map((post) => ({
+  const served = listedPosts(files, { includeDrafts: false }).map((post) => ({
+    slug: slugFromPath(post.path),
     loc: post.path,
     lastmod: post.date,
+  }));
+  const database = nodes
+    .filter((node) => pageIsPublic(node.data))
+    .map(({ data }) => ({
+      slug: data.blog.slug,
+      loc: blogPostPath(data.blog.slug),
+      lastmod: sitemapLastmod(data) ?? data.blog.date,
+    }));
+  return mergeBlogSources(served, database).posts.map(({ loc, lastmod }) => ({
+    loc,
+    lastmod,
   }));
 }

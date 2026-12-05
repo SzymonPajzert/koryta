@@ -2,12 +2,11 @@
  * The blog: short pieces on what the data on the site says about the people on
  * it, written in markdown with charts and figures embedded in the text.
  *
- * A post today is a file in `frontend/content/blog/`, which Nuxt Content parses
- * at build time into a tree in its "minimark" format. Everything here works on
- * that tree rather than on the files, so the rules hold for wherever a post
- * comes from next - the plan is posts written on the site by people without
- * push access, parsed on save with the same MDC parser
- * (`parseMarkdown` + `fromHast`, exactly what Nuxt Content runs).
+ * A post is a file in `frontend/content/blog/`, which Nuxt Content parses at
+ * build time into a tree in its "minimark" format, or an article node written
+ * on the site, whose markdown server/utils/blogMarkdown.ts parses into the
+ * same tree with the same MDC parser. Everything here works on that tree
+ * rather than on the source, so the rules hold for both.
  * `validatePostBody` is the gate that makes that safe: MDC hands `<style>`,
  * `<iframe>` and the rest of html written in markdown straight to the
  * renderer, which escapes only `<script>` and `<base>`.
@@ -64,7 +63,8 @@ export type BlogPostSummary = BlogPostMeta & {
   slug: string;
   path: string;
   draft: boolean;
-  readingMinutes: number;
+  /** Null where no reading time is stated. */
+  readingMinutes: number | null;
 };
 
 /** A post as its own page renders it. */
@@ -84,6 +84,23 @@ export function listedPosts<
       (a, b) =>
         b.date.localeCompare(a.date) || a.title.localeCompare(b.title, "pl"),
     );
+}
+
+/** The posts of content/blog and the post nodes as one list. A post node
+ * whose slug a served file holds is left out and reported: the file is
+ * reviewed code, and data never overrides it. */
+export function mergeBlogSources<T extends { slug: string }>(
+  files: T[],
+  database: T[],
+): { posts: T[]; shadowed: string[] } {
+  const fileSlugs = new Set(files.map((post) => post.slug));
+  const shadowed = database
+    .filter((post) => fileSlugs.has(post.slug))
+    .map((post) => post.slug);
+  return {
+    posts: [...files, ...database.filter((post) => !fileSlugs.has(post.slug))],
+    shadowed,
+  };
 }
 
 const isElement = (node: MinimarkNode): node is MinimarkElement =>

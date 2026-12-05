@@ -49,6 +49,14 @@ describe("CardBlogPost", () => {
     expect(text).toContain("Czytaj wpis");
   });
 
+  it("states no reading time where the post has none", async () => {
+    const when = (await mount({ readingMinutes: null })).find(
+      "#blog-insert-rady-szpitali-when",
+    );
+
+    expect(when.text()).toBe("24 października 2026");
+  });
+
   it("is the text-only insert without a picture", async () => {
     const wrapper = await mount();
 
