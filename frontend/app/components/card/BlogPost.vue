@@ -43,7 +43,9 @@
       </span>
       <span :id="`${id}-when`" class="blog-insert__when text-caption">
         <time :datetime="post.date">{{ longDate(post.date) }}</time>
-        · {{ post.readingMinutes }} min czytania
+        <template v-if="post.readingMinutes !== null">
+          · {{ post.readingMinutes }} min czytania
+        </template>
       </span>
       <!-- As /blog marks it. Only ever seen in a local build. -->
       <v-chip v-if="post.draft" size="x-small" variant="tonal">szkic</v-chip>

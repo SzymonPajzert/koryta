@@ -1,4 +1,4 @@
-import type { NodeType, Node } from "./model";
+import { isBlogPostNode, type NodeType, type Node } from "./model";
 
 export type SeoType = "osoba" | "instytucja" | "region" | "artykul" | "temat";
 
@@ -11,9 +11,10 @@ export const seoTypes: readonly SeoType[] = [
 ] as const;
 
 /** Whether `url`, as `generateNodeUrl` gives it, is the node's own page. For
- * a region it is the table filtered to the region, for want of a page. */
+ * a region it is the table filtered to the region, for want of a page; for a
+ * blog post written on the site, its place on the blog. */
 export function isNodePageUrl(url: string): boolean {
-  return /^\/(osoba|instytucja|region|artykul|temat)\/[^?#]+$/.test(url);
+  return /^\/(osoba|instytucja|region|artykul|temat|blog)\/[^?#]+$/.test(url);
 }
 
 /** The status a slug-healing redirect to `url` goes out with on the server.
@@ -44,6 +45,11 @@ export function isNodePageUrl(url: string): boolean {
 export function slugRedirectCode(url: string): 301 | 302 {
   return isNodePageUrl(url) ? 301 : 302;
 }
+
+/** A blog post's page. Here rather than in shared/blog.ts, so that this file,
+ * which every page linking to a node imports, never pulls in the blog's zod
+ * schemas. */
+export const blogPostPath = (slug: string) => `/blog/${slug}`;
 
 export function createSlug(name: string): string {
   return name
@@ -117,8 +123,12 @@ export function generateNodeUrl(node: Node): string | undefined {
     // redirected to the table filtered to it, back when the branch rendering
     // one held only owners and subsidiaries. The table answers "who works
     // here"; it could never answer "who did they replace".
-    case "person":
     case "article":
+      // A post written on the site, draft or not: its /artykul/ url only
+      // redirects to the post.
+      if (isBlogPostNode(node)) return blogPostPath(node.blog.slug);
+      return generateEntityUrl(node.type, node.id, node.name);
+    case "person":
     case "topic":
     case "place":
       return generateEntityUrl(node.type, node.id, node.name);
