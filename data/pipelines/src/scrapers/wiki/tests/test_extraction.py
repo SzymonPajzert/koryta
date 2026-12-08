@@ -487,6 +487,126 @@ def test_a_biography_naming_none_of_the_kinds_is_still_read():
     assert person.birth_iso8601 == "1971-11-28"
 
 
+def test_a_biography_without_an_infobox_is_read():
+    # Text and categories, nothing else, as 25,981 biographies are.
+    article = WikiArticle.parse_text(
+        "Jan Przykładowy",
+        "'''Jan Andrzej Przykładowy''' (ur. [[28 marca]] [[1956]] w "
+        '[[Warszawa|Warszawie]]<ref name="IPN">{{Cytuj stronę|url=x}}</ref>)'
+        " – [[polska|polski]] [[politologia|politolog]], [[menedżer]] i "
+        "[[polityk]].\n"
+        "== Życiorys ==\n"
+        "Był członkiem rady nadzorczej spółki.\n"
+        "[[Kategoria:Polscy menedżerowie]]\n"
+        "[[Kategoria:Urodzeni w 1956]]\n",
+    )
+
+    assert article is not None
+    person = extract_from_article(article)
+    assert person == People(
+        source="https://pl.wikipedia.org/wiki/Jan_Przykładowy",
+        full_name="Jan Andrzej Przykładowy",
+        party=None,
+        birth_iso8601="1956-03-28",
+        birth_year=1956,
+        infoboxes=[],
+        content_score=article.content_score,
+        links=[],
+    )
+
+
+def test_a_biography_whose_infobox_is_about_something_else_is_read():
+    # A rider's: the infobox is the races', with no birth date in it.
+    article = WikiArticle.parse_text(
+        "Jan Przykładowy",
+        "{{Cycling race/rider infobox\n |imię = Jan\n}}\n"
+        "'''Jan Andrzej Przykładowy''' (ur. 11 lutego 1973 w [[Elbląg]]u)\n"
+        "[[Kategoria:Urodzeni w 1973]]\n",
+    )
+
+    person = extract_from_article(article)
+    assert isinstance(person, People)
+    assert (person.full_name, person.birth_iso8601) == (
+        "Jan Andrzej Przykładowy",
+        "1973-02-11",
+    )
+
+
+@pytest.mark.parametrize(
+    "lead,category,expected",
+    [
+        ("(ur. 1945)", "Urodzeni w 1945", "1945-00-00"),
+        ("(ur. ok. 1945)", "Urodzeni w 1945", "1945-00-00"),
+        # A lead naming another year than the category may be naming
+        # somebody else's birth; only the category's year is taken.
+        ("(ur. 3 maja 1950)", "Urodzeni w 1951", "1951-00-00"),
+        ("(ur. 3 maja 1950)", "Urodzeni w XX wieku", "1950-05-03"),
+    ],
+)
+def test_the_lead_dates_a_biography_with_no_infobox(lead, category, expected):
+    article = WikiArticle.parse_text(
+        "Jan Przykładowy",
+        f"'''Jan Przykładowy''' {lead} – profesor.\n[[Kategoria:{category}]]\n",
+    )
+
+    person = extract_from_article(article)
+    assert isinstance(person, People)
+    assert (person.birth_iso8601, person.birth_year) == (
+        expected,
+        int(expected[:4]),
+    )
+
+
+@pytest.mark.parametrize(
+    "title,wikitext",
+    [
+        # Not filed as a biography: a band whose lead names its founder's birth.
+        (
+            "Kapela Przykładowa",
+            "'''Kapela Przykładowa''' – zespół Jana Przykładowego (ur. 1950).\n"
+            "[[Kategoria:Polskie zespoły folkowe]]\n",
+        ),
+        # Nothing to match on: no year anywhere.
+        (
+            "Jan Przykładowy",
+            "'''Jan Przykładowy''' (ur. ok. 1950) – rolnik.\n"
+            "[[Kategoria:Urodzeni w XX wieku]]\n",
+        ),
+        # Born before the people the site is about.
+        (
+            "Jan Przykładowy",
+            "'''Jan Przykładowy''' (ur. 3 maja 1850) – rolnik.\n"
+            "[[Kategoria:Urodzeni w 1850]]\n",
+        ),
+        # A character filed under a year of birth all the same.
+        (
+            "Horst Schimanski",
+            "{{Postać fikcyjna infobox\n |nazwa = Horst Schimanski\n}}\n"
+            "'''Horst Schimanski''' – postać fikcyjna.\n"
+            "[[Kategoria:Urodzeni w 1938]]\n",
+        ),
+    ],
+)
+def test_no_person_without_a_dated_biography(title, wikitext):
+    article = WikiArticle.parse_text(title, wikitext)
+
+    assert article is None or extract_from_article(article) is None
+
+
+def test_a_company_article_filed_under_a_year_of_birth_stays_a_company():
+    article = WikiArticle.parse_text(
+        "Firma Przykładowa",
+        "{{Przedsiębiorstwo infobox\n |nazwa = Firma Przykładowa sp. z o.o.\n"
+        " |rejestr = KRS\n |numer rejestru = 0000012345\n}}\n"
+        "'''Firma Przykładowa''' – założona przez Jana Przykładowego (ur. 1950).\n"
+        "[[Kategoria:Urodzeni w 1950]]\n",
+    )
+
+    company = extract_from_article(article)
+    assert isinstance(company, Company)
+    assert company.krs == "0000012345"
+
+
 def test_a_fictional_characters_birth_date_is_nobodys():
     article = WikiArticle.parse_text(
         "Lord Voldemort",

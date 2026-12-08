@@ -70,8 +70,7 @@ def add_arguments(parser: argparse.ArgumentParser) -> None:
         "--wiki-workers",
         type=int,
         default=0,
-        help="Worker processes for parsing articles. 0 picks from the CPU "
-        "count.",
+        help="Worker processes for parsing articles. 0 picks from the CPU count.",
     )
 
 

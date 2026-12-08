@@ -30,7 +30,7 @@ from scrapers.wiki.shareholders import (
     normalize_title,
     parse_shareholders,
 )
-from scrapers.wiki.util import parse_date
+from scrapers.wiki.util import lead_birth_date, parse_date
 from util.lists import WIKI_POLITICAL_LINKS
 from util.polish import LOWER, UPPER
 
@@ -47,6 +47,9 @@ REQUIRED_WORDS = [
     # picked biographies out before, and an actor's or a snooker player's
     # article named none of them.
     "data urodzenia",
+    # The category every biography is filed under, which is all an article
+    # without an infobox has to say it is one - see `WikiArticle.about_person`.
+    "Urodzeni w",
     "Naukowiec",
     "Duchowny",
     "Artysta",
@@ -92,6 +95,11 @@ REGION_INFOBOXES = ("Polskie miasto", "Polska jednostka administracyjna", "Wojew
 #: Infoboxes giving a birth date that is nobody's: a character's in a novel or
 #: a series - Lord Voldemort's, 1926-12-31; John Connor's, 1985-02-28.
 NOT_PEOPLE = ("Postać fikcyjna",)
+
+#: plwiki files every biography under its subject's year of birth, infobox or
+#: not: "Kategoria:Urodzeni w 1956", or "Urodzeni w XX wieku" where the year is
+#: unknown. Fictional characters now and then too - Horst Schimanski's.
+BORN_CATEGORY = "Kategoria:Urodzeni w "
 
 
 #: An infobox's `państwo` names the wojewodztwo instead of the country now and
@@ -276,13 +284,24 @@ class WikiArticle:
     categories: list[str]
     links: list[str]
     infoboxes: list[Infobox]
+    #: The birth date the opening paragraph gives (`lead_birth_date`).
+    lead_birth: str | None
 
-    def __init__(self, title, categories, links, infoboxes, original_title=None):
+    def __init__(
+        self,
+        title,
+        categories,
+        links,
+        infoboxes,
+        original_title=None,
+        lead_birth=None,
+    ):
         self.title = title
         self.original_title = original_title if original_title is not None else title
         self.categories = categories
         self.links = links
         self.infoboxes = infoboxes
+        self.lead_birth = lead_birth
 
     @staticmethod
     def extend_name(title, wikitext):
@@ -314,6 +333,7 @@ class WikiArticle:
             categories=get_links(parsed, prefix="Kategoria:"),
             links=get_links(parsed),
             infoboxes=infoboxes,
+            lead_birth=lead_birth_date(wikitext),
         )
 
     @staticmethod
@@ -374,16 +394,48 @@ class WikiArticle:
         return score
 
     @memoized_property
+    def biography(self) -> bool:
+        """Filed under a year of birth, as every biography is."""
+        return any(c.startswith(BORN_CATEGORY) for c in self.categories)
+
+    @memoized_property
+    def biography_birth(self) -> str | None:
+        """When the subject of a biography was born, read without an infobox:
+        the lead's date where its year is the category's, else the category's
+        year alone, written as `parse_date` writes one ("1956-00-00").
+
+        A lead that disagrees with the category may be giving somebody else's
+        birth, a parent's or a spouse's, so it is not taken.
+        """
+        years = {
+            int(named)
+            for c in self.categories
+            if c.startswith(BORN_CATEGORY)
+            and (named := c.removeprefix(BORN_CATEGORY).strip()).isdigit()
+        }
+        year = years.pop() if len(years) == 1 else None
+        lead = self.lead_birth
+        if lead and (year is None or lead.startswith(f"{year}-")):
+            return lead
+        return f"{year}-00-00" if year else None
+
+    @memoized_property
     def about_person(self):
-        if len(self.infoboxes) == 0:
-            return False
         for infobox in self.infoboxes:
             if infobox.person_related:
                 year = infobox.birth_year
                 if year and year < 1920:
                     return False
                 return True
-        return False
+        # A biography with no infobox about its subject: 25,981 on the
+        # 2026-08-31 dump have none at all, only text and categories.
+        # Only a dated one, since the join can match nobody without a year.
+        if not self.biography or self.about_company:
+            return False
+        if any(i.inf_type in NOT_PEOPLE for i in self.infoboxes):
+            return False
+        birth = self.biography_birth
+        return birth is not None and int(birth[:4]) >= 1920
 
     @memoized_property
     def about_company(self):
@@ -431,12 +483,18 @@ def extract_from_article(
         return None
     elif person:
         title_escaped = article.original_title.replace(" ", "_")
+        birth_iso = article.get_infobox(lambda i: i.birth_iso)
+        birth_year = article.get_infobox(lambda i: i.birth_year)
+        if not any(i.person_related for i in article.infoboxes):
+            # Told a person by its category alone; see `about_person`.
+            birth_iso = article.biography_birth
+            birth_year = int(birth_iso[:4]) if birth_iso else None
         return People(
             source=f"https://pl.wikipedia.org/wiki/{title_escaped}",
             full_name=article.title,
             party=article.get_infobox(lambda i: i.fields.get("partia", "")),
-            birth_iso8601=article.get_infobox(lambda i: i.birth_iso),
-            birth_year=article.get_infobox(lambda i: i.birth_year),
+            birth_iso8601=birth_iso,
+            birth_year=birth_year,
             infoboxes=[i.inf_type for i in article.infoboxes],
             content_score=article.content_score,
             links=[],
