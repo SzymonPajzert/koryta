@@ -1,6 +1,6 @@
 import pytest
 
-from scrapers.wiki.util import parse_date
+from scrapers.wiki.util import lead_birth_date, parse_date
 
 
 class TestParseDate:
@@ -93,3 +93,49 @@ class TestParseDate:
         # Logic: Returns None if month not found in dict (KeyError)
         assert parse_date("12 UnknownMonth 2020") is None
         assert parse_date("UnknownMonth 2020") is None
+
+
+class TestLeadBirthDate:
+    @pytest.mark.parametrize(
+        "wikitext, expected",
+        [
+            # As a biography with no infobox opens, references and all.
+            (
+                "'''Jan Andrzej Przykładowy''' (ur. [[28 marca]] [[1956]] w "
+                '[[Warszawa|Warszawie]]<ref name="IPN">{{Cytuj stronę|url=x}}'
+                "</ref>) – [[polska|polski]] [[politologia|politolog]].",
+                "1956-03-28",
+            ),
+            ("'''Jan Przykładowy''' (ur. 1945) – profesor.", "1945-00-00"),
+            ("'''Jan Przykładowy''' (ur. w 1950 w Krakowie) – rolnik.", "1950-00-00"),
+            (
+                "'''Kate Moss''', właśc. Katherine Ann Moss (ur. 16 stycznia 1974)",
+                "1974-01-16",
+            ),
+            (
+                "'''Jan Przykładowy''' (właśc. Jan Wzorowy, ur. 5 lutego 1973)",
+                "1973-02-05",
+            ),
+            ("'''Jan Przykładowy''' (ur. 28&nbsp;marca 1956)", "1956-03-28"),
+            (
+                "'''Jan Przykładowy''' {{lang|en|{{small|John}}}} (ur. 12 maja 1960)",
+                "1960-05-12",
+            ),
+        ],
+    )
+    def test_the_leads_birth_date(self, wikitext, expected):
+        assert lead_birth_date(wikitext) == expected
+
+    @pytest.mark.parametrize(
+        "wikitext",
+        [
+            "'''Jan Przykładowy''' (ur. ok. 1950) – rolnik.",
+            "'''Jan Przykładowy''' (ur. 1 stycznia 1958 lub 1959) – rolnik.",
+            "'''Jan Przykładowy''' (ur. 1958/1959) – rolnik.",
+            # A birth after the lead is somebody else's: a son's.
+            "'''Jan Przykładowy''' – rolnik.\n== Życiorys ==\nMa syna (ur. 1980).",
+            "'''Jan Przykładowy''' – rolnik.",
+        ],
+    )
+    def test_no_date_where_the_lead_gives_none_for_sure(self, wikitext):
+        assert lead_birth_date(wikitext) is None
