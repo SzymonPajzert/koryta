@@ -425,9 +425,9 @@ describe("QA page", () => {
       );
 
       const all = wrapper
-        .findAllComponents({ name: "NuxtLink" })
+        .findAll("a")
         .find((link) => link.text() === "Wszystkie w panelu zgłoszeń");
-      expect(all?.props("to")).toBe("/admin/opinie?zrodlo=qa");
+      expect(all?.attributes("href")).toBe("/admin/opinie?zrodlo=qa");
 
       // Asked for once, not on every visit to the tab.
       await pick(wrapper, "Wszystkie");
