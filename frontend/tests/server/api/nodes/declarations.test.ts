@@ -44,6 +44,7 @@ vi.mock("../../../../server/utils/merge", () => ({
 }));
 vi.mock("../../../../server/utils/handlers", () => ({
   authCachedEventHandler: (fn: unknown) => fn,
+  WITHOUT_SWR: { swr: false },
 }));
 vi.mock("h3", async (importOriginal) => ({
   ...(await importOriginal<typeof import("h3")>()),
