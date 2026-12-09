@@ -990,7 +990,7 @@ class SiteSnapshot:
         learned: dict[str, typing.Any] = {}
         # A list a person stated carries `partiesSource: "manual"`, and the
         # ingest then leaves `parties` alone - so a payload naming another
-        # party writes nothing. Every candidate of a coalition committee arrives
+        # party writes nothing. A candidate of a coalition committee can arrive
         # naming both of its parties, and counted here each pinned person would
         # be sent again and again for nothing.
         if data.get("partiesSource") != "manual":
