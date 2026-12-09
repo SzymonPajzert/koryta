@@ -256,6 +256,8 @@ def world(monkeypatch, tmp_path) -> World:
     monkeypatch.setenv("KORYTA_COMPRESSOR", "/var/lib/koryta-nightly/bin/compressor")
     monkeypatch.delenv("REJESTR_KEY", raising=False)
     monkeypatch.delenv("KORYTA_REJESTR_SECRET", raising=False)
+    # The site's exports, unless a test names a hand export.
+    monkeypatch.delenv("KORYTA_EXPORT_PREFIX", raising=False)
     monkeypatch.setattr(night, "read_secret", w.read_secret)
     monkeypatch.setattr(sys, "argv", ["koryta_nightly"])
     monkeypatch.setattr(night, "source_trees", w.source_trees)
@@ -1469,6 +1471,94 @@ def test_a_hand_run_of_one_step_is_not_held_by_the_steps_left_out(world):
     assert "--export" not in argv
 
 
+#: Two in the afternoon in Warsaw, twelve hours after FRESH was taken.
+AFTERNOON = datetime.fromisoformat("2026-10-04T12:00:00+00:00")
+
+
+def test_a_night_by_hand_in_the_afternoon_takes_the_mornings_export(world, monkeypatch):
+    """Six hours back from two reach eight, past the 02:00 export, which the
+    night takes as the upload jobs would on their own - at once, rather than
+    waiting for tomorrow's."""
+    monkeypatch.setattr(night, "utc_now", lambda: AFTERNOON)
+    slept: list[float] = []
+    monkeypatch.setattr(night.time, "sleep", slept.append)
+
+    assert night.main([]) == 0
+
+    assert world.steps()["export"] == ("succeeded", FRESH)
+    assert slept == []
+    argv, _ = world.command("koryta_people_import")
+    assert argv[argv.index("--export") + 1] == FRESH
+
+
+def test_yesterdays_export_is_not_the_mornings_and_the_log_says_what_to_do(
+    world, monkeypatch, capsys
+):
+    world.export = STALE
+    monkeypatch.setattr(night, "utc_now", lambda: AFTERNOON)
+
+    assert night.main([]) == night.EXIT_TRY_LATER
+
+    assert world.steps()["export"][0] == "partial"
+    assert world.steps()["people"] == (
+        "held",
+        "wstrzymane: nie ma dzisiejszej kopii bazy",
+    )
+    # Once, not with each of the step's ninety looks.
+    assert capsys.readouterr().out.count(night.NO_FORCED_EXPORT) == 1
+
+
+def test_an_older_export_counts_when_the_night_is_told_how_old(world, monkeypatch):
+    world.export = STALE
+    monkeypatch.setattr(night, "utc_now", lambda: AFTERNOON)
+
+    assert night.main(["--export-max-age", "48"]) == 0
+
+    assert world.steps()["export"] == ("succeeded", STALE)
+
+
+def test_under_a_hand_export_the_invariants_are_held_and_the_people_with_them(
+    world, monkeypatch
+):
+    monkeypatch.setenv("KORYTA_EXPORT_PREFIX", "hand-exports")
+
+    assert night.main([]) == night.EXIT_TRY_LATER
+
+    steps = world.steps()
+    assert steps["invariants"] == (
+        "held",
+        "wstrzymane: ręczna kopia bazy (hand-exports/) ma tylko część kolekcji",
+    )
+    assert steps["people"] == (
+        "held",
+        "wstrzymane: sprawdzenie invariants nie dało wyniku",
+    )
+    assert "pytest invariants" not in world.ran()
+    assert "koryta_people_import" not in world.ran()
+
+
+def test_the_uploads_by_hand_compare_with_the_hand_export_they_are_given(
+    world, monkeypatch
+):
+    taken = "2026-10-04T12:30:00.000Z"
+    world.export = taken
+    monkeypatch.setenv("KORYTA_EXPORT_PREFIX", "hand-exports")
+    monkeypatch.setattr(night, "utc_now", lambda: AFTERNOON + timedelta(hours=1))
+
+    uploads = ["export", "companies", "people", "company_updates"]
+    assert night.main([arg for step in uploads for arg in ("--only", step)]) == 0
+
+    assert world.ran() == [
+        "koryta_people_import --companies-only",
+        "koryta_people_import",
+        "koryta_company_import",
+    ]
+    argv, env = world.command("koryta_people_import")
+    assert argv[argv.index("--export") + 1] == taken
+    # The job checks the export where the night found it.
+    assert env["KORYTA_EXPORT_PREFIX"] == "hand-exports"
+
+
 def test_a_dry_run_runs_nothing_and_prints_the_plan(world, capsys):
     assert night.main(["--dry-run", "--skip", "krs_odpis"]) == 0
 
@@ -1667,7 +1757,9 @@ def test_budget_slack_reads_what_the_invariants_budgets_record(pytester):
     assert night.budget_slack(str(pytester.path / "missing.xml")) == []
 
 
-def test_the_newest_finished_export_is_found_past_a_running_one():
+def test_the_newest_finished_export_is_found_past_a_running_one(monkeypatch):
+    monkeypatch.delenv("KORYTA_EXPORT_PREFIX", raising=False)
+
     class Blob:
         def __init__(self, exists):
             self._exists = exists
@@ -1704,6 +1796,41 @@ def test_the_newest_finished_export_is_found_past_a_running_one():
     assert night.newest_export(FakeClient()) == FRESH  # type: ignore[arg-type]
 
 
+def test_a_run_given_a_hand_export_looks_for_the_newest_there_alone(monkeypatch):
+    monkeypatch.setenv("KORYTA_EXPORT_PREFIX", "hand-exports")
+    hand = "2026-10-04T12:30:00.000Z"
+    asked: list[str] = []
+
+    class Listing(list):
+        prefixes = {f"hand-exports/date={hand}/"}
+
+    class Blob:
+        def __init__(self, name):
+            self.name = name
+
+        def exists(self):
+            asked.append(self.name)
+            return True
+
+    class Bucket:
+        def list_blobs(self, prefix, delimiter):
+            assert (prefix, delimiter) == ("hand-exports/", "/")
+            return Listing()
+
+        def blob(self, name):
+            return Blob(name)
+
+    class Storage:
+        def bucket(self, name):
+            return Bucket()
+
+    class FakeClient:
+        storage_client = Storage()
+
+    assert night.newest_export(FakeClient()) == hand  # type: ignore[arg-type]
+    assert asked == [f"hand-exports/date={hand}/date={hand}.overall_export_metadata"]
+
+
 def test_tidy_removes_old_export_shards_and_day_named_outputs(tmp_path, monkeypatch):
     downloaded, versioned = tmp_path / "downloaded", tmp_path / "versioned"
     downloaded.mkdir()
@@ -1712,8 +1839,11 @@ def test_tidy_removes_old_export_shards_and_day_named_outputs(tmp_path, monkeypa
         ".output-0"
     )
     old, new = shard.format("2026-09-20"), shard.format("2026-10-03")
+    # A hand export's shards go the same way.
+    hand = "hand-exports.date={}T12:30:00.000Z.all_namespaces.kind_edges.output-0"
+    old_hand, new_hand = hand.format("2026-09-20"), hand.format("2026-10-03")
     other = "hostname=api-krs.ms.gov.pl.api.krs.OdpisAktualny.0000000001"
-    for name in (old, new, other):
+    for name in (old, new, old_hand, new_hand, other):
         (downloaded / name).write_text("x")
     for name in (
         "person_koryta_2026-09-20",
@@ -1725,9 +1855,9 @@ def test_tidy_removes_old_export_shards_and_day_named_outputs(tmp_path, monkeypa
     monkeypatch.setattr(night, "DOWNLOADED_DIR", str(downloaded))
     monkeypatch.setattr(night, "VERSIONED_DIR", str(versioned))
 
-    assert night.tidy(7, "2026-10-04") == (1, 1)
+    assert night.tidy(7, "2026-10-04") == (2, 1)
 
-    assert sorted(os.listdir(downloaded)) == sorted([new, other])
+    assert sorted(os.listdir(downloaded)) == sorted([new, new_hand, other])
     assert sorted(os.listdir(versioned)) == [
         "people_merged",
         "person_koryta_2026-10-03",

@@ -19,6 +19,30 @@ def backup_disabled() -> bool:
     load_dotenv()
     return os.getenv("DISABLE_BACKUP", "").strip().lower() in {"1", "true", "yes"}
 
+
+#: Where `scheduledFirestoreExport` writes the site's daily export, in
+#: gs://koryta-pl-crawled/: one `date=<UTC stamp>/` folder a run.
+SITE_EXPORT_PREFIX = "hostname=koryta.pl"
+#: Where data/nightly/hand-export.sh writes an export of a few collections,
+#: taken by hand. Never under the site's: every reader there takes the newest
+#: folder for a whole export.
+HAND_EXPORT_PREFIX = "hand-exports"
+
+
+def export_prefix() -> str:
+    """The folder of gs://koryta-pl-crawled/ whose exports this run reads:
+    the site's, unless ``KORYTA_EXPORT_PREFIX`` names another for this run -
+    `HAND_EXPORT_PREFIX`, for a run by hand that needs a few collections as
+    they are now (data/nightly/README.md)."""
+    named = os.getenv("KORYTA_EXPORT_PREFIX", "").strip().strip("/")
+    return named or SITE_EXPORT_PREFIX
+
+
+def reads_hand_export() -> bool:
+    """Whether this run reads exports from somewhere other than the site's."""
+    return export_prefix() != SITE_EXPORT_PREFIX
+
+
 #: Where the PESEL key lives when the environment does not carry it.
 #: **Outside every checkout, deliberately.** The first one was kept in
 #: ``data/pipelines/.env``, which is per-worktree -- so when the agent

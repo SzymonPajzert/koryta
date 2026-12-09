@@ -29,7 +29,7 @@ order, each with a time limit and its output in the night's log:
 | Step              | What                                                                                                                                               |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `compress`        | the compressor, `-incremental -hostname` for rejestr.io, then api-krs.ms.gov.pl: the whole previous day in UTC                                     |
-| `export`          | waits for tonight's export: the newest one with its `.overall_export_metadata`, taken at most 6 h before the night                                 |
+| `export`          | waits for tonight's export: the newest one with its `.overall_export_metadata`, taken at most 6 h before the night or today at 02:00 or later      |
 | `krs_free`        | `koryta_scrape_krs_free --max-minutes 60`: the bulletin, then api-krs                                                                              |
 | `krs_register`    | `koryta_krs_register_owners --new-registrations --reads 0 --max-minutes 25`: who owns each newly registered company                                |
 | `krs_odpis`       | `koryta_krs_odpis --graph --changed-since <yesterday> --queue --missing site --max 300`: odpisy pełne, see below                                   |
@@ -485,19 +485,15 @@ and Secret Manager.
    a night cannot check it out and stops at the start.
 
 3. Run the first night by hand, sending nobody. It is a cold one - empty
-   `versioned/`, empty download cache - so it takes longer than the rest.
-   `--export-max-age 24` lets a daytime run take this morning's 02:00 export
-   as tonight's. Only one taken within 6 h of the start counts otherwise, so
-   a run started after 08:00 would wait 90 minutes for an export that comes
-   tomorrow and then hold the people step:
+   `versioned/`, empty download cache - so it takes longer than the rest. It
+   takes this morning's 02:00 export, as any run by hand does (below):
 
    ```bash
    gcloud compute ssh koryta-nightly --zone=europe-central2-b --project=koryta-pl
    sudo systemd-run --unit=koryta-nightly-manual --uid=koryta --gid=koryta \
      --property=EnvironmentFile=/etc/koryta/nightly.env \
      --property=StateDirectory=koryta-nightly \
-     /home/koryta/koryta/data/nightly/night.sh --force --people-dry-run \
-       --export-max-age 24
+     /home/koryta/koryta/data/nightly/night.sh --force --people-dry-run
    journalctl -u koryta-nightly-manual -f   # Ctrl-C leaves the night running
    ```
 
@@ -519,6 +515,47 @@ and Secret Manager.
 
 Stop the VM afterwards, or leave it: the schedule boots it at 02:15 either
 way, and the timer runs the night on a VM that is already up too.
+
+## The export a run by hand reads
+
+A night by hand (`night.sh --force`) takes this morning's 02:00 export: one
+taken today at 02:00 or later counts, whatever the hour. An older one counts
+within `--export-max-age` hours of the start (6).
+
+Never force `scheduledFirestoreExport` (Cloud Scheduler's "Force run" on
+`firebase-schedule-scheduledFirestoreExport-europe-west1`). It reads every
+document - 608,019, about 0.93 PLN, on 2026-11-19 - and its copy stays in the
+bucket.
+
+A run that needs the site as it is now, after a migration or on a day the 02:00
+export failed, gets an export of the collections it reads, taken by the project
+owner:
+
+```bash
+bash data/nightly/hand-export.sh nodes edges notes
+```
+
+Nodes and edges were about 193k of the 608k documents. The copy goes to
+`gs://koryta-pl-crawled/hand-exports/date=<UTC>/`, not under
+`hostname=koryta.pl/`, whose newest folder every reader takes for a whole
+export. Only a run with `KORYTA_EXPORT_PREFIX=hand-exports` reads it, and it
+stops rather than read an older copy of a collection that one lacks, or one
+from another day. The companies, people and company updates need nodes, edges
+and notes:
+
+```bash
+sudo systemd-run --unit=koryta-nightly-manual --uid=koryta --gid=koryta \
+  --property=EnvironmentFile=/etc/koryta/nightly.env \
+  --property=StateDirectory=koryta-nightly \
+  --setenv=KORYTA_EXPORT_PREFIX=hand-exports \
+  /home/koryta/koryta/data/nightly/night.sh --force --only export \
+    --only companies --only people --only company_updates
+```
+
+Leave out the rest: the invariants read every collection, so they would be held
+and the people with them, and the scores read votes and more - run those
+afterwards, without it. Then remove the copy:
+`gcloud storage rm -r gs://koryta-pl-crawled/hand-exports/date=<UTC>/`.
 
 ## Day to day
 
@@ -624,6 +661,7 @@ shared cache grows by the night's backups as `main`; how long it keeps them is
 | `koryta-nightly.timer`    | 02:30 Warsaw; catches up a missed start after boot                              |
 | `koryta-nightly.service`  | runs `night.sh` as `koryta`, then `poweroff.sh` as root                         |
 | `night.sh`                | night window, lock, checkout, venv, compressor, secrets, then `koryta_nightly`  |
+| `hand-export.sh`          | an export of a few collections, for a run by hand                               |
 | `koryta-requests.service` | at every boot: `requests.sh`, the worker for runs asked for on the site         |
 | `requests.sh`             | the web key, then `koryta_job_requests --watch`                                 |
 | `poweroff.sh`             | powers off after a night or an idle worker, unless `/etc/koryta/stay-up`        |

@@ -7,12 +7,14 @@ empty frame instead - which reaches the scoring models as "no human has ever
 voted on anybody" rather than as an error. These pin the shared behaviour.
 """
 
+import os
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, Mock, patch
 
 import pandas as pd
+import pytest
 
 from scrapers.koryta.download import (
     MAX_EXPORT_LOOKBACK_DAYS,
@@ -26,8 +28,15 @@ from scrapers.koryta.download import (
     KorytaVotes,
     export_timestamp,
 )
-from scrapers.stores import Context
+from scrapers.koryta.snapshot import read_collection
+from scrapers.stores import CloudStorage, Context
 from scrapers.stores.file import DownloadableFile
+
+
+@pytest.fixture(autouse=True)
+def site_exports(monkeypatch):
+    """The site's exports, unless a test names a hand export."""
+    monkeypatch.delenv("KORYTA_EXPORT_PREFIX", raising=False)
 
 
 def blob(stamp: str, kind: str = "nodes", part: str = "output-0") -> DownloadableFile:
@@ -114,6 +123,100 @@ class TestLatestOnOrBefore(unittest.TestCase):
                     mock_ctx(), "nodes", "person", "2026-08-07"
                 )
         self.assertEqual(len(seen), MAX_EXPORT_LOOKBACK_DAYS + 1)
+
+
+class HandExports:
+    """The hand exports in the crawl bucket, as the snapshot's lookups list
+    them: each stamp's collections, and whether its marker is written."""
+
+    def __init__(self, exports: dict[str, tuple[str, ...]], unfinished=()):
+        self.exports = exports
+        self.unfinished = set(unfinished)
+
+    def list_namespaces(self, ref: CloudStorage, namespace: str) -> list[str]:
+        assert (ref.prefix, namespace) == ("hand-exports", "date")
+        return sorted(self.exports)
+
+    def list_files(self, ref: CloudStorage):
+        for stamp, kinds in self.exports.items():
+            folder = f"hand-exports/date={stamp}/"
+            names = [f"{folder}all_namespaces/kind_{kind}/output-0" for kind in kinds]
+            if stamp not in self.unfinished:
+                names.append(f"{folder}date={stamp}.overall_export_metadata")
+            for name in names:
+                if name.startswith(ref.prefix):
+                    yield DownloadableFile(
+                        f"gs://koryta-pl-crawled/{name}", name.replace("/", ".")
+                    )
+
+
+def read_where(self, ctx):
+    """A `FirestoreCollection.process` that says which export it read."""
+    return pd.DataFrame([{"id": "a", "read": f"{self.prefix}/date={self.date}"}])
+
+
+@patch.dict(os.environ, {"KORYTA_EXPORT_PREFIX": "hand-exports"})
+@patch.object(FirestoreCollection, "process", read_where)
+class TestHandExport(unittest.TestCase):
+    """A run given a hand export of a few collections reads the newest one
+    alone: never an older one, nor the site's, for a collection it lacks."""
+
+    TAKEN = "2026-12-09T13:00:00.000Z"
+
+    def read(self, exports, collection="nodes", date="2026-12-09", unfinished=()):
+        ctx = mock_ctx()
+        ctx.io = HandExports(exports, unfinished)
+        return FirestoreCollection.latest_on_or_before(ctx, collection, date=date)
+
+    def test_the_newest_hand_export_is_read_in_place_of_the_sites(self):
+        df, date = self.read(
+            {"2026-12-09T09:00:00.000Z": ("nodes",), self.TAKEN: ("nodes", "edges")}
+        )
+
+        self.assertEqual(df.iloc[0]["read"], f"hand-exports/date={self.TAKEN}")
+        self.assertEqual(date, "2026-12-09")
+
+    def test_one_still_writing_is_passed_over(self):
+        earlier = "2026-12-09T09:00:00.000Z"
+        df, _ = self.read(
+            {earlier: ("nodes",), self.TAKEN: ("nodes",)}, unfinished=[self.TAKEN]
+        )
+
+        self.assertEqual(df.iloc[0]["read"], f"hand-exports/date={earlier}")
+
+    def test_a_collection_the_newest_lacks_is_an_error_not_an_older_ones(self):
+        with self.assertRaises(FileNotFoundError) as caught:
+            self.read(
+                {"2026-12-09T09:00:00.000Z": ("edges",), self.TAKEN: ("nodes",)},
+                collection="edges",
+            )
+
+        self.assertIn(
+            f"hand-exports/date={self.TAKEN}/ has no edges", str(caught.exception)
+        )
+
+    def test_another_days_is_not_read_under_the_days_name(self):
+        with self.assertRaises(FileNotFoundError) as caught:
+            self.read({"2026-12-08T13:00:00.000Z": ("nodes",)})
+
+        self.assertIn("not on 2026-12-09", str(caught.exception))
+
+    def test_one_taken_after_midnight_in_warsaw_is_that_days(self):
+        # Half past twelve in Warsaw, half past eleven the night before in UTC.
+        late = "2026-12-08T23:30:00.000Z"
+
+        df, _ = self.read({late: ("nodes",)})
+
+        self.assertEqual(df.iloc[0]["read"], f"hand-exports/date={late}")
+
+    def test_the_snapshot_will_not_read_a_collection_it_lacks_as_empty(self):
+        ctx = mock_ctx()
+        ctx.io = HandExports({self.TAKEN: ("nodes",)})
+
+        with self.assertRaises(FileNotFoundError) as caught:
+            read_collection(ctx, self.TAKEN, "revisions")
+
+        self.assertIn("has no revisions", str(caught.exception))
 
 
 class TestPipelinesFallBack(unittest.TestCase):
