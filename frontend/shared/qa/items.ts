@@ -289,6 +289,7 @@ export { default as widac_wlasna_propozycje_na_stronie } from "./items/widac-wla
 export { default as wlasciciele_spolek_z_rejestru } from "./items/wlasciciele-spolek-z-rejestru";
 export { default as wstecz_po_wejsciu_we_wpis } from "./items/wstecz-po-wejsciu-we-wpis";
 export { default as wstrzymane_publikacje_decyzje } from "./items/wstrzymane-publikacje-decyzje";
+export { default as wycofana_strona_znika_po_szesciu_godzinach } from "./items/wycofana-strona-znika-po-szesciu-godzinach";
 export { default as wygrana_kandydatura } from "./items/wygrana-kandydatura";
 export { default as wykres_stanowisk_szybki_po_zalogowaniu } from "./items/wykres-stanowisk-szybki-po-zalogowaniu";
 export { default as wyksztalcenie_osoby } from "./items/wyksztalcenie-osoby";

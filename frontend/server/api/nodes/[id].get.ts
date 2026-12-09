@@ -4,6 +4,7 @@ import { nodeTypes, pageIsPublic } from "~~/shared/model";
 import {
   editorFreshCachedEventHandler,
   wantsLatest,
+  WITHOUT_SWR,
 } from "~~/server/utils/handlers";
 import { resolveMergedNode } from "~~/server/utils/merge";
 import { dropDraftStats, dropSearchIndex } from "~~/server/utils/fetch";
@@ -33,6 +34,9 @@ const responseValidator = z.object({
  * revision of a page nobody has published, parties and all, went to whoever
  * asked; `wantsLatest` now wants a token for it, and the reader it lets
  * through is not served from a cache.
+ *
+ * Without swr: a page unpublished or removed since it was cached answers 404
+ * once its entry expires, not the old page for as long as the instance lives.
  */
 export default editorFreshCachedEventHandler(async (event) => {
   const id = getRouterParam(event, "id");
@@ -64,7 +68,7 @@ export default editorFreshCachedEventHandler(async (event) => {
   responseValidator.parse(node);
 
   return { node: latest ? node : dropDraftStats(node) };
-});
+}, WITHOUT_SWR);
 
 async function getLatestRevision(db: FirebaseFirestore.Firestore, id: string) {
   const [revisionSnapshot, stored] = await Promise.all([

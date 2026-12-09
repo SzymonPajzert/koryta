@@ -5,22 +5,31 @@ import {
   editorFreshCachedEventHandler,
   readerAwareCachedEventHandler,
   wantsLatest,
+  WITHOUT_SWR,
 } from "../../../server/utils/handlers";
 
-/** Who asked the token check, and which requests the cache was asked to
- * answer. Hoisted, because the nitro globals below have to exist before
- * handlers.ts is imported. */
+/** Who asked the token check, which requests the cache was asked to answer,
+ * and the options each cache was made with. Hoisted, because the nitro globals
+ * below have to exist before handlers.ts is imported. */
 const seen = vi.hoisted(() => {
-  const seen = { verified: 0, cached: [] as unknown[] };
+  const seen = {
+    verified: 0,
+    cached: [] as unknown[],
+    options: [] as Record<string, unknown>[],
+  };
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   globalThis.defineEventHandler = (fn: any) => fn;
   // What nitro's cache does to a request on the way in: the handler runs on a
   // copy of the event whose headers are cut down to `varies` - none, here -
   // and which shares the original's context.
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
-  globalThis.defineCachedEventHandler = (fn: any) => async (event: any) => {
-    seen.cached.push(event);
-    return fn({ ...event, headers: {} });
+  globalThis.defineCachedEventHandler = (fn: any, options: any) => {
+    seen.options.push(options);
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    return async (event: any) => {
+      seen.cached.push(event);
+      return fn({ ...event, headers: {} });
+    };
   };
   globalThis.setResponseHeader = ((
     event: { responseHeaders: Record<string, string> },
@@ -200,6 +209,50 @@ describe("readerAwareCachedEventHandler", () => {
     expect(await run(handler, event)).toEqual({ hasUser: false });
     expect(seen.cached).toHaveLength(0);
     expect(event.responseHeaders["Cache-Control"]).toMatch(/no-store/);
+  });
+});
+
+describe("swr", () => {
+  /** The options of each cache `make` sets up. */
+  function cachesOf(make: () => unknown) {
+    const from = seen.options.length;
+    make();
+    return seen.options.slice(from);
+  }
+
+  it("is on unless the route turns it off", () => {
+    const caches = [
+      ...cachesOf(() => authCachedEventHandler(draftsHandler as never)),
+      ...cachesOf(() =>
+        editorFreshCachedEventHandler(draftsHandler as never, {
+          editorMaxAge: 300,
+        }),
+      ),
+      ...cachesOf(() => readerAwareCachedEventHandler(draftsHandler as never)),
+    ];
+    expect(caches).toHaveLength(4);
+    for (const options of caches) expect(options.swr).toBe(true);
+  });
+
+  it("is off in every cache of a route that turns it off", () => {
+    // Nitro keeps an entry whose refresh throws, and swr answers it again: a
+    // page that went 404 would be served from the editor's cache as well.
+    const caches = [
+      ...cachesOf(() =>
+        authCachedEventHandler(draftsHandler as never, WITHOUT_SWR),
+      ),
+      ...cachesOf(() =>
+        editorFreshCachedEventHandler(draftsHandler as never, {
+          ...WITHOUT_SWR,
+          editorMaxAge: 300,
+        }),
+      ),
+      ...cachesOf(() =>
+        readerAwareCachedEventHandler(draftsHandler as never, WITHOUT_SWR),
+      ),
+    ];
+    expect(caches).toHaveLength(4);
+    for (const options of caches) expect(options.swr).toBe(false);
   });
 });
 

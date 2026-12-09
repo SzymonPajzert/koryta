@@ -1,6 +1,6 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { getRouterParam } from "h3";
-import { authCachedEventHandler } from "~~/server/utils/handlers";
+import { authCachedEventHandler, WITHOUT_SWR } from "~~/server/utils/handlers";
 import { resolveMergedNode } from "~~/server/utils/merge";
 import { importedOrReviewed } from "~~/server/utils/provenance";
 import {
@@ -25,6 +25,9 @@ import {
  * every write path as the others are. Nothing here reads the caller or the
  * `latest` flag: a draft's revisions, parties and candidacies are not on this
  * route for anybody.
+ *
+ * Without swr, so a person removed since the entry was cached is a 404 once
+ * it expires.
  */
 export default authCachedEventHandler(async (event): Promise<PersonTeaser> => {
   const id = getRouterParam(event, "id");
@@ -97,4 +100,4 @@ export default authCachedEventHandler(async (event): Promise<PersonTeaser> => {
     companies,
     Date.now(),
   );
-});
+}, WITHOUT_SWR);

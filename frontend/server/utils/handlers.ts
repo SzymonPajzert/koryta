@@ -13,6 +13,15 @@ async function eventIsAuthenticated(_event?: H3Event): Promise<boolean> {
 //   return !!user;
 // }
 
+/** Caches a route's answer on each instance: six hours and swr, unless the
+ * route says otherwise.
+ *
+ * A route that can start answering 404 after a write - a page unpublished or
+ * removed - passes `WITHOUT_SWR`. When a refresh throws, Nitro keeps the old
+ * entry, and swr answers it again, `s-maxage` and all, on every instance that
+ * held it, until the instance restarts. Without swr an expired entry is
+ * dropped before the refresh, so the 404 goes out.
+ */
 export function authCachedEventHandler<T>(
   handler: EventHandler<EventHandlerRequest, Promise<T>>,
   options = {},
@@ -42,6 +51,10 @@ export function authCachedEventHandler<T>(
     return cachedHandler(event);
   });
 }
+
+/** The cache options of a route that can start answering 404 after a write;
+ * see `authCachedEventHandler`. */
+export const WITHOUT_SWR = { swr: false } as const;
 
 /** Whether this request carries a signed-in reader.
  *
@@ -209,8 +222,8 @@ export function editorFreshCachedEventHandler<T>(
   const cachedHandler = authCachedEventHandler(handler, cacheOptions);
   const editorHandler = editorMaxAge
     ? defineCachedEventHandler(handler, {
-        ...cacheOptions,
         swr: true,
+        ...cacheOptions,
         maxAge: editorMaxAge,
       })
     : undefined;

@@ -1,7 +1,7 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { getRouterParam } from "h3";
 import { confirmedDeclarations } from "~~/server/utils/declarationPublish";
-import { authCachedEventHandler } from "~~/server/utils/handlers";
+import { authCachedEventHandler, WITHOUT_SWR } from "~~/server/utils/handlers";
 import { resolveMergedNode } from "~~/server/utils/merge";
 import { pageIsPublic } from "~~/shared/model";
 import type { PersonDeclarations } from "~~/shared/declarations";
@@ -22,7 +22,8 @@ import type { PersonDeclarations } from "~~/shared/declarations";
  * A 404, never an empty answer, for a page that is not public or has nothing
  * to show. Nitro does not cache a 404, so the note appears the moment a page
  * goes live; an empty 200 would be cached for six hours and outlive the
- * publication it is about.
+ * publication it is about. Without swr, so the reverse holds too: a page
+ * unpublished or a declaration withdrawn is a 404 once the entry expires.
  */
 export default authCachedEventHandler(
   async (event): Promise<PersonDeclarations> => {
@@ -63,6 +64,7 @@ export default authCachedEventHandler(
       })),
     };
   },
+  WITHOUT_SWR,
 );
 
 /** A stored instant as ISO: a Firestore Timestamp, a Date or a string. */

@@ -3,6 +3,7 @@ import { getApp } from "firebase-admin/app";
 import {
   editorFreshCachedEventHandler,
   wantsLatest,
+  WITHOUT_SWR,
 } from "~~/server/utils/handlers";
 import { articleIdsForTopic } from "~~/server/utils/topics";
 import { pageIsPublic } from "~~/shared/model";
@@ -23,7 +24,10 @@ export type TopicDetail = {
   articles: TopicArticle[];
 };
 
-/** One story: what it is called, and what is in it. */
+/** One story: what it is called, and what is in it.
+ *
+ * Without swr, so a story unpublished since it was cached is a 404 once its
+ * entry expires. */
 export default editorFreshCachedEventHandler(async (event) => {
   const id = getRouterParam(event, "id");
   if (!id) {
@@ -83,4 +87,4 @@ export default editorFreshCachedEventHandler(async (event) => {
     topic: { id: topicSnap.id, ...topicData } as Topic & { id: string },
     articles,
   } satisfies TopicDetail;
-});
+}, WITHOUT_SWR);
