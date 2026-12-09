@@ -11,6 +11,7 @@ import {
   readingsOfAnotherDay,
   recheckPublication,
   sweepDeclarations,
+  takeNamesakePlaceRunsOff,
   STUCK_PUBLISHING_MS,
 } from "../../../server/utils/declarationPublish";
 import {
@@ -1983,6 +1984,86 @@ describe("publishing a queued page", () => {
       expect(read("edges/kowalska-namesake")!.deleted).toBe(true);
       expect(read("nodes/kowalska")!.parties).toEqual(["PiS"]);
     });
+
+    it("take his runs of other years in those places with them", async () => {
+      await queuedWith({ parties: ["PO", "PiS", "PSL"] }, { party: "PO" });
+      candidacy("kowalska-namesake", "kowalska", {
+        target: "teryt0401",
+        party: "PSL",
+      });
+      // His in 2018 too, in the same powiat, when she stood nowhere: no
+      // clash, and the page's only PiS.
+      candidacy("kowalska-namesake-2018", "kowalska", {
+        target: "teryt0401",
+        start_date: "2018-01-01",
+        party: "PiS",
+      });
+
+      expect((await drain()).published).toEqual(["kowalska"]);
+
+      for (const id of ["kowalska-namesake", "kowalska-namesake-2018"]) {
+        expect(read(`edges/${id}`)).toMatchObject({
+          published: false,
+          deleted: true,
+          delete_reason: REASON,
+        });
+      }
+      expect(read("nodes/kowalska")!.parties).toEqual(["PO"]);
+      expect(read("declarationPublications/kowalska")).toMatchObject({
+        edges: { removed: ["kowalska-namesake", "kowalska-namesake-2018"] },
+      });
+    });
+
+    it("are asked for with his runs of other years there", async () => {
+      await queued();
+      candidacy("kowalska-namesake", "kowalska", { target: "teryt0401" });
+      candidacy("kowalska-namesake-2018", "kowalska", {
+        target: "teryt0401",
+        start_date: "2018-01-01",
+      });
+
+      await expect(namesakeRunsOnPage(firestore, "kowalska")).resolves.toEqual([
+        "kowalska-namesake",
+        "kowalska-namesake-2018",
+      ]);
+    });
+
+    it("leave his run of another year a person vouched for, and its party", async () => {
+      await queuedWith({ parties: ["PO", "PiS"] }, { party: "PO" });
+      candidacy("kowalska-namesake", "kowalska", { target: "teryt0401" });
+      candidacy("kowalska-namesake-2018", "kowalska", {
+        target: "teryt0401",
+        start_date: "2018-01-01",
+        party: "PiS",
+      });
+      put("revisions/rev-kowalska-namesake-2018", {
+        ...read("revisions/rev-kowalska-namesake-2018")!,
+        status: "approved",
+        review_user: "admin-uid",
+      });
+
+      expect((await drain()).published).toEqual(["kowalska"]);
+
+      expect(read("edges/kowalska-namesake")!.deleted).toBe(true);
+      expect(read("edges/kowalska-namesake-2018")!.deleted).toBeUndefined();
+      expect(read("nodes/kowalska")!.parties).toEqual(["PO", "PiS"]);
+    });
+
+    it("leave a run in a place holding his as well as other people's", async () => {
+      await queued();
+      candidacy("kowalska-namesake", "kowalska", { target: "teryt0401" });
+      // The sejmik of kujawsko-pomorskie, whose powiat aleksandrowski is his.
+      candidacy("kowalska-sejmik-2018", "kowalska", {
+        target: "teryt04",
+        position: "Sejmik",
+        start_date: "2018-01-01",
+      });
+
+      expect((await drain()).published).toEqual(["kowalska"]);
+
+      expect(read("edges/kowalska-namesake")!.deleted).toBe(true);
+      expect(read("edges/kowalska-sejmik-2018")!.deleted).toBeUndefined();
+    });
   });
 
   describe("the paid public post it needs on the page", () => {
@@ -3709,6 +3790,197 @@ describe("inPeopleImportWindow", () => {
     // 01:30 in Warsaw is 23:30 UTC the day before in July.
     expect(inPeopleImportWindow(new Date("2026-06-30T23:30:00Z"))).toBe(true);
     expect(inPeopleImportWindow(new Date("2026-07-01T05:00:00Z"))).toBe(false);
+  });
+});
+
+describe("takeNamesakePlaceRunsOff", () => {
+  const MIGRATION = "migration:take-namesake-place-runs-off";
+  const REASON =
+    "Imiennik. Oświadczenie majątkowe tej osoby jest z innego miejsca: " +
+    "Strzelin (gmina miejsko-wiejska).";
+
+  function edit(path: string, fields: Data) {
+    put(path, { ...read(path)!, ...fields });
+  }
+
+  /** Her page as the automation put it up before 2026-12-09: his 2024 run
+   * beside hers taken off, his 2018 one in the same powiat left, with the
+   * PiS only it names. */
+  async function upWithHisRunLeft(
+    content: Data = { parties: ["PO", "PiS"] },
+    run: Data = { party: "PO" },
+  ) {
+    person("kowalska", {}, content);
+    candidacy("kowalska-run", "kowalska", run);
+    job("kowalska-job", "kowalska", "wodociagi");
+    extract("kowalska-crop", { personIds: ["kowalska"] });
+    candidacy("kowalska-namesake", "kowalska", { target: "teryt0401" });
+    await matchPages(firestore, "kowalska-crop", NOON);
+    expect((await drain()).published).toEqual(["kowalska"]);
+    candidacy("kowalska-namesake-2018", "kowalska", {
+      target: "teryt0401",
+      start_date: "2018-01-01",
+      party: "PiS",
+    });
+  }
+
+  const take = (commit: boolean) =>
+    takeNamesakePlaceRunsOff(firestore, "kowalska", { by: MIGRATION, commit });
+
+  it("says what it would take off, and writes nothing", async () => {
+    await upWithHisRunLeft();
+    const before = state();
+
+    await expect(take(false)).resolves.toEqual({
+      runs: ["kowalska-namesake-2018"],
+      vouched: [],
+      parties: { dropped: ["PiS"], floored: false },
+    });
+
+    expect(state()).toBe(before);
+  });
+
+  it("takes his run off, and the party only it names, in its own name", async () => {
+    await upWithHisRunLeft();
+
+    await expect(take(true)).resolves.toEqual({
+      runs: ["kowalska-namesake-2018"],
+      vouched: [],
+      parties: { dropped: ["PiS"], floored: false },
+    });
+
+    expect(read("edges/kowalska-namesake-2018")).toMatchObject({
+      published: false,
+      deleted: true,
+      delete_reason: REASON,
+    });
+    const rows = [...stored.entries()]
+      .filter(([path]) => path.startsWith("audit/"))
+      .map(([, row]) => row);
+    expect(rows).toContainEqual(
+      expect.objectContaining({
+        action: "delete",
+        collection: "edges",
+        target_id: "kowalska-namesake-2018",
+        user: MIGRATION,
+        reason: REASON,
+      }),
+    );
+    const page = read("nodes/kowalska")!;
+    expect(page.published).toBe(true);
+    expect(page.parties).toEqual(["PO"]);
+    expect(read((page.revision_id as { path: string }).path)).toMatchObject({
+      data: { parties: ["PO"] },
+      status: "approved",
+      update_user: MIGRATION,
+      update_automatic: true,
+    });
+    expect(read("declarationPublications/kowalska")).toMatchObject({
+      status: "published",
+      edges: { removed: ["kowalska-namesake", "kowalska-namesake-2018"] },
+    });
+
+    // Run again, it finds nothing left.
+    const after = state();
+    await expect(take(true)).resolves.toEqual({
+      runs: [],
+      vouched: [],
+      parties: { dropped: [], floored: false },
+    });
+    expect(state()).toBe(after);
+  });
+
+  it("names „Inne” where his party was the page's only one", async () => {
+    // Her run on a KWW list, which names no party.
+    await upWithHisRunLeft({ parties: ["PiS"] }, {});
+
+    await take(true);
+
+    expect(read("nodes/kowalska")!.parties).toEqual(["Inne"]);
+  });
+
+  it("leaves a lone „Inne” it would name again", async () => {
+    await upWithHisRunLeft({ parties: ["Inne"] }, {});
+    edit("edges/kowalska-namesake-2018", { party: "Inne" });
+    const page = read("nodes/kowalska");
+
+    await expect(take(true)).resolves.toEqual({
+      runs: ["kowalska-namesake-2018"],
+      vouched: [],
+      parties: { dropped: [], floored: false },
+    });
+
+    expect(read("nodes/kowalska")).toEqual(page);
+  });
+
+  it("leaves a list a person set", async () => {
+    await upWithHisRunLeft({ parties: ["PiS"], partiesSource: "manual" });
+
+    await take(true);
+
+    expect(read("edges/kowalska-namesake-2018")!.deleted).toBe(true);
+    expect(read("nodes/kowalska")!.parties).toEqual(["PiS"]);
+  });
+
+  it("leaves a run a person stands behind", async () => {
+    await upWithHisRunLeft();
+    edit("revisions/rev-kowalska-namesake-2018", {
+      status: "approved",
+      review_user: "admin-uid",
+    });
+    const before = state();
+
+    await expect(take(true)).resolves.toEqual({
+      runs: [],
+      vouched: ["kowalska-namesake-2018"],
+      parties: { dropped: [], floored: false },
+    });
+    expect(state()).toBe(before);
+  });
+
+  it("leaves a run where a declaration of hers is from", async () => {
+    await upWithHisRunLeft();
+    // A 2018 declaration of hers for powiat aleksandrowski, read since.
+    extract("kowalska-crop-2018", {
+      units: [
+        {
+          teryt: "040100",
+          unitName: "powiat aleksandrowski",
+          level: "powiat",
+          office: "Rada powiatu",
+          year: 2018,
+        },
+      ],
+      declarationYear: 2018,
+    });
+    edit("declarationPublications/kowalska", {
+      extractIds: ["kowalska-crop", "kowalska-crop-2018"],
+    });
+
+    await expect(take(true)).resolves.toMatchObject({ runs: [] });
+    expect(read("edges/kowalska-namesake-2018")!.deleted).toBeUndefined();
+  });
+
+  it("takes nothing in a place a removed run was put back in", async () => {
+    await upWithHisRunLeft();
+    edit("edges/kowalska-namesake", { deleted: false });
+
+    await expect(take(true)).resolves.toMatchObject({ runs: [] });
+    expect(read("edges/kowalska-namesake-2018")!.deleted).toBeUndefined();
+  });
+
+  it("is not asked of a page that is down, or marked as two people", async () => {
+    await upWithHisRunLeft();
+    edit("nodes/kowalska", { needs_split: true });
+    await expect(take(false)).resolves.toBeNull();
+    edit("nodes/kowalska", { needs_split: false, published: false });
+    await expect(take(false)).resolves.toBeNull();
+  });
+
+  it("is not asked of a page that went up with no run taken off", async () => {
+    await queued();
+    expect((await drain()).published).toEqual(["kowalska"]);
+    await expect(take(false)).resolves.toBeNull();
   });
 });
 
