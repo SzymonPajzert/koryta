@@ -98,7 +98,7 @@
           Kopiuj link
         </v-btn>
         <!-- The reason the second button exists: „Szpitale · tylko szkice · wg
-             sumy ocen” plus the address is a message a recipient can act on,
+             wyniku” plus the address is a message a recipient can act on,
              where the address alone is 168 characters of camelCase they have to
              open to understand. -->
         <v-btn

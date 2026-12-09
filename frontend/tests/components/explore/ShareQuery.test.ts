@@ -40,7 +40,7 @@ const QUERY: TableQuery = {
   page: 3,
 };
 
-const SENTENCE = "Szpitale · tylko szkice · wg sumy ocen";
+const SENTENCE = "Szpitale · tylko szkice · wg wyniku";
 
 const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
 

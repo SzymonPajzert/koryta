@@ -46,7 +46,7 @@ test.describe("Eksploruj Nowe", () => {
     // The queue opens on the most recent hires above the default threshold,
     // which is the state no filter writes into the url. What the url holds is
     // the person on screen.
-    await expect(page.getByLabel("Min. suma głosów")).toHaveValue("3");
+    await expect(page.getByLabel("Min. wynik")).toHaveValue("3");
     await expect
       .poll(() => [...new URL(page.url()).searchParams.keys()])
       .toEqual(["osoba"]);
@@ -57,7 +57,7 @@ test.describe("Eksploruj Nowe", () => {
       .getByRole("button", { name: "Najwyżej oceniane" })
       .click({ force: true });
     await page.waitForURL(/order=votes/);
-    await expect(page.getByLabel("Min. suma głosów")).toHaveCount(0);
+    await expect(page.getByLabel("Min. wynik")).toHaveCount(0);
     await expect(firstRowName).toBeVisible({ timeout: 15000 });
   });
 

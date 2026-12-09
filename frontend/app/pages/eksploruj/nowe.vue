@@ -84,7 +84,7 @@
             v-model="minVotes"
             type="number"
             :min="0"
-            label="Min. suma głosów"
+            label="Min. wynik"
             variant="outlined"
             density="compact"
             hide-details
@@ -375,9 +375,9 @@ const advance = ref<"idle" | "waiting" | "navigating">("idle");
 const filterOrder = choiceFilter<"recent" | "votes">("order", "recent");
 const orderRecent = computed(() => filterOrder.value === "recent");
 
-/** The aggregate score a person needs to show up in `recent`. Three is where
- * the pipeline's rating starts to mean something - 1,050 of the ~5,200
- * unpublished people clear it, against a maximum observed score of 5 - so the
+/** The aggregate score a person needs to show up in `recent`. For somebody
+ * nobody has voted on, three is a publication chance of 50% or more: 3,279 of
+ * the 25,024 unpublished people with no vote cleared it on 2026-12-09, so the
  * queue stays a shortlist rather than everyone ever ingested. */
 const DEFAULT_MIN_VOTES = 3;
 const filterMinVotes = numberFilter("minVotes");
@@ -403,8 +403,8 @@ const tierItems = queueTiers.map((tier) => ({
 
 /** The score floor, which a chosen tier turns off.
  *
- * The floor is there to keep an *unfiltered* queue from being all ~5,200
- * unpublished people. A tier is already a shortlist - 407 people in tier 1 -
+ * The floor is there to keep an *unfiltered* queue from being all ~25,000
+ * unpublished people. A tier is already a shortlist - 681 people in tier 1 -
  * and one picked deliberately off /pomoc is a reader saying which task they
  * want, not which of its people are highly rated. Leaving the floor on would
  * hide most of what the card just promised them. */
@@ -432,8 +432,8 @@ const minVotes = computed<number, number | string | null>({
 /** Who the queue is showing, in one line under the controls that decide it. */
 const queueDescription = computed(() => {
   const base = orderRecent.value
-    ? `Osoby, które zaczęły pracę najpóźniej, z sumą ocen co najmniej ${minVotes.value} i bez głosu od żadnej osoby.`
-    : "Osoby z najwyższą sumą ocen, bez głosu od żadnej osoby.";
+    ? `Osoby, które zaczęły pracę najpóźniej, z wynikiem co najmniej ${minVotes.value} i bez głosu od żadnej osoby.`
+    : "Osoby z najwyższym wynikiem, bez głosu od żadnej osoby.";
   const tier = activeTier.value;
   if (tier == null) return base;
   return `${base} Tylko poziom ${tier}: ${queueTierCopy[tier].what}`;
@@ -577,7 +577,8 @@ const headers = [
 ];
 
 // Sorting on `latestEmploymentStart` leaves out the people who have no
-// employment edge to date at all - 135 of the 1,050 above the default score.
+// employment edge to date at all - none of the 3,279 at the default score or
+// above on 2026-12-09.
 // That is the point of the mode rather than a gap in it: "hired recently" has
 // nothing to say about somebody with no known job.
 const apiQuery = computed(

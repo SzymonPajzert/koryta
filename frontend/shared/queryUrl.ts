@@ -137,8 +137,8 @@ export const tableSortOptions = [
   },
   {
     key: "stats.votes.interesting",
-    title: "Suma ocen",
-    sentence: "sumy ocen",
+    title: "Wynik",
+    sentence: "wyniku",
   },
   { key: "experience", title: "Lata pracy", sentence: "lat pracy" },
   { key: "notesCount", title: "Liczba notatek", sentence: "liczby notatek" },
@@ -442,16 +442,14 @@ export function queryChips(
   // `stats.votes.interesting` field at all. Hiding the chip for `minVotes=0`
   // would leave those people missing from the table with nothing on screen to
   // explain it.
+  // The number is the score, not a count of votes: what people said plus the
+  // publication chance (shared/stats.ts).
   const minVotes = values(query.minVotes)[0];
   if (minVotes !== undefined) {
-    const parsed = Number.parseInt(minVotes, 10);
-    const phrase = Number.isNaN(parsed)
-      ? `${minVotes} głosów`
-      : counted(parsed, "głos", "głosy", "głosów");
     chips.push({
       key: "minVotes",
-      label: `Min. ${phrase}`,
-      short: `min. ${phrase}`,
+      label: `Min. wynik ${minVotes}`,
+      short: `min. wynik ${minVotes}`,
       admin: true,
       clears: ["minVotes"],
     });
@@ -477,7 +475,7 @@ const SENTENCE_ORDER: readonly ShareKey[] = [
 ];
 
 /** The query as one line of Polish: „Szpitale · Kraków · tylko szkice · wg
- * sumy ocen”.
+ * wyniku”.
  *
  * A link is not frightening because it is long, it is frightening because it
  * says nothing: whoever receives `visibility=private` has no way to know they

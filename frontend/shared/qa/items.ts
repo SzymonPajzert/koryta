@@ -120,6 +120,7 @@ export { default as koryta_2026_w_liczbach } from "./items/koryta-2026-w-liczbac
 export { default as krotsze_id_rewizji } from "./items/krotsze-id-rewizji";
 export { default as krotsze_wiersze_powiazan_na_telefonie } from "./items/krotsze-wiersze-powiazan-na-telefonie";
 export { default as kto_kogo_zastapil } from "./items/kto-kogo-zastapil";
+export { default as kto_publikuje_i_co_licza_modele } from "./items/kto-publikuje-i-co-licza-modele";
 export { default as lastmod_po_zmianach_calej_witryny } from "./items/lastmod-po-zmianach-calej-witryny";
 export { default as linia_postepu_pod_licznikiem } from "./items/linia-postepu-pod-licznikiem";
 export { default as link_do_cytatu_w_artykule } from "./items/link-do-cytatu-w-artykule";

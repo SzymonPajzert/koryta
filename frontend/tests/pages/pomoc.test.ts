@@ -4,6 +4,7 @@ import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import PomocPage from "../../app/pages/pomoc.vue";
 import type CardAction from "../../app/components/card/Action.vue";
 import { HELP_PATHS, HELP_TASKS } from "../../shared/analytics";
+import { scoreModels } from "../../app/composables/votes";
 
 /** Mocked at the composable rather than at the tracker: the question is which
  * goal the page decided to fire, not whether the plausible plugin booted. */
@@ -243,6 +244,28 @@ describe("PomocPage", () => {
 
     expect(tasks.length).toBeGreaterThan(0);
     for (const task of tasks) expect(HELP_TASKS).toContain(task);
+  });
+
+  it("names every scoring model in the FAQ, with what it looks at", async () => {
+    const wrapper = await mount();
+
+    const panel = wrapper
+      .findAllComponents({ name: "VExpansionPanel" })
+      .find((candidate) =>
+        candidate.text().includes("Co liczą Wasze modele?"),
+      )!;
+    // The panel draws its text only once it has been opened.
+    await panel.get("button").trigger("click");
+    await flushPromises();
+
+    const models = Object.values(scoreModels);
+    expect(models).toHaveLength(9);
+    for (const { label, what } of models) {
+      expect(panel.text()).toContain(`${label} - ${what}`);
+    }
+    expect(panel.text()).toContain(
+      "Strony publikuje redakcja albo automat, według stałych reguł.",
+    );
   });
 
   it("names the report button, which is the cheapest way in and was never listed", async () => {

@@ -155,7 +155,7 @@ describe("queryChips", () => {
       minEmploymentDate: true,
       minVotes: true,
     });
-    expect(chips.map((chip) => chip.label)).toContain("Min. 5 głosów");
+    expect(chips.map((chip) => chip.label)).toContain("Min. wynik 5");
     // Spelled out, not the ISO day the url carries: the rail and the share
     // sentence read this as prose, beside chips like „tylko szkice”.
     expect(chips.map((chip) => chip.label)).toContain(
@@ -248,7 +248,7 @@ describe("describeQuery", () => {
   it("describes the owner's query in one line of Polish", () => {
     expect(describeQuery(OWNERS_QUERY, lookup)).toBe(
       "Szpitale · w wyszukanych podmiotach · tylko szkice · bez ocenionych" +
-        " · wg sumy ocen",
+        " · wg wyniku",
     );
   });
 

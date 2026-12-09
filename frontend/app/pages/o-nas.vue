@@ -298,7 +298,8 @@
             </v-avatar>
             <h3 class="text-h6 font-weight-bold mb-2">Weryfikujemy</h3>
             <p class="text-body-2 text-grey-darken-2">
-              Każdy wpis przechodzi audyt. Użytkownicy mogą zgłaszać błędy.
+              Strony publikuje redakcja albo automat, według stałych reguł. Błąd
+              może zgłosić każdy.
             </p>
           </div>
         </v-col>

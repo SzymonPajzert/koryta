@@ -149,17 +149,63 @@ export function voteScaleSummary(category: VoteCategory): string | undefined {
  * lists drift - a model can be added, renamed or retired without this file
  * knowing - so `scoreModelLabel` falls back to the uid rather than showing
  * nothing, and an unlabelled model reads as a slightly ugly name instead of
- * disappearing from a breakdown that claims to be complete. */
-const scoreModelLabels: Record<string, string> = {
-  pipeline: "Publiczni pracodawcy",
-  "pipeline-pagerank": "Sieć powiązań",
-  "pipeline-together": "Wspólne zarządy",
-  "pipeline-turnover": "Posada po wyborach",
-  "pipeline-succession": "Następca na stanowisku",
-  "pipeline-capture": "Przejęta instytucja",
-  "pipeline-facts": "Artykuły w bazie",
-  "pipeline-locality": "Posada w miejscu kandydowania",
-  "pipeline-publishable": "Szansa publikacji",
+ * disappearing from a breakdown that claims to be complete.
+ *
+ * `label` is what the score breakdown calls the model; `what` is its line in
+ * the FAQ on /pomoc, and reads on from „<label> - ”. One entry holds both, so
+ * the FAQ lists exactly the models the breakdown names. The publication chance
+ * comes first because it is the one that counts towards the score. */
+export const scoreModels: Record<string, { label: string; what: string }> = {
+  "pipeline-publishable": {
+    label: "Szansa publikacji",
+    what:
+      "jak często publikowaliśmy osoby z podobnymi mandatami, posadami i " +
+      "startami w wyborach.",
+  },
+  pipeline: {
+    label: "Publiczni pracodawcy",
+    what:
+      "jak wypadli już sprawdzeni ludzie ze spółek i instytucji, w których " +
+      "osoba pracuje, i ile razy sama kandydowała.",
+  },
+  "pipeline-pagerank": {
+    label: "Sieć powiązań",
+    what:
+      "jak blisko ludzi już uznanych za ciekawych stoi osoba, licząc wspólne " +
+      "zarządy i rady.",
+  },
+  "pipeline-together": {
+    label: "Wspólne zarządy",
+    what:
+      "czy osoba zasiadała z kimś już uznanym za ciekawego w co najmniej " +
+      "dwóch spółkach.",
+  },
+  "pipeline-turnover": {
+    label: "Posada po wyborach",
+    what:
+      "czy osoba dostała posadę w roku wyborów, w których kandydowała, albo " +
+      "rok później.",
+  },
+  "pipeline-locality": {
+    label: "Posada w miejscu kandydowania",
+    what: "czy osoba pracuje w powiecie albo województwie, w którym kandydowała.",
+  },
+  "pipeline-succession": {
+    label: "Następca na stanowisku",
+    what:
+      "czy osoba zajęła miejsce po kimś, kto startował z listy partii albo " +
+      "ma już u nas stronę.",
+  },
+  "pipeline-capture": {
+    label: "Przejęta instytucja",
+    what:
+      "jaka część zarządu i rady, w których osoba zasiada, to byli kandydaci " +
+      "i ludzie już opisani na stronie.",
+  },
+  "pipeline-facts": {
+    label: "Artykuły w bazie",
+    what: "ile artykułów w naszej bazie pisze o tej osobie i o czym.",
+  },
 };
 
 /** What a band of the publication chance stands for, by the cut-offs
@@ -181,7 +227,7 @@ export function scoreModelLabel(uid: string): string {
   // `|| uid` rather than `?? uid`: stripping the prefix off a bare "pipeline"
   // leaves an empty string, not undefined, and an unnamed row is worse than an
   // ugly one.
-  return scoreModelLabels[uid] || uid.replace(/^pipeline-?/, "") || uid;
+  return scoreModels[uid]?.label || uid.replace(/^pipeline-?/, "") || uid;
 }
 
 /** A vote targets a graph node or an extraction fact; the target picks which

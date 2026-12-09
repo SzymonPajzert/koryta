@@ -27,8 +27,7 @@
         <InfoBubble label="Możesz sprawdzać osoby">
           Oceniasz w skali od -5 do +5, na ile posada wygląda na nagrodę za
           politykę. Nie musisz mieć pewności - liczy się kilka niezależnych
-          ocen, nie jedna. Niczego tym nie publikujesz: oceny układają kolejkę,
-          a publikuje redakcja.
+          ocen, nie jedna. Niczego tym nie publikujesz: oceny układają kolejkę.
         </InfoBubble>
       </div>
       <p class="text-body-2 text-medium-emphasis pomoc__measure mb-4">
@@ -490,6 +489,7 @@ import { useStats } from "~/composables/stats/useStats";
 import { useFeedbackDialog } from "~/composables/feedbackDialog";
 import { trackGoal } from "~/composables/analytics";
 import { noteKindConfig } from "~/composables/notes";
+import { scoreModels } from "~/composables/votes";
 import { polishNumber } from "~/composables/polish";
 import type { HelpTask } from "~~/shared/analytics";
 import type { ProposableNodeType } from "~~/shared/api";
@@ -677,6 +677,11 @@ const inPlace = [
   },
 ];
 
+// One line per scoring model, off the list the score breakdown names them by.
+const scoreModelLines = Object.values(scoreModels)
+  .map(({ label, what }) => `• ${label} - ${what}`)
+  .join("\n");
+
 const faq = [
   {
     q: "Czy muszę mieć konto?",
@@ -696,8 +701,10 @@ const faq = [
       "Trzy rzeczy - i żadna z nich niczego nie publikuje.\n\n" +
       "• Model czytający artykuły wyciąga z nich pojedyncze zdania o konkretnych osobach. To są „fakty”, które potem oceniają ludzie.\n" +
       "• Model dopasowania łączy nazwisko z artykułu z osobą w bazie. Dopasowuje po samym nazwisku, więc czasem trafi w imiennika - dlatego przy każdym fakcie jest przycisk „To nie ta osoba”.\n" +
-      "• Model oceny stawia przy osobie liczbę od -5 do +5 - tę samą, którą stawiają ludzie - i mówi tylko, jak bardzo warto się jej przyjrzeć. Ustawia kolejność w kolejce i nic poza tym.\n\n" +
-      "Publikuje zawsze człowiek.",
+      "• Modele oceny dają osobie od 1 do 5. Do wyniku, obok głosów ludzi, liczy się tylko szansa publikacji. Kolejka domyślnie pokazuje osoby z wynikiem od 3 w górę.\n\n" +
+      "Każdy model oceny patrzy na co innego. Kliknij wynik w tabeli osób, a zobaczysz oceny wszystkich.\n\n" +
+      scoreModelLines +
+      "\n\nStrony publikuje redakcja albo automat, według stałych reguł.",
   },
   {
     q: "Co się dzieje z tym, co zgłoszę?",

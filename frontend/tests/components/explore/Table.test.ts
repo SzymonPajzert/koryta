@@ -695,13 +695,13 @@ describe("ExploreTable's scoreOnPhone", () => {
     });
 
     const line = wrapper.get("tbody td .d-md-none");
-    expect(line.text()).toBe("Suma ocen: 7");
+    expect(line.text()).toBe("Wynik: 7");
   });
 
   it("says nothing about the score by default", async () => {
     const wrapper = await mountTable();
 
-    expect(wrapper.text()).not.toContain("Suma ocen");
+    expect(wrapper.text()).not.toContain("Wynik");
   });
 
   /** Both at once would be two identical lines on a phone. /eksploruj/nowe
@@ -713,12 +713,7 @@ describe("ExploreTable's scoreOnPhone", () => {
       scoreOnPhone: true,
     });
 
-    expect(
-      wrapper
-        .get("tbody td")
-        .text()
-        .match(/Suma ocen/g),
-    ).toHaveLength(1);
+    expect(wrapper.get("tbody td").text().match(/Wynik/g)).toHaveLength(1);
   });
 });
 

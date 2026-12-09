@@ -60,7 +60,7 @@
          prints the title and nothing that says what the number counts. -->
     <template #[`header.stats.votes.interesting`]="{ column }">
       <ExploreTableColumnHeader
-        tooltip="Suma głosów społeczności i szansy publikacji według modeli. Kliknij liczbę, żeby zobaczyć, które modele oceniły tę osobę i ile osób na nią zagłosowało. W menu kolumny można sortować także po liczbie notatek i po liczbie faktów wydobytych z artykułów."
+        tooltip="Wynik to suma głosów społeczności i szansy publikacji według modeli. Kliknij liczbę, żeby zobaczyć, które modele oceniły tę osobę i ile osób na nią zagłosowało. W menu kolumny można sortować także po liczbie notatek i po liczbie faktów wydobytych z artykułów."
         :column="column"
         :sort-by="sortBy"
         :sort-options="VOTES_SORT_OPTIONS"
@@ -224,7 +224,7 @@
              which costs nothing, rather than as a column, which costs 32px of
              padding plus its header word. -->
         <div v-if="scoreWithName" class="text-caption text-ink-neutral">
-          Suma ocen: {{ item.stats?.votes?.interesting || 0 }}
+          Wynik: {{ item.stats?.votes?.interesting || 0 }}
         </div>
 
         <!-- `v-else-if`, so that a page asking for both never prints the total
@@ -233,7 +233,7 @@
           v-else-if="scoreOnPhone"
           class="text-caption text-ink-neutral d-md-none"
         >
-          Suma ocen: {{ item.stats?.votes?.interesting || 0 }}
+          Wynik: {{ item.stats?.votes?.interesting || 0 }}
         </div>
       </div>
     </template>
@@ -519,7 +519,7 @@ const EMPLOYMENT_SORT_OPTIONS = [
 ];
 
 const VOTES_SORT_OPTIONS = [
-  { key: "stats.votes.interesting", sentence: "sumy ocen", short: "suma ocen" },
+  { key: "stats.votes.interesting", sentence: "wyniku", short: "wynik" },
   { key: "notesCount", sentence: "liczby notatek", short: "liczba notatek" },
   { key: "factsCount", sentence: "liczby faktów", short: "liczba faktów" },
 ];
