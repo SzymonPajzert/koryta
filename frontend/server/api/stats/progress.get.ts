@@ -84,9 +84,14 @@ async function countProgress(
       // approved or already voted on - would otherwise be four more
       // aggregations and four more composite indexes. There are only a few
       // hundred of these documents.
+      //
+      // `stats.notesCount` is selected although nothing below reads it. A read
+      // that breaks off midway is resumed by the SDK from the last document it
+      // got, ordered by the field this filters on; a document without that
+      // field throws out of the stream, uncaught.
       people
         .where("stats.notesCount", ">", 0)
-        .select("stats.isApproved", "stats.votes.humanVoted")
+        .select(...COUNTER_FIELDS)
         .get(),
     ]);
 
