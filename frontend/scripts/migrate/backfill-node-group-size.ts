@@ -101,7 +101,9 @@ async function backfill() {
       update["stats.nodeGroupSize"] = 0;
       tally(seededSize, type);
     }
-    if (stats.isApproved === undefined) {
+    // Not on a page merged away or removed, which is in no list and carries
+    // none (see /api/stats/computeNodes).
+    if (stats.isApproved === undefined && data.deleted !== true) {
       update["stats.isApproved"] = pageIsPublic(data);
       tally(seededApproved, type);
     }

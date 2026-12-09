@@ -191,6 +191,23 @@ function buildNodeUpdateData(
   };
 }
 
+/** What a page merged away or removed is written. It keeps its document, so
+ * that its url and what was filed against it still resolve
+ * (server/utils/merge.ts), but it is in no list: without `stats.isApproved`
+ * no visibility filter matches it, and without `stats.queueTier` no tier.
+ * With them it held places in the queues of unpublished people that
+ * /api/nodes drops only after the query, and was counted as somebody to
+ * check. The other counters stay: the night's invariants
+ * (data/pipelines/src/tests/pipelines/test_invariants.py) expect a `stats` on
+ * every node, agreeing with the votes and notes filed against it. */
+function unlisted({
+  stats,
+  revisions,
+}: ReturnType<typeof buildNodeUpdateData>) {
+  const { isApproved: _isApproved, queueTier: _queueTier, ...counters } = stats;
+  return { stats: counters, revisions };
+}
+
 export default defineEventHandler(async (event) => {
   // Reads every node, edge, note, vote and revision and writes back to every
   // node, so an open one is both a way to run up the bill and a way to
@@ -513,13 +530,18 @@ export default defineEventHandler(async (event) => {
     }
 
     writes.push(
-      writer.update(db.collection("nodes").doc(node.id), updateData).then(
-        () => undefined,
-        (error: unknown) => {
-          failedIds.push(node.id);
-          firstFailure ??= error;
-        },
-      ),
+      writer
+        .update(
+          db.collection("nodes").doc(node.id),
+          node.data.deleted === true ? unlisted(updateData) : updateData,
+        )
+        .then(
+          () => undefined,
+          (error: unknown) => {
+            failedIds.push(node.id);
+            firstFailure ??= error;
+          },
+        ),
     );
     if (writes.length === FLUSH_EVERY) {
       await Promise.all([writer.flush(), ...writes]);

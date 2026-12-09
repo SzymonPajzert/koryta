@@ -11,7 +11,9 @@ export default defineVitestConfig({
   // and refused the plain object the test hands it ("Cannot determine payload
   // type"). Deduping makes both sides one module, which is also what the
   // deployed function gets - there is only ever one copy in its bundle.
-  resolve: { dedupe: ["firebase-functions"] },
+  // `firebase-admin` is there twice the same way, and a trigger's
+  // `FieldValue` came back undefined.
+  resolve: { dedupe: ["firebase-functions", "firebase-admin"] },
   test: {
     environment: "nuxt",
     // Booting the Nuxt environment costs well over vitest's 10s default; the
