@@ -398,8 +398,9 @@ export type UnplacedEmployment = {
 
 /** A change the payload asked for that the ingest did not write, and why.
  *
- * The ingest fills in the end of a job stored while it was held, and never
- * rewrites one already stored or touches a removed job (`fillAnnotations` in
+ * The ingest fills in the end of a job stored while it was held and replaces
+ * one only an import wrote with the payload's, but never rewrites any other
+ * stored end or touches a removed job (`fillAnnotations` in
  * `server/api/ingest/person.post.ts`). Where the payload says otherwise, the
  * site's value stands, and saying so is what lets the uploader log it rather
  * than the disagreement passing in silence.
@@ -415,7 +416,8 @@ export type DroppedChange = {
   /** The payload's; null for a row that names no end, which the register
    * lists as current. */
   sent: string | null;
-  /** `kept`: the site's end stands. `removed`: the job was removed, and the
+  /** `kept`: the site's end stands, as one a person wrote or one the ingest
+   * may not replace (`importedEnd`). `removed`: the job was removed, and the
    * ingest leaves it as it is. */
   reason: "kept" | "removed";
 };
