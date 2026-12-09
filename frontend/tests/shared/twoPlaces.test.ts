@@ -7,6 +7,7 @@ import {
   possibleParties,
   regionTeryt,
   runsElsewhere,
+  runsInPlaces,
   yearsInPlace,
   type Candidacy,
 } from "../../shared/twoPlaces";
@@ -387,6 +388,57 @@ describe("runsElsewhere", () => {
         [],
       ),
     ).toBeNull();
+  });
+});
+
+describe("runsInPlaces", () => {
+  /** The ids of the runs in `places`. */
+  function there(rows: ReturnType<typeof run>[], places: string[]) {
+    return runsInPlaces(rows, (row) => row, places).map((row) => row.id);
+  }
+
+  // A namesake's 2002 run in powiat kozienicki came off her page, her
+  // declaration being from powiat gnieźnieński.
+  const rows = [
+    run("gnieznienski-2006", "teryt3003", "2006-01-01"),
+    run("kozienicki-2006", "teryt1407", "2006-01-01"),
+    run("kozienicki-undated", "teryt1407", null),
+    run("kozienicki-uzupelniajace", "teryt1407", "2008-01-01", {
+      byElection: true,
+    }),
+    run("sejmik-2010", "teryt14", "2010-01-01", { position: "Sejmik" }),
+    run("warszawa-2010", "teryt1465", "2010-01-01"),
+  ];
+
+  it("takes every run in the place, whatever its year", () => {
+    // Not the sejmik run: mazowieckie contains his place, and is not in it.
+    expect(there(rows, ["1407"])).toEqual([
+      "kozienicki-2006",
+      "kozienicki-undated",
+      "kozienicki-uzupelniajace",
+    ]);
+    expect(there(rows, ["1465"])).toEqual(["warszawa-2010"]);
+  });
+
+  it("takes the runs inside a województwo", () => {
+    expect(there(rows, ["14"])).toEqual([
+      "kozienicki-2006",
+      "kozienicki-undated",
+      "kozienicki-uzupelniajace",
+      "sejmik-2010",
+      "warszawa-2010",
+    ]);
+  });
+
+  it("takes nothing without a place, nor a row that is no candidacy", () => {
+    expect(there(rows, [])).toEqual([]);
+    expect(
+      runsInPlaces(
+        rows,
+        (row) => (row.id === "kozienicki-2006" ? undefined : row),
+        ["1407"],
+      ).map((row) => row.id),
+    ).toEqual(["kozienicki-undated", "kozienicki-uzupelniajace"]);
   });
 });
 
