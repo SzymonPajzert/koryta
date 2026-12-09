@@ -14,6 +14,7 @@ export type NodeMention = {
    * cites the article as its source. */
   edgeId: string;
   nodeId: string;
+  /** Null for an article stored without a name, empty or missing. */
   name: string | null;
   sourceURL: string | null;
   /** ISO, or null where the article has no date we could read. Firestore
@@ -101,7 +102,7 @@ export default editorFreshCachedEventHandler(async (event) => {
     mentions.push({
       edgeId: edge.id,
       nodeId,
-      name: typeof node.name === "string" ? node.name : null,
+      name: typeof node.name === "string" && node.name ? node.name : null,
       sourceURL: typeof node.sourceURL === "string" ? node.sourceURL : null,
       publishedDate: toIsoDate(node.publishedDate),
       published: pageIsPublic(edge),

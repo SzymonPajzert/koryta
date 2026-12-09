@@ -88,6 +88,13 @@ describe("MentionArticleList", () => {
       "Artykuł x",
     ]);
   });
+
+  it("titles an article stored without a name", async () => {
+    data.value = { mentions: [mention("n1", "m1", { name: null })] };
+    const wrapper = await mountList();
+
+    expect(cardNames(wrapper)).toEqual(["Artykuł bez tytułu"]);
+  });
 });
 
 const STRZELIN = "Strzelin (gmina miejsko-wiejska)";

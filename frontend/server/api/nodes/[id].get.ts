@@ -64,10 +64,17 @@ export default editorFreshCachedEventHandler(async (event) => {
       message: `Page ${id} is not approved`,
     });
   }
+  // A page stored without a name - an article with no `name` field, or a
+  // revision saying `null` - is answered with an empty one, which the pages
+  // show as „Artykuł bez tytułu”, and not with the shape check's 500.
+  const named = {
+    ...node,
+    name: typeof node.name === "string" ? node.name : "",
+  };
   // TODO how to check the response has a correct shape
-  responseValidator.parse(node);
+  responseValidator.parse(named);
 
-  return { node: latest ? node : dropDraftStats(node) };
+  return { node: latest ? named : dropDraftStats(named) };
 }, WITHOUT_SWR);
 
 async function getLatestRevision(db: FirebaseFirestore.Firestore, id: string) {

@@ -18,10 +18,13 @@ export default defineNuxtRouteMiddleware(async (to) => {
   // renders the detail view for it and reports its own errors. The status line
   // says it too, or a crawler files the url as a page: the same soft 404
   // `[seoType]/[slug].vue` answers for.
+  //
+  // A node stored without a name is read, and is no 404: with no readable url
+  // `generateNodeUrl` keeps it here, on the detail view.
   const node = await $fetch<{ node: Node }>(`/api/nodes/${id}`)
     .then((response) => response.node)
     .catch(() => undefined);
-  if (!node?.name) {
+  if (!node) {
     if (import.meta.server) setResponseStatus(useRequestEvent()!, 404);
     return;
   }

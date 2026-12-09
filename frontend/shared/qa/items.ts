@@ -19,6 +19,7 @@ export { default as aktywnosc_czytelniejsza } from "./items/aktywnosc-czytelniej
 export { default as aktywnosc_nowych_administratorow } from "./items/aktywnosc-nowych-administratorow";
 export { default as aktywnosc_wykres_30_dni } from "./items/aktywnosc-wykres-30-dni";
 export { default as aktywnosc_zmiany_na_stronie } from "./items/aktywnosc-zmiany-na-stronie";
+export { default as artykul_bez_tytulu_otwiera_sie } from "./items/artykul-bez-tytulu-otwiera-sie";
 export { default as artykul_raz_mimo_dwoch_adresow } from "./items/artykul-raz-mimo-dwoch-adresow";
 export { default as artykul_zaproponuj_zmiane } from "./items/artykul-zaproponuj-zmiane";
 export { default as artykul_zbiera_notatki } from "./items/artykul-zbiera-notatki";
