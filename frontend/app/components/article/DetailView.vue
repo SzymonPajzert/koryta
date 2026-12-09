@@ -287,18 +287,38 @@
         <!-- 6. The people behind it -->
         <template v-if="graphNodeIds.length">
           <v-divider class="my-4" />
-          <h2 class="text-subtitle-1 font-weight-bold mb-2">Graf powiązań</h2>
-          <LazyGraphContainer
-            :key="nodeId"
-            focus-node-id=""
-            :source="graphSource"
-            :height="460"
-          />
-          <p class="text-caption text-medium-emphasis mt-2">
-            Pokazujemy osoby i instytucje wspomniane w tym artykule, powiązania,
-            dla których jest on źródłem, oraz najbliższe otoczenie wspomnianych
-            osób.
-          </p>
+          <div data-testid="article-graph-section">
+            <h2 class="text-subtitle-1 font-weight-bold mb-2">Graf powiązań</h2>
+            <GraphSection
+              v-if="graphOnRequest"
+              v-model:open="graphOpen"
+              focus-node-id=""
+              :source="graphSource"
+              :height="GRAPH_HEIGHT"
+              on-request
+              @settled="graphSettled = true"
+            />
+            <LazyGraphContainer
+              v-else
+              :key="nodeId"
+              focus-node-id=""
+              :source="graphSource"
+              :height="GRAPH_HEIGHT"
+            />
+            <!-- Drawn with the graph it is about: a panel taller than its
+                 frame, as on a phone, would push it down before the reader. -->
+            <p
+              v-if="!graphOnRequest || graphOpen"
+              class="text-caption text-medium-emphasis mt-2"
+              :class="{
+                'article-graph-note--waiting': graphOnRequest && !graphSettled,
+              }"
+            >
+              Pokazujemy osoby i instytucje wspomniane w tym artykule,
+              powiązania, dla których jest on źródłem, oraz najbliższe otoczenie
+              wspomnianych osób.
+            </p>
+          </div>
         </template>
 
         <!-- 7. What readers have made of it -->
@@ -542,6 +562,24 @@ const graphSource = computed(
   () => `/api/graph/article/${nodeId}?latest=${latest.value}`,
 );
 
+const GRAPH_HEIGHT = 460;
+
+/** Past this many people and institutions, the graph waits until the reader
+ * asks for it (decision on 2026-12-23). Each comes with its own relations,
+ * about five nodes apiece: the 322 names on „Lista wstydu Platformy
+ * Obywatelskiej” draw 1,537 nodes, seconds of the browser's time on every
+ * visit and megabytes of the page. */
+const GRAPH_ON_REQUEST_ABOVE = 50;
+/** Decided once, by the first names the page has: the drafts a signed in reader
+ * gets come after them, and do not take away a graph already drawn. */
+const graphOnRequest = computed<boolean | undefined>((decided) => {
+  if (decided !== undefined || graphNodeIds.value.length === 0) return decided;
+  return graphNodeIds.value.length > GRAPH_ON_REQUEST_ABOVE;
+});
+const graphOpen = ref(false);
+/** The answer the reader asked for is in. */
+const graphSettled = ref(false);
+
 const savingTopics = ref(false);
 const topicError = ref<string | null>(null);
 
@@ -703,5 +741,9 @@ useSeoMeta({
    the title and the actions wrap inside the card instead of widening it. */
 .article-head {
   min-width: 0;
+}
+
+.article-graph-note--waiting {
+  visibility: hidden;
 }
 </style>
