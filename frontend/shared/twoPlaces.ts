@@ -167,6 +167,24 @@ export function runsElsewhere<T>(
   return elsewhere;
 }
 
+/** The rows of `rows` that stand in one of `places` or inside it, in any
+ * year, dated or not.
+ *
+ * A clash the declaration settles shows its runs elsewhere to be a
+ * namesake's (`runsElsewhere`), and so their places to be his: a run there in
+ * a year with no clash is his too (decision on 2026-12-09). A run in a place
+ * containing his, the sejmik of his województwo, is not in his place. */
+export function runsInPlaces<T>(
+  rows: readonly T[],
+  candidacyOf: (row: T) => Candidacy | undefined,
+  places: readonly string[],
+): T[] {
+  return rows.filter((row) => {
+    const teryt = regionTeryt(candidacyOf(row)?.regionId ?? "");
+    return !!teryt && places.some((place) => teryt.startsWith(place));
+  });
+}
+
 /** The strings in one field of an edge: a lone one, or those of a list. */
 function strings(value: unknown): string[] {
   if (typeof value === "string") return value ? [value] : [];
