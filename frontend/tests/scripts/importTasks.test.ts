@@ -38,6 +38,9 @@ function memoryStore(initial: Task[]) {
     transaction: async () => {
       throw new Error("the importer writes task by task");
     },
+    transactionByIds: async () => {
+      throw new Error("the importer writes task by task");
+    },
   };
   return { store, docs };
 }

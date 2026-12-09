@@ -30,11 +30,12 @@ import {
   uniqueTaskId,
   type Task,
   type TaskActor,
+  type TaskLogEntry,
   type TaskPriority,
   type TaskSection,
   type TaskState,
 } from "../../shared/tasks";
-import type { TaskStore } from "./ops-store";
+import { withWritten, type TaskStore } from "./ops-store";
 
 /** Who the history says made a change: an agent, and which session's
  * workspace it ran in - the workspace directory is named after the session,
@@ -451,6 +452,11 @@ export const taskUpdateArgs = z.object({
   patch: taskPatchSchema,
 });
 
+type Patch = z.output<typeof taskPatchSchema>;
+
+/** A task before and after a change, and the lines it added to the history. */
+type Change = { current: Task; task: Task; logged: TaskLogEntry[] };
+
 /** Changes a task, and says what that did to it and to what waits on it. */
 export async function taskUpdate(
   store: TaskStore,
@@ -460,7 +466,90 @@ export async function taskUpdate(
 ): Promise<string> {
   const args = taskUpdateArgs.parse(input);
   const id = taskIdFrom(args.id);
+  return (
+    (await updateAlone(store, id, args.patch, by, now)) ??
+    updateOnTheList(store, id, args.patch, by, now)
+  );
+}
 
+/** The patch made to `current`, unless the owner's priority or a merge's
+ * branch refuses it. */
+function patched(
+  current: Task,
+  patch: Patch,
+  by: TaskActor,
+  at: string,
+): Change {
+  if (patch.priority !== undefined && by !== "owner") {
+    const refusal = priorityRefusal(
+      current,
+      patch.priority,
+      patch.note,
+      "note",
+    );
+    if (refusal) throw new Error(refusal);
+  }
+  const { task, logged } = applyTaskPatch(current, patch, by, at);
+  const invalid = taskProblem(task);
+  if (invalid) throw new Error(invalid);
+  return { current, task, logged };
+}
+
+/** A decision with an answer picked that is not closed yet: it closes with
+ * the last task that follows from it (`finishedDecisions`). */
+const answered = (task: Task) =>
+  task.kind === "decision" && !!task.picked && !isClosed(task);
+
+/** The change judged and written on the task's own document, or null when it
+ * needs the whole list: a new dependency may close a loop, and a decision may
+ * close with it. The rest of the answer comes from `store.list()`. */
+async function updateAlone(
+  store: TaskStore,
+  id: string,
+  patch: Patch,
+  by: TaskActor,
+  now: () => string,
+): Promise<string | null> {
+  if (patch.dependsOn !== undefined || patch.addDependsOn?.length) return null;
+  const listed = await store.list();
+  const change = await store.transactionByIds(async (read, writes) => {
+    const [current] = await read([id]);
+    if (!current) throw new Error(`There is no task ${id}.`);
+    const at = now();
+    const change = patched(current, patch, by, at);
+    // A decision this may finish is judged on the whole list: the task
+    // itself, or one it waited on and no longer does, read afresh.
+    const letGo = isClosed(current)
+      ? []
+      : current.dependsOn.filter(
+          (dep) =>
+            isClosed(change.task) || !change.task.dependsOn.includes(dep),
+        );
+    if (answered(change.task) || (await read(letGo)).some(answered)) {
+      return null;
+    }
+    // As is one the list shows finished by an earlier change.
+    const after = withWritten(listed, [change.task]);
+    if (finishedDecisions(after, by, at).length > 0) return null;
+    writes.replace(change.task);
+    return change;
+  });
+  if (!change) return null;
+  return answer(
+    change,
+    [],
+    withWritten(listed, [change.current]),
+    withWritten(listed, [change.task]),
+  );
+}
+
+function updateOnTheList(
+  store: TaskStore,
+  id: string,
+  patch: Patch,
+  by: TaskActor,
+  now: () => string,
+): Promise<string> {
   // Judged and written in one transaction: an edit that lands first - to this
   // task, or a dependency elsewhere that would now close a loop - aborts this
   // one, which is then judged again on what that edit left.
@@ -471,57 +560,58 @@ export async function taskUpdate(
     const problem = dependencyProblem(
       tasks,
       id,
-      patchedDependsOn(current.dependsOn, args.patch),
+      patchedDependsOn(current.dependsOn, patch),
       current.dependsOn,
     );
     if (problem) throw new Error(problem);
-    if (args.patch.priority !== undefined && by !== "owner") {
-      const refusal = priorityRefusal(
-        current,
-        args.patch.priority,
-        args.patch.note,
-        "note",
-      );
-      if (refusal) throw new Error(refusal);
-    }
 
     const at = now();
-    const { task, logged } = applyTaskPatch(current, args.patch, by, at);
-    const invalid = taskProblem(task);
-    if (invalid) throw new Error(invalid);
-    writes.replace(task);
+    const change = patched(current, patch, by, at);
+    writes.replace(change.task);
 
     // An answered decision closes once the last task that follows from it
     // does, in the same write.
-    const changed = tasks.map((t) => (t.id === id ? task : t));
+    const changed = tasks.map((t) => (t.id === id ? change.task : t));
     const finished = finishedDecisions(changed, by, at);
     for (const decision of finished) writes.replace(decision);
     const after = changed.map((t) => finished.find((d) => d.id === t.id) ?? t);
-    const states = taskStates(after);
-    const state = states.get(id)!;
-    const unblocked =
-      isClosed(task) && !isClosed(current)
-        ? state.dependents.filter(
-            (dependent) => states.get(dependent.id)!.readiness === "ready",
-          )
-        : [];
-    return [
-      `Updated ${id}: ${taskUrl(id)}`,
-      line(task, state, after),
-      ...logged.map((entry) => `  history: ${entry.text}`),
-      ...(unblocked.length > 0
-        ? [
-            "Now ready, since this closed:",
-            ...unblocked.map((t) => line(t, states.get(t.id)!, after)),
-          ]
-        : []),
-      ...(finished.length > 0
-        ? [
-            "Closed with it, since everything that followed from the answer is closed:",
-            ...finished.map((d) => line(d, states.get(d.id)!, after)),
-          ]
-        : []),
-      ...priorityChanges(id, taskStates(tasks), states, after),
-    ].join("\n");
+    return answer(change, finished, tasks, after);
   });
+}
+
+/** What an update says: the task now, its new history lines, what its closing
+ * made ready, the decisions `finished` with it and whose priority it moved;
+ * `before` and `after` are the whole list either side of it. */
+function answer(
+  { current, task, logged }: Change,
+  finished: readonly Task[],
+  before: readonly Task[],
+  after: readonly Task[],
+): string {
+  const states = taskStates(after);
+  const state = states.get(task.id)!;
+  const unblocked =
+    isClosed(task) && !isClosed(current)
+      ? state.dependents.filter(
+          (dependent) => states.get(dependent.id)!.readiness === "ready",
+        )
+      : [];
+  return [
+    `Updated ${task.id}: ${taskUrl(task.id)}`,
+    line(task, state, after),
+    ...logged.map((entry) => `  history: ${entry.text}`),
+    ...(unblocked.length > 0
+      ? [
+          "Now ready, since this closed:",
+          ...unblocked.map((t) => line(t, states.get(t.id)!, after)),
+        ]
+      : []),
+    ...(finished.length > 0
+      ? [
+          "Closed with it, since everything that followed from the answer is closed:",
+          ...finished.map((d) => line(d, states.get(d.id)!, after)),
+        ]
+      : []),
+    ...priorityChanges(task.id, taskStates(before), states, after),
+  ].join("\n");
 }
