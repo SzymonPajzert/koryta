@@ -29,12 +29,10 @@ const titles = (wrapper: Wrapper) =>
     .findAll('[data-testid="activity-site-change"] .asr__title')
     .map((node) => node.text());
 
-/** Where each link goes, read off the prop: see ContributorTable.test for why
- * an `href` is not to be trusted under the test router. */
+/** Where each link goes. A NuxtLink to a plain path renders as a bare anchor,
+ * with no component to read a `to` prop off. */
 const linkTargets = (wrapper: Wrapper) =>
-  wrapper
-    .findAllComponents({ name: "NuxtLink" })
-    .map((link) => link.props("to") as string);
+  wrapper.findAll("a.asr__link").map((link) => link.attributes("href"));
 
 describe("ActivitySiteRelease", () => {
   it("says a new version went live, with how many changes and when", async () => {

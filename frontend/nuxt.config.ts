@@ -503,6 +503,12 @@ export default defineNuxtConfig({
     host: "127.0.0.1",
   },
   vite: {
+    // Keeps firebase-admin out of the server bundle. Nuxt hands Nitro the file
+    // nuxt-vuefire's import resolves to, which is not one firebase-admin
+    // exports, so Nitro bundles it: a second copy, with no initialized app,
+    // and a 500 on every server rendered page. A deduped package keeps its
+    // name instead.
+    resolve: { dedupe: ["firebase-admin"] },
     optimizeDeps: {
       include: [
         "@mdi/js",

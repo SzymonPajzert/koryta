@@ -232,6 +232,12 @@ describe("PomocPage", () => {
 
   it("fires a declared task name for every card that reports one", async () => {
     const wrapper = await mount();
+    // happy-dom follows the mailto: card by moving the window to that address,
+    // which a browser never does, and every later route then fails to resolve
+    // against it.
+    wrapper.element.addEventListener("click", (event) =>
+      event.preventDefault(),
+    );
 
     for (const card of wrapper.findAllComponents({ name: "CardAction" })) {
       await card.trigger("click");
