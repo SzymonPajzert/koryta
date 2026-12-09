@@ -724,22 +724,22 @@ def _extract_elections(row: pd.Series) -> list[Election]:
                 teryt_val = candidacy_teryt(e)
 
                 committee = _committee(e.get("party"))
+                year = str(e.get("election_year")) if e.get("election_year") else None
                 party_member = _committee(e.get("party_member"))
                 supported_by = _committee(e.get("supported_by"))
                 election_payload = Election(
                     election_type=_office(e)
                     or get_election_type(str(e.get("election_type"))),
                     committee=committee,
-                    party=party_of_candidacy(committee),
-                    party_from_committee=bool(parties_of_committee(committee)),
+                    election_year=year,
+                    party=party_of_candidacy(committee, year),
+                    party_from_committee=bool(parties_of_committee(committee, year)),
                     elected=_elected(e.get("candidacy_success")),
                     party_member=party_member,
                     member_parties=parties_of_statement(party_member) or None,
                     supported_by=supported_by,
                     backing_parties=parties_of_statement(supported_by) or None,
                 )
-                if e.get("election_year"):
-                    election_payload.election_year = str(e.get("election_year"))
                 if teryt_val:
                     if len(teryt_val) == 4 and teryt_val.endswith("00"):
                         teryt_val = teryt_val[:2]
@@ -1116,7 +1116,7 @@ def born_namesakes(payloads: list[Person]) -> set[int]:
     return colliding
 
 
-def party_of_candidacy(committee: str | None) -> str | None:
+def party_of_candidacy(committee: str | None, year: str | None = None) -> str | None:
     """The one party to put on the candidacy's own edge, or None.
 
     A stored `election` edge holds a single `party`, which is what the person's
@@ -1125,8 +1125,10 @@ def party_of_candidacy(committee: str | None) -> str | None:
     the edge would read as a fact about which of the two the candidate belongs
     to - which is exactly what a joint list does not say. Those keep their
     `committee` and no party.
+
+    `year` is the election's, as `parties_of_committee` reads it.
     """
-    parties = parties_of_committee(committee)
+    parties = parties_of_committee(committee, year)
     return parties[0] if len(parties) == 1 else None
 
 
@@ -1166,7 +1168,9 @@ def parties_from_candidacies(elections: list[Election]) -> list[str]:
     parties: set[str] = set()
     for index, election in enumerate(elections):
         if index not in clashing:
-            parties.update(parties_of_committee(election.committee))
+            parties.update(
+                parties_of_committee(election.committee, election.election_year)
+            )
             parties.update(election.member_parties or [])
             parties.update(election.backing_parties or [])
     return sorted(parties, key=party_sort_key)
@@ -1222,7 +1226,8 @@ def unmapped_committees(elections: list[Election]) -> list[str]:
     return [
         election.committee
         for election in elections
-        if election.committee and not parties_of_committee(election.committee)
+        if election.committee
+        and not parties_of_committee(election.committee, election.election_year)
     ]
 
 

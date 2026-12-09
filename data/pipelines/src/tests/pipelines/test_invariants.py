@@ -2902,12 +2902,24 @@ def test_a_later_revision_never_drops_a_field(revisions, within_budget):
         counts. clear-unticked-elected.ts took off an `elected` only where it
         was the `false` an edit form saved for a box left unticked, so a result
         it dropped that said anything else still counts.
+        lewica-committees-by-year.ts took off a `party` only where it was the
+        Nowa Lewica read into a 2010 run of „Koalicyjny Komitet Wyborczy
+        Lewica” (decision on 2026-11-18).
         """
         user = revision.get("update_user")
         if user == "migration:clear-crawl-stamp-job-ends":
             return field == "end_date" and end_day(page["data"]) in CRAWL_STAMPS
         if user == "migration:clear-unticked-elected":
             return field == "elected" and page["data"].get("elected") is False
+        if user == "migration:lewica-committees-by-year":
+            data = page["data"]
+            committee = " ".join(str(data.get("committee") or "").lower().split())
+            return (
+                field == "party"
+                and data.get("party") == "Nowa Lewica"
+                and committee == "koalicyjny komitet wyborczy lewica"
+                and str(data.get("start_date") or "").startswith("2010")
+            )
         return False
 
     dropped = []
