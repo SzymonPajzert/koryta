@@ -529,7 +529,8 @@ describe("the end of a spell of employment", () => {
   });
 
   it("never rewrites an end already stored", () => {
-    // Somebody's correction, or an earlier run's reading, stands.
+    // Somebody's correction stands. An end only an import wrote the person
+    // ingest replaces on its own terms (`importedEnd`).
     expect(edgeRelation(ended, { ...spell, end_date: "2026-09-01" })).toBe(
       "conflict",
     );
