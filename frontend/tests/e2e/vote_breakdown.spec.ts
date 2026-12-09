@@ -16,7 +16,7 @@ import { waitForLoginFormHydrated } from "./helpers/login";
  *
  * `/eksploruj/tabela` rather than `/eksploruj/nowe`, which this opened until
  * 2026-09-12 and where it had been failing ever since the queue dropped its
- * „Głosy łącznie" column: the score moved under the name as a „Suma ocen"
+ * „Głosy łącznie" column: the score moved under the name as a „Wynik"
  * caption, so there was no `VoteBreakdown` on that page left to click. The
  * table still declares the column - keyed `stats.votes.interesting`, which is
  * the very key the bug above was about - so this is also where the regression

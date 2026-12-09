@@ -20,8 +20,8 @@
           Sprawdzenie osoby polega na tym, żeby zobaczyć, gdzie pracowała,
           poszukać, czy w tle jest polityka, i ocenić w skali od -5 do +5, na
           ile ta posada wygląda na nagrodę za politykę. Nie musisz mieć pewności
-          - liczy się kilka niezależnych ocen, nie jedna. Publikuje zawsze
-          człowiek z redakcji.
+          - liczy się kilka niezależnych ocen, nie jedna. Niczego tym nie
+          publikujesz: oceny układają kolejkę.
         </InfoBubble>
       </div>
 
