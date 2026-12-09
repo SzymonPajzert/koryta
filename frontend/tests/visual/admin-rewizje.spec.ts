@@ -1,7 +1,9 @@
 import type { Page } from "@playwright/test";
+import { erasedFields } from "../../shared/revisionChanges";
 import { test, expect } from "./test";
 import { logIn, USERS } from "../e2e/helpers/auth";
 import { freezeClock } from "./clock";
+import { readyForDialogShot, roundSize } from "./elementShot";
 import { readyForFullPage } from "./fullPage";
 import {
   groupedQueue,
@@ -116,6 +118,106 @@ test("rewizje-wedlug-wpisu", HUB, async ({ page }, testInfo) => {
     },
   });
 
+  await expectFitsThePhone(page, testInfo);
+});
+
+/** Presses `button` in the queue's row of `proposal`, where the server turns
+ * the approval down because it would take `held` off the entry, and
+ * photographs the confirm that comes up (board round approvals-erasing-r1,
+ * decided 2026-12-23). */
+async function expectEraseDialog(
+  page: Page,
+  shot: {
+    name: string;
+    proposal: string;
+    button: "approve" | "approve-publish";
+    held: Record<string, unknown>;
+  },
+) {
+  await roundSize(page);
+  await freezeClock(page);
+  await answerHub(page);
+  await page.route("**/api/revisions/approve", (route) =>
+    route.fulfill({
+      status: 409,
+      json: { statusCode: 409, data: { erased: erasedFields(shot.held, {}) } },
+    }),
+  );
+  await logIn(page, USERS.admin, "/admin/rewizje");
+
+  const row = page.locator(`[data-proposal-id="${shot.proposal}"]`);
+  await row.locator("[data-row-toggle]").click({ timeout: 30_000 });
+  await row.getByTestId(`${shot.button}-${shot.proposal}`).click();
+
+  const dialog = page.getByTestId("erase-dialog");
+  await expect(dialog).toBeVisible();
+  await readyForDialogShot(page);
+  await expect(dialog).toHaveScreenshot(`${shot.name}.png`);
+  return dialog;
+}
+
+test("rewizje-usuwane-pola", HUB, async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  await expectEraseDialog(page, {
+    name: "rewizje-usuwane-pola",
+    proposal: "wizrew1",
+    button: "approve",
+    held: {
+      birthDate: "1962-05-14",
+      rejestrIo: "https://rejestr.io/osoby/0000000/barbara-przykladowa",
+    },
+  });
+
+  await expectFitsThePhone(page, testInfo);
+});
+
+test("rewizje-usuwane-pola-partie", HUB, async ({ page }) => {
+  test.setTimeout(120_000);
+  // What a person has besides the list of their parties, and the pins that
+  // keep the importers off what somebody set by hand.
+  await expectEraseDialog(page, {
+    name: "rewizje-usuwane-pola-partie",
+    proposal: "wizrew4",
+    button: "approve",
+    held: {
+      mainParty: "PSL",
+      connectedParties: ["PO"],
+      confirmedParties: ["PSL"],
+      partiesSource: "manual",
+      wikipediaSource: "manual",
+    },
+  });
+});
+
+test("rewizje-usuwane-pola-spolka", HUB, async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  // Everything a company can lose at once. Long values stop at three lines,
+  // the list scrolls, and both buttons stay in the window.
+  const dialog = await expectEraseDialog(page, {
+    name: "rewizje-usuwane-pola-spolka",
+    proposal: "wizrew2",
+    button: "approve-publish",
+    held: {
+      content:
+        "Spółka gminy prowadzi wodociągi, kanalizację i wywóz odpadów w Przykładowie, a od 2011 roku także zarząd nad 46 budynkami komunalnymi i targowiskiem. W 2024 roku rada gminy zdecydowała o jej likwidacji i przeniesieniu zadań do dwóch nowych spółek.",
+      legalForm: "SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ",
+      categories: ["wodociagi", "odpady", "w-likwidacji"],
+      categoriesSource: "manual",
+      activity: Array.from({ length: 28 }, (_, i) => `${35 + i}.30.Z`),
+      nameSource: "manual",
+      nipNumber: "5311234567",
+      regonNumber: "012345678",
+      isPublic: true,
+      isPublicSource: "manual",
+      paidSeats: false,
+      paidSeatsReason: "Statut, § 14: funkcje w radzie są społeczne.",
+      wikipedia:
+        "https://pl.wikipedia.org/wiki/Wodoci%C4%85gi_i_Kanalizacja_w_Przyk%C5%82adowie_Sp%C3%B3%C5%82ka_z_ograniczon%C4%85_odpowiedzialno%C5%9Bci%C4%85",
+      wikipediaSource: "manual",
+    },
+  });
+
+  await expect(dialog.getByTestId("erase-confirm")).toBeInViewport();
   await expectFitsThePhone(page, testInfo);
 });
 

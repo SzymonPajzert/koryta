@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { flushPromises } from "@vue/test-utils";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import HistoryList from "../../../app/components/revision/HistoryList.vue";
+import { failedWith } from "../../serverRefusals";
 import type { Proposal } from "~~/shared/proposals";
 import type { NodeRevisionHistory } from "~~/server/api/revisions/node.get";
 
@@ -353,6 +354,115 @@ describe("RevisionHistoryList", () => {
       ),
     ).toHaveLength(2);
     expect(wrapper.emitted("changed")).toHaveLength(1);
+  });
+
+  it("asks before an approval that would take fields off the entry", async () => {
+    const erased = [
+      {
+        field: "birthDate",
+        label: "data urodzenia",
+        from: "1962-05-14",
+        to: "",
+      },
+    ];
+    const refusal = await failedWith(
+      409,
+      "Zatwierdzenie usunie z wpisu: data urodzenia.",
+      { erased },
+    );
+    mockAuthRequest.mockImplementation(
+      async (
+        url: string,
+        options?: { body?: { overwriteNewer?: boolean } },
+      ) => {
+        if (url === "/api/revisions/node") return history;
+        if (!options?.body?.overwriteNewer) throw refusal;
+        return {};
+      },
+    );
+    const wrapper = await mountList();
+    const dialog = wrapper.getComponent({ name: "RevisionEraseDialog" });
+
+    await wrapper.get("[data-testid='approve-rev-new']").trigger("click");
+    await flushPromises();
+
+    expect(dialog.props()).toMatchObject({
+      modelValue: true,
+      erased,
+      targetName: "Anna Nowak",
+      loading: false,
+    });
+    // Asked, not failed: no error beside the dialog, nothing read again.
+    expect(wrapper.emitted("changed")).toBeUndefined();
+    expect(
+      wrapper
+        .findAllComponents({ name: "VSnackbar" })
+        .map((bar) => bar.props("modelValue")),
+    ).toEqual([false, false]);
+
+    dialog.vm.$emit("confirm");
+    await flushPromises();
+
+    expect(mockAuthRequest).toHaveBeenCalledWith("/api/revisions/approve", {
+      body: { revision_id: "rev-new", overwriteNewer: ["birthDate"] },
+    });
+    expect(dialog.props("modelValue")).toBe(false);
+    expect(wrapper.emitted("changed")).toHaveLength(1);
+  });
+
+  it("asks again about a field that came in since the question", async () => {
+    const change = (field: string, label: string) => ({
+      field,
+      label,
+      from: "coś",
+      to: "",
+    });
+    const first = [change("birthDate", "data urodzenia")];
+    const second = [...first, change("wikipedia", "Wikipedia")];
+    const refusals = await Promise.all(
+      [first, second].map((erased) =>
+        failedWith(409, "Zatwierdzenie usunie z wpisu.", { erased }),
+      ),
+    );
+    mockAuthRequest.mockImplementation(async (url: string) => {
+      if (url === "/api/revisions/node") return history;
+      throw refusals.shift();
+    });
+    const wrapper = await mountList();
+    const dialog = wrapper.getComponent({ name: "RevisionEraseDialog" });
+    await wrapper.get("[data-testid='approve-rev-new']").trigger("click");
+    await flushPromises();
+
+    dialog.vm.$emit("confirm");
+    await flushPromises();
+
+    expect(dialog.props()).toMatchObject({ modelValue: true, erased: second });
+  });
+
+  it("keeps the question open when the confirmed approval fails", async () => {
+    const asked = await failedWith(409, "Zatwierdzenie usunie z wpisu: opis.", {
+      erased: [{ field: "content", label: "opis", from: "Radna.", to: "" }],
+    });
+    const broken = await failedWith(400, "Nie da się tego zatwierdzić.");
+    mockAuthRequest.mockImplementation(
+      async (
+        url: string,
+        options?: { body?: { overwriteNewer?: boolean } },
+      ) => {
+        if (url === "/api/revisions/node") return history;
+        throw options?.body?.overwriteNewer ? broken : asked;
+      },
+    );
+    const wrapper = await mountList();
+    const dialog = wrapper.getComponent({ name: "RevisionEraseDialog" });
+    await wrapper.get("[data-testid='approve-rev-new']").trigger("click");
+    await flushPromises();
+
+    dialog.vm.$emit("confirm");
+    await flushPromises();
+
+    expect(dialog.props()).toMatchObject({ modelValue: true, loading: false });
+    expect(document.body.textContent).toContain("Nie da się tego zatwierdzić.");
   });
 
   it("says so when the history cannot be read", async () => {

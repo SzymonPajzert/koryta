@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  erasedFields,
   proposableFieldNames,
   renderFieldValue,
   revisionChanges,
@@ -110,6 +111,7 @@ describe("revisionChanges", () => {
         target: "nodes/b",
         isPublicSource: "uid-2",
         wikipediaSource: "manual",
+        nameSource: "manual",
         deleted: true,
         delete_reason: "duplikat",
         name: "Jan Nowak",
@@ -235,6 +237,177 @@ describe("revisionFieldLabels", () => {
         from: "Samorząd",
         to: "Sejmik",
       },
+    ]);
+  });
+});
+
+describe("erasedFields", () => {
+  /** A page as it stands after a later import: the birth date and the
+   * register link arrived after the page's first revision was filed. */
+  const page = {
+    type: "person",
+    name: "Jan Testowy",
+    parties: ["PSL", "PiS"],
+    rejestrIo: "https://rejestr.io/osoby/1",
+    birthDate: "1970-01-03",
+  };
+
+  it("names what an older snapshot lacks, as a change to nothing", () => {
+    // The page's creating revision: no birth date, no register link. The
+    // review row diffs it against the approved revision and skips what it
+    // does not mention, so neither showed there.
+    expect(
+      erasedFields(page, {
+        type: "person",
+        name: "Jan Testowy",
+        parties: ["PiS"],
+        content: "",
+      }),
+    ).toEqual([
+      {
+        field: "birthDate",
+        label: "data urodzenia",
+        from: "1970-01-03",
+        to: "",
+      },
+      {
+        field: "rejestrIo",
+        label: "rejestr.io",
+        from: "https://rejestr.io/osoby/1",
+        to: "",
+      },
+    ]);
+  });
+
+  it("counts a field stated empty as erased", () => {
+    // The edit dialog posts every field of its form, so a proposal filed
+    // before the import says `birthDate: ""`.
+    const erased = erasedFields(page, {
+      ...page,
+      birthDate: "",
+      rejestrIo: null,
+      parties: [],
+    });
+    expect(erased.map((change) => change.field)).toEqual([
+      "birthDate",
+      "parties",
+      "rejestrIo",
+    ]);
+  });
+
+  it("is not about a value that changes, which the diff shows", () => {
+    expect(erasedFields(page, { ...page, parties: ["PiS"] })).toEqual([]);
+  });
+
+  it("has nothing to say about fields the page holds empty", () => {
+    expect(
+      erasedFields(
+        { name: "X", education: "", wikipedia: null, parties: [], extra: {} },
+        { name: "X" },
+      ),
+    ).toEqual([]);
+  });
+
+  /** What the dialog prints for a page that holds `stored` and would lose
+   * all of it. */
+  const lines = (stored: Record<string, unknown>) =>
+    erasedFields(stored, {}).map(({ label, from }) => `${label}: ${from}`);
+
+  it("names a pin that keeps the importers off a hand-set value", () => {
+    const pins = [
+      "partiesSource",
+      "wikipediaSource",
+      "nameSource",
+      "categoriesSource",
+      "isPublicSource",
+      "paidSeatsSource",
+    ];
+    expect(
+      lines(Object.fromEntries(pins.map((pin) => [pin, "manual"]))),
+    ).toEqual([
+      "kategorie ustawione ręcznie: tak",
+      "nazwa ustawiona ręcznie: tak",
+      "partie ustawione ręcznie: tak",
+      "płatne funkcje ustawione ręcznie: tak",
+      "Wikipedia ustawiona ręcznie: tak",
+      "własność ustawiona ręcznie: tak",
+    ]);
+  });
+
+  it("names the parties a person has besides their own list", () => {
+    expect(
+      lines({
+        mainParty: "PiS",
+        connectedParties: ["PSL", "PO"],
+        confirmedParties: ["PiS"],
+      }),
+    ).toEqual([
+      "partia główna: PiS",
+      "potwierdzone partie: PiS",
+      "powiązania z partiami: PSL, PO",
+    ]);
+  });
+
+  it("has a Polish name for whatever a page or a relation stores", () => {
+    // Every field of the 2026-12-23 export that approving can take off.
+    const stored = [
+      ...["name", "content", "wikipedia", "education", "birthDate"],
+      ...["parties", "rejestrIo", "imageUrl", "krsNumber", "regonNumber"],
+      ...["nipNumber", "isPublic", "categories", "activity", "legalForm"],
+      ...["supervisoryBody", "supervisoryOrgan", "paidSeats"],
+      ...["paidSeatsReason", "sourceURL", "shortName", "publishedDate"],
+      ...["meta", "subtitle", "estimates", "description", "text"],
+      ...["start_date", "end_date", "references", "position", "party"],
+      ...["committee", "elected", "by_election", "party_member"],
+      ...["member_parties", "supported_by", "backing_parties", "founder"],
+    ];
+    const bare = erasedFields(
+      Object.fromEntries(stored.map((field) => [field, "x"])),
+      {},
+    ).filter(({ field, label }) => label === field);
+
+    expect(bare).toEqual([]);
+  });
+
+  it("keeps a flag stored as false", () => {
+    expect(
+      erasedFields({ name: "X", isPublic: false }, { name: "X" }),
+    ).toMatchObject([{ field: "isPublic", from: "nie" }]);
+  });
+
+  it("leaves out the stamps no revision states", () => {
+    expect(
+      erasedFields(
+        {
+          name: "X",
+          update_time: "2026-01-01",
+          update_user: "uid",
+          user: "uid",
+          date: 1750283608268,
+        },
+        { name: "X" },
+      ),
+    ).toEqual([]);
+  });
+
+  it("reads a stored timestamp as its day", () => {
+    const publishedDate = { toDate: () => new Date("2026-03-26T12:00:00Z") };
+    expect(
+      erasedFields({ name: "X", publishedDate }, { name: "X" }),
+    ).toMatchObject([{ field: "publishedDate", from: "2026-03-26" }]);
+    // The map some were stored as, a quarter to midnight UTC: the next day in
+    // Warsaw.
+    expect(
+      lines({ publishedDate: { _seconds: 1774568700, _nanoseconds: 0 } }),
+    ).toEqual(["data publikacji: 2026-03-27"]);
+  });
+
+  it("reads a reference as its path rather than stringifying it", () => {
+    // A DocumentReference can be too deep for JSON.stringify to finish.
+    const circular: Record<string, unknown> = { path: "nodes/a", id: "a" };
+    circular.self = circular;
+    expect(erasedFields({ name: "X", link: circular }, { name: "X" })).toEqual([
+      { field: "link", label: "link", from: "nodes/a", to: "" },
     ]);
   });
 });
