@@ -290,6 +290,7 @@ export { default as wezwanie_do_pomocy_dwa_panele } from "./items/wezwanie-do-po
 export { default as wiadomo_jak_mozna_pomoc } from "./items/wiadomo-jak-mozna-pomoc";
 export { default as widac_wlasna_propozycje_na_stronie } from "./items/widac-wlasna-propozycje-na-stronie";
 export { default as wlasciciele_spolek_z_rejestru } from "./items/wlasciciele-spolek-z-rejestru";
+export { default as wspolna_lista_daje_jedna_partie } from "./items/wspolna-lista-daje-jedna-partie";
 export { default as wstecz_po_wejsciu_we_wpis } from "./items/wstecz-po-wejsciu-we-wpis";
 export { default as wstrzymane_publikacje_decyzje } from "./items/wstrzymane-publikacje-decyzje";
 export { default as wygrana_kandydatura } from "./items/wygrana-kandydatura";
