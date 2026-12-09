@@ -8,11 +8,13 @@
  * gcloud impersonates it and no key file exists. The one-time setup is in
  * frontend/README.md, "Agent tools".
  *
- * REST, for the reason firestore-reader.ts gives. A change is made in a
- * transaction that reads the whole list, so what it checks - that a new
- * dependency closes no loop, that an id is free - still holds when it is
- * written. Two agents joining two tasks in opposite directions at once cannot
- * both succeed: the second transaction is aborted, reads again and is refused.
+ * REST, for the reason firestore-reader.ts gives. A change that could close a
+ * loop or take an id is made in a transaction that reads the whole list, so
+ * what it checks - that a new dependency closes no loop, that an id is free -
+ * still holds when it is written. Two agents joining two tasks in opposite
+ * directions at once cannot both succeed: the second transaction is aborted,
+ * reads again and is refused. Any other change reads, in its transaction, only
+ * the tasks it is judged by (`transactionByIds`).
  *
  * Answers are read from a copy of the list up to a minute old (`listTtl`):
  * every task is a document with its body and history, and every call used to
@@ -66,6 +68,14 @@ export type TaskStore = {
    * must not do anything but read and queue. */
   transaction<T>(
     work: (tasks: Task[], writes: TaskWrites) => T | Promise<T>,
+  ): Promise<T>;
+  /** The same for a change judged on a few tasks: `work` reads the ones it
+   * names with `read`, which leaves out ids naming no task. */
+  transactionByIds<T>(
+    work: (
+      read: (ids: readonly string[]) => Promise<Task[]>,
+      writes: TaskWrites,
+    ) => T | Promise<T>,
   ): Promise<T>;
 };
 
@@ -172,13 +182,21 @@ async function failure(response: Response, source: string): Promise<Error> {
   return new Error(`Firestore answered ${response.status}: ${message}.${hint}`);
 }
 
-/** What Firestore says when a write lost to another: a transaction aborted
- * by a conflicting one, or a create whose id was taken meanwhile. A 400 is
- * also what a malformed write gets, so the status alone does not say. */
+/** What Firestore says when a call lost to another writer: a transaction
+ * aborted by a conflicting one, or a create whose id was taken meanwhile. A
+ * 400 is also what a malformed write gets, so the status alone does not say. */
 const LOST_RACE = /ABORTED|ALREADY_EXISTS|FAILED_PRECONDITION/;
 
 /** How many times a transaction is tried before giving up. */
 const ATTEMPTS = 5;
+
+/** A read in a transaction that another writer aborted: the transaction runs
+ * again. */
+class LostRace extends Error {}
+
+/** Whether `id` can name a document in the tasks collection: one path
+ * segment, and not one Firestore reserves. */
+const isDocumentId = (id: string) => /^(?!\.\.?$)(?!__.*__$)[^/]+$/.test(id);
 
 /** Where the ops database is and how to reach it. */
 export type OpsConnection = {
@@ -228,12 +246,24 @@ export function restTaskStore(options: TaskStoreOptions): TaskStore {
     throw await failure(response, options.source);
   }
 
+  /** A read, in `transaction` when one is given. */
+  async function read(path: string, body: object, transaction?: string) {
+    if (!transaction) {
+      const response = await post(path, body);
+      if (!response.ok) throw await failure(response, options.source);
+      return response;
+    }
+    const response = await attempt(path, { ...body, transaction });
+    if (!response) throw new LostRace();
+    return response;
+  }
+
   async function listAll(transaction?: string): Promise<Task[]> {
-    const response = await post(":runQuery", {
-      structuredQuery: { from: [{ collectionId: TASKS_COLLECTION }] },
-      ...(transaction && { transaction }),
-    });
-    if (!response.ok) throw await failure(response, options.source);
+    const response = await read(
+      ":runQuery",
+      { structuredQuery: { from: [{ collectionId: TASKS_COLLECTION }] } },
+      transaction,
+    );
     const rows = (await response.json()) as { document?: RestDocument }[];
     return rows.flatMap((row) =>
       row.document ? [decodeTask(row.document)] : [],
@@ -241,6 +271,18 @@ export function restTaskStore(options: TaskStoreOptions): TaskStore {
   }
 
   const name = (id: string) => `${DOCUMENTS}/${TASKS_COLLECTION}/${id}`;
+
+  /** Those of `ids` that are tasks, in no particular order. */
+  async function getAll(
+    ids: readonly string[],
+    transaction: string,
+  ): Promise<Task[]> {
+    const documents = [...new Set(ids)].filter(isDocumentId).map(name);
+    if (documents.length === 0) return [];
+    const response = await read(":batchGet", { documents }, transaction);
+    const rows = (await response.json()) as { found?: RestDocument }[];
+    return rows.flatMap((row) => (row.found ? [decodeTask(row.found)] : []));
+  }
 
   // The copy `list()` answers from, read at `at`. `changes` counts its
   // changes, so that a read begun before one is not kept over it.
@@ -309,6 +351,7 @@ export function restTaskStore(options: TaskStoreOptions): TaskStore {
       } catch (error) {
         // Let go of what the transaction read before saying why.
         await post(":rollback", { transaction }).catch(() => undefined);
+        if (error instanceof LostRace) continue;
         throw error;
       }
       if (queued.length === 0) {
@@ -348,6 +391,11 @@ export function restTaskStore(options: TaskStoreOptions): TaskStore {
         keep(tasks, at, since);
         return work([...tasks], writes);
       }),
+
+    transactionByIds: (work) =>
+      transact(async (transaction, writes) =>
+        work((ids) => getAll(ids, transaction), writes),
+      ),
   };
 }
 
