@@ -55,7 +55,12 @@ export default defineNitroPlugin((nitro) => {
     event.node.res.setHeader("cache-control", "public, max-age=300");
     event.node.res.removeHeader("content-type");
     event.node.res.removeHeader("content-length");
-    response.body = "";
+    // null, not "". The module returns its errors rather than throwing them,
+    // so h3 hands this body on to `handleHandlerResponse` once the hook is
+    // done: a string goes to `send`, which sets a content-type on the response
+    // ended below and throws; null goes to `sendNoContent`, which stops at
+    // `event.handled`.
+    response.body = null;
     // Ending it here is the whole trick. h3 runs this hook on its error path as
     // well as its success path, but follows it with `sendError`, which resets
     // the status and writes a json body over the top - and the only thing that
