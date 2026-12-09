@@ -134,13 +134,10 @@
              inside the relations below, so it takes only the header's own
              space above it (decided 2026-11-18). A signed-in contributor knows
              the way to /oswiadczenia and has the app bar's „Działaj z nami”.
-             Mounted once Firebase has said nobody is signed in, not before:
-             mounting is what joins the half-and-half split
-             (PERSON_ASK_EXPERIMENT), and an account restored a moment later
-             must not be counted in it. -->
-        <PersonReadingAsk
-          v-if="entity?.type === 'person' && authReady && !user"
-        />
+             Drawn for a reader not known to be signed in, so it is in the
+             server's html and in the first paint, and goes when Firebase
+             restores an account. -->
+        <PersonReadingAsk v-if="entity?.type === 'person' && !user" />
 
         <div class="mt-4">
           <!-- A place is served by `place/DetailView.vue` and never reaches
@@ -505,7 +502,6 @@ import FormAddRelationDialog from "~/components/form/AddRelationDialog.vue";
 import type { edgeTypeExt } from "~/composables/useEdgeTypes";
 import type { PersonTeaser } from "~~/shared/personTeaser";
 import { useDisplay } from "vuetify";
-import { useIsCurrentUserLoaded } from "vuefire";
 
 definePageMeta({
   affineLink: "0Jk7aUVzpBbKpnGw-NNqZ",
@@ -531,9 +527,6 @@ const type = props.type;
 const route = useRoute();
 
 const { user } = useAuthState();
-/** Whether Firebase has restored, or ruled out, a signed-in reader. Until it
- * has, `user` is null for everybody, the signed in included. */
-const authReady = useIsCurrentUserLoaded();
 const router = useRouter();
 
 const { smAndDown } = useDisplay();

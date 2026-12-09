@@ -104,12 +104,10 @@ describe("the registry", () => {
     // experiment means changing this test in the same commit, which is where
     // the decision gets reviewed. `home-default` went live on 2026-11-15
     // (board round oswiadczenia-osoby-r2), and since 2026-11-20 is half the
-    // map and half the declarations; `osoba-skany` on 2026-11-17, half the
-    // signed-out readers of a person page with the ask and half without; every other
-    // experiment hands out its control.
+    // map and half the declarations; every other experiment hands out its
+    // control.
     const decided: Record<string, string[]> = {
       "home-default": ["map", "oswiadczenia"],
-      "osoba-skany": ["bez", "prosba"],
     };
     for (const experiment of Object.values(EXPERIMENTS)) {
       const live = experiment.arms.filter((arm) => arm.weight > 0);
