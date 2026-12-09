@@ -27,7 +27,10 @@ import {
   withRecordedFacts,
   type EdgeLike,
 } from "~~/server/utils/edges";
-import { approveWaitingEdge } from "~~/server/utils/edgePublication";
+import {
+  approveWaitingEdge,
+  edgeRevisions,
+} from "~~/server/utils/edgePublication";
 import { resolveMergedNode } from "~~/server/utils/merge";
 import { electionPositions } from "~~/shared/misc";
 import { partiesAfterImport } from "~~/shared/partyFloor";
@@ -1416,7 +1419,13 @@ async function findEdgeOrCreate(
   if (existing) {
     ctx.claimedEdgeIds.set(existing, identity);
     const published = verified && (await approveVerifiedEdge(ctx, existing));
-    fillAnnotations(ctx, existing, documents.get(existing), edge, published);
+    await fillAnnotations(
+      ctx,
+      existing,
+      documents.get(existing),
+      edge,
+      published,
+    );
     return { edgeId: existing, created: false, published };
   }
 
@@ -1573,8 +1582,10 @@ type EdgeOutcome = {
  * match and nothing more, it was dropped: Anna Konieczyńska's KARR board seat
  * was stored open on 2026-05-28, the register closed it on 2026-08-25, and
  * the payloads saying so left the seat on her page as current. Only blanks
- * are filled (`enrichedEdge`), so an end somebody typed in, or an earlier
- * run's, stands. A removed edge is left as it is.
+ * are filled (`enrichedEdge`), so an end somebody typed in stands. An end only
+ * an import wrote is the register's word as an earlier run read it, and an
+ * end the row gives replaces it (`importedEnd`). A removed edge is left as it
+ * is.
  *
  * The write keeps the edge's review state. A job that is live, or approved,
  * shows its document, so the revision behind it is approved with the change -
@@ -1586,7 +1597,7 @@ type EdgeOutcome = {
  * What it does not write it reports (`droppedEnd`), so a disagreement between
  * the register and the site is logged by the uploader rather than lost.
  */
-function fillAnnotations(
+async function fillAnnotations(
   ctx: Context,
   edgeId: string,
   stored: Record<string, unknown> | undefined,
@@ -1594,18 +1605,49 @@ function fillAnnotations(
   published: boolean,
 ) {
   if (!stored) return;
+  const document = published ? { ...stored, published: true } : stored;
   const dropped = droppedEnd(edgeId, stored, edge);
+  // A row with no end does not reopen the job: the night's drop check reads a
+  // revision without the end as an erased field.
+  if (
+    dropped?.reason === "kept" &&
+    dropped.sent !== null &&
+    (await importedEnd(ctx, edgeId, stored))
+  ) {
+    writeOntoJob(ctx, edgeId, document, {
+      ...withoutInternalFields(stored),
+      end_date: edge.end_date,
+    });
+    console.info(
+      `[ingest] corrected the end of employment ${edgeId}: ` +
+        `${dropped.stored} -> ${dropped.sent}`,
+    );
+    return;
+  }
   if (dropped) ctx.dropped.push(dropped);
   if (stored.deleted === true) return;
   if (!addsOnlyAnnotations(stored, edge)) return;
+  writeOntoJob(
+    ctx,
+    edgeId,
+    document,
+    enrichedEdge(withoutInternalFields(stored), edge),
+  );
+}
 
-  const document = published ? { ...stored, published: true } : stored;
+/** Writes `data` onto a stored job, keeping its review state (`fillAnnotations`). */
+function writeOntoJob(
+  ctx: Context,
+  edgeId: string,
+  document: Record<string, unknown>,
+  data: Record<string, unknown>,
+) {
   createRevisionTransaction(
     ctx.db,
     ctx.batch,
     ctx.user,
     ctx.db.collection("edges").doc(edgeId),
-    enrichedEdge(withoutInternalFields(stored), edge),
+    data,
     {
       automatic: true,
       approve:
@@ -1617,11 +1659,45 @@ function fillAnnotations(
   );
 }
 
-/** The job end a row states that the ingest does not write, if there is one.
+/** Whether a stored job's end is one only an import wrote, which the row's
+ * may replace (decision on 2026-11-18).
+ *
+ * Every revision stating the end has `update_automatic`, and at least one
+ * does: an end a person wrote or restated stands, and so does one no revision
+ * accounts for. A job with a rejected revision is a reviewer's and stays as
+ * it is.
+ *
+ * Most such ends are the spring 2026 uploads', which folded a person's spells
+ * at one company into one, from the first start to the last end.
+ */
+async function importedEnd(
+  ctx: Context,
+  edgeId: string,
+  stored: Record<string, unknown>,
+): Promise<boolean> {
+  const revisions = await edgeRevisions(ctx.db, edgeId);
+  if (revisions.some((revision) => revision.status === "rejected")) {
+    return false;
+  }
+  const kept = endOf(stored.end_date);
+  const stating = revisions.filter(
+    (revision) =>
+      endOf(
+        (revision.data as Record<string, unknown> | undefined)?.end_date,
+      ) === kept,
+  );
+  return (
+    stating.length > 0 &&
+    stating.every((revision) => revision.update_automatic === true)
+  );
+}
+
+/** The job end a row states that differs from a stored one, if there is one:
+ * reported, unless the stored end is one `fillAnnotations` replaces.
  *
  * A job's only: in a register row a blank end is a statement - the register
  * lists the job as current - where a blank `elected` says nothing at all. So a
- * row with no end against a stored one is reported as well; it is how an end a
+ * row with no end against a stored one counts as well; it is how an end a
  * crawl once stamped shows up against a register that never said it.
  */
 function droppedEnd(

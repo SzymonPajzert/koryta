@@ -2575,8 +2575,9 @@ def test_a_job_does_not_end_on_the_day_a_crawl_ran(edges, within_budget):
     Two runs reached the site: 1,044 edges on the 2026-10-14 export, 825
     ending 2026-04-06 and 219 ending 2026-03-18, and the register, matched to
     the page's person as the migration matches it, lists 845 of those posts as
-    current. The ingest never rewrites a stored end, so nothing repairs them by
-    itself - the night only reports them as `dropped`.
+    current. The ingest replaces a stamp only an import wrote with an end the
+    register gives, but does not clear one: those the night only reports as
+    `dropped`.
 
     `frontend/scripts/migrate/archive/clear-crawl-stamp-job-ends.ts` puts back the
     register's answer on 991 of them. The rest it lists for a reviewer by id.

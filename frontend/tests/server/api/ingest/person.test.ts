@@ -3647,7 +3647,7 @@ describe("api/ingest/person, jobs from the register entry a published page links
     });
 
     it("leaves an end already stored as it is, and says so", async () => {
-      // Somebody's correction, or an earlier run's reading of the register.
+      // No revision says who wrote it, so it may be somebody's correction.
       // Kept, and reported for the uploader to log.
       store.edges!.seat = { ...seat, end_date: "2026-07-01", published: true };
       closedSeat();
@@ -3748,6 +3748,131 @@ describe("api/ingest/person, jobs from the register entry a published page links
 
       expect(writtenOnto("arp-board")).toEqual([]);
       expect(result).not.toHaveProperty("droppedChanges");
+    });
+
+    describe("an end only an import wrote", () => {
+      /** The KGHM seat live with `end`, as an upload wrote it. */
+      function importedSeat(
+        end = "2026-07-01",
+        revision: Record<string, unknown> = {},
+      ) {
+        store.edges!.seat = { ...seat, end_date: end, published: true };
+        store.revisions!.upload = {
+          node_id: "seat",
+          data: { ...seat, end_date: end },
+          update_user: "uploader",
+          update_automatic: true,
+          update_time: "2026-05-19T13:42:13.132Z",
+          ...revision,
+        };
+      }
+
+      /** What the answer says it did not write onto the seat. */
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      function keptEnd(result: any) {
+        expect(writtenOnto("seat")).toEqual([]);
+        expect(result.droppedChanges).toEqual([
+          expect.objectContaining({ edgeId: "seat", reason: "kept" }),
+        ]);
+      }
+
+      it("replaces it with the row's, and reports nothing", async () => {
+        // A spring upload folded two spells into one, the first start to the
+        // last end. The row is the first spell's.
+        importedSeat();
+        closedSeat();
+
+        const result = await handler({} as any);
+
+        expect(writtenOnto("seat")).toEqual([
+          [
+            expect.anything(),
+            expect.anything(),
+            expect.anything(),
+            expect.objectContaining({ id: "seat" }),
+            { ...seat, end_date: "2026-08-25" },
+            { automatic: true, approve: true, stored: store.edges!.seat },
+          ],
+        ]);
+        expect(result).not.toHaveProperty("droppedChanges");
+      });
+
+      it("leaves the new end waiting on a job waiting for review", async () => {
+        store.nodes!.zelewski!.published = false;
+        importedSeat("2026-07-01", { status: "pending" });
+        store.edges!.seat!.published = false;
+        closedSeat();
+
+        await handler({} as any);
+
+        const [call] = writtenOnto("seat");
+        expect(call?.[4]).toEqual({ ...seat, end_date: "2026-08-25" });
+        expect(call?.[5]).toMatchObject({ approve: false });
+      });
+
+      it("does not reopen a job the register lists as current", async () => {
+        // A crawl's stamped end. The night's drop check would read the end
+        // left out of a revision as an erased field.
+        importedSeat("2026-04-06");
+        closedSeat(null);
+
+        keptEnd(await handler({} as any));
+      });
+
+      it("replaces an import's end written over a person's", async () => {
+        importedSeat();
+        store.revisions!.edit = {
+          ...store.revisions!.upload,
+          data: { ...seat, end_date: "2026-03-01" },
+          update_user: "editor",
+          update_automatic: false,
+          update_time: "2026-04-01T10:00:00.000Z",
+        };
+        closedSeat();
+
+        await handler({} as any);
+
+        expect(writtenOnto("seat").map((call) => call[4])).toEqual([
+          { ...seat, end_date: "2026-08-25" },
+        ]);
+      });
+
+      it("keeps an end a person wrote", async () => {
+        importedSeat("2026-07-01", {
+          update_user: "editor",
+          update_automatic: false,
+        });
+        closedSeat();
+
+        keptEnd(await handler({} as any));
+      });
+
+      it("keeps an end a person restated", async () => {
+        // Editing the job, they left its end as it was.
+        importedSeat();
+        store.revisions!.edit = {
+          ...store.revisions!.upload,
+          update_user: "editor",
+          update_automatic: false,
+          update_time: "2026-06-01T10:00:00.000Z",
+        };
+        closedSeat();
+
+        keptEnd(await handler({} as any));
+      });
+
+      it("keeps the end of a job a reviewer rejected a revision of", async () => {
+        importedSeat();
+        store.revisions!.offer = {
+          ...store.revisions!.upload,
+          data: { ...seat, end_date: "2026-08-25" },
+          status: "rejected",
+          update_time: "2026-06-01T10:00:00.000Z",
+        };
+        closedSeat();
+
+        keptEnd(await handler({} as any));
+      });
     });
   });
 
