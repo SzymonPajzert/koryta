@@ -477,6 +477,11 @@ indexes once this merges" - adds it there instead of only to its notes:
   its priority, or add a line to its history. A dependency that would close a
   loop is refused.
 
+The answers come from a copy of the list up to a minute old, one per server,
+so that a session's calls do not each read every task (`KORYTA_TASKS_TTL_MS`
+shortens it; 0 reads every time). A change is judged on the whole list as its
+transaction reads it afresh.
+
 A task of kind `goal` groups others: it depends on the tasks that lead to it,
 so a task is put under a goal by adding it to the goal's `dependsOn`. The page
 lists goals first, with how many of those tasks are closed, and filters by one.

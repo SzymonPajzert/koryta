@@ -4,8 +4,10 @@ import {
   connectTasks,
   decodeTask,
   encodeTask,
+  listTtl,
   restTaskStore,
   type TaskStore,
+  type TaskStoreOptions,
 } from "../../scripts/mcp/ops-store";
 import {
   agentActor,
@@ -606,13 +608,13 @@ describe("agentActor and taskIdFrom", () => {
 describe("restTaskStore", () => {
   const DOCUMENTS = "projects/koryta-pl/databases/agent-tasks/documents";
 
-  function fakeFetch(
-    reply: (url: string) => { status?: number; body: unknown },
-  ) {
+  type Reply = { status?: number; body: unknown };
+
+  function fakeFetch(reply: (url: string) => Reply | Promise<Reply>) {
     const calls: { url: string; body: unknown }[] = [];
     const fetch = vi.fn(async (url: string, init: RequestInit) => {
       calls.push({ url, body: JSON.parse(String(init.body)) });
-      const { status = 200, body } = reply(url);
+      const { status = 200, body } = await reply(url);
       return new Response(
         typeof body === "string" ? body : JSON.stringify(body),
         { status },
@@ -621,13 +623,26 @@ describe("restTaskStore", () => {
     return { fetch: fetch as unknown as typeof globalThis.fetch, calls };
   }
 
-  const store = (fetch: typeof globalThis.fetch) =>
+  const store = (
+    fetch: typeof globalThis.fetch,
+    options: Partial<TaskStoreOptions> = {},
+  ) =>
     restTaskStore({
       origin: "https://firestore.test",
       token: async () => "t0k3n",
       source: "the test database",
       fetch,
+      ...options,
     });
+
+  const stored = (t: Task) => ({
+    name: `${DOCUMENTS}/tasks/${t.id}`,
+    fields: encodeTask(t),
+  });
+
+  /** What each call was: `runQuery`, `commit` and so on. */
+  const kinds = (calls: { url: string }[]) =>
+    calls.map((c) => c.url.split(":").at(-1));
 
   it("stores times as timestamps and reads them back as the same task", () => {
     const original = task("deploy-x", {
@@ -768,5 +783,84 @@ describe("restTaskStore", () => {
     expect(
       connectTasks({ FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080" }).source,
     ).toBe("the Firestore emulator at 127.0.0.1:8080 (database agent-tasks)");
+  });
+
+  it("answers the list from its last read for up to a minute", async () => {
+    let clock = 0;
+    const { fetch, calls } = fakeFetch(() => ({
+      body: [{ document: stored(task("a")) }],
+    }));
+    const tasks = store(fetch, { ttl: 60_000, clock: () => clock });
+    expect(await tasks.list()).toEqual([task("a")]);
+    clock = 59_999;
+    expect(await tasks.list()).toEqual([task("a")]);
+    expect(calls).toHaveLength(1);
+    clock = 60_000;
+    await tasks.list();
+    expect(calls).toHaveLength(2);
+
+    const every = fakeFetch(() => ({ body: [] }));
+    const uncached = store(every.fetch, { ttl: 0, clock: () => clock });
+    await uncached.list();
+    await uncached.list();
+    expect(every.calls).toHaveLength(2);
+  });
+
+  it("reads once for the callers that ask while it reads", async () => {
+    const { fetch, calls } = fakeFetch(() => ({
+      body: [{ document: stored(task("a")) }],
+    }));
+    const tasks = store(fetch);
+    const [first, second] = await Promise.all([tasks.list(), tasks.list()]);
+    expect(calls).toHaveLength(1);
+    expect(first).toEqual([task("a")]);
+    expect(second).toEqual(first);
+    expect(second).not.toBe(first);
+  });
+
+  it("keeps the list a transaction read, with what it wrote", async () => {
+    const { fetch, calls } = transactionFetch(() => ({ body: {} }));
+    const tasks = store(fetch);
+    await tasks.transaction((listed, writes) => {
+      writes.replace({ ...listed[0]!, title: "New" });
+    });
+    expect(await tasks.list()).toEqual([{ ...task("a"), title: "New" }]);
+    expect(kinds(calls)).toEqual(["beginTransaction", "runQuery", "commit"]);
+  });
+
+  it("does not keep a read that began before a write", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let queries = 0;
+    const { fetch } = fakeFetch(async (url) => {
+      if (!url.endsWith(":runQuery")) return { body: {} };
+      if (++queries === 1) {
+        await held;
+        return { body: [{ document: stored(task("a")) }] };
+      }
+      return {
+        body: [
+          { document: stored(task("a")) },
+          { document: stored(task("b")) },
+        ],
+      };
+    });
+    const tasks = store(fetch);
+    const before = tasks.list();
+    expect(await tasks.create(task("b"))).toBe(true);
+    release();
+    // Asked before the write: answered with what was read then.
+    expect(await before).toEqual([task("a")]);
+    expect((await tasks.list()).map((t) => t.id)).toEqual(["a", "b"]);
+    expect(queries).toBe(2);
+  });
+
+  it("takes the copy's age from KORYTA_TASKS_TTL_MS, a minute at most", () => {
+    expect(listTtl({})).toBe(60_000);
+    expect(listTtl({ KORYTA_TASKS_TTL_MS: "5000" })).toBe(5_000);
+    expect(listTtl({ KORYTA_TASKS_TTL_MS: "0" })).toBe(0);
+    expect(listTtl({ KORYTA_TASKS_TTL_MS: "300000" })).toBe(60_000);
+    expect(listTtl({ KORYTA_TASKS_TTL_MS: "soon" })).toBe(60_000);
+    expect(listTtl({ KORYTA_TASKS_TTL_MS: "-1" })).toBe(60_000);
   });
 });
