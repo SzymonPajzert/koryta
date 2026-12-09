@@ -40,6 +40,7 @@ export { default as drawer_admin_revisions_link } from "./items/drawer-admin-rev
 export { default as drawer_bottom_on_phone } from "./items/drawer-bottom-on-phone";
 export { default as drugie_imie_z_rejestru } from "./items/drugie-imie-z-rejestru";
 export { default as duplikaty_pod_paskiem_oswiadczen } from "./items/duplikaty-pod-paskiem-oswiadczen";
+export { default as duzy_artykul_nie_zawiesza_strony } from "./items/duzy-artykul-nie-zawiesza-strony";
 export { default as dwa_miejsca_w_jednych_wyborach } from "./items/dwa-miejsca-w-jednych-wyborach";
 export { default as dwa_miejsca_wedlug_wyborow } from "./items/dwa-miejsca-wedlug-wyborow";
 export { default as dzialaj_z_nami_na_oswiadczenia } from "./items/dzialaj-z-nami-na-oswiadczenia";
