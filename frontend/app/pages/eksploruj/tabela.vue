@@ -10,6 +10,7 @@
       :company="company"
       :company-regions="companyRegions"
       @changed="refreshFocusedEdges()"
+      @edited="refreshFocusedPerson()"
     />
     <!-- `w-100`, because the layout's container is `fill-height` and therefore
          a flex box (app/layouts/default.vue). A flex item sizes to its
@@ -148,10 +149,11 @@ import { useQueryFilters } from "~/composables/queryFilters";
 import { external } from "~~/shared/colors";
 import { parties } from "~~/shared/misc";
 import { regionFilterOptions } from "~~/shared/teryt";
-import type { PersonRich } from "~~/shared/model";
+import type { Person, PersonRich } from "~~/shared/model";
 import type { Query } from "~~/server/api/nodes/index.get";
 import { useCurrentUser } from "vuefire";
 
+import { authRequest } from "~/composables/auth";
 import { useEdges } from "~/composables/edges";
 import { trackGoal } from "~/composables/analytics";
 import { activeTabelaFilters, tabelaFiltersChanged } from "~~/shared/analytics";
@@ -560,6 +562,24 @@ const focusPerson = (item: PersonRich) => {
   focusedPerson.value = item;
   openDrawer.value = true;
 };
+
+/** The drawer's person read again, after an admin's edit of them went live:
+ * the row it was opened from predates the edit. The table's own row keeps its
+ * old answer until the table is read again. */
+async function refreshFocusedPerson() {
+  const id = focusedPerson.value?.id;
+  if (!id) return;
+  try {
+    const { node } = await authRequest<{ node: Person }>(`/api/nodes/${id}`, {
+      method: "GET",
+      query: { latest: "true" },
+    });
+    if (focusedPerson.value?.id !== id) return;
+    focusedPerson.value = { ...focusedPerson.value, ...node, id };
+  } catch (error) {
+    console.error(`Failed to fetch node ${id}`, error);
+  }
+}
 
 // How the reader got here. 73% of the site's entrances land on `/`, and this is
 // where the home map, the party treemap and most of the search results send

@@ -13,6 +13,7 @@ export { default as admin_procesy_rejestr_nowe_spolki } from "./items/admin-proc
 export { default as admin_procesy_rejestr_zaleglosci_predator } from "./items/admin-procesy-rejestr-zaleglosci-predator";
 export { default as admin_procesy_rejestrio_noca } from "./items/admin-procesy-rejestrio-noca";
 export { default as admin_usuwanie_powiazania } from "./items/admin-usuwanie-powiazania";
+export { default as admin_zmiana_od_razu } from "./items/admin-zmiana-od-razu";
 export { default as aktywnosc } from "./items/aktywnosc";
 export { default as aktywnosc_bez_hurtu_ingestu } from "./items/aktywnosc-bez-hurtu-ingestu";
 export { default as aktywnosc_czytelniejsza } from "./items/aktywnosc-czytelniejsza";

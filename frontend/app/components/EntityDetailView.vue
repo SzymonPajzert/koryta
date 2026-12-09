@@ -125,8 +125,10 @@
           :type="type"
           :extra-locations="searchLocations"
           :backed="backedParties"
+          :can-apply="canApplyEdits"
           @published="refreshNode()"
           @voted="emit('voted')"
+          @applied="onEditApplied()"
         />
         <!-- Above the history the reader came for, the one ask on the page,
              to a reader who is not signed in: under it, few readers ever
@@ -618,6 +620,15 @@ const revision = computed(() => {
   const target = loaded.node_id ?? loaded.nodeId;
   return target && target !== node ? undefined : loaded;
 });
+
+/** An admin's edit went live. Off a proposal's preview first, which would lay
+ * that proposal back over it, then the page read again. */
+function onEditApplied() {
+  if (revisionId.value) {
+    void router.replace({ query: { ...route.query, revisionId: undefined } });
+  }
+  refreshNode();
+}
 
 const entity = computed(() => {
   if (revision.value) {
