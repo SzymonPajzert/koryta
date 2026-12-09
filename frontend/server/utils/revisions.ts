@@ -11,6 +11,10 @@ import {
   revisionIsPending,
 } from "../../shared/model";
 import { latestPublishableRevision } from "../../shared/revisions";
+import {
+  erasedFields,
+  type RevisionChange,
+} from "../../shared/revisionChanges";
 import { recordAudit } from "./audit";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
 
@@ -550,6 +554,31 @@ export async function nodeRevisions(
   return Array.from(revisions.values());
 }
 
+export interface ApplyRevisionOptions {
+  /** Who may see the target afterwards; left out, it stays as it is. */
+  publish?: boolean;
+  /** The fields the reviewer was shown and agreed to lose (decision on
+   * 2026-11-18). */
+  overwriteNewer?: readonly string[];
+}
+
+/** What the body of the 409 holds, under `data`. */
+export interface ErasedFieldsRefusal {
+  erased: RevisionChange[];
+}
+
+/** The 409 for an approval that would erase fields. `data.erased` is what the
+ * confirm lists; the message names them for a screen that shows only that. */
+export function erasedFieldsRefusal(erased: RevisionChange[]) {
+  return createError({
+    statusCode: 409,
+    message: `Zatwierdzenie usunie z wpisu: ${erased
+      .map((change) => change.label)
+      .join(", ")}.`,
+    data: { erased } satisfies ErasedFieldsRefusal,
+  });
+}
+
 /** Makes `revision` the one its target points at.
  *
  * The target document is a materialised copy of its approved revision, so
@@ -572,14 +601,21 @@ export async function nodeRevisions(
  * "zatwierdź i opublikuj" used to file a publication of the page it deleted:
  * /aktywnosc folded the approval into it and read "opublikował/a", and the
  * publication count went up by a page nobody can open.
+ *
+ * Refused with a 409 where the revision lacks fields the target holds now
+ * (`erasedFields`), unless `overwriteNewer` names every one of them (decision
+ * on 2026-11-18): one that arrived after the reviewer was asked is asked
+ * about again. A removal is not asked about: it takes the page
+ * away whatever the page says.
  */
 export async function applyRevision(
   db: Firestore,
   revisionRef: DocumentReference,
   revision: Revision,
   user: { uid: string },
-  publish?: boolean,
+  options: ApplyRevisionOptions = {},
 ): Promise<{ targetRef: DocumentReference; published: boolean }> {
+  const { publish, overwriteNewer = [] } = options;
   const targetRef = revisionTargetRef(db, { ...revision, id: revisionRef.id });
   const targetSnap = await targetRef.get();
   const stored = targetSnap.data() ?? {};
@@ -600,6 +636,14 @@ export async function applyRevision(
   };
 
   const removal = (revision.data as { deleted?: unknown }).deleted === true;
+  if (!removal) {
+    // Against what would be written rather than the revision alone, which says
+    // nothing of the fields carried across above.
+    const erased = erasedFields(withoutInternalFields(stored), targetData);
+    if (erased.some(({ field }) => !overwriteNewer.includes(field)))
+      throw erasedFieldsRefusal(erased);
+  }
+
   const visibility = removal ? undefined : publish;
   const published = visibility ?? stored.published === true;
   targetData.published = published;

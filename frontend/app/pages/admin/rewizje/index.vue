@@ -403,6 +403,12 @@
       @confirm="reject"
     />
 
+    <RevisionEraseDialog
+      v-model="eraseOpen"
+      v-bind="eraseDialog"
+      @confirm="confirmErase"
+    />
+
     <v-snackbar v-model="noticeShown" color="success" :timeout="4000">
       {{ notice }}
     </v-snackbar>
@@ -998,15 +1004,10 @@ const settle = (id: string) => {
   }
 };
 
-const approve = async (
-  proposal: Proposal,
-  { publish }: { publish: boolean },
-) => {
-  deciding.value = proposal.id;
-  try {
-    await authRequest("/api/revisions/approve", {
-      body: { revision_id: proposal.id, ...(publish ? { publish: true } : {}) },
-    });
+const { approve, eraseOpen, eraseDialog, confirmErase } = useRevisionApproval({
+  deciding,
+  failed: report,
+  approved: (proposal, publish) => {
     const name = proposal.targetName;
     announce(
       publish
@@ -1018,12 +1019,8 @@ const approve = async (
           : "Zatwierdzono zmianę we wpisie.",
     );
     settle(proposal.id);
-  } catch (err) {
-    report(err);
-  } finally {
-    deciding.value = null;
-  }
-};
+  },
+});
 
 const openReject = (proposal: Proposal) => {
   rejectTarget.value = proposal;
