@@ -218,6 +218,23 @@ describe("GET /api/nodes/[id]/mentions", () => {
     expect((await call()).mentions).toEqual([]);
   });
 
+  it("says an article stored with an empty name, or none, has no name", async () => {
+    nodes["article-1"] = article("", { sourceURL: "https://example.pl/a" });
+    nodes["article-2"] = article("b");
+    delete nodes["article-2"]!.name;
+    for (const [i, id] of ["article-1", "article-2"].entries()) {
+      edges[`m${i}`] = {
+        source: "person-1",
+        target: id,
+        type: "mentions",
+        published: true,
+      };
+    }
+
+    const { mentions } = await call();
+    expect(mentions.map((m) => m.name)).toEqual([null, null]);
+  });
+
   describe("an article one of the node's relations cites", () => {
     beforeEach(() => {
       nodes["place-1"] = { type: "place", name: "Spółka", published: true };
