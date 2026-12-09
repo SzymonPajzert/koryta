@@ -26,6 +26,11 @@ class Koryta:
     #: the page's person from a namesake the register has under the same name
     #: (`koryta_candidates` in `analysis.people`).
     birth_date: str | None = None
+    #: Whether the page is removed: an approved removal, or a merge, which sets
+    #: it beside `merged_into`. The document stays so that the decision stays on
+    #: the record, but readers never see the page (`pageIsPublic` in
+    #: frontend/shared/model.ts).
+    deleted: bool = False
 
 
 #: What `KRS.rejestrio_feed` says of a row read off a person's own rejestr.io

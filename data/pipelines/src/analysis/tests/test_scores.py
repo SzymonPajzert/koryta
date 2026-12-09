@@ -20,6 +20,7 @@ from analysis.scores import (
 from analysis.scores import base as scores_base
 from analysis.scores.base import (
     FULL_RANGE,
+    IS_PUBLIC_SCORE,
     QUEUE_THRESHOLD,
     RADA_SPOLECZNA_ONLY_CEILING,
     Candidacy,
@@ -30,6 +31,7 @@ from analysis.scores.base import (
     ScoreRange,
     banded_scores,
     demote_rada_spoleczna_only,
+    is_gone,
     person_key,
     rejestr_io_id,
 )
@@ -286,6 +288,110 @@ class TestPopulation:
 
         assert result.shortlist == []
 
+    def test_a_vote_that_sums_to_nothing_is_still_a_verdict(self):
+        # Two readers who disagree have both looked, as the site's `humanVoted`
+        # says; the sum alone reads them as nobody.
+        result = self.build(
+            [{"id": "n1", "full_name": "Anna", "is_public": False, "parties": []}],
+            [
+                {"person_koryta_id": "n1", "interesting": 1},
+                {"person_koryta_id": "n1", "interesting": -1},
+            ],
+        )
+
+        assert result.shortlist == []
+        assert result.seed_weights == {}
+
+    def test_a_vote_on_quality_alone_still_counts_as_a_look(self):
+        # `KorytaVotes` keeps the interesting score alone, so a reader who rated
+        # only the quality of a page arrives here as None.
+        result = self.build(
+            [{"id": "n1", "full_name": "Anna", "is_public": False, "parties": []}],
+            [{"person_koryta_id": "n1", "interesting": None}],
+        )
+
+        assert result.shortlist == []
+        assert result.seed_weights == {}
+
+
+class TestPagesSharingAKey:
+    """Pages that map to one person key: a page merged away and the page it was
+    merged into, a duplicate nobody has merged yet, namesakes with no rejestr.io
+    id. Which of them the export lists first decides nothing."""
+
+    @staticmethod
+    def page(node_id, **fields):
+        return {
+            "id": node_id,
+            "full_name": "Anna",
+            "is_public": False,
+            "parties": [],
+            **fields,
+        }
+
+    def in_both_orders(self, first, second, vote_rows=()):
+        build = TestPopulation().build
+        return [
+            build([first, second], vote_rows),
+            build([second, first], vote_rows),
+        ]
+
+    def test_a_page_merged_away_takes_no_score(self):
+        merged = self.page("n2", deleted=True, merged_into="n1")
+
+        for result in self.in_both_orders(self.page("n1"), merged):
+            assert result.shortlist == ["Anna"]
+            assert result.node_ids == {"Anna": "n1"}
+
+    def test_a_published_page_takes_no_score_through_one_merged_into_it(self):
+        merged = self.page("n2", deleted=True, merged_into="n1")
+
+        for result in self.in_both_orders(self.page("n1", is_public=True), merged):
+            assert result.shortlist == []
+            assert result.seed_weights == {"Anna": IS_PUBLIC_SCORE}
+
+    def test_a_removed_page_is_nobody(self):
+        result = TestPopulation().build([self.page("n1", deleted=True)])
+
+        assert result.shortlist == []
+        assert result.node_ids == {}
+
+    def test_a_published_page_keeps_its_twin_off_the_shortlist(self):
+        for result in self.in_both_orders(
+            self.page("n1", is_public=True), self.page("n2")
+        ):
+            assert result.shortlist == []
+            assert result.seed_weights == {"Anna": IS_PUBLIC_SCORE}
+
+    def test_a_voted_page_keeps_its_twin_off_the_shortlist(self):
+        votes = [{"person_koryta_id": "n1", "interesting": 4}]
+
+        for result in self.in_both_orders(self.page("n1"), self.page("n2"), votes):
+            assert result.shortlist == []
+            assert result.seed_weights == {"Anna": 4}
+
+    def test_a_twin_voted_down_does_not_unseed_a_published_page(self):
+        votes = [{"person_koryta_id": "n2", "interesting": -5}]
+
+        for result in self.in_both_orders(
+            self.page("n1", is_public=True), self.page("n2"), votes
+        ):
+            assert result.shortlist == []
+            assert result.seed_weights == {"Anna": IS_PUBLIC_SCORE}
+
+    def test_two_pages_waiting_are_one_person_on_the_shortlist(self):
+        for result in self.in_both_orders(self.page("n1"), self.page("n2")):
+            assert result.shortlist == ["Anna"]
+            assert result.node_ids["Anna"] in {"n1", "n2"}
+
+    def test_a_field_only_some_rows_carry_is_unset_on_the_rest(self):
+        # NaN on the rows that lack it, which is truthy.
+        rows = pd.DataFrame.from_records(
+            [{"id": "n1"}, {"id": "n2", "merged_into": "n1", "deleted": True}]
+        )
+
+        assert [is_gone(row) for _, row in rows.iterrows()] == [False, True]
+
 
 class TestRadaSpolecznaCeiling:
     """People whose only public posts are seats on a rada społeczna, which is
@@ -461,6 +567,14 @@ class TestPagesCreatedSinceTheExport:
 
         assert result.node_ids == {"rejestr.io/7": "n1"}
         assert result.shortlist == ["rejestr.io/7"]
+
+    def test_a_page_created_since_for_a_published_person_is_not_a_candidate(self):
+        result = self.build(
+            [{**self.ANNA, "is_public": True}],
+            [{"id": "n2", "full_name": "Anna Nowak", "rejestrIo": None, "run": "r"}],
+        )
+
+        assert result.shortlist == []
 
     def test_a_page_with_nothing_in_the_payloads_is_not_scorable(self):
         result = self.build(

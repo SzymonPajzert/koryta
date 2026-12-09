@@ -330,6 +330,16 @@ def _merged_into(data: dict) -> str | None:
     return text or None
 
 
+def _deleted(data: dict) -> bool:
+    """Whether a node is removed, by an approved removal or by a merge.
+
+    Absent on every node nobody removed, which is a float NaN once a frame has
+    been through pandas, and NaN is truthy.
+    """
+    value = data.get("deleted")
+    return not _missing(value) and bool(value)
+
+
 def _birth_date(data: dict) -> str | None:
     """The birth date a person page stores, or None for none.
 
@@ -384,6 +394,7 @@ class KorytaPeople(Pipeline[Person]):
                     teryt_powiat=teryt_powiat,
                     merged_into=_merged_into(data),
                     birth_date=_birth_date(data),
+                    deleted=_deleted(data),
                 )
             )
 
@@ -402,8 +413,7 @@ def was_public(page: dict) -> bool:
     `KorytaPeople` keeps: no export before June 2026 carries it, and the 884
     pages public on 2026-04-01 all lack it.
     """
-    deleted = page.get("deleted")
-    if not _missing(deleted) and bool(deleted):
+    if _deleted(page):
         return False
     published = page.get("published")
     if not _missing(published):

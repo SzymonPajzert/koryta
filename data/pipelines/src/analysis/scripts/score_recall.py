@@ -234,24 +234,6 @@ def report(
     }
 
 
-def distinct_shortlist_size(base: Population) -> int:
-    """How many people the shortlist actually names.
-
-    `FirestoreCollection` selects its export by a `date=<day>` substring, so a
-    day with two exports yields every node twice and `shortlist` carries every
-    name twice with it. Scoring is unaffected - the models key on name through
-    dicts - but a doubled denominator would halve every control rate reported
-    here, which is the number the recall is judged against.
-    """
-    size = len(set(base.shortlist))
-    if size != len(base.shortlist):
-        print(
-            f"note: shortlist had {len(base.shortlist)} entries for {size} "
-            "distinct names - the export was read twice."
-        )
-    return size
-
-
 def answer_key(base: Population, model, ctx) -> tuple[list[str], list[str], list[str]]:
     """The published, the upvoted-or-published, and the downvoted.
 
@@ -319,7 +301,7 @@ def main() -> int:
     base = models[0].population(ctx)
     payloads = models[0].people_payloads.read_or_process(ctx)
 
-    shortlist_size = distinct_shortlist_size(base)
+    shortlist_size = len(base.shortlist)
     published, positives, negatives = answer_key(base, models[0], ctx)
 
     def known(names):
