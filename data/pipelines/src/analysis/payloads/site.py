@@ -495,6 +495,10 @@ def fills_annotations(
     annotation - a job's end, on a job stored while it was held - and the edge
     has not been removed. `deleted` is True off a fresh frame and 1.0 off one
     read back from disk.
+
+    Not predicted: the ingest also replaces a stored end only an import wrote
+    (`importedEnd`), which takes the edge's revisions, and the export read here
+    has none. A payload whose only news is such an end reads as unchanged.
     """
     if stored.get("deleted") == 1:
         return False
