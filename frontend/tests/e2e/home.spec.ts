@@ -140,11 +140,18 @@ test("another page fetches the home page's data only once its link is reached", 
     const { pathname } = new URL(request.url());
     if (pathname === "/_payload.json") home.push(request.url());
   });
-  // Asked for a second after the page is ready, when the links in sight have
-  // had their pages fetched.
-  const settled = page.waitForResponse(/\/_nuxt\/builds\/meta\//);
   await page.goto("/osoba/jan-kowalski-1");
-  await settled;
+  // The links in sight have their pages fetched in the browser's first idle
+  // moment after the page is ready. Nothing says it is over, so a second more.
+  await page.waitForFunction(
+    () =>
+      (window as { useNuxtApp?: () => { isHydrating: boolean } }).useNuxtApp?.()
+        .isHydrating === false,
+  );
+  await page.evaluate(
+    () =>
+      new Promise((done) => requestIdleCallback(() => setTimeout(done, 1_000))),
+  );
   expect(home).toEqual([]);
 
   await page.locator('header a[href="/"]').first().hover();
