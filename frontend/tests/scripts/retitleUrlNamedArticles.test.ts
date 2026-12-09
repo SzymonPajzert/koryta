@@ -7,6 +7,7 @@ import {
   robotsAllows,
   robotsFromResponse,
   usablePageTitle,
+  wantsTitle,
 } from "../../scripts/migrate/retitle-url-named-articles";
 
 describe("parseRobots", () => {
@@ -196,6 +197,25 @@ describe("chooseTitle", () => {
       title: "Jan Kowalski: dokument z bip.karczew.pl",
       detail: "not fetched",
     });
+  });
+});
+
+describe("wantsTitle", () => {
+  it("takes an article named after its address", () => {
+    expect(wantsTitle("https://bip.karczew.pl/a/b.pdf")).toBe(true);
+    expect(wantsTitle("www.example.pl/artykul")).toBe(true);
+  });
+
+  it("takes one stored with no name, however it is missing", () => {
+    // Six in the 2026-12-09 export: five empty, one with no `name` field.
+    expect(wantsTitle("")).toBe(true);
+    expect(wantsTitle("  ")).toBe(true);
+    expect(wantsTitle(undefined)).toBe(true);
+    expect(wantsTitle(null)).toBe(true);
+  });
+
+  it("leaves a real title alone", () => {
+    expect(wantsTitle("Rada nadzorcza z nowym prezesem")).toBe(false);
   });
 });
 
