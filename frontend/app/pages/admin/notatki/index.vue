@@ -6,6 +6,7 @@
       :edges="focusedEdges"
       :company-regions="companyRegions"
       @changed="refreshFocusedEdges()"
+      @edited="loadFocusedNode()"
     />
 
     <div class="d-flex align-center justify-space-between flex-wrap ga-3 mb-4">
@@ -548,20 +549,27 @@ const focusNode = async (row: NoteRow) => {
   focusedNode.value = undefined;
   focusedNodeId.value = row.nodeId;
   openDrawer.value = true;
+  await loadFocusedNode();
+};
 
+/** The focused node as stored now. Read again after an admin's edit of it in
+ * the drawer went live. */
+async function loadFocusedNode() {
+  const nodeId = focusedNodeId.value;
+  if (!nodeId) return;
   try {
     // `latest` so a note written on a node nobody has approved yet still opens
     // instead of 404ing - with the token, which is what lets it through.
     const { node } = await authRequest<{ node: Node & { id?: string } }>(
-      `/api/nodes/${row.nodeId}`,
+      `/api/nodes/${nodeId}`,
       { method: "GET", query: { latest: "true" } },
     );
-    if (focusedNodeId.value !== row.nodeId) return;
-    focusedNode.value = { ...node, id: node.id ?? row.nodeId };
+    if (focusedNodeId.value !== nodeId) return;
+    focusedNode.value = { ...node, id: node.id ?? nodeId };
   } catch (error) {
-    console.error(`Failed to fetch node ${row.nodeId}`, error);
+    console.error(`Failed to fetch node ${nodeId}`, error);
   }
-};
+}
 
 const formatDate = (value: string | null) =>
   value ? new Date(value).toLocaleString("pl-PL") : "-";
