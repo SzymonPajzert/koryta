@@ -2,22 +2,22 @@ import type { GraphLayout } from "../../../shared/graph/util";
 import type { Node, NodeStats } from "../../../shared/graph/model";
 import { NODE_COLORS } from "../../../shared/graph/nodes";
 
-/** Stand-ins for `/api/graph/local/[id]` with a founder's relation in them,
- * for the capture of how a company page lists one - `CardConnectionList` with
- * a `founderLabel`.
+/** Stand-ins for `/api/graph/local/[id]` with owners in them, for the
+ * captures of how a company page lists them - `CardConnectionList`, for a
+ * founder with a `founderLabel`.
  *
  * WHY A FIXTURE AND NOT THE SEED. A founder's relation is an `owns` edge marked
  * `founder`, which only the company ingest writes, from the pipelines' list of
- * public founders. No seeded edge has it, and giving one to a seeded company
- * would redraw `instytucja-strona` and every other shot of that company for a
- * change none of them is about. A route handler answers this page in this
- * browser context and no other, as in ./draftRelations.ts.
+ * public founders. No seeded edge has it, no seeded company has an owner at
+ * all, and giving one to a seeded company would redraw `instytucja-strona` and
+ * every other shot of that company for a change none of them is about. A route
+ * handler answers this page in this browser context and no other, as in
+ * ./draftRelations.ts.
  *
  * WHAT IT IS SHAPED FOR. Both ends of the relation:
  *
- *   - the foundation's page, whose „Właściciele” list its founder beside the
- *     region it is registered in: the founder's row says „Fundator” on a line
- *     of its own, the seat's row nothing;
+ *   - the foundation's page, whose „Właściciele” list its founder, „Fundator”
+ *     on a line of its own, and not the region it is registered in;
  *   - the founder's page, whose „Spółki zależne” hold a company it owns and two
  *     bodies it set up: „założona” under a foundation, „założone” under a
  *     sports association, nothing under the company.
@@ -88,6 +88,35 @@ export function foundationGraph(subjectId: string): GraphLayout {
         label: "siedziba",
         visibility: true,
       },
+    ],
+  };
+}
+
+/** A company's page: a company and a gmina own it, and it is registered in a
+ * town that does not. */
+export function ownedGraph(subjectId: string): GraphLayout {
+  const parent = "visownerco";
+  const gmina = "visownergmina";
+  const town = "visownerseat";
+  const relation = (source: string, type: "owns" | "seat", label: string) => ({
+    id: `${source}edge`,
+    source,
+    target: subjectId,
+    type,
+    label,
+    visibility: true,
+  });
+  return {
+    nodes: {
+      [subjectId]: place(subjectId, "Wojewódzki Zakład Testowy"),
+      [parent]: place(parent, "SPÓŁKA MATKA TESTOWA (Warszawa)"),
+      [gmina]: region(gmina, "Gmina Przykładowa"),
+      [town]: region(town, "Miasto Testowe"),
+    },
+    edges: [
+      relation(parent, "owns", "właściciel"),
+      relation(gmina, "owns", "właściciel"),
+      relation(town, "seat", "siedziba"),
     ],
   };
 }

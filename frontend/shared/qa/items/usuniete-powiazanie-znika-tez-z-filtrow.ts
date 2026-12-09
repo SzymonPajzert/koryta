@@ -14,8 +14,8 @@ export default {
     "odmawiał wpisania tej prawidłowej. Teraz usunięte powiązanie nie " +
     "liczy się nigdzie.",
   steps: [
-    "Wejdź na stronę spółki i sprawdź, w jakim regionie ma siedzibę.",
-    "Usuń powiązanie „siedziba” przyciskiem usuwania powiązania (jako admin), podając powód.",
+    "Wejdź na /admin/notatki, otwórz spółkę, która ma notatkę, i znajdź „Siedziba” wśród jej powiązań.",
+    "Usuń to powiązanie koszem, podając powód.",
     "Wejdź na /eksploruj/tabela?latest=true, otwórz „Filtry”, rozwiń „Więcej filtrów”, ustaw „Siedziba spółki” na ten region i sprawdź, że pracownicy tej spółki już się nie pokazują.",
     "Sprawdź, że powiązanie nadal jest widoczne w historii rewizji tej krawędzi razem z powodem usunięcia - usuwanie nie kasuje historii.",
   ],

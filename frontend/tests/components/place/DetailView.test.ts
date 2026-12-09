@@ -94,7 +94,10 @@ describe("place/DetailView", () => {
     expect(page.findComponent(CompanySummary).props("location")).toBe("Gdynia");
   });
 
-  it("lists a gmina that both owns and seats the company once", async () => {
+  it("lists the owners, and not the town the company is registered in", async () => {
+    // A gmina that owns the company it seats is an owner by its `owns` edge.
+    // Gdynia only seats it, and was listed as an owner too (report tBhGtaiK,
+    // on a company registered in Warsaw).
     const page = await mountWith([
       into("seat1", "seat", GDANSK),
       into("edge_teryt2261011_skm_owns", "owns", GDANSK),
@@ -105,10 +108,9 @@ describe("place/DetailView", () => {
       .find((list) => list.props("title") === "Właściciele")!;
     expect(owners.props("edges").map((e: EdgeNode) => e.id)).toEqual([
       "edge_teryt2261011_skm_owns",
-      "seat2",
     ]);
-    // The seat folded into the owner's row is not a relation the reader has
-    // not seen, so it does not come back in the history underneath.
+    // The header says where the company sits, so the seat is no row of the
+    // history underneath either.
     expect(page.findComponent(EmploymentHistory).props("edges")).toEqual([]);
   });
 

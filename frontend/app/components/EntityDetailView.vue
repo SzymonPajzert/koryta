@@ -699,16 +699,14 @@ const subregions = computed(() => {
     (e) => e.type === "owns" && e.richNode.type === "region",
   );
 });
-/** The companies a region seats or holds shares in, once each: a gmina that
- * does both has two edges to the company, and the row is its `owns` one. See
+/** The companies the region holds shares in or set up, once each. Not the
+ * ones merely registered there: the town is not their owner. See
  * `onePerNode`. */
 const subsidiaries = computed(() =>
   onePerNode(
     targets.value.filter(
-      (e) =>
-        (e.type === "owns" || e.type === "seat") && e.richNode.type == "place",
+      (e) => e.type === "owns" && e.richNode.type == "place",
     ),
-    ["owns", "seat"],
   ),
 );
 
