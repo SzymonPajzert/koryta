@@ -216,8 +216,9 @@ function logLarge(label: string, read: MatchingRead, ops: NodeFilterOp[]) {
 }
 
 /** Lists kept for a few minutes in this instance's memory, so the next page of
- * the same list costs no reads. Bounded by the rows it holds in all, oldest
- * dropped first; a list over the bound is not kept at all. */
+ * the same list costs no reads. Bounded by the rows it holds in all and by the
+ * number of lists, oldest dropped first; a list over the row bound is not kept
+ * at all. */
 export class ListMemo<T> {
   private entries = new Map<string, { at: number; rows: T[] }>();
   private held = 0;
@@ -225,6 +226,7 @@ export class ListMemo<T> {
   constructor(
     private readonly ttlMs: number,
     private readonly maxRows: number,
+    private readonly maxLists = Infinity,
   ) {}
 
   get(key: string, now = Date.now()): T[] | undefined {
@@ -243,7 +245,9 @@ export class ListMemo<T> {
     this.entries.set(key, { at: now, rows });
     this.held += rows.length;
     for (const oldest of this.entries.keys()) {
-      if (this.held <= this.maxRows) break;
+      if (this.held <= this.maxRows && this.entries.size <= this.maxLists) {
+        break;
+      }
       this.drop(oldest);
     }
   }
