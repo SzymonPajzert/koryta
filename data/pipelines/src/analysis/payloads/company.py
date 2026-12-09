@@ -9,8 +9,10 @@ from analysis.interesting import Companies
 from analysis.payloads.site import SiteSnapshot
 from entities.company import Owner, display_name, on_the_treasury_list
 from entities.company_bodies import supervisory_body
-from entities.company_categories import categories_for
+from entities.company_categories import SPZOZ, categories_for, matches_form
 from scrapers.koryta.download import KorytaCompanies
+from scrapers.krs.list import CompaniesKRS
+from scrapers.krs.odpis_history import KrsOdpisEntries
 from scrapers.krs.researched_owners import seat_pay
 from scrapers.map.jst import SKARB_PANSTWA
 from scrapers.stores import Context, Pipeline
@@ -147,6 +149,139 @@ def add_wikipedia(payload: dict, article) -> None:
         payload["wikipedia"] = article.strip()
 
 
+def row_krs(row: dict) -> str | None:
+    """The row's KRS number with its leading zeros, or None when it has none."""
+    krs = row.get("krs")
+    if krs is None or (isinstance(krs, float) and np.isnan(krs)):
+        return None
+    return str(krs).zfill(10)
+
+
+def live_krss(krs_companies: pd.DataFrame) -> set[str]:
+    """The KRS numbers `CompaniesKRS` holds and does not call struck off.
+
+    Its `struck_off` column is rejestr.io's word, so it misses a company struck
+    off since - see `struck_off_by_odpis`. An output without the column cannot
+    tell, and gets an error rather than a page for every struck-off company in
+    it."""
+    if "struck_off" not in krs_companies.columns:
+        raise ValueError(
+            "company_krs has no struck_off column, so nothing says which "
+            "companies the register has struck off: rebuild CompaniesKRS"
+        )
+    return {
+        str(krs).zfill(10)
+        for krs, struck in zip(krs_companies["krs"], krs_companies["struck_off"])
+        if isinstance(krs, str) and isinstance(struck, (bool, np.bool_)) and not struck
+    }
+
+
+#: The entry that takes a company out of the KRS. "WYKREŚLENIE Z REJESTRU ..."
+#: only moves it from one of its registers to the other.
+STRUCK_OFF_THE_KRS = "WYKREŚLENIE Z KRAJOWEGO REJESTRU SĄDOWEGO"
+
+
+def struck_off_by_odpis(entries: pd.DataFrame) -> set[str]:
+    """The KRS numbers whose newest entry in `KrsOdpisEntries` strikes the
+    company off."""
+    newest = entries.sort_values("entry_date", kind="stable").groupby("krs").tail(1)
+    struck = newest["description"].str.startswith(STRUCK_OFF_THE_KRS, na=False)
+    return set(newest.loc[struck, "krs"])
+
+
+def owners_first(payloads: list[dict]) -> list[dict]:
+    """The payloads with each company before the ones it owns or founded.
+
+    The ingest draws an owner's edge only from a page that exists and skips the
+    rest (`drawOwners` in company.post.ts), so a company created before its
+    owner would not show it. Otherwise in the order given; an ownership cycle
+    goes as it came."""
+    krss = {payload["krs"] for payload in payloads}
+    placed: set[str] = set()
+    ordered: list[dict] = []
+    pending = list(payloads)
+    while pending:
+        ready = [
+            payload
+            for payload in pending
+            if all(
+                owner in placed or owner not in krss or owner == payload["krs"]
+                for owner in [*payload["owners"], *payload["founders"]]
+            )
+        ] or pending
+        ordered += ready
+        placed |= {payload["krs"] for payload in ready}
+        pending = [payload for payload in pending if payload["krs"] not in placed]
+    return ordered
+
+
+def company_payload(row: dict, krs: str) -> dict:
+    """The ingest payload for one `Companies` row, under `krs`."""
+    name = row.get("name")
+    # Before the town goes after it: the status is read off its end.
+    register_name = name if isinstance(name, str) else None
+    if not isinstance(name, str) or not name:
+        name = krs
+    else:
+        city = row.get("city")
+        name = display_name(name, city if isinstance(city, str) else None)
+
+    activity = row.get("activity")
+    if not isinstance(activity, (list, np.ndarray)):
+        activity = []
+
+    form = row.get("form")
+    form = form if isinstance(form, str) and form.strip() else None
+
+    # Who owns it, split the way the ingest takes them: a company owner
+    # by KRS, a gmina/powiat/wojewodztwo by the TERYT code its register
+    # name resolved to. This pipeline used to emit neither, so no
+    # ownership edge was ever written for a company already on the site
+    # - which is why 3,927 of 4,024 of them had exactly one `owns` edge
+    # and it was the seat.
+    # The Treasury rides in on `teryt` because it has no KRS, but it is
+    # not a territory and the ingest must not look it up as one - see
+    # `company_from_api_krs`. Split out into a flag the ingest resolves
+    # to the site's own "Skarb Panstwa" node.
+    owners, owner_teryts, skarb_panstwa = split_owners(row.get("parents"))
+    founders, founder_teryts, founder_skarb_panstwa = split_owners(
+        row.get("founded_by")
+    )
+
+    payload = {
+        "krs": krs,
+        "name": name,
+        "activity": list(activity),
+        "categories": categories_for(
+            krs,
+            list(activity),
+            form,
+            wiki_categories(row),
+            treasury=on_the_treasury_list(row.get("treasury_share")),
+            name=register_name,
+        ),
+        "supervisory_body": supervisory_body(form),
+        "owners": owners,
+        "owner_teryts": owner_teryts,
+        "owner_skarb_panstwa": skarb_panstwa,
+        # Who set it up, where a public body did, split the same way.
+        # The ingest draws these as ownership edges marked `founder`,
+        # which the site lists under „Właściciele” as the founder.
+        "founders": founders,
+        "founder_teryts": founder_teryts,
+        "founder_skarb_panstwa": founder_skarb_panstwa,
+    }
+    add_is_public(payload, row)
+    add_seat_pay(payload, krs)
+    add_register_fields(payload, form, row.get("supervisory_organ"))
+    add_wikipedia(payload, row.get("wikipedia"))
+
+    teryt_code = row.get("teryt_code")
+    if isinstance(teryt_code, str) and teryt_code.strip():
+        payload["teryt_code"] = teryt_code.strip()
+    return payload
+
+
 class CompaniesPayloads(Pipeline):
     """Emits ingest payloads for companies already submitted to koryta.pl.
 
@@ -200,6 +335,13 @@ class CompaniesPayloads(Pipeline):
     `owner_skarb_panstwa` for a spolka akcyjna the register lists no
     shareholder of, and its categories place a company no PKD code does - see
     `wiki_owners` in `analysis.interesting` and `categories_for`.
+
+    With `--public-without-page` it emits the companies the site does not have
+    instead: every public one with no page, so that an upload makes each a page
+    (`company.post.ts` creates one for a KRS number it does not know). Without
+    it a public company gets a page only when the people import uploads
+    somebody who works there. Only the companies the register has not struck
+    off, and no SPZOZ (decision on 2026-12-09) - see `without_page`.
     """
 
     volatile = True
@@ -222,6 +364,15 @@ class CompaniesPayloads(Pipeline):
             help="Emit only the companies whose payload would write something "
             "koryta.pl does not already hold. Every company here is one the "
             "site already has, so on a quiet day that is most of them.",
+            default=False,
+            required=False,
+            action=argparse.BooleanOptionalAction,
+        )
+        parser.add_argument(
+            "--public-without-page",
+            help="Emit the public companies koryta.pl has no page for, in "
+            "place of the ones it has, so that an upload creates their pages: "
+            "those the register has not struck off, no SPZOZ, owners first.",
             default=False,
             required=False,
             action=argparse.BooleanOptionalAction,
@@ -322,7 +473,10 @@ class CompaniesPayloads(Pipeline):
         """A payload for every company the site has a page for, whatever it
         would change: `process` before `--only-changed`. The night's company
         import (`jobs.company_import`) calls it too, and judges what each
-        payload would write itself."""
+        payload would write itself.
+
+        With `--public-without-page`, one for each company `without_page`
+        picks instead, owners first."""
         # TODO this should be a field and dependency
         submitted_df = KorytaCompanies(self.args.koryta_date).read_or_process(ctx)
         submitted_krs = {
@@ -330,79 +484,56 @@ class CompaniesPayloads(Pipeline):
         }
         print(f"{len(submitted_krs)} companies already submitted to koryta.pl")
 
-        companies_df = self.companies.read_or_process(ctx)
+        rows = self.companies.read_or_process(ctx).to_dict(orient="records")
+        if self.args.public_without_page:
+            new = self.without_page(ctx, rows, submitted_df)
+            return owners_first([company_payload(row, krs) for krs, row in new])
 
         payloads = []
-        for row in companies_df.to_dict(orient="records"):
-            krs = row.get("krs")
-            if krs is None or (isinstance(krs, float) and np.isnan(krs)):
-                continue
-            krs = str(krs).zfill(10)
-            if krs not in submitted_krs:
-                continue
-
-            name = row.get("name")
-            # Before the town goes after it: the status is read off its end.
-            register_name = name if isinstance(name, str) else None
-            if not isinstance(name, str) or not name:
-                name = krs
-            else:
-                city = row.get("city")
-                name = display_name(name, city if isinstance(city, str) else None)
-
-            activity = row.get("activity")
-            if not isinstance(activity, (list, np.ndarray)):
-                activity = []
-
-            form = row.get("form")
-            form = form if isinstance(form, str) and form.strip() else None
-
-            # Who owns it, split the way the ingest takes them: a company owner
-            # by KRS, a gmina/powiat/wojewodztwo by the TERYT code its register
-            # name resolved to. This pipeline used to emit neither, so no
-            # ownership edge was ever written for a company already on the site
-            # - which is why 3,927 of 4,024 of them had exactly one `owns` edge
-            # and it was the seat.
-            # The Treasury rides in on `teryt` because it has no KRS, but it is
-            # not a territory and the ingest must not look it up as one - see
-            # `company_from_api_krs`. Split out into a flag the ingest resolves
-            # to the site's own "Skarb Panstwa" node.
-            owners, owner_teryts, skarb_panstwa = split_owners(row.get("parents"))
-            founders, founder_teryts, founder_skarb_panstwa = split_owners(
-                row.get("founded_by")
-            )
-
-            payload = {
-                "krs": krs,
-                "name": name,
-                "activity": list(activity),
-                "categories": categories_for(
-                    krs,
-                    list(activity),
-                    form,
-                    wiki_categories(row),
-                    treasury=on_the_treasury_list(row.get("treasury_share")),
-                    name=register_name,
-                ),
-                "supervisory_body": supervisory_body(form),
-                "owners": owners,
-                "owner_teryts": owner_teryts,
-                "owner_skarb_panstwa": skarb_panstwa,
-                # Who set it up, where a public body did, split the same way.
-                # The ingest draws these as ownership edges marked `founder`,
-                # which the site lists under „Właściciele” as the founder.
-                "founders": founders,
-                "founder_teryts": founder_teryts,
-                "founder_skarb_panstwa": founder_skarb_panstwa,
-            }
-            add_is_public(payload, row)
-            add_seat_pay(payload, krs)
-            add_register_fields(payload, form, row.get("supervisory_organ"))
-            add_wikipedia(payload, row.get("wikipedia"))
-
-            teryt_code = row.get("teryt_code")
-            if isinstance(teryt_code, str) and teryt_code.strip():
-                payload["teryt_code"] = teryt_code.strip()
-
-            payloads.append(payload)
+        for row in rows:
+            krs = row_krs(row)
+            if krs is not None and krs in submitted_krs:
+                payloads.append(company_payload(row, krs))
         return payloads
+
+    def without_page(
+        self, ctx: Context, rows: list[dict], submitted: pd.DataFrame
+    ) -> list[tuple[str, dict]]:
+        """The public companies of `rows` koryta.pl has no page for, with their
+        KRS numbers, leaving out those struck off by `CompaniesKRS` or by
+        their odpis, those `CompaniesKRS` does not hold, the SPZOZ (decision on
+        2026-12-09), and any with no name to give the page.
+
+        A page counts under its KRS number trimmed: a few hold theirs with a
+        leading space, which the ingest's exact lookup misses, so a payload for
+        one would make a second page."""
+        on_site = {
+            str(krs).strip().zfill(10) for krs in submitted["krs"].dropna().tolist()
+        }
+        live = live_krss(CompaniesKRS().read_or_process(ctx))
+        live -= struck_off_by_odpis(KrsOdpisEntries().read_or_process(ctx))
+
+        new: list[tuple[str, dict]] = []
+        left_out: Counter[str] = Counter()
+        for row in rows:
+            krs = row_krs(row)
+            is_public = row.get("is_public")
+            if krs is None or krs in on_site:
+                continue
+            if not (isinstance(is_public, (bool, np.bool_)) and is_public):
+                continue
+            name, form = row.get("name"), row.get("form")
+            if krs not in live:
+                left_out["struck off or not in company_krs"] += 1
+            elif matches_form(form if isinstance(form, str) else None, (SPZOZ,)):
+                left_out["SPZOZ"] += 1
+            elif not isinstance(name, str) or not name.strip():
+                left_out["with no name"] += 1
+            else:
+                new.append((krs, row))
+        print(
+            f"{len(new) + left_out.total()} public companies have no page on "
+            f"koryta.pl; emitting {len(new)}, leaving out "
+            + (", ".join(f"{n} {why}" for why, n in left_out.most_common()) or "none")
+        )
+        return new
