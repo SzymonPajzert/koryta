@@ -522,7 +522,7 @@ def _companies_payloads(only_changed: bool, monkeypatch) -> CompaniesPayloads:
     )
     # The flags come off the process's own argv, which a test does not have.
     pipeline.__dict__["args"] = SimpleNamespace(
-        only_changed=only_changed, koryta_date=None
+        only_changed=only_changed, koryta_date=None, public_without_page=False
     )
     return pipeline
 
