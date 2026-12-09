@@ -138,6 +138,7 @@ export { default as maile_pytanie_i_wypisywanie } from "./items/maile-pytanie-i-
 export { default as mapa_strony_bez_daty_24_pazdziernika_1408 } from "./items/mapa-strony-bez-daty-24-pazdziernika-1408";
 export { default as mapa_strony_osobno_dla_kazdego_typu } from "./items/mapa-strony-osobno-dla-kazdego-typu";
 export { default as mapa_w_kolorach_partii } from "./items/mapa-w-kolorach-partii";
+export { default as menu_wyszukiwarki_nie_skacze } from "./items/menu-wyszukiwarki-nie-skacze";
 export { default as miniatury_dla_botow_podgladu } from "./items/miniatury-dla-botow-podgladu";
 export { default as miniatury_linkow_na_x } from "./items/miniatury-linkow-na-x";
 export { default as mniej_miejsca_pod_danymi_osoby } from "./items/mniej-miejsca-pod-danymi-osoby";

@@ -64,4 +64,28 @@ test.describe("a search box clicked before the page hydrates", () => {
       });
     });
   }
+
+  test("opens its menu between the field and a phone's keyboard", async ({
+    page,
+  }) => {
+    // The keyboard is up by then, so no change of the window tells the box.
+    await page.setViewportSize({ width: 375, height: 420 });
+    const release = await openWithoutScripts(page, "/");
+    await page.locator("input#omni-search").click();
+    await page.keyboard.type("Jan Kow");
+    expect(await page.evaluate(hydrated)).toBe(false);
+
+    release();
+    const menu = page.locator(".v-overlay--active .v-autocomplete__content");
+    await expect(
+      menu.locator(".v-list-item", { hasText: "Jan Kowalski" }).first(),
+    ).toBeVisible();
+    const field = (await page.locator(".omni-search").boundingBox())!;
+    await expect
+      .poll(async () => (await menu.boundingBox())?.y)
+      .toBeGreaterThanOrEqual(field.y + field.height - 1);
+    const box = (await menu.boundingBox())!;
+    expect(box.y + box.height).toBeLessThanOrEqual(420 - 11);
+    expect(box.width).toBe(375 - 24);
+  });
 });
