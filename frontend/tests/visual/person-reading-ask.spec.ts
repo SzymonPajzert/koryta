@@ -34,7 +34,8 @@ import { expectFitsThePhone } from "./phoneWidth";
 
 const SLUG = { tag: pageTag("[seoType]/[slug]") };
 
-/** /api/stats/activity's `automatic` on 2026-11-14. */
+/** /api/stats/activity's `automatic` on 2026-11-14, as /api/stats/automatic
+ * answers it. */
 const READERS_PUBLISHED = 741;
 
 /** A session id that `osoba-skany` puts in its ask's arm. */
@@ -87,7 +88,7 @@ async function openPerson(
     (route) => route.fulfill({ json: mentions }),
   );
   await page.route(
-    (url) => url.pathname === "/api/stats/activity",
+    (url) => url.pathname === "/api/stats/automatic",
     (route) => route.fulfill({ json: { automatic: READERS_PUBLISHED } }),
   );
   // The seed gives him no birth date, and a declaration only ever confirms a

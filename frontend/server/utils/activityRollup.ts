@@ -8,6 +8,7 @@ import {
 } from "~~/shared/activity";
 import {
   aggregateActivity,
+  daysBetween,
   utcDay,
   type ActivityAggregate,
   type ActivityEvent,
@@ -101,6 +102,20 @@ export function splitSettledDays(
   return first === -1
     ? { settled: days, live: [] }
     : { settled: days.slice(0, first), live: days.slice(first) };
+}
+
+/** The `count` latest days that have settled by `now`, oldest first: a window
+ * read from stored days alone, with no live scan. */
+export function latestSettledDays(count: number, now: Date): string[] {
+  // Today and yesterday may still be live, so two more days than asked for
+  // always leave `count` settled ones.
+  const since = new Date(now);
+  since.setUTCDate(since.getUTCDate() - (count + 1));
+  const spanned = daysBetween(
+    since.toISOString().slice(0, 10),
+    now.toISOString().slice(0, 10),
+  );
+  return splitSettledDays(spanned, now).settled.slice(-count);
 }
 
 /** How many days one catch-up scan covers.

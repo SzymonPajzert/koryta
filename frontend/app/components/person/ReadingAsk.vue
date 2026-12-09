@@ -91,10 +91,10 @@ const TITLE = "Strony jak ta powstały dzięki czytelnikom";
 const arm = useExperimentArm(PERSON_ASK_EXPERIMENT);
 
 /** The people the declarations' automation published in the last 30 days,
- * from the public activity stats, cached for five minutes (`stats-activity`)
- * and shared by key across pages. Asked only in the ask's arm; the box waits
- * for it, so the figure never pushes the box apart after it is up. Without it
- * the box simply leads with its words. */
+ * from an answer that is the same for everybody and kept for an hour
+ * (`/api/stats/automatic`), shared by key across pages. Asked only in the
+ * ask's arm; the box waits for it, so the figure never pushes the box apart
+ * after it is up. Without it the box simply leads with its words. */
 const {
   data: figureData,
   status: figureStatus,
@@ -102,9 +102,7 @@ const {
 } = useAsyncData(
   "person-reading-ask-figure",
   () =>
-    $fetch<{ automatic?: number }>("/api/stats/activity", {
-      query: { days: 30 },
-    })
+    $fetch<{ automatic?: number }>("/api/stats/automatic")
       .then((stats) => stats.automatic ?? 0)
       .catch(() => 0),
   { server: false, immediate: false, default: () => 0 },

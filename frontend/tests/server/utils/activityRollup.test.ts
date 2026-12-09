@@ -7,6 +7,7 @@ import {
   dayEndIso,
   dayStartIso,
   ensureDailyRollups,
+  latestSettledDays,
   mergeRollups,
   mergeTruncated,
   rollupForDay,
@@ -126,6 +127,30 @@ describe("splitSettledDays", () => {
     );
 
     expect([...settled, ...live]).toEqual(days);
+  });
+});
+
+describe("latestSettledDays", () => {
+  it("ends on yesterday once it has settled", () => {
+    const days = latestSettledDays(30, new Date("2026-12-09T12:00:00.000Z"));
+
+    expect(days).toHaveLength(30);
+    expect(days[0]).toBe("2026-11-09");
+    expect(days.at(-1)).toBe("2026-12-08");
+  });
+
+  it("ends the day before while yesterday is still live", () => {
+    const days = latestSettledDays(30, new Date("2026-12-09T03:00:00.000Z"));
+
+    expect(days).toHaveLength(30);
+    expect(days[0]).toBe("2026-11-08");
+    expect(days.at(-1)).toBe("2026-12-07");
+  });
+
+  it("counts across a month's end, one day each", () => {
+    const days = latestSettledDays(3, new Date("2026-03-02T12:00:00.000Z"));
+
+    expect(days).toEqual(["2026-02-27", "2026-02-28", "2026-03-01"]);
   });
 });
 

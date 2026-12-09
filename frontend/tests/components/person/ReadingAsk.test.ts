@@ -30,11 +30,11 @@ global.ResizeObserver = class {
   disconnect() {}
 };
 
-/** What /api/stats/activity says the automation published in 30 days, and
+/** What /api/stats/automatic says the automation published in 30 days, and
  * how often it was asked. */
 let automatic = 741;
 let statsAsked = 0;
-registerEndpoint("/api/stats/activity", () => {
+registerEndpoint("/api/stats/automatic", () => {
   statsAsked += 1;
   return { automatic };
 });
