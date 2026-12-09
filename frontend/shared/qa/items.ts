@@ -208,6 +208,7 @@ export { default as profil_niezweryfikowany_dla_niezalogowanych } from "./items/
 export { default as profil_osoby_mozliwe_powiazania } from "./items/profil-osoby-mozliwe-powiazania";
 export { default as profil_twoje_interakcje } from "./items/profil-twoje-interakcje";
 export { default as profile_proposal_filters } from "./items/profile-proposal-filters";
+export { default as prosba_o_odczyt_skanow_dla_kazdego } from "./items/prosba-o-odczyt-skanow-dla-kazdego";
 export { default as prosba_o_odczyt_skanow_na_stronie_osoby } from "./items/prosba-o-odczyt-skanow-na-stronie-osoby";
 export { default as przekierowanie_starego_adresu_nietrwale } from "./items/przekierowanie-starego-adresu-nietrwale";
 export { default as publikacja_strony_bez_powiazan_mowi_o_tym } from "./items/publikacja-strony-bez-powiazan-mowi-o-tym";
