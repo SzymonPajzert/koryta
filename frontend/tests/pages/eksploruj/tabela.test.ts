@@ -9,6 +9,8 @@ import TabelaPage from "../../../app/pages/eksploruj/tabela.vue";
 import ExploreTable from "../../../app/components/explore/Table.vue";
 import { useListWithStats } from "~/composables/entity/listWithStats";
 import { useEntities } from "~/composables/entity";
+import { authRequest } from "~/composables/auth";
+import type { PersonRich } from "~~/shared/model";
 
 const vuetify = createVuetify({ components, directives });
 
@@ -79,6 +81,12 @@ vi.mock("~/composables/edges", () => ({
   useEdges: vi.fn(() =>
     Promise.resolve({ sources: ref([]), targets: ref([]), refresh: vi.fn() }),
   ),
+}));
+
+// The drawer's person, read again after an admin's edit of them went live.
+vi.mock("~/composables/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/composables/auth")>()),
+  authRequest: vi.fn(),
 }));
 
 // Auto-imported, so the page reaches them through the module Nuxt resolved at
@@ -445,5 +453,46 @@ describe("/eksploruj/tabela's employers", () => {
       "firma1",
       "Firma Testowa",
     ]);
+  });
+});
+
+describe("/eksploruj/tabela's drawer", () => {
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  it("reads the person again once an admin's edit of them went live", async () => {
+    // The drawer shows the row it was opened from, which predates the edit.
+    const wrapper = await mountPage();
+    const row = {
+      id: "p1",
+      type: "person",
+      name: "Jan Kowalski",
+      parties: ["Partia A"],
+      companies: [],
+      elections: [],
+      experience: 3,
+    } as unknown as PersonRich;
+    wrapper.findComponent(ExploreTable).vm.$emit("focus", row);
+    await flushPromises();
+    vi.mocked(authRequest).mockResolvedValue({
+      node: { type: "person", name: "Jan Kowalski", parties: ["Partia B"] },
+    });
+
+    const drawer = wrapper.findComponent({ name: "ExploreNodeDrawer" });
+    drawer.vm.$emit("edited");
+    await flushPromises();
+
+    expect(authRequest).toHaveBeenCalledWith("/api/nodes/p1", {
+      method: "GET",
+      query: { latest: "true" },
+    });
+    // The fields the edit changed, over what only the table knows.
+    expect(drawer.props("node")).toMatchObject({
+      id: "p1",
+      parties: ["Partia B"],
+      experience: 3,
+    });
   });
 });

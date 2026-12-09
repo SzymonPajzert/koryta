@@ -50,7 +50,13 @@
     />
 
     <div v-if="node" class="pa-4 pt-0">
-      <ExploreProposeChange v-if="person" :key="person.id" :person="person">
+      <ExploreProposeChange
+        v-if="person"
+        :key="person.id"
+        :person="person"
+        :can-apply="canApplyEdits"
+        @applied="emit('edited')"
+      >
         <ButtonVoteNumber
           :id="person.id"
           :key="person.id"
@@ -148,6 +154,9 @@ const emit = defineEmits<{
   /** One of `edges` was corrected or taken off the graph. The drawer does not
    * own the fetch - `edges` is the caller's - so the caller re-reads it. */
   changed: [];
+  /** An admin's edit of `node` itself went live. The node is the caller's
+   * too, so the caller reads it again. */
+  edited: [];
 }>();
 
 /** Removing a relation from the drawer, which is how /eksploruj/tabela and

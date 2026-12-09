@@ -117,6 +117,8 @@
           v-if="entity && type === 'person'"
           :entity="entity"
           :only-backed="onlyBacked"
+          :can-apply="canApply"
+          @submitted="onEditSubmitted"
         />
         <ButtonVoteNumber
           v-if="entity"
@@ -255,15 +257,26 @@ const props = withDefaults(
      * PKW recorded, each with the years it did. Derived from the edges by the
      * page, as `extraLocations` is. */
     backed?: Record<string, string[]>;
+    /** Whether this reader's edit of the person goes live on saving - see
+     * `DialogProposeEditNode`. The page decides; an article's pencil never
+     * gets it. */
+    canApply?: boolean;
   }>(),
-  { extraLocations: undefined, backed: undefined },
+  { extraLocations: undefined, backed: undefined, canApply: false },
 );
 
 /** The page went live from the badge above. The card holds no data of its own
  * - the entity is handed to it - so the only thing it can do is say so.
  * `voted` passes the vote pill's on, for the queue that ticks a step off on it.
- * `applied` is an edit that went live, which the page reads back. */
+ * `applied` is an edit that went live, which the page reads back the same
+ * way. */
 const emit = defineEmits<{ published: []; voted: []; applied: [] }>();
+
+/** A proposal redirects to its own preview from inside the dialog; an applied
+ * edit has nothing to preview, so the page is asked to read itself again. */
+function onEditSubmitted(_id: string, _duplicate?: boolean, applied?: boolean) {
+  if (applied) emit("applied");
+}
 
 const { user, isAdmin } = useAuthState();
 

@@ -228,6 +228,34 @@ describe("EntityDetailsCard", () => {
     expect(labels).not.toContain("Rewizje");
   });
 
+  it("lets the pencil save straight to the page only when the page says so", async () => {
+    // The page decides, off the admin claim; the claim alone does not.
+    const asked = await mountSuspended(EntityDetailsCard, {
+      props: { entity: person, type: "person", canApply: true },
+    });
+    expect(
+      asked.findComponent({ name: "DialogProposeEditNode" }).props("canApply"),
+    ).toBe(true);
+
+    const admin = await mountCard(true);
+    expect(
+      admin.findComponent({ name: "DialogProposeEditNode" }).props("canApply"),
+    ).toBe(false);
+  });
+
+  it("asks the page to read itself again after an edit went live, not after a proposal", async () => {
+    const wrapper = await mountSuspended(EntityDetailsCard, {
+      props: { entity: person, type: "person", canApply: true },
+    });
+    const dialog = wrapper.findComponent({ name: "DialogProposeEditNode" });
+
+    dialog.vm.$emit("submitted", "rev-1", false, false);
+    expect(wrapper.emitted("applied")).toBeUndefined();
+
+    dialog.vm.$emit("submitted", "rev-2", false, true);
+    expect(wrapper.emitted("applied")).toHaveLength(1);
+  });
+
   it("opens the registers and a query per place the page knows about", async () => {
     const open = vi.fn();
     vi.stubGlobal("open", open);
@@ -499,6 +527,22 @@ describe("EntityDetailsCard for an article", () => {
     const wrapper = await mountArticle(false);
     expect(
       wrapper.find('[data-testid="article-propose-change"]').exists(),
+    ).toBe(false);
+  });
+
+  it("keeps an admin's edit of an article a proposal, whatever the page says", async () => {
+    // An article's edits going live is a decision of its own.
+    (useAuthState as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+      user: ref({ uid: "test-user" }),
+      isAdmin: ref(true),
+    });
+    const wrapper = await mountSuspended(EntityDetailsCard, {
+      props: { entity: nameless, type: "article", canApply: true },
+    });
+    expect(
+      wrapper
+        .findComponent({ name: "DialogProposeEditNode" })
+        .props("canApply"),
     ).toBe(false);
   });
 });
