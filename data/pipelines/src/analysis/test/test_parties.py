@@ -89,6 +89,66 @@ def test_a_separate_party_with_a_similar_name_gets_no_party():
     )
 
 
+LEWICA = "KOALICYJNY KOMITET WYBORCZY LEWICA"
+
+
+def test_the_2024_local_lewica_list_is_nowa_lewica():
+    """'KKW Lewica' is only in the 2024 local files, three years after SLD
+    became Nowa Lewica (decision on 2026-11-18)."""
+    assert parties_of_committee("KKW LEWICA") == ["Nowa Lewica"]
+    assert parties_of_committee("KKW LEWICA", "2024") == ["Nowa Lewica"]
+
+
+@pytest.mark.parametrize("year", ["2024", 2024, 2024.0])
+def test_the_2024_european_lewica_list_is_nowa_lewica(year):
+    """Whichever type the row has the year in."""
+    assert parties_of_committee(LEWICA, year) == ["Nowa Lewica"]
+
+
+@pytest.mark.parametrize("year", ["2010", 2010, None, "", float("nan")])
+def test_the_lewica_list_of_another_year_names_no_party(year):
+    """The 2010 local list of that name was not SLD's, and Nowa Lewica did not
+    exist yet. Without a year nothing says which of the two it was."""
+    assert parties_of_committee(LEWICA, year) == []
+
+
+def test_a_candidacy_reads_its_committee_in_its_own_year():
+    row = pd.Series(
+        {
+            "elections": [
+                {
+                    "election_type": "samorządu",
+                    "office": "Sejmik",
+                    "party": LEWICA,
+                    "election_year": 2010,
+                    "teryt_candidacy_powiat": "1400",
+                },
+                {
+                    "election_type": "europarlamentu",
+                    "party": LEWICA,
+                    "election_year": 2024,
+                },
+            ]
+        }
+    )
+
+    old, new = _extract_elections(row)
+
+    assert (old.election_year, old.party, old.party_from_committee) == (
+        "2010",
+        None,
+        False,
+    )
+    assert (new.election_year, new.party, new.party_from_committee) == (
+        "2024",
+        "Nowa Lewica",
+        True,
+    )
+    assert parties_from_candidacies([old]) == []
+    assert parties_from_candidacies([old, new]) == ["Nowa Lewica"]
+    assert unmapped_committees([old, new]) == [LEWICA]
+
+
 @pytest.mark.parametrize(
     "committee",
     [
