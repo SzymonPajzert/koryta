@@ -26,6 +26,13 @@ import {
 const { mockAuthRequest } = vi.hoisted(() => ({ mockAuthRequest: vi.fn() }));
 vi.mock("~/composables/auth", () => ({ authRequest: mockAuthRequest }));
 
+/** What the page, and the app's sign-in counter, tell Plausible. */
+const { trackGoal } = vi.hoisted(() => ({ trackGoal: vi.fn() }));
+vi.mock("~/composables/analytics", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/composables/analytics")>()),
+  trackGoal,
+}));
+
 /** A signed-in reader, with the `metadata` the app's sign-in counter reads
  * (app/plugins/login-tracking.client.ts): it watches the same user. */
 const READER = { uid: "me", metadata: {} };
@@ -207,6 +214,7 @@ beforeEach(() => {
   refusing.clear();
   failing.clear();
   currentUser.value = null;
+  trackGoal.mockClear();
   newsletterAsked = true;
   claimAnswer = Promise.resolve({ claimed: 2 });
   window.localStorage.setItem(READER_KEY, "reader-1");
@@ -687,6 +695,137 @@ describe("/oswiadczenia, the reason to sign in after ten readings on a phone", (
     await tallyAt(wrapper, 12);
 
     expect(info(wrapper).exists()).toBe(false);
+  });
+
+  /** What the page told Plausible of the reason to sign in. */
+  const asks = () =>
+    trackGoal.mock.calls.filter(([goal]) => goal === "oswiadczenia:ask-shown");
+
+  it("tells Plausible the reason opened by itself", async () => {
+    onAPhone();
+    const wrapper = await mountPage({ attached: true });
+    await cropShown(wrapper);
+    await tallyAt(wrapper, 9);
+    expect(asks()).toEqual([]);
+
+    await sendDate(wrapper);
+    await vi.waitFor(() => expect(info(wrapper).exists()).toBe(true));
+
+    expect(asks()).toEqual([
+      ["oswiadczenia:ask-shown", { how: "auto-after-10" }],
+    ]);
+  });
+
+  it("tells Plausible the reason opened with the „?”, once a visit", async () => {
+    onAPhone();
+    const wrapper = await mountPage({ attached: true });
+    await cropShown(wrapper);
+    await tallyAt(wrapper, 9);
+
+    // Opened and closed twice, then the tenth reading.
+    for (let i = 0; i < 4; i++) await more(wrapper).trigger("click");
+    await sendDate(wrapper);
+    await tallyAt(wrapper, 10);
+
+    expect(asks()).toEqual([["oswiadczenia:ask-shown", { how: "opened" }]]);
+  });
+
+  // Their „?” says whom the tally counts as found: no reason to sign in.
+  it("tells Plausible nothing of a signed-in reader's „?”", async () => {
+    onAPhone();
+    window.localStorage.removeItem(READER_KEY);
+    currentUser.value = READER;
+    mockAuthRequest.mockImplementation(async () =>
+      served(["b1", "b2", "b3"], { today: 2, total: 12, found: 3 }),
+    );
+    const wrapper = await mountPage({ attached: true });
+    await cropShown(wrapper);
+    await tallyAt(wrapper, 12);
+
+    await more(wrapper).trigger("click");
+
+    expect(info(wrapper).exists()).toBe(true);
+    expect(asks()).toEqual([]);
+  });
+});
+
+/** Plausible hears of a visit's first reading, with whether the reader has an
+ * account: the share of the page's visitors who read at all, and where the
+ * sign-in funnel starts. */
+describe("/oswiadczenia, the first reading of a visit in Plausible", () => {
+  const unregister: (() => void)[] = [];
+
+  beforeEach(() => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    // The crops after the first, which the page's own endpoint does not take.
+    for (const id of ["a2", "a3"]) {
+      unregister.push(
+        registerEndpoint(`/api/declarations/${id}/answer`, {
+          method: "POST",
+          handler: () =>
+            ({
+              ...served(["a2", "a3"], { today: 1, total: 1 }),
+              settled: false,
+              answered: { id },
+            }) satisfies DeclarationAnswerResult,
+        }),
+      );
+    }
+  });
+
+  afterEach(() => {
+    for (const drop of unregister.splice(0)) drop();
+  });
+
+  type Page = Awaited<ReturnType<typeof mountPage>>;
+  const readings = () =>
+    trackGoal.mock.calls.filter(
+      ([goal]) => goal === "oswiadczenia:first-reading",
+    );
+  /** Answers the crop on the card: with `date` typed, or skipped. */
+  const answerCrop = async (wrapper: Page, id: string, date: string) => {
+    await vi.waitFor(() =>
+      expect(
+        wrapper.get('[data-testid="declaration-crop-date"]').attributes("src"),
+      ).toBe(`data:image/png;base64,${id}`),
+    );
+    await wrapper.get('[data-testid="declaration-date-input"]').setValue(date);
+    await wrapper
+      .get('[data-testid="declaration-task"] form')
+      .trigger("submit");
+    await flushPromises();
+  };
+
+  it("counts a stranger's first date, once, and no skip", async () => {
+    const wrapper = await mountPage();
+    await cropShown(wrapper);
+
+    await answerCrop(wrapper, "a1", "");
+    expect(asked.map((request) => request.url)).toContain(
+      "/api/declarations/a1/answer",
+    );
+    expect(readings()).toEqual([]);
+
+    await answerCrop(wrapper, "a2", "21.05.1966");
+    expect(readings()).toEqual([
+      ["oswiadczenia:first-reading", { "signed-in": "no" }],
+    ]);
+
+    await answerCrop(wrapper, "a3", "02.03.1961");
+    expect(readings()).toHaveLength(1);
+  });
+
+  it("says when the reader has an account", async () => {
+    window.localStorage.removeItem(READER_KEY);
+    currentUser.value = READER;
+    const wrapper = await mountPage();
+    await cropShown(wrapper);
+
+    await answerCrop(wrapper, "b1", "21.05.1966");
+
+    expect(readings()).toEqual([
+      ["oswiadczenia:first-reading", { "signed-in": "yes" }],
+    ]);
   });
 });
 
@@ -1533,6 +1672,43 @@ describe("/oswiadczenia, signed up in a sign-in dialog", () => {
     await noteGoes(appBar);
 
     expect(snackbars(page)).toEqual([REFUSED.claimNotConfirmed]);
+  });
+
+  /** Where the app's sign-in counter (app/plugins/login-tracking.client.ts)
+   * told Plausible each sign-in was made. */
+  const signInsFrom = () =>
+    trackGoal.mock.calls
+      .filter(([goal]) => goal === "login:success")
+      .map(([, props]) => (props as { from: string }).from);
+
+  it("counts a sign-up in the tally's dialog as one from /oswiadczenia", async () => {
+    newsletterAsked = false;
+    const wrapper = await mountPage({ realSignIn: true });
+    await cropShown(wrapper);
+    await wrapper
+      .get('[data-testid="declaration-tally-login"]')
+      .trigger("click");
+    await flushPromises();
+
+    await signUp(wrapper);
+
+    expect(signInsFrom()).toEqual(["oswiadczenia"]);
+  });
+
+  it("counts a sign-up in the app bar's dialog on the page as from elsewhere", async () => {
+    newsletterAsked = false;
+    const page = await mountPage({ realSignIn: true });
+    await cropShown(page);
+    const appBar = await mountSuspended(DialogLogin, {
+      props: { hideActivator: true, modelValue: false },
+      global: { stubs: REAL_SIGN_IN },
+    });
+    mounted.push(appBar);
+    await appBar.setProps({ modelValue: true });
+
+    await signUp(appBar);
+
+    expect(signInsFrom()).toEqual(["inne"]);
   });
 });
 

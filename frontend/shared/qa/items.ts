@@ -164,6 +164,7 @@ export { default as oswiadczenia_jeden_wycinek_na_osobe } from "./items/oswiadcz
 export { default as oswiadczenia_link_do_biezacego_wycinka } from "./items/oswiadczenia-link-do-biezacego-wycinka";
 export { default as oswiadczenia_na_stronie_szkicu } from "./items/oswiadczenia-na-stronie-szkicu";
 export { default as oswiadczenia_odczytaj_date_urodzenia } from "./items/oswiadczenia-odczytaj-date-urodzenia";
+export { default as oswiadczenia_odczyty_w_plausible } from "./items/oswiadczenia-odczyty-w-plausible";
 export { default as oswiadczenia_powod_logowania_po_dziesieciu } from "./items/oswiadczenia-powod-logowania-po-dziesieciu";
 export { default as oswiadczenia_znalezione_osoby } from "./items/oswiadczenia-znalezione-osoby";
 export { default as oswiadczenie_z_data_administratora } from "./items/oswiadczenie-z-data-administratora";

@@ -12,6 +12,7 @@
 import type { User } from "firebase/auth";
 import { useCurrentUser } from "vuefire";
 import { trackGoal } from "~/composables/analytics";
+import { signInReason } from "~/composables/signInReason";
 import { loginReason } from "~~/shared/analytics";
 import { signInMode } from "~/utils/signInMode";
 
@@ -24,11 +25,11 @@ export default defineNuxtPlugin(() => {
     const route = router.currentRoute.value;
     trackGoal("login:success", {
       mode: signInMode(current.metadata),
-      // The reason the link to /login gave. A dialog opened on a page gives
-      // none.
+      // The reason the link to /login gave, or the one the sign-in dialog
+      // open now was opened with. The app bar's dialog gives none.
       from: route.path.startsWith("/login")
         ? loginReason(route.query.powod)
-        : "inne",
+        : (signInReason() ?? "inne"),
     });
   });
 });

@@ -57,15 +57,19 @@ describe("the goal vocabulary", () => {
     expect(ALL_GOALS.length).toBeLessThanOrEqual(50);
   });
 
-  it("marks exactly the goals that fire without a reader doing anything", () => {
+  it("marks exactly the goals that leave the bounce rate alone", () => {
     // The consequence of getting this wrong is quiet and total: an interactive
     // event on mount un-bounces every visitor, and the bounce rate - which is
-    // the number `tabela:open` exists to explain - goes to zero.
+    // the number `tabela:open` exists to explain - goes to zero. The two
+    // /oswiadczenia goals are passive by the decision on 2026-11-20, though
+    // the reader does them: the page's bounce rate stays what it measured.
     const passive = ALL_GOALS.filter(isPassiveGoal).sort();
     expect(passive).toEqual([
       "cta:shown",
       "experiment:assigned",
       "mail-prompt:shown",
+      "oswiadczenia:ask-shown",
+      "oswiadczenia:first-reading",
       "tabela:no-results",
       "tabela:open",
       "teaser:shown",
@@ -276,6 +280,8 @@ describe("loginReason", () => {
     expect(loginReason("profil-osoby")).toBe("profil-osoby");
     // The banner under a company's board with hidden parties.
     expect(loginReason("partie-w-skladzie")).toBe("partie-w-skladzie");
+    // The sign-in dialog of the tally on /oswiadczenia.
+    expect(loginReason("oswiadczenia")).toBe("oswiadczenia");
   });
 
   it("reports anything else as inne", () => {
