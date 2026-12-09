@@ -13,6 +13,7 @@ import dataclasses
 import math
 import typing
 from datetime import datetime
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 from leveldb_export import parse_leveldb_documents  # type: ignore
@@ -22,10 +23,14 @@ from tqdm import tqdm
 from entities.company import KorytaCompany
 from entities.person import Koryta as Person
 from entities.person import PageNote, PersonFact, PersonVote, is_pipeline_uid
+from scrapers.koryta.snapshot import hand_export_lacks, is_exported, latest_export
 from scrapers.stores import (
+    SITE_EXPORT_PREFIX,
     CloudStorage,
     Context,
     Pipeline,
+    export_prefix,
+    reads_hand_export,
 )
 from scrapers.stores.file import DataRef, DownloadableFile
 
@@ -39,8 +44,12 @@ MAX_EXPORT_LOOKBACK_DAYS = 14
 
 
 KORYTA_DUMP = CloudStorage(
-    prefix="hostname=koryta.pl", max_namespaces=["date"], binary=True
+    prefix=SITE_EXPORT_PREFIX, max_namespaces=["date"], binary=True
 )
+
+#: The day an export belongs to besides its UTC one: the pipelines name their
+#: frames by the local day, Warsaw's where they run.
+WARSAW = ZoneInfo("Europe/Warsaw")
 
 
 def export_timestamp(blob_ref: DownloadableFile) -> str | None:
@@ -64,17 +73,22 @@ class FirestoreCollection(Pipeline):
     collection_name: str
     type_name: str | None = None
     date: str | None = None
+    #: The folder of the bucket the exports are in: the site's, or a hand
+    #: export's for `from_hand_export`.
+    prefix: str = SITE_EXPORT_PREFIX
 
     def __init__(
         self,
         collection_name: str,
         type_name: str | None = None,
         date: str | None = None,
+        prefix: str = SITE_EXPORT_PREFIX,
     ) -> None:
         super().__init__()
         self.collection_name = collection_name
         self.type_name = type_name
         self.date = date
+        self.prefix = prefix
 
     @property
     def pipeline_name(self) -> str:
@@ -120,8 +134,13 @@ class FirestoreCollection(Pipeline):
         empty bucket, or credentials that can see none of it - an unbounded
         walk lists the bucket once per simulated day forever instead of saying
         what is wrong.
+
+        A run that names a hand export (``KORYTA_EXPORT_PREFIX``) reads that
+        one instead (`from_hand_export`).
         """
         asked_for = date or CURRENT_DATE
+        if reads_hand_export():
+            return cls.from_hand_export(ctx, collection_name, type_name, asked_for)
         date_read = asked_for
         for _ in range(max_lookback_days + 1):
             print(f"Reading {collection_name} for {date_read}")
@@ -142,6 +161,37 @@ class FirestoreCollection(Pipeline):
             f"{asked_for}. The nightly Firestore dump to "
             f"gs://koryta-pl-crawled/hostname=koryta.pl/ has probably stopped."
         )
+
+    @classmethod
+    def from_hand_export(
+        cls,
+        ctx: Context,
+        collection_name: str,
+        type_name: str | None,
+        date: str,
+    ) -> tuple[pd.DataFrame, str]:
+        """`collection_name` as the newest finished hand export holds it.
+
+        That export alone, and only on its own day: it holds the few
+        collections it was asked for, so an older one - or the site's -
+        standing in for one it lacks would mix two moments of the site, and an
+        old one read under today's name would reach every run that reads
+        today's frame.
+        """
+        stamp = latest_export(ctx)
+        taken = datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+        if date not in (stamp[:10], taken.astimezone(WARSAW).date().isoformat()):
+            raise FileNotFoundError(
+                f"The newest hand export under {export_prefix()}/ was taken at "
+                f"{stamp}, not on {date}: take a new one "
+                "(data/nightly/hand-export.sh), or read the site's export "
+                "without KORYTA_EXPORT_PREFIX"
+            )
+        if not is_exported(ctx, stamp, collection_name):
+            raise FileNotFoundError(hand_export_lacks(stamp, collection_name))
+        print(f"Reading {collection_name} from the hand export of {stamp}")
+        hand = cls(collection_name, type_name, stamp, prefix=export_prefix())
+        return hand.process(ctx), date
 
     def wanted_blobs(self, blobs: typing.Iterable[DataRef]) -> list[DownloadableFile]:
         """This collection's blobs, from one export rather than a day's worth.
@@ -198,7 +248,7 @@ class FirestoreCollection(Pipeline):
         # a quarter of an hour per collection read, per day
         # `latest_on_or_before` walks back. Without a date the caller wants
         # every export, so there the whole host is still listed.
-        prefix = "hostname=koryta.pl"
+        prefix = self.prefix
         if self.date:
             prefix += f"/date={self.date}"
         blobs = ctx.io.list_files(CloudStorage(prefix=prefix, binary=True))
