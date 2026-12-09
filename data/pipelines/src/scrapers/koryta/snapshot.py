@@ -18,16 +18,17 @@ collection from that directory alone, so the documents describe one moment in
 time. Restricting the GCS prefix to the export also means the listing returns
 only the shards of the collection asked for, rather than every shard of every
 export ever taken.
+
+The exports are the site's, unless the run names the folder of a hand export
+of a few collections (``KORYTA_EXPORT_PREFIX``, `scrapers.stores.export_prefix`).
 """
 
 from dataclasses import dataclass, field
 
 from leveldb_export import parse_leveldb_documents  # type: ignore
 
-from scrapers.stores import CloudStorage, Context
+from scrapers.stores import CloudStorage, Context, export_prefix, reads_hand_export
 from scrapers.stores.file import DownloadableFile
-
-DUMP_PREFIX = "hostname=koryta.pl"
 
 #: Firestore writes this file last, once every collection has been exported. Its
 #: absence means the export is still running or was aborted - the same check
@@ -45,7 +46,7 @@ def export_dates(ctx: Context) -> list[str]:
     They are ISO-8601 in UTC (``2026-07-28T14:25:08.897Z``), so sorting them as
     strings sorts them chronologically.
     """
-    return ctx.io.list_namespaces(CloudStorage(prefix=DUMP_PREFIX), "date")
+    return ctx.io.list_namespaces(CloudStorage(prefix=export_prefix()), "date")
 
 
 def is_complete(ctx: Context, date: str) -> bool:
@@ -53,7 +54,7 @@ def is_complete(ctx: Context, date: str) -> bool:
     # The metadata file sits directly inside the export directory and is named
     # after it, so this prefix matches it and nothing else - no need to list the
     # export's thousands of collection shards to find out.
-    ref = CloudStorage(prefix=f"{DUMP_PREFIX}/date={date}/date=", binary=True)
+    ref = CloudStorage(prefix=f"{export_prefix()}/date={date}/date=", binary=True)
     return any(
         isinstance(blob, DownloadableFile)
         and blob.filename.endswith(EXPORT_METADATA_SUFFIX)
@@ -70,15 +71,25 @@ def latest_export(ctx: Context, max_lookback: int = 5) -> str:
     """
     dates = export_dates(ctx)
     if not dates:
-        raise RuntimeError(f"No exports found under gs://.../{DUMP_PREFIX}")
+        raise RuntimeError(f"No exports found under gs://.../{export_prefix()}")
 
     for date in reversed(dates[-max_lookback:]):
         if is_complete(ctx, date):
             return date
 
     raise RuntimeError(
-        f"None of the {max_lookback} most recent exports under {DUMP_PREFIX} has "
+        f"None of the {max_lookback} most recent exports under {export_prefix()} has "
         f"a *{EXPORT_METADATA_SUFFIX} file; the newest tried was {dates[-1]}"
+    )
+
+
+def hand_export_lacks(date: str, collection: str) -> str:
+    """Why a run cannot read `collection` from the hand export taken at
+    `date`, and what to do instead."""
+    return (
+        f"The hand export {export_prefix()}/date={date}/ has no {collection}: "
+        "export it too (data/nightly/hand-export.sh), or read the site's "
+        "export without KORYTA_EXPORT_PREFIX"
     )
 
 
@@ -94,7 +105,7 @@ def is_exported(ctx: Context, date: str, collection: str) -> bool:
     for every collection it was asked for.
     """
     ref = CloudStorage(
-        prefix=f"{DUMP_PREFIX}/date={date}/all_namespaces/kind_{collection}/",
+        prefix=f"{export_prefix()}/date={date}/all_namespaces/kind_{collection}/",
         binary=True,
     )
     return any(True for _ in ctx.io.list_files(ref))
@@ -108,9 +119,14 @@ def read_collection(ctx: Context, date: str, collection: str) -> list[dict]:
     keeps it under ``stored_id``, so the two can be told apart - the frontend
     lets a stored ``id`` shadow the real one (`{ id: doc.id, ...data }`), which
     is worth being able to check for rather than to reproduce silently.
+
+    A hand export holds only the collections it was asked for, so one it does
+    not hold is an error there, never an empty collection.
     """
+    if reads_hand_export() and not is_exported(ctx, date, collection):
+        raise FileNotFoundError(hand_export_lacks(date, collection))
     ref = CloudStorage(
-        prefix=f"{DUMP_PREFIX}/date={date}/all_namespaces/kind_{collection}/",
+        prefix=f"{export_prefix()}/date={date}/all_namespaces/kind_{collection}/",
         binary=True,
     )
 

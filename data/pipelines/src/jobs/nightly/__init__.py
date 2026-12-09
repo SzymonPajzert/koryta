@@ -22,7 +22,8 @@ The steps, in order (`STEPS`):
 
     compress    the compressed mirror of rejestr.io and api-krs.ms.gov.pl
     export      wait for tonight's 02:00 Firestore export to finish; the people
-                are compared with it, so it has to be tonight's
+                are compared with it, so it has to be tonight's - for a night
+                run by hand, this morning's
     krs_free    koryta_scrape_krs_free: the bulletin, then api-krs
     krs_register
                 koryta_krs_register_owners --new-registrations: api-krs's odpis
@@ -194,6 +195,14 @@ rebuild wrote. A rebuild that fails or runs out of time puts the copy back that
 was on disk before it, records nothing - so the next night tries again - and
 leaves the night's state alone: the step is partial, the people go up.
 
+A night run by hand takes this morning's export, as the upload jobs do on
+their own (`export_refusal`), rather than wait for tomorrow's. One that needs
+a few collections as they are now names a hand export of them
+(data/nightly/hand-export.sh, KORYTA_EXPORT_PREFIX): the export step and every
+reader of a day's export take the newest one there, and the invariants, which
+read every collection, are held. Never the site's scheduled export forced by
+hand: it reads every document, 608,019 on 2026-11-19.
+
 The night starts at 02:30 Warsaw, after the export and after midnight UTC, so
 the compressor - which archives up to yesterday in UTC - takes the whole
 previous day even as the first step (`data/compressor`).
@@ -222,7 +231,15 @@ from datetime import UTC, datetime, timedelta
 from uuid_extensions import uuid7str  # type: ignore
 
 from entities.priority_groups import parse_group, repeated
-from stores.config import DOWNLOADED_DIR, PROJECT_ROOT, VERSIONED_DIR
+from stores.config import (
+    DOWNLOADED_DIR,
+    HAND_EXPORT_PREFIX,
+    PROJECT_ROOT,
+    SITE_EXPORT_PREFIX,
+    VERSIONED_DIR,
+    export_prefix,
+    reads_hand_export,
+)
 from stores.job_runs import FinalState, JobRun
 from stores.storage import CRAWLED_BUCKET, SHARED_BUCKET, Client, warsaw_tz
 
@@ -382,9 +399,8 @@ RECOUNT_ENDPOINT = "https://autopush.koryta.pl"
 COMPRESSED_HOSTS = ("rejestr.io", "api-krs.ms.gov.pl")
 COMPRESSED_BUCKET = "koryta-pl-compressed"
 
-EXPORT_PREFIX = "hostname=koryta.pl/"
 #: An export folder: `date=` and a UTC timestamp. The site's page captures
-#: share the prefix under a bare day (`date=2026-10-03/`), which is not one.
+#: share its prefix under a bare day (`date=2026-10-03/`), which is not one.
 EXPORT_FOLDER = re.compile(r"date=(\d{4}-\d{2}-\d{2}T[^/]+)/$")
 #: Day-named pipeline outputs (`scrapers.koryta.download`): one per day, so
 #: the disk keeps every day's unless something takes the old ones away.
@@ -392,13 +408,25 @@ DAY_NAMED = re.compile(
     r"^(person_koryta|person_votes|person_facts|company_koryta|koryta_nodes"
     r"|koryta_edges)_(\d{4}-\d{2}-\d{2})$"
 )
-#: An export shard in the download cache: the blob name with "/" as ".".
-CACHED_EXPORT = re.compile(r"^hostname=koryta\.pl\.date=(\d{4}-\d{2}-\d{2})T")
+#: An export shard in the download cache - the site's or a hand export's -
+#: the blob name with "/" as ".".
+CACHED_EXPORT = re.compile(
+    rf"^(?:{re.escape(SITE_EXPORT_PREFIX)}|{re.escape(HAND_EXPORT_PREFIX)})"
+    r"\.date=(\d{4}-\d{2}-\d{2})T"
+)
 #: The hour, Warsaw time, of the site's daily export (`scheduledFirestoreExport`
 #: in frontend/functions/src/index.ts). Each one from 2026-09-29 to 10-10 is
 #: stamped within the minute after it, and was done two to four minutes after
 #: its stamp: 10-09's, the slowest, 4 min 10 s after the hour.
 EXPORT_HOUR = 2
+
+#: Said once when the export step starts waiting. The site's scheduled export
+#: forced by hand reads every document: 608,019 on 2026-11-19.
+NO_FORCED_EXPORT = (
+    "an older export counts with --export-max-age <hours>; never force "
+    "scheduledFirestoreExport for a newer one - data/nightly/README.md says "
+    "what a run by hand reads instead"
+)
 
 # Step states, as the summary and the log say them.
 SUCCEEDED = "succeeded"
@@ -872,18 +900,20 @@ def minutes_until(stop_by: str, now: datetime) -> float:
 def newest_export(client: Client, lookback: int = 5) -> str | None:
     """The newest export that has finished writing: its timestamp, or None.
 
-    Lists the folders under the export prefix, one level deep, and asks each of
-    the newest few for the marker Firestore writes last (`snapshot.is_complete`
-    asks the same thing through a pipeline context).
+    Lists the folders under the export prefix - the site's, or the hand
+    exports' for a run that names them (`export_prefix`) - one level deep, and
+    asks each of the newest few for the marker Firestore writes last
+    (`snapshot.is_complete` asks the same thing through a pipeline context).
     """
+    root = f"{export_prefix()}/"
     bucket = client.storage_client.bucket(CRAWLED_BUCKET)
-    listing = bucket.list_blobs(prefix=EXPORT_PREFIX, delimiter="/")
+    listing = bucket.list_blobs(prefix=root, delimiter="/")
     for _ in listing:  # The prefixes are filled in as the pages are read.
         pass
     stamps = sorted(
         match.group(1)
         for prefix in listing.prefixes
-        if (match := EXPORT_FOLDER.search(prefix.removeprefix(EXPORT_PREFIX)))
+        if (match := EXPORT_FOLDER.search(prefix.removeprefix(root)))
     )
     for stamp in reversed(stamps[-lookback:]):
         if bucket.blob(export_marker(stamp)).exists():
@@ -893,7 +923,7 @@ def newest_export(client: Client, lookback: int = 5) -> str | None:
 
 def export_marker(stamp: str) -> str:
     """The blob Firestore writes last into the export taken at `stamp`."""
-    return f"{EXPORT_PREFIX}date={stamp}/date={stamp}.overall_export_metadata"
+    return f"{export_prefix()}/date={stamp}/date={stamp}.overall_export_metadata"
 
 
 def export_finished(client: Client, stamp: str) -> datetime | None:
@@ -905,6 +935,14 @@ def export_finished(client: Client, stamp: str) -> datetime | None:
 
 def export_time(stamp: str) -> datetime:
     return datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+
+
+def todays_export(at: datetime) -> datetime:
+    """When the site's export of `at`'s day in Warsaw is taken, in UTC:
+    `EXPORT_HOUR` - still to come between midnight and then."""
+    day = at.astimezone(warsaw_tz)
+    since = day.replace(hour=EXPORT_HOUR, minute=0, second=0, microsecond=0)
+    return since.astimezone(UTC)
 
 
 @dataclass(frozen=True)
@@ -941,17 +979,17 @@ def export_refusal(
     creates again the pages it created. That is a hand run between midnight
     and two, or any run on a day the export failed. The night checks the
     same at its level (`Night.step_export`); a run asked for on a page in the
-    afternoon reads the morning's export, or one taken by hand since.
+    afternoon reads the morning's export.
 
     And `day`, the day the snapshot's frames are named after - --koryta-date,
     else today - has to be the export's: `KorytaExport` reads the newest
     export of its day, and the day before when its own has none.
 
     `accepted` (`--export`) is the stamp of an export the night's export step
-    has already taken as tonight's - any of the six hours before the night
-    (`--export-max-age`) - and stands in for both: the newest has to be that
-    one or a newer, and of `day` or a day before, whose export the frames
-    named `day` read when it has none of its own. Without it, a night forced
+    has already taken as tonight's - one of the six hours before the night
+    (`--export-max-age`), or today's - and stands in for both: the newest has
+    to be that one or a newer, and of `day` or a day before, whose export the
+    frames named `day` read when it has none of its own. Without it, a night forced
     at one after an export taken by hand at eleven - or one whose 02:00
     export failed after such a hand export - would run its invariants
     against that export and then have its people step refuse the same one.
@@ -964,9 +1002,7 @@ def export_refusal(
         if export.stamp[:10] > day:
             return f"porównanie z kopią bazy z {day}, a najnowsza jest z {export.stamp}"
         return ""
-    today = at.astimezone(warsaw_tz)
-    since = today.replace(hour=EXPORT_HOUR, minute=0, second=0, microsecond=0)
-    if export_time(export.stamp) < since:
+    if export_time(export.stamp) < todays_export(at):
         return f"brak dzisiejszej kopii bazy (najnowsza z {export.stamp})"
     if day != export.stamp[:10]:
         return f"porównanie z kopią bazy z {day}, a najnowsza jest z {export.stamp}"
@@ -1144,6 +1180,12 @@ class Night:
             and not self.summary.export
         ):
             return "wstrzymane: brak kopii bazy"
+        if step.name == "invariants" and reads_hand_export():
+            # They read every collection; a hand export holds a few.
+            return (
+                f"wstrzymane: ręczna kopia bazy ({export_prefix()}/) "
+                "ma tylko część kolekcji"
+            )
         if step.name in ("tests", "outputs") and not self.came_through("reprocess"):
             return "wstrzymane: potoki się nie przeliczyły"
         if step.name in ("companies", "company_updates") and (
@@ -1239,8 +1281,15 @@ class Night:
 
     def step_export(self, step: Step) -> tuple[str, str, int | None]:
         """Wait for tonight's export: the newest finished one, taken within
-        --export-max-age hours of the night's start."""
-        oldest = self.started_at - timedelta(hours=self.args.export_max_age)
+        --export-max-age hours of the night's start, or today at `EXPORT_HOUR`
+        or later - what the upload jobs take on their own (`export_refusal`).
+        The night at 02:30 takes the 02:00 export either way; one run by hand
+        in the afternoon takes the morning's, rather than wait for tomorrow's
+        and hold the people."""
+        oldest = min(
+            self.started_at - timedelta(hours=self.args.export_max_age),
+            todays_export(self.started_at),
+        )
         # One look a minute for as long as the step may take.
         looks = max(1, int(self.minutes_for(step)))
         stamp = None
@@ -1253,6 +1302,8 @@ class Night:
                     return SUCCEEDED, stamp, None
             if self.signalled or look == looks - 1:
                 break
+            if look == 0:
+                self.log(NO_FORCED_EXPORT, step.name)
             self.log(f"no export since {oldest:%H:%M} UTC yet; waiting", step.name)
             time.sleep(60)
         found = f"najnowsza z {stamp}" if stamp else "żadnej"
@@ -1657,7 +1708,10 @@ class Night:
             + (" --export <the export step's>" if self.needs("export") else "")
         )
         commands = {
-            "export": "wait for tonight's export (its .overall_export_metadata)",
+            "export": f"wait for the newest export under {export_prefix()}/ "
+            "with its .overall_export_metadata, taken within "
+            f"{self.args.export_max_age:g} h of the start or today at "
+            f"{EXPORT_HOUR:02d}:00 or later",
             "krs_free": f"koryta_scrape_krs_free --max-minutes {self.args.krs_minutes}",
             "krs_register": "koryta_krs_register_owners "
             + " ".join(self.register_argv(step.minutes)[1:]),
@@ -2008,7 +2062,8 @@ def parser() -> argparse.ArgumentParser:
         type=float,
         default=6,
         help="Hours before the night's start an export may be and still be "
-        "tonight's. Default: %(default)s.",
+        "tonight's; one taken today at 02:00 or later always is. Default: "
+        "%(default)s.",
     )
     parser.add_argument(
         "--stop-by",
