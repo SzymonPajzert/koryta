@@ -153,6 +153,7 @@ export { default as opinie_poprawki_z_qa } from "./items/opinie-poprawki-z-qa";
 export { default as opinie_zgloszenie_z_linku_podswietlone } from "./items/opinie-zgloszenie-z-linku-podswietlone";
 export { default as opis_w_wyszukiwarce } from "./items/opis-w-wyszukiwarce";
 export { default as opisy_powiazan_naprawde_sie_rysuja } from "./items/opisy-powiazan-naprawde-sie-rysuja";
+export { default as opublikowani_bez_szansy_publikacji } from "./items/opublikowani-bez-szansy-publikacji";
 export { default as opublikuj_z_kolejki_w_aktywnosci } from "./items/opublikuj-z-kolejki-w-aktywnosci";
 export { default as osoba_fakty_z_artykulow } from "./items/osoba-fakty-z-artykulow";
 export { default as osoba_oswiadczenia_majatkowe } from "./items/osoba-oswiadczenia-majatkowe";

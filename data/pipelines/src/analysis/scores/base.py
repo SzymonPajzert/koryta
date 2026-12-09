@@ -64,7 +64,7 @@ from analysis.payloads.person import PeoplePayloads
 from entities.company_bodies import RADA_SPOLECZNA, supervisory_body
 from entities.composite import PersonScore
 from scrapers.koryta.created import KorytaPeopleCreated
-from scrapers.koryta.download import KorytaPeople, KorytaVotes
+from scrapers.koryta.download import KorytaPeople, KorytaVotes, _missing
 from scrapers.krs.list import CompaniesKRS
 from scrapers.stores import Context, Pipeline
 
@@ -205,6 +205,22 @@ def person_key(rejestr_io: typing.Any, name: typing.Any) -> str:
     return f"rejestr.io/{ident}" if ident else str(name)
 
 
+def is_gone(page: typing.Any) -> bool:
+    """Whether a site row is a page merged into another or removed.
+
+    Its document stays so that its url and the decision resolve, but no reader
+    can open it: no score may land on it, and it says nothing about whether its
+    person has been judged, since a merge moves the human votes to the page it
+    keeps. A field only some rows carry is NaN on the rest, which is truthy; a
+    `KorytaPeople` output from before `deleted` was kept has no such column.
+    """
+    merged_into = page.get("merged_into")
+    deleted = page.get("deleted")
+    return (not _missing(merged_into) and bool(str(merged_into).strip())) or (
+        not _missing(deleted) and bool(deleted)
+    )
+
+
 @dataclasses.dataclass
 class Population:
     """Everyone a model can see, and what the site already thinks of them.
@@ -225,8 +241,9 @@ class Population:
 
     #: Payload rows, one per person, in payload order.
     people: pd.DataFrame
-    #: Person key -> koryta node id. Only people the site already has a node
-    #: for; a model cannot vote on anybody else.
+    #: Person key -> the koryta node a score on them lands on. Only people the
+    #: site has a live page for (`is_gone`); a model cannot vote on anybody
+    #: else. Where several pages share a key, one still waiting for a verdict.
     node_ids: dict[str, str]
     #: Person key -> posts held, in payload order.
     employments: dict[str, list[Employment]]
@@ -242,9 +259,9 @@ class Population:
     #: counts humans only - seeding a model on the pipeline's own past votes
     #: would just teach it to repeat itself.
     seed_weights: dict[str, float]
-    #: The people eligible for a score: known to the site, not published, and
-    #: not yet voted on by a human. Rating anybody else is telling somebody
-    #: something they already know.
+    #: The people eligible for a score: known to the site, with no page of
+    #: theirs published or voted on by a human, whatever the vote said. Rating
+    #: anybody else is telling somebody something they already know.
     shortlist: list[str]
     #: Person key -> the name the site shows, for the score rows a run writes.
     #: The site's spelling rather than the payload's, because that is what a
@@ -440,8 +457,6 @@ class PeopleScoreModel(Pipeline):
         votes = self.people_votes.read_or_process(ctx)
         companies = self.companies_krs.read_or_process(ctx)
 
-        human_votes = self.human_votes(votes, koryta)
-
         employments: dict[str, list[Employment]] = {}
         candidacies: dict[str, list[Candidacy]] = {}
         roster: dict[str, list[str]] = {}
@@ -500,10 +515,6 @@ class PeopleScoreModel(Pipeline):
                 return keys_by_name[name]
             return person_key(entry.get("rejestrIo"), name)
 
-        node_ids: dict[str, str] = {}
-        names: dict[str, str] = {}
-        seed_weights: dict[str, float] = {}
-        shortlist: list[str] = []
         # The pages created since the export after its own, so that a person
         # one of those already stands for keeps it: a page created since for
         # the same person is the identity lookup missing them, and taking
@@ -517,24 +528,12 @@ class PeopleScoreModel(Pipeline):
                 for _, entry in self.created_since(koryta, created).iterrows()
             ),
         )
-        for entry, new_page in pages:
-            key = key_of(entry)
-            if new_page and key in node_ids:
-                continue
-            node_ids[key] = str(entry.get("id"))
-            names[key] = str(entry.get("full_name"))
-
-            is_public = entry.get("is_public", False)
-            if pd.isna(is_public):
-                is_public = False
-
-            vote = human_votes.get(str(entry.get("id")), 0.0)
-            if is_public:
-                seed_weights[key] = max(seed_weights.get(key, 0.0), IS_PUBLIC_SCORE)
-            elif vote:
-                seed_weights[key] = vote
-            elif key in employments:
-                shortlist.append(key)
+        node_ids, names, seed_weights, judged = self.judge_pages(
+            pages,
+            key_of,
+            self.human_votes(votes, koryta),
+            self.human_voted_nodes(votes),
+        )
 
         return Population(
             people=people,
@@ -544,9 +543,65 @@ class PeopleScoreModel(Pipeline):
             roster=roster,
             companies=self.company_facts(companies),
             seed_weights=seed_weights,
-            shortlist=shortlist,
+            shortlist=[
+                key for key in node_ids if key not in judged and key in employments
+            ],
             names=names,
         )
+
+    @staticmethod
+    def judge_pages(
+        pages: typing.Iterable[tuple[pd.Series, bool]],
+        key_of: typing.Callable[[pd.Series], str],
+        human_votes: typing.Mapping[str, float],
+        looked_at: typing.Container[str],
+    ) -> tuple[dict[str, str], dict[str, str], dict[str, float], set[str]]:
+        """What the site's pages say of each person key: the page a score on
+        them lands on, the name it shows, their seed weight, and whether they
+        have been judged.
+
+        `pages` are (row, created since the export) pairs. Being judged is a
+        fact about the person, not the page: two pages can share a key (a
+        duplicate nobody has merged yet, or namesakes with no rejestr.io id),
+        and either of them published or voted on settles it. Their weight is
+        the best said of any of them.
+        """
+        node_ids: dict[str, str] = {}
+        names: dict[str, str] = {}
+        seed_weights: dict[str, float] = {}
+        judged: set[str] = set()
+        gone = 0
+        for entry, new_page in pages:
+            if is_gone(entry):
+                gone += 1
+                continue
+            key = key_of(entry)
+            if new_page and key in node_ids:
+                continue
+            node_id = str(entry.get("id"))
+            name = str(entry.get("full_name"))
+
+            is_public = entry.get("is_public", False)
+            if pd.isna(is_public):
+                is_public = False
+
+            if is_public or node_id in looked_at:
+                judged.add(key)
+                # A vote that sums to nothing still means somebody looked; only
+                # a direction is something to learn from.
+                weight = IS_PUBLIC_SCORE if is_public else human_votes.get(node_id)
+                if weight:
+                    seed_weights[key] = max(seed_weights.get(key, weight), weight)
+            else:
+                # The score lands on a page still waiting for a verdict.
+                node_ids[key] = node_id
+                names[key] = name
+            node_ids.setdefault(key, node_id)
+            names.setdefault(key, name)
+
+        if gone:
+            print(f"{gone} pages merged away or removed left out")
+        return node_ids, names, seed_weights, judged
 
     @staticmethod
     def created_since(koryta: pd.DataFrame, created: pd.DataFrame) -> pd.DataFrame:
@@ -590,6 +645,22 @@ class PeopleScoreModel(Pipeline):
                 continue
             totals[node_id] = totals.get(node_id, 0.0) + float(interesting)
         return totals
+
+    @staticmethod
+    def human_voted_nodes(votes: pd.DataFrame) -> set[str]:
+        """The node ids somebody has voted on, whatever they said.
+
+        The site's `humanVoted`. Not a question `human_votes` can answer: its
+        sum is zero for a neutral vote, a vote on quality alone and two readers
+        cancelling out, as it is for nobody having looked.
+        """
+        if votes.empty or "person_koryta_id" not in votes:
+            return set()
+        return {
+            str(target).strip()
+            for target in votes["person_koryta_id"]
+            if not _missing(target) and str(target).strip()
+        }
 
     @staticmethod
     def company_facts(companies: pd.DataFrame) -> dict[str, CompanyFacts]:

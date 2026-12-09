@@ -303,6 +303,31 @@ class TestPipelinesFallBack(unittest.TestCase):
             dict(zip(dated["id"], dated["birth_date"])), {"hetman": "1974-06-27"}
         )
 
+    def test_people_say_whether_their_page_was_removed(self):
+        # Kept rather than dropped: what reads mentions follows a merged page
+        # to the one it was merged into. NaN on the pages nobody removed.
+        export = pd.DataFrame(
+            [
+                {"id": "live", "name": "Jan Kowalski"},
+                {"id": "removed", "name": "Jan Nowak", "deleted": True},
+                {
+                    "id": "merged",
+                    "name": "Jan Kowalski",
+                    "deleted": True,
+                    "merged_into": "live",
+                },
+            ]
+        )
+        with patch.object(
+            FirestoreCollection, "process", exports_on({"2026-12-09": export})
+        ):
+            df = KorytaPeople(date="2026-12-09").process(mock_ctx())
+
+        self.assertEqual(
+            dict(zip(df["id"], df["deleted"])),
+            {"live": False, "removed": True, "merged": True},
+        )
+
     def test_companies_fall_back_as_they_always_did(self):
         yesterday = pd.DataFrame(
             [{"id": "place-1", "krsNumber": "0000123456", "revision_id": "r1"}]
