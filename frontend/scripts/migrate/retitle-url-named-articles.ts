@@ -29,8 +29,10 @@ import { reportRemaining } from "./remaining";
  * The cause is fixed in `ensureArticleNode` (server/utils/articles.ts): an
  * article that arrives without a title, or with its address for one, is titled
  * after who it is filed under and the site it is on, `composedArticleTitle` in
- * shared/articleTitle.ts. This gives the ones already stored a title, in this
- * order:
+ * shared/articleTitle.ts. This gives the ones already stored a title, and the
+ * ones stored with no name at all - six in the 2026-12-09 export, five with an
+ * empty one and one with no `name` field, whose pages say „Artykuł bez
+ * tytułu” - in this order:
  *
  *   page    the page's own title, read the way `getPageMeta` reads it - the
  *           first `<title>`, or `og:title` where that one will not do - unless
@@ -52,7 +54,9 @@ import { reportRemaining } from "./remaining";
  *
  * Left alone, and listed: an article with a proposal still waiting for review
  * (`revisions.has_unapproved`) - approving it afterwards would write the url
- * back over this - and a removed or merged-away one, which nobody reads.
+ * back over this - a removed or merged-away one, which nobody reads, one with
+ * neither a name nor an address, which leaves nothing to title it from, and
+ * the ones named with `--skip <id>[,<id>...]`.
  *
  * Two of the 167, typed in by hand in January and March, have no `sourceURL`
  * at all: the address is only in their name. It is written to `sourceURL` in
@@ -84,6 +88,7 @@ import { reportRemaining } from "./remaining";
  * Against production:
  *   npx tsx scripts/migrate/retitle-url-named-articles.ts --prod --csv proposals.csv
  *   npx tsx scripts/migrate/retitle-url-named-articles.ts --prod --commit --csv committed.csv
+ *   ... --skip <id>,<id>    leaves those articles as they are
  * --commit fetches every page again, so its own --csv is the record of what
  * was written, which can differ from the dry run's where a site answers
  * differently the second time.
@@ -434,11 +439,17 @@ export function usablePageTitle(
   return title;
 }
 
+/** Whether an article's stored name calls for a title: its address, or no
+ * name at all - empty, blank, or no `name` field. */
+export function wantsTitle(name: unknown): boolean {
+  return typeof name !== "string" || !name.trim() || isUrlShapedName(name);
+}
+
 export type TitleMethod = "page" | "names" | "host";
 
-/** The title an url-named article gets, and where it came from: the page's
- * own title where it is usable, else one composed from `names` - the public
- * people and companies it is filed under - and the site it is on. */
+/** The title an url-named or nameless article gets, and where it came from:
+ * the page's own title where it is usable, else one composed from `names` -
+ * the public people and companies it is filed under - and the site it is on. */
 export function chooseTitle({
   url,
   page,
@@ -493,6 +504,7 @@ async function byHost<T>(
 
 interface Candidate {
   id: string;
+  /** Empty for an article stored without a name. */
   name: string;
   sourceURL: string;
   /** The node has no `sourceURL` of its own, so the address in its name is
@@ -513,6 +525,12 @@ async function main() {
   const commit = process.argv.includes("--commit");
   const fetchPages = !process.argv.includes("--no-fetch");
   const csvPath = argValue("--csv");
+  const skip = new Set(
+    (argValue("--skip") ?? "")
+      .split(",")
+      .map((id) => id.trim())
+      .filter(Boolean),
+  );
 
   if (!isProd) {
     process.env.FIRESTORE_EMULATOR_HOST =
@@ -533,21 +551,25 @@ async function main() {
 
   const candidates: Candidate[] = [];
   let setAside = 0;
+  let nameless = 0;
   const awaitingReview: { id: string; name: string }[] = [];
+  const skipped: string[] = [];
+  const nothingToGoOn: string[] = [];
   for (const doc of snap.docs) {
     const data = doc.data();
-    if (!isUrlShapedName(data.name)) continue;
+    if (!wantsTitle(data.name)) continue;
     if (data.deleted === true || data.merged_into) {
       setAside += 1;
       continue;
     }
-    if (data.revisions?.has_unapproved === true) {
-      awaitingReview.push({ id: doc.id, name: data.name });
+    const name: string = typeof data.name === "string" ? data.name : "";
+    if (skip.has(doc.id)) {
+      skipped.push(doc.id);
       continue;
     }
-    const revisionData: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(data)) {
-      if (!INTERNAL_FIELDS.has(key)) revisionData[key] = value;
+    if (data.revisions?.has_unapproved === true) {
+      awaitingReview.push({ id: doc.id, name });
+      continue;
     }
     // Two were typed in by hand with the address as the title and no
     // `sourceURL`; their name is the only address they have, and renaming
@@ -555,20 +577,29 @@ async function main() {
     const movesAddress = !(
       typeof data.sourceURL === "string" && data.sourceURL.trim()
     );
+    if (!name.trim()) {
+      if (movesAddress) {
+        nothingToGoOn.push(doc.id);
+        continue;
+      }
+      nameless += 1;
+    }
+    const revisionData: Record<string, unknown> = {};
+    for (const [key, value] of Object.entries(data)) {
+      if (!INTERNAL_FIELDS.has(key)) revisionData[key] = value;
+    }
     candidates.push({
       id: doc.id,
-      name: data.name,
-      sourceURL: movesAddress
-        ? withHttpScheme(data.name.trim())
-        : data.sourceURL,
+      name,
+      sourceURL: movesAddress ? withHttpScheme(name.trim()) : data.sourceURL,
       movesAddress,
       revisionData,
     });
   }
 
   console.log(
-    `Read ${snap.size} article nodes: ${candidates.length} named after their ` +
-      `address` +
+    `Read ${snap.size} article nodes: ${candidates.length - nameless} named ` +
+      `after their address, ${nameless} with no name` +
       (setAside ? `, ${setAside} more removed or merged away, left alone` : ""),
   );
   if (awaitingReview.length > 0) {
@@ -576,7 +607,20 @@ async function main() {
       `\n${awaitingReview.length} left alone because a proposal is waiting for ` +
         `review on /admin/rewizje - review it, then run this again:`,
     );
-    for (const { id, name } of awaitingReview) console.log(`  ${id}  ${name}`);
+    for (const { id, name } of awaitingReview) {
+      console.log(`  ${id}  ${name || "(no name)"}`);
+    }
+  }
+  if (skipped.length > 0) {
+    console.log(
+      `\n${skipped.length} left alone with --skip: ${skipped.join(", ")}`,
+    );
+  }
+  if (nothingToGoOn.length > 0) {
+    console.log(
+      `\n${nothingToGoOn.length} left alone with neither a name nor an ` +
+        `address to title them from: ${nothingToGoOn.join(", ")}`,
+    );
   }
   if (candidates.length === 0) {
     console.log("\nNothing to do.");
@@ -700,7 +744,7 @@ async function main() {
     console.log(
       `\n  ${candidate.id}  [${method}]${detail ? `  (${detail})` : ""}`,
     );
-    console.log(`      was  ${candidate.name}`);
+    console.log(`      was  ${candidate.name || "(no name)"}`);
     console.log(`      now  ${title}`);
     if (candidate.movesAddress) {
       console.log(`      sourceURL  ${candidate.sourceURL} (it had none)`);
