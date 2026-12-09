@@ -14,7 +14,9 @@ import { expectFitsThePhone } from "./phoneWidth";
  * party that backed a run as the backing chip before the committee's name, an
  * association that backed one by its name, a party declared beside another
  * party's list, and the header's chip for a party only a backing names
- * (board rounds popierana-r1..r3, approved 2026-11-17).
+ * (board rounds popierana-r1..r3, approved 2026-11-17). A backer filed under
+ * „Inne” goes by its name too, and a backing by the list's own party is not
+ * drawn again (backing-chip-r1, approved 2026-12-10).
  *
  * The seed has no candidacy carrying any of it, so the page is answered by
  * route handlers from ./fixtures/pkwStatements.ts, reached by the client-side
@@ -55,6 +57,12 @@ test("poparcie-pkw-powiazania", PERSON, async ({ page }, testInfo) => {
   await expect(
     relations.getByTestId("edge-statements-visrunsejm2019"),
   ).toContainText("członek");
+  await expect(
+    relations.getByTestId("edge-statements-visrunopole2014"),
+  ).toHaveText("poparcie Przykładowe Stronnictwo Samorządowe");
+  await expect(
+    relations.getByTestId("edge-statements-visrunopole2024"),
+  ).toHaveCount(0);
   await expect(relations).toHaveScreenshot("poparcie-pkw-powiazania.png");
 
   await expectFitsThePhone(page, testInfo);

@@ -23,6 +23,8 @@ describe("backerName", () => {
       "Prawo i Sprawiedliwość",
     ],
     ["pop. przez: KW OBS", "KW OBS"],
+    // Some files leave the colon out.
+    ["popierany przez Ruch Społeczny AWS", "Ruch Społeczny AWS"],
     // The 2018 files hold the bare name.
     [
       "Mareckie Stowarzyszenie Gospodarcze",
@@ -63,6 +65,82 @@ describe("backingOf", () => {
       backingOf({ type: "employed", supported_by: "PSL" }),
     ).toBeUndefined();
   });
+
+  it("says nothing where the backing names only the list's own party", () => {
+    expect(
+      backingOf(
+        run({
+          party: "PO",
+          supported_by: "Platforma Obywatelska RP",
+          backing_parties: ["PO"],
+        }),
+      ),
+    ).toBeUndefined();
+  });
+
+  it("keeps a party the list does not name, less the one it does", () => {
+    expect(
+      backingOf(
+        run({
+          party: "PO",
+          supported_by: "popierany przez: PO, PSL",
+          backing_parties: ["PO", "PSL"],
+        }),
+      ),
+    ).toMatchObject({ parties: ["PSL"], name: undefined });
+  });
+
+  it("names a backer filed under „Inne”, on any list, „Inne” too", () => {
+    for (const party of ["Inne", "PiS", undefined]) {
+      expect(
+        backingOf(
+          run({
+            party,
+            supported_by: "pop. przez: Prawicę Marka Jurka",
+            backing_parties: ["Inne"],
+          }),
+        ),
+      ).toEqual({
+        parties: [],
+        name: "Prawicę Marka Jurka",
+        said: "pop. przez: Prawicę Marka Jurka",
+      });
+    }
+  });
+
+  it("keeps „Inne” as a chip beside a party the backing names", () => {
+    expect(
+      backingOf(
+        run({
+          party: "PO",
+          supported_by: "PSL, Unia Pracy",
+          backing_parties: ["PSL", "Inne"],
+        }),
+      ),
+    ).toMatchObject({ parties: ["PSL", "Inne"], name: undefined });
+  });
+
+  it("says nothing where the backer is the committee itself", () => {
+    expect(
+      backingOf(
+        run({
+          committee: 'KOMITET WYBORCZY "NASZ REGION"',
+          supported_by: "Komitet Wyborczy Nasz Region",
+        }),
+      ),
+    ).toBeUndefined();
+    // A different committee is still news.
+    expect(
+      backingOf(
+        run({
+          committee: "Komitet Wyborczy Akcja Wyborcza Solidarność",
+          supported_by: "Ruch Społeczny AWS",
+          backing_parties: ["Inne"],
+          party: "Inne",
+        }),
+      ),
+    ).toMatchObject({ name: "Ruch Społeczny AWS" });
+  });
 });
 
 describe("membershipOf", () => {
@@ -94,6 +172,13 @@ describe("partiesOnlyBacked", () => {
         run({ party: "PO" }),
       ]),
     ).toEqual(new Set(["PSL"]));
+  });
+
+  it("counts a backing that repeats the list's party as the list's", () => {
+    // The row draws it once now, and it was never backed only.
+    expect(
+      partiesOnlyBacked([run({ party: "PO", backing_parties: ["PO"] })]),
+    ).toEqual(new Set());
   });
 
   it("drops one a list or a membership names too", () => {
