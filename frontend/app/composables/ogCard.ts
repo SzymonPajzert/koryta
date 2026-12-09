@@ -74,7 +74,8 @@ export interface CompanyCardInput {
   company: Company;
   /** Edges pointing *at* the institution - its board arrives this way. */
   sources: EdgeNode[];
-  /** `owns`/`seat` edges pointing at it: shareholders, and the seat region. */
+  /** `owns` edges pointing at it: shareholders and founders, a region among
+   * them holding shares. */
   owners: EdgeNode[];
   subsidiaryCount: number;
   location?: string;
@@ -170,8 +171,8 @@ export function companyCardProps(input: CompanyCardInput): NodeCardProps {
     organs.set(organ, seats);
   }
 
-  // Only a place→place `owns` edge licenses the word „Właściciel”. A
-  // region-sourced one is the registered seat, which rung 5 reports as such.
+  // Only a place→place `owns` edge licenses the word „Właściciel”: a region
+  // that holds shares is left to the list on the page.
   const ownerPlaces = owners.filter(
     (e) => e.type === "owns" && e.richNode.type === "place",
   );

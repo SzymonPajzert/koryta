@@ -70,7 +70,8 @@ test.describe("Fundator", { tag: pageTag("[seoType]/[slug]") }, () => {
     // here rather than banking a list with no label in it.
     const label = owners.getByTestId("founder-label");
     await expect(label).toHaveText("Fundator", { timeout: 30_000 });
-    await expect(owners.getByText("Miasto Warszawa")).toBeVisible();
+    // Where it is registered is no owner.
+    await expect(owners.getByText("Miasto Warszawa")).toHaveCount(0);
 
     await shoot(page, owners, "instytucja-fundator.png");
     await expectFitsThePhone(page, testInfo);
