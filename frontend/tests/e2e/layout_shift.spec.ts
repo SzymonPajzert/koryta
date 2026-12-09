@@ -1,4 +1,5 @@
 import { test, expect, type Page } from "@playwright/test";
+import { searchLineHits } from "../visual/fixtures/searchLine";
 
 /** Pages that stand still while they load, and navigations that land without
  * moving what was already on screen.
@@ -161,6 +162,55 @@ for (const [screen, viewport] of [
         expect(cls(shifts), listed(shifts)).toBeLessThanOrEqual(LIMIT);
       });
     }
+  });
+}
+
+/** The search box's menu when its results land, which is more than half a
+ * second after the last key, so what moves then counts. Taller than the room
+ * under the field, the menu used to slide up over it on a phone with its
+ * keyboard up (0.40) and flip above it on a short laptop, and the „Dodaj”
+ * rows were drawn first and pushed down by the results. */
+for (const [screen, viewport] of [
+  ["a phone with its keyboard up", { width: 375, height: 420 }],
+  ["a short laptop", { width: 1366, height: 657 }],
+] as const) {
+  test(`the search menu on ${screen} stays under its field as results arrive`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(viewport);
+    await recordShifts(page);
+    await page.route("**/api/search/log", (route) =>
+      route.fulfill({ status: 204, body: "" }),
+    );
+    let answer = () => {};
+    const held = new Promise<void>((resolve) => (answer = resolve));
+    await page.route("**/api/search?**", async (route) => {
+      await held;
+      await route.fulfill({ json: searchLineHits });
+    });
+    await page.goto("/", { waitUntil: "load" });
+    await settle(page);
+
+    const asked = page.waitForRequest(/\/api\/search\?/);
+    await page.locator("input#omni-search").click();
+    await page.keyboard.type("jan kow");
+    await asked;
+    await page.waitForTimeout(700);
+    const answeredAt = await page.evaluate(() => performance.now());
+    answer();
+    const menu = page.locator(".v-overlay--active .v-autocomplete__content");
+    await expect(menu.getByTestId("omni-search-add-person")).toBeAttached();
+    await page.waitForTimeout(1_500);
+
+    const after = (await shiftsOf(page)).filter((s) => s.t >= answeredAt);
+    expect(after.filter((s) => s.input)).toEqual([]);
+    expect(cls(after), listed(after)).toBeLessThanOrEqual(LIMIT);
+
+    const field = (await page.locator(".omni-search").boundingBox())!;
+    const box = (await menu.boundingBox())!;
+    expect(box.y).toBeGreaterThanOrEqual(field.y + field.height - 1);
+    expect(box.y + box.height).toBeLessThanOrEqual(viewport.height - 11);
   });
 }
 
