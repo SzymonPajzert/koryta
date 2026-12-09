@@ -6,14 +6,13 @@ import { pageTag } from "./pageTags";
 
 /** The home page's call to action, on its own.
  *
- * `home.png` has it too, but as one band in a 3,000px page whose feed moves
- * with the calendar, and drawn from the seed's figures - 15 published out of
- * 16, a bar that is one solid green block. Neither says whether the section
- * itself looks right, which is what it was rewritten for. So four shots of
- * the card alone: the two widths a reader is most likely to have, the width
- * at which the two-pane desktop layout is at its narrowest, and the state a
- * failed stats request leaves behind - the one reader-facing variant nobody
- * sees by browsing.
+ * `home.png` has it too, but as one band in a 3,000px page, and drawn from
+ * the seed's figures - 15 published out of 16, a bar that is one solid green
+ * block. Neither says whether the section itself looks right, which is what
+ * it was rewritten for. So four shots of the card alone: the two widths a
+ * reader is most likely to have, the width at which the two-pane desktop
+ * layout is at its narrowest, and the state a failed stats request leaves
+ * behind - the one reader-facing variant nobody sees by browsing.
  *
  * WHY IT NAVIGATES FROM /o-nas. „/” is server rendered, so a direct `goto`
  * asks /api/stats/progress inside nitro, where a route handler here cannot
