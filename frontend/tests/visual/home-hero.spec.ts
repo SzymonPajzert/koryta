@@ -6,10 +6,9 @@ import { pageTag } from "./pageTags";
  * „Działaj z nami” on a phone, the logo, the headline, the search and the
  * button on a desktop.
  *
- * `home.png` has the band too, but as the top of a 3,000px page whose feed
- * moves with the calendar, where a button 8px off the search's edge - the
- * whole of why it was taken off phones in August - is lost. This is the shot
- * that would show it coming back.
+ * `home.png` has the band too, but as the top of a 3,000px page, where a
+ * button 8px off the search's edge - the whole of why it was taken off phones
+ * in August - is lost. This is the shot that would show it coming back.
  */
 test("strona-glowna-pasek", { tag: pageTag("index") }, async ({ page }) => {
   test.setTimeout(120_000);
