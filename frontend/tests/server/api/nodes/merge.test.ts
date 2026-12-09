@@ -174,6 +174,10 @@ describe("api/nodes/merge", () => {
       delete_reason: "Jedna osoba, dwie strony",
       merged_into: "surv",
       published: false,
+      // Out of every list, queue and count at once rather than at the next
+      // recount - see /api/stats/computeNodes.
+      "stats.isApproved": "<delete>",
+      "stats.queueTier": "<delete>",
     });
     expect(mockCommit).toHaveBeenCalledTimes(1);
     expect(result.plan).toMatchObject({
