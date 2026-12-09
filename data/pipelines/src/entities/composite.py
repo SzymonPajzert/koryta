@@ -24,7 +24,8 @@ class Election:
     # `parties_of_committee` names exactly one. A coalition leaves this None on
     # purpose: the stored edge holds a single `party`, and picking one half of
     # Trzecia Droga would assert something PKW never recorded. The committee is
-    # still stored, and the person's own `parties` still gets both.
+    # still stored, and the person's own `parties` gets the half their record
+    # names, or both (`list_parties`).
     party: str | None = None
     # Whether `parties_of_committee` recognised the committee at all - true for a
     # coalition too, where `party` stays None. This is what the ingest approves

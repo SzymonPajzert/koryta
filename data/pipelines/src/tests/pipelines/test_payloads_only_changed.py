@@ -307,7 +307,7 @@ def test_a_party_added_to_a_list_a_person_stated_is_dropped():
     """`partiesSource: "manual"` and `updatedPerson` leaves the list alone.
 
     A person stated it, so a payload naming another party writes nothing - and
-    every candidate of a coalition committee arrives naming both its parties.
+    a candidate of a coalition committee can arrive naming both its parties.
     Read as a change, each pinned person was sent night after night, taking a
     place under the upload's cap to write nothing.
     """
