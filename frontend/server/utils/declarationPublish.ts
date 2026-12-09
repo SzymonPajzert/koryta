@@ -82,7 +82,10 @@ import {
 import { isAutomatedUid, isPublicEmployment } from "~~/shared/stats";
 import {
   placeClashes,
+  placesAgree,
+  regionTeryt,
   runsElsewhere,
+  runsInPlaces,
   type Candidacy,
 } from "~~/shared/twoPlaces";
 import { recordAudit } from "./audit";
@@ -173,7 +176,7 @@ export type StoredPublication = {
     published: string[];
     held: { id: string; reason: PublicationEdgeHold }[];
     /** A namesake's runs this automation took off the page as it went up
-     * (`namesakeRuns`). */
+     * (`namesakeRuns`), and after (`takeNamesakePlaceRunsOff`). */
     removed?: string[];
   };
   /** When a sweep found the page a draft again after this automation had put
@@ -1146,7 +1149,8 @@ async function claimHeld(
  *   the 2,492 dated drafts with a candidacy on 2026-10-29 were held for this,
  *   266 on 2026-11-22. A clash the place of the declaration settles holds
  *   nothing: the runs elsewhere are a namesake's, and come off the page as it
- *   goes up (`namesakeRuns`). 232 of those 266 were such.
+ *   goes up, with his runs of other years in those places (`namesakeRuns`).
+ *   232 of those 266 were such.
  *
  * Then the page goes up the way /api/nodes/publish puts it up: the import's
  * newest revision approved first, where the page has none approved or an
@@ -1311,7 +1315,8 @@ export async function publishPage(
   const considered = consideredCandidacies(elections, chosen, edgeRevisions);
   let clashing = clashingCandidacies(pageId, considered);
   // A clash the place of the declaration settles holds nothing: the runs
-  // elsewhere are a namesake's, and come off the page as it goes up.
+  // elsewhere are a namesake's, and come off the page as it goes up, with
+  // his other runs there.
   let namesakes: StoredEdge[] = [];
   if (!resumed && reviewed.size === 0 && clashing.size > 0) {
     namesakes = namesakeRuns(pageId, considered, units, edgeRevisions) ?? [];
@@ -1935,12 +1940,15 @@ function consideredCandidacies(
  * declarations were filed (`units`): a namesake's, which the page goes up
  * without (decision on 2026-11-22). PKW records are attached to everybody
  * they fit, so a common name brings other people's runs; the declaration,
- * whose birth date is the page's, says which place is the person's.
+ * whose birth date is the page's, says which place is the person's. With
+ * them, his runs of other years in those places (`runsInPlaces`, decision on
+ * 2026-12-09).
  *
  * Null where that does not settle every clash (`runsElsewhere`), and where a
- * run it would take off is not the import's alone: one that is live, or that
- * somebody wrote or reviewed a version of. Those are a person's word, which
- * the automation leaves to a reviewer. */
+ * clashing run it would take off is not the import's alone (`vouchedFor`).
+ * That is a person's word, which the automation leaves to a reviewer. A run
+ * of another year a person stands behind just stays on the page: it clashes
+ * with no run of the person's, so it holds nothing. */
 function namesakeRuns(
   pageId: string,
   candidacies: readonly StoredEdge[],
@@ -1953,17 +1961,37 @@ function namesakeRuns(
     candidacyOf,
     units.map(placeOf),
   );
-  if (!runs) return null;
-  const personsWord = runs.some(
-    ({ id, data }) =>
-      pageIsPublic(data) ||
-      (edgeRevisions.get(id) ?? []).some(
-        (revision) =>
-          writtenByPerson(revision) ||
-          (!!revision.review_user && !isAutomatedUid(revision.review_user)),
-      ),
+  const vouched = vouchedFor(edgeRevisions);
+  if (!runs || runs.some(vouched)) return null;
+  const clashing = new Set(runs.map(({ id }) => id));
+  const sameplace = runsInPlaces(
+    candidacies.filter(({ id }) => !clashing.has(id)),
+    candidacyOf,
+    placesOf(runs),
   );
-  return personsWord ? null : runs;
+  return [...runs, ...sameplace.filter((run) => !vouched(run))];
+}
+
+/** Whether a run is a person's word rather than the import's alone: live, or
+ * somebody wrote or reviewed a version of it. */
+function vouchedFor(edgeRevisions: ReadonlyMap<string, readonly Revision[]>) {
+  return ({ id, data }: StoredEdge): boolean =>
+    pageIsPublic(data) ||
+    (edgeRevisions.get(id) ?? []).some(
+      (revision) =>
+        writtenByPerson(revision) ||
+        (!!revision.review_user && !isAutomatedUid(revision.review_user)),
+    );
+}
+
+/** The TERYT codes the runs stand in, each once. */
+function placesOf(runs: readonly StoredEdge[]): string[] {
+  return unique(
+    runs.flatMap(({ data }) => {
+      const teryt = regionTeryt(data.target);
+      return teryt ? [teryt] : [];
+    }),
+  );
 }
 
 /** The runs a pass would take off a draft held for two places now - none
@@ -2022,6 +2050,125 @@ export async function namesakeRunsOnPage(
   return runs && runs.map((edge) => edge.id);
 }
 
+/** What `takeNamesakePlaceRunsOff` takes off a page, or would: the runs, and
+ * what the page's parties lose with them. `vouched` are runs there a person
+ * stands behind, which stay. */
+export type NamesakePlaceRuns = {
+  runs: string[];
+  vouched: string[];
+  parties: FiledParties;
+};
+
+/**
+ * Takes off a page this automation put up the namesake's runs it left there:
+ * those in the places it took his clashing runs off in, in years with no
+ * clash, which `namesakeRuns` takes too since the decision on 2026-12-09.
+ * With them go the parties only they named, and the page names „Inne” where
+ * it would then name none (`fileParties`). For the pages up before that
+ * (scripts/migrate/take-namesake-place-runs-off.ts), which signs the writes
+ * `by`. Nothing is written unless `commit`.
+ *
+ * The places are those of the runs on the record (`edges.removed`) still
+ * taken off: one somebody put back is not known to be his. A run in the
+ * place of the person's declarations stays, as does one a person stands
+ * behind (`vouchedFor`). Null for a page that is not public, or marked as two
+ * people, whose record took no run off, or whose declarations no longer have
+ * its birth date.
+ */
+export async function takeNamesakePlaceRunsOff(
+  db: Firestore,
+  pageId: string,
+  { by, commit }: { by: string; commit: boolean },
+): Promise<NamesakePlaceRuns | null> {
+  const publicationRef = db.collection(PUBLICATIONS).doc(pageId);
+  const nodeRef = db.collection("nodes").doc(pageId);
+  const [publicationSnapshot, pageSnapshot] = await db.getAll(
+    publicationRef,
+    nodeRef,
+  );
+  const publication = publicationSnapshot?.data() as
+    StoredPublication | undefined;
+  const page = pageSnapshot?.data();
+  const taken = publication?.edges?.removed ?? [];
+  if (
+    page?.type !== "person" ||
+    !pageIsPublic(page) ||
+    page.merged_into ||
+    page.needs_split ||
+    taken.length === 0
+  ) {
+    return null;
+  }
+  const units = unitsOf(
+    (await agreedExtracts(db, publication?.extractIds ?? [])).filter(
+      (extract) => agreedDay(extract) === birthDateOf(page),
+    ),
+  );
+  if (units.length === 0) return null;
+
+  const edges = (
+    await db.collection("edges").where("source", "==", pageId).get()
+  ).docs.map((doc) => ({ id: doc.id, data: doc.data() as Edge }));
+  const gone = edges.filter(
+    ({ id, data }) => taken.includes(id) && data.deleted === true,
+  );
+  const elections = edges.filter(
+    ({ data }) => data.type === "election" && data.deleted !== true,
+  );
+  const home = units.map(placeOf);
+  const there = runsInPlaces(
+    elections,
+    candidacyOn(pageId),
+    placesOf(gone),
+  ).filter(({ data }) => {
+    const teryt = regionTeryt(data.target) ?? "";
+    return !home.some((place) => placesAgree(teryt, place));
+  });
+  const vouched = vouchedFor(
+    await edgeRevisionsForMany(
+      db,
+      there.map(({ id }) => id),
+    ),
+  );
+  const runs = there.filter((run) => !vouched(run));
+  const found = {
+    runs: runs.map(({ id }) => id),
+    vouched: there.filter(vouched).map(({ id }) => id),
+  };
+  const none: FiledParties = { dropped: [], added: [] };
+  if (runs.length === 0) return { ...found, parties: none };
+
+  const jobs = edges.filter(
+    ({ data }) => data.type === "employed" && data.deleted !== true,
+  );
+  const args: PartiesArgs = {
+    shown: edges.map(({ data }) => data).filter(pageIsPublic),
+    companies: await readNodes(
+      db,
+      jobs.map(({ data }) => data.target),
+    ),
+    candidacies: elections,
+    namesakes: new Set(found.runs),
+    approved: [],
+  };
+  if (!commit) {
+    return { ...found, parties: partiesToFile(page, args)?.filed ?? none };
+  }
+
+  // The list first: once the runs are off, nothing says which parties only
+  // they named, while a run a failure leaves is found again next time.
+  const writer = { uid: by };
+  const batch = db.batch();
+  const parties = await fileParties(db, batch, nodeRef, args, writer);
+  batch.update(publicationRef, {
+    "edges.removed": unique([...taken, ...found.runs]),
+    updatedAt: Timestamp.now(),
+  });
+  await batch.commit();
+  await removeNamesakeRuns(db, runs, namesakeReason(units), writer);
+  return { ...found, parties };
+}
+
 /** Why a namesake's run came off the page, as its removal records it: the
  * place the person's declarations say. */
 function namesakeReason(units: readonly Unit[]): string {
@@ -2035,12 +2182,14 @@ function namesakeReason(units: readonly Unit[]): string {
 
 /** Takes a namesake's runs off the page the way an admin's removal does
  * (/api/edges/delete): each kept with `deleted` and the reason, under an
- * approved revision and an audit row, here in this automation's name. The
- * people import leaves a removed run as it is when it sends the run again. */
+ * approved revision and an audit row, in this automation's name or the
+ * migration's (`by`). The people import leaves a removed run as it is when
+ * it sends the run again. */
 async function removeNamesakeRuns(
   db: Firestore,
   runs: readonly StoredEdge[],
   reason: string,
+  by: { uid: string } = actor,
 ): Promise<void> {
   for (let i = 0; i < runs.length; i += EDGE_PUBLISH_CHUNK) {
     const batch = db.batch();
@@ -2056,7 +2205,7 @@ async function removeNamesakeRuns(
       const { revisionRef } = createRevisionTransaction(
         db,
         batch,
-        actor,
+        by,
         edgeRef,
         {
           ...withoutInternalFields(data as DocumentData),
@@ -2072,7 +2221,7 @@ async function removeNamesakeRuns(
           collection: "edges",
           target_id: id,
           revision_id: revisionRef.id,
-          user: DECLARATION_ACTOR,
+          user: by.uid,
           reason,
         },
         batch,
@@ -2083,29 +2232,30 @@ async function removeNamesakeRuns(
 }
 
 /** What `fileParties` changed on the page's list. */
-type FiledParties = { dropped: string[]; added: string[] };
+export type FiledParties = { dropped: string[]; added: string[] };
 
-/** Files in `batch` the parties a page goes up naming, where they change
- * (rule in shared/pageParties.ts): without those only the namesake's runs
- * taken off it name, with those the candidacies going up with it name, and
- * „Inne” where it would still name none while it shows a candidacy and a paid
- * public post. A list a person set is theirs, and left as it is. The page is
- * read again, for what the approval just before wrote on it. */
-async function fileParties(
-  db: Firestore,
-  batch: WriteBatch,
-  nodeRef: DocumentReference,
-  args: {
-    shown: readonly Edge[];
-    companies: ReadonlyMap<string, DocumentData>;
-    candidacies: readonly StoredEdge[];
-    namesakes: ReadonlySet<string>;
-    approved: readonly StoredEdge[];
-  },
-): Promise<FiledParties> {
-  const none = { dropped: [], added: [] };
-  const stored = (await nodeRef.get()).data();
-  if (!stored || stored.partiesSource === "manual") return none;
+/** What `fileParties` reads: what the page shows, the companies of its jobs,
+ * its candidacies, which of them are the namesake's, and which go up with
+ * it. */
+type PartiesArgs = {
+  shown: readonly Edge[];
+  companies: ReadonlyMap<string, DocumentData>;
+  candidacies: readonly StoredEdge[];
+  namesakes: ReadonlySet<string>;
+  approved: readonly StoredEdge[];
+};
+
+/** The parties a page names, where they change (rule in
+ * shared/pageParties.ts): without those only the namesake's runs taken off it
+ * name, with those the candidacies going up with it name, and „Inne” where it
+ * would still name none while it shows a candidacy and a paid public post.
+ * Null where the list stays: as it is, or a person set it, and it is
+ * theirs. */
+function partiesToFile(
+  stored: DocumentData,
+  args: PartiesArgs,
+): { parties: string[]; filed: FiledParties } | null {
+  if (stored.partiesSource === "manual") return null;
   const before = asArray(stored.parties as string[] | null);
   const kept =
     partiesAfterRemoval(
@@ -2120,19 +2270,39 @@ async function fileParties(
       args.approved.map(({ data }) => data),
       showsCandidacyAndPaidPost(args.shown, (id) => args.companies.get(id)),
     ) ?? kept;
-  if (sameParties(before, parties)) return none;
+  // As it was, too, where a lone „Inne” is dropped and named again.
+  if (sameParties(before, parties)) return null;
+  return {
+    parties,
+    filed: {
+      dropped: before.filter((party) => !parties.includes(party)),
+      added: parties.filter((party) => !before.includes(party)),
+    },
+  };
+}
+
+/** Files in `batch` the parties a page names (`partiesToFile`), in this
+ * automation's name or the migration's (`by`). The page is read again, for
+ * what the approval just before wrote on it. */
+async function fileParties(
+  db: Firestore,
+  batch: WriteBatch,
+  nodeRef: DocumentReference,
+  args: PartiesArgs,
+  by: { uid: string } = actor,
+): Promise<FiledParties> {
+  const stored = (await nodeRef.get()).data();
+  const next = stored && partiesToFile(stored, args);
+  if (!stored || !next) return { dropped: [], added: [] };
   createRevisionTransaction(
     db,
     batch,
-    actor,
+    by,
     nodeRef,
-    { ...withoutInternalFields(stored), parties },
+    { ...withoutInternalFields(stored), parties: next.parties },
     { automatic: true, approve: true, stored },
   );
-  return {
-    dropped: before.filter((party) => !parties.includes(party)),
-    added: parties.filter((party) => !before.includes(party)),
-  };
+  return next.filed;
 }
 
 /** Puts the relations up, `EDGE_PUBLISH_CHUNK` a commit. The ids that went
