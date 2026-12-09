@@ -23,17 +23,17 @@ import { pageTag } from "./pageTags";
  * fixed revision id. What happens on the server when a proposal is really filed
  * is `e2e/company_proposal_feedback.spec.ts`, and it belongs there.
  *
- * As admin, because that is the crowded version of the row - "Notatki",
- * "Rewizje" and "Zaproponuj zmianę" - and how little room is left over is the
- * whole of what went wrong.
+ * As the ordinary user, because how little room the row leaves over is the
+ * whole of what went wrong. It was the admin, whose row also has "Rewizje", but
+ * an admin's edit now goes live with nothing to confirm (decision on
+ * 2026-12-09), so the fullest row that still gets the alert is a signed in
+ * reader's: "Notatki" and "Zaproponuj zmianę".
  *
- * THE DESKTOP SHOT IS THE GUARD; THE PHONE ONE IS DOCUMENTATION. Measured by
- * putting `w-100` back and running both: desktop fails, phone passes. At 375px
- * the three buttons already use up the row, so there is no leftover for a
- * zero-basis alert to be squeezed into and it wraps on its own - the bug never
- * reached a phone. The phone baseline is kept anyway, because the alert is two
- * lines there and that is a layout worth having a picture of, but do not read a
- * green phone run as this bug being covered.
+ * THE DOM CHECKS ARE THE GUARD. With the admin's three buttons, putting
+ * `w-100` back failed the desktop shot and passed the phone one, whose row the
+ * buttons already filled. That was not measured again with two; the checks
+ * below say what was wrong at either size. The phone baseline is kept as a
+ * picture of the alert at that width.
  */
 
 /** The seeded institution with a KRS number and a public-ownership chip, so the
@@ -51,7 +51,7 @@ async function proposeWithStubbedServer(page: Page) {
     }),
   );
 
-  await logIn(page, USERS.admin, COMPANY_URL);
+  await logIn(page, USERS.normal, COMPANY_URL);
 
   const button = page.getByRole("button", { name: "Zaproponuj zmianę" });
   await expect(button).toBeVisible({ timeout: 30_000 });

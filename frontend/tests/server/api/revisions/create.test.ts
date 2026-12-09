@@ -1165,6 +1165,71 @@ describe("api/revisions/create, an admin's own edit", () => {
     });
     expect(mockCommit).not.toHaveBeenCalled();
   });
+
+  it("puts a person's party right on the page, pinned against the next ingest", async () => {
+    // `ingest/person` unions the parties it is handed into the stored ones,
+    // so a fix without the marker would be undone by the next run.
+    given({
+      type: "person",
+      name: "Jan Kowalski",
+      parties: ["Partia A"],
+      published: true,
+      revision_id: "revisions/before",
+      stats: { nodeGroupSize: 2, isApproved: true },
+    });
+    asAdmin();
+    mockReadBody.mockResolvedValue({
+      node_id: "bb",
+      name: "Jan Kowalski",
+      parties: ["Partia B"],
+      apply: true,
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result = await handler({} as any);
+
+    expect(result).toMatchObject({ applied: true });
+    expect(writtenRevision()).toMatchObject({
+      status: "approved",
+      data: { type: "person", parties: ["Partia B"], partiesSource: "manual" },
+    });
+    expect(nodeWrite()).toMatchObject({
+      parties: ["Partia B"],
+      partiesSource: "manual",
+      published: true,
+      stats: { nodeGroupSize: 2, isApproved: true },
+    });
+  });
+
+  it("puts a company's owner and sectors right on the page, keeping the register's facts", async () => {
+    given({
+      type: "place",
+      name: "Firma Testowa",
+      categories: ["koleje", "skarb-panstwa"],
+      published: true,
+      revision_id: "revisions/before",
+    });
+    asAdmin();
+    mockReadBody.mockResolvedValue({
+      node_id: "bb",
+      name: "Firma Testowa",
+      isPublic: true,
+      categories: ["energetyka"],
+      apply: true,
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result = await handler({} as any);
+
+    expect(result).toMatchObject({ applied: true });
+    expect(nodeWrite()).toMatchObject({
+      isPublic: true,
+      isPublicSource: "manual",
+      categories: ["energetyka", "skarb-panstwa"],
+      categoriesSource: "manual",
+      published: true,
+    });
+  });
 });
 
 describe("api/revisions/create, the same change twice", () => {
