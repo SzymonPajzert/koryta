@@ -49,7 +49,7 @@ export function simulation(
       // of one another.
       //
       // It works by translating every node so that their centroid sits at the
-      // origin. An entity page pins its focus node there (`layoutCentered` in
+      // origin. An entity page pins its focus node there (`layouts` in
       // Canvas.vue sets fx/fy), and a pinned node is put back every tick - so the
       // whole correction lands on the nodes that are free to move. With exactly
       // two nodes the centroid can only reach the origin when the free one
@@ -87,4 +87,41 @@ export function simulation(
 
     return result;
   };
+}
+
+/** How many ticks a large graph gets before it is drawn. About 0.7 s for the
+ * 1,537 nodes of the largest article graph in December 2026. */
+export const SETTLE_TICKS = 100;
+
+/** Where each node of a large graph stands, worked out once, before drawing.
+ *
+ * The canvas animates the forces for a neighbourhood, which is a few dozen
+ * nodes. A 1,537 node article graph animated at one frame every 0.6 s and never
+ * settled, and v-network-graph's fallback for a node with no position is worse:
+ * it walks a grid from the centre and checks every node already placed at
+ * every step, which took 47 s for 200 nodes and never finished for 1,537. So a
+ * large graph runs the same forces here, synchronously, cooling to rest within
+ * `ticks`, and is drawn once where they left it.
+ */
+export function settledPositions(
+  d3: d3Type,
+  ids: string[],
+  edges: { source: string; target: string }[],
+  ticks: number = SETTLE_TICKS,
+): Record<string, { x: number; y: number }> {
+  const known = new Set(ids);
+  const nodes: ForceNodeDatum[] = ids.map((id) => ({ id }));
+  const links = edges
+    .filter((edge) => known.has(edge.source) && known.has(edge.target))
+    .map((edge) => ({ source: edge.source, target: edge.target }));
+
+  // Stopped before its first frame: d3 starts a timer of its own otherwise.
+  simulation(false)(d3, nodes, links)
+    .stop()
+    .alphaDecay(1 - Math.pow(target, 1 / ticks))
+    .tick(ticks);
+
+  return Object.fromEntries(
+    nodes.map((node) => [node.id, { x: node.x ?? 0, y: node.y ?? 0 }]),
+  );
 }

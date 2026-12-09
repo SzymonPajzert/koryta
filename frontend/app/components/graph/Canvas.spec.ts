@@ -187,6 +187,34 @@ describe("GraphCanvas", () => {
     );
   });
 
+  it("places every node of a large graph before drawing it", async () => {
+    // The freeze this pins. Past 200 nodes with no subject - an article's or a
+    // topic's graph - the canvas used the library's simple layout on nodes
+    // with no position, and its placement is cubic: 47 s of a frozen tab for
+    // 200 nodes, and never done for the 1,537 of the largest article.
+    const nodes: Record<string, GraphNode> = {};
+    const edges: { source: string; target: string; type: "employed" }[] = [];
+    for (let i = 0; i < 250; i++) {
+      nodes[`p${i}`] = { name: `Osoba ${i}`, type: "circle", color: "#000" };
+      edges.push({ source: `p${i}`, target: `c${i % 10}`, type: "employed" });
+    }
+    for (let i = 0; i < 10; i++) {
+      nodes[`c${i}`] = { name: `Spółka ${i}`, type: "rect", color: "#888" };
+    }
+
+    const component = await mountSuspended(GraphCanvas, {
+      props: { nodes, edges, ready: true, focusNodeId: "" },
+      global: { plugins: [vuetify] },
+    });
+    await component.vm.$nextTick();
+
+    const vm = component.vm as unknown as {
+      layouts: { nodes?: Record<string, { x: number; y: number }> };
+    };
+    expect(Object.keys(vm.layouts.nodes ?? {})).toHaveLength(260);
+    expect(component.findAll(".v-ng-node")).toHaveLength(260);
+  });
+
   describe("a pinch", () => {
     type Finger = [x: number, y: number];
 

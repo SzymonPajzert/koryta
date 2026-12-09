@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import * as d3 from "d3-force";
-import { simulation } from "~~/shared/graph/simulation";
+import { settledPositions, simulation } from "~~/shared/graph/simulation";
 import type {
   ForceNodeDatum,
   ForceEdgeDatum,
@@ -22,7 +22,7 @@ function settle(
   nodeCount: number,
   edges: ForceEdgeDatum[],
   /** Pins the first node at the origin, the way an entity page pins the person
-   * whose graph it is - `layoutCentered` in Canvas.vue, which reaches d3 as
+   * whose graph it is - `layouts` in Canvas.vue, which reaches d3 as
    * fx/fy. Leaving this out is what let the bug through the first time. */
   pinFirst = false,
 ) {
@@ -118,5 +118,68 @@ describe("force layout separation", () => {
     // Separated, but not flung to opposite corners: the link is still doing its
     // job of holding a related pair near each other.
     expect(closestPair(nodes)).toBeLessThan(400);
+  });
+});
+
+describe("settledPositions", () => {
+  /** An article's graph in miniature: people, each joined to one of a few
+   * companies, and a company more than one of them sits in. */
+  function listGraph(people: number, companies: number) {
+    const ids = [
+      ...Array.from({ length: people }, (_, i) => `p${i}`),
+      ...Array.from({ length: companies }, (_, i) => `c${i}`),
+    ];
+    const edges = Array.from({ length: people }, (_, i) => ({
+      source: `p${i}`,
+      target: `c${i % companies}`,
+    }));
+    return { ids, edges };
+  }
+
+  it("gives every node a place, and only those it was given", () => {
+    const { ids, edges } = listGraph(40, 8);
+    const positions = settledPositions(d3, ids, [
+      ...edges,
+      // An edge to a node that is not drawn is left out, not drawn to 0,0.
+      { source: "p0", target: "elsewhere" },
+    ]);
+
+    expect(Object.keys(positions).sort()).toEqual([...ids].sort());
+    for (const { x, y } of Object.values(positions)) {
+      expect(Number.isFinite(x) && Number.isFinite(y)).toBe(true);
+    }
+  });
+
+  it("keeps the nodes apart", () => {
+    // The point of laying it out at all: the fallback it replaces stacked
+    // every node at the origin, or never finished placing them.
+    const { ids, edges } = listGraph(60, 6);
+    const positions = Object.values(settledPositions(d3, ids, edges));
+
+    expect(closestPair(positions)).toBeGreaterThanOrEqual(NODE_WIDTH / 2);
+  });
+
+  it("puts people near the company they are joined to", () => {
+    const { ids, edges } = listGraph(60, 6);
+    const positions = settledPositions(d3, ids, edges);
+    const distance = (a: string, b: string) =>
+      Math.hypot(
+        positions[a]!.x - positions[b]!.x,
+        positions[a]!.y - positions[b]!.y,
+      );
+
+    // p0 sits at c0, and c3 is another company's hub.
+    expect(distance("p0", "c0")).toBeLessThan(distance("p0", "c3"));
+  });
+
+  it("lays out the size of the largest article graph in a fraction of the time the old fallback took", () => {
+    // 1,537 nodes is „Lista wstydu Platformy Obywatelskiej” in December 2026.
+    // The fallback took 47 s for 200 of them; this has to stay in the order
+    // of a second or two, even on a busy machine.
+    const { ids, edges } = listGraph(1300, 237);
+    const start = performance.now();
+    settledPositions(d3, ids, edges);
+
+    expect(performance.now() - start).toBeLessThan(10_000);
   });
 });

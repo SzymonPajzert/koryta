@@ -1,5 +1,10 @@
 import { test, expect, type Page } from "@playwright/test";
+import {
+  answerForTheBigArticle,
+  BIG_ARTICLE,
+} from "../visual/fixtures/bigArticle";
 import { searchLineHits } from "../visual/fixtures/searchLine";
+import { openInApp } from "../visual/openInApp";
 
 /** Pages that stand still while they load, and navigations that land without
  * moving what was already on screen.
@@ -211,6 +216,44 @@ for (const [screen, viewport] of [
     const box = (await menu.boundingBox())!;
     expect(box.y).toBeGreaterThanOrEqual(field.y + field.height - 1);
     expect(box.y + box.height).toBeLessThanOrEqual(viewport.height - 11);
+  });
+}
+
+/** The graph of an article that names more than fifty people waits for a click
+ * on „Pokaż graf powiązań”. Its answer takes longer than the half a second a
+ * click excuses, so the frame is held from the click and the panel is drawn
+ * into it whole: drawn before, its legend grew a line or three as the parties
+ * came in, and moved the canvas under it. */
+for (const [screen, viewport] of [
+  ["desktop", { width: 1366, height: 768 }],
+  ["phone", PHONE],
+] as const) {
+  test(`a graph asked for on a ${screen} lands in the place held for it`, async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.setViewportSize(viewport);
+    await recordShifts(page);
+    const answer = await answerForTheBigArticle(page);
+    await openInApp(page, BIG_ARTICLE);
+    const button = page.getByRole("button", { name: "Pokaż graf powiązań" });
+    await expect(button).toBeVisible({ timeout: 30_000 });
+    await settle(page);
+
+    await button.click();
+    await expect(
+      page.locator(".graph-section").getByText("Ładuję..."),
+    ).toBeVisible({ timeout: 30_000 });
+    await page.waitForTimeout(700);
+    const answeredAt = await page.evaluate(() => performance.now());
+    answer();
+    await expect(page.locator(".graph-section .v-ng-node")).toHaveCount(204, {
+      timeout: 30_000,
+    });
+    await page.waitForTimeout(3_000);
+
+    const after = (await shiftsOf(page)).filter((s) => s.t >= answeredAt);
+    expect(cls(after), listed(after)).toBeLessThanOrEqual(LIMIT);
   });
 }
 

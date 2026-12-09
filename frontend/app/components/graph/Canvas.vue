@@ -1,6 +1,6 @@
 <template>
   <v-network-graph
-    v-if="ready"
+    v-if="ready && (!large || mounted)"
     ref="graph"
     :key="`${focusNodeId}-${Object.keys(nodes).length}-${(edges ?? []).length}`"
     v-model:selected-nodes="selectedNodes"
@@ -8,7 +8,7 @@
     :nodes="nodes"
     :edges="edges"
     :configs="configs"
-    :layouts="layoutCentered"
+    :layouts="layouts"
     :event-handlers="eventHandlers"
     @touchstart.passive="startPinch"
     @touchmove.capture.passive="holdPinch"
@@ -84,13 +84,17 @@
     </template>
   </v-network-graph>
 
-  <div v-else class="d-flex justify-center" width="100%">
+  <div
+    v-else
+    class="graph-loading d-flex justify-center align-center ga-3 h-100"
+  >
     <v-progress-circular indeterminate />
     Ładuję...
   </div>
 </template>
 
 <script setup lang="ts">
+import * as d3 from "d3-force";
 import { defineConfigs, SimpleLayout } from "v-network-graph";
 import type {
   EventHandlers,
@@ -99,6 +103,7 @@ import type {
   ShapeStyle,
 } from "v-network-graph";
 import { useSimulationStore } from "@/stores/simulation";
+import { settledPositions } from "~~/shared/graph/simulation";
 import type { Node as GraphNode, NodeStats, Edge } from "~~/shared/graph/model";
 import { edgeStyle } from "~~/shared/graph/edges";
 import { GRAPH_INK } from "~~/shared/graph/nodes";
@@ -153,15 +158,40 @@ function nodeWidth(node: GraphNode): number {
   return (node.sizeMult ?? 1) * (RING_WIDTH[ringOf(node)] ?? 34);
 }
 
-const layoutCentered = computed(() => {
-  if (!props.focusNodeId) return {};
-  const layout: {
-    nodes: Record<string, { x: number; y: number; fixed?: boolean }>;
-  } = {
-    nodes: {},
-  };
-  layout.nodes[props.focusNodeId] = { x: 0, y: 0, fixed: true };
-  return layout;
+/** Past this many nodes, with no subject to centre on, the graph is laid out
+ * once before it is drawn instead of animated (`settledPositions`). Only an
+ * article's or a topic's graph gets here: the server cuts a neighbourhood well
+ * short of it. */
+const LARGE_ABOVE = 200;
+
+const large = computed(
+  () =>
+    !props.focusNodeId &&
+    // `?? {}` despite `nodes` being declared required: the layout watcher
+    // below reads this immediately, before a lazily rendered parent has
+    // anything to pass, and the spec mounts this with no props at all.
+    // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
+    Object.keys(props.nodes ?? {}).length > LARGE_ABOVE,
+);
+
+/** A large graph is drawn in the browser only, once mounted: the server would
+ * pay for the layout on every render, and hydrating its markup against
+ * positions worked out here would leave the server's in place. */
+const mounted = ref(false);
+onMounted(() => {
+  mounted.value = true;
+});
+
+const layouts = computed(() => {
+  if (props.focusNodeId) {
+    return { nodes: { [props.focusNodeId]: { x: 0, y: 0, fixed: true } } };
+  }
+  if (large.value && mounted.value) {
+    return {
+      nodes: settledPositions(d3, Object.keys(props.nodes), props.edges),
+    };
+  }
+  return {};
 });
 
 /** What the reader has clicked. The library maintains this itself; the watch
@@ -438,14 +468,10 @@ const configs = reactive(
 
 function applyLayoutHandler() {
   if (!configs.view) return;
-  // Use simple layout if we show many nodes (typical for global view)
-  //
-  // `?? {}` despite `nodes` being declared required: this now runs immediately,
-  // which is before a lazily rendered parent has anything to pass, and the spec
-  // for this component mounts it with no props at all. eslint reads the
-  // declared type and calls the guard unnecessary; the runtime disagrees.
-  // eslint-disable-next-line @typescript-eslint/no-unnecessary-condition
-  if (Object.keys(props.nodes ?? {}).length > 200 && !props.focusNodeId) {
+  // A large graph has a position for every node in `layouts`, so the simple
+  // layout only keeps them where they are. It must never be handed a node
+  // without one: its own placement is cubic (see `settledPositions`).
+  if (large.value) {
     configs.view.layoutHandler = new SimpleLayout();
   } else {
     configs.view.layoutHandler = simulationStore.newForceLayout();
