@@ -55,8 +55,10 @@
           :key="nodeId"
           :company="company"
           :location="location"
+          :can-apply="canApplyEdits"
           @submitted="proposals?.refresh()"
           @published="refreshNode()"
+          @applied="onEditApplied()"
         />
 
         <!-- Renders nothing until the reader has proposed something for this
@@ -285,6 +287,15 @@ const company = computed<Company | undefined>(() => {
   }
   return node;
 });
+
+/** An admin's edit went live. Off a proposal's preview first, which would lay
+ * that proposal back over it, then the page read again. */
+function onEditApplied() {
+  if (revisionId.value) {
+    void router.replace({ query: { ...route.query, revisionId: undefined } });
+  }
+  refreshNode();
+}
 
 /** Whether the page itself is live, which is what decides whether one of its
  * relations may be - see the same computed on `EntityDetailView`. */

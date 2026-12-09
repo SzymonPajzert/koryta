@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
+import { nextTick } from "vue";
 import CompanySummary from "../../../app/components/card/CompanySummary.vue";
 import type { Company } from "../../../shared/model";
 
@@ -96,5 +97,51 @@ describe("CardCompanySummary", () => {
     });
 
     expect(wrapper.find("a[href^='/instytucja/']").exists()).toBe(false);
+  });
+});
+
+describe("CardCompanySummary, an edit that goes live", () => {
+  /** Left off rather than passed undefined, as every other host leaves it. */
+  const mountCard = (canApply?: boolean) =>
+    mountSuspended(CompanySummary, {
+      props: {
+        company,
+        location: "Powiat Testowy",
+        ...(canApply === undefined ? {} : { canApply }),
+      },
+    });
+
+  const dialogOf = (wrapper: Awaited<ReturnType<typeof mountCard>>) =>
+    wrapper.findComponent({ name: "DialogProposeEditNode" });
+
+  it("lets the dialog save straight to the page only when the page says so", async () => {
+    expect(dialogOf(await mountCard(true)).props("canApply")).toBe(true);
+    expect(dialogOf(await mountCard()).props("canApply")).toBe(false);
+  });
+
+  it("still confirms a proposal", async () => {
+    const wrapper = await mountCard();
+
+    dialogOf(wrapper).vm.$emit("submitted", "rev-1", false, false);
+    await nextTick();
+
+    expect(
+      wrapper.get("[data-testid='propose-confirmation']").text(),
+    ).toContain("Zaproponowano zmianę.");
+    expect(wrapper.emitted("submitted")).toEqual([["rev-1"]]);
+    expect(wrapper.emitted("applied")).toBeUndefined();
+  });
+
+  it("says nothing was proposed once an edit went live, and asks the page to read it again", async () => {
+    const wrapper = await mountCard(true);
+
+    dialogOf(wrapper).vm.$emit("submitted", "rev-2", false, true);
+    await nextTick();
+
+    expect(wrapper.find("[data-testid='propose-confirmation']").exists()).toBe(
+      false,
+    );
+    expect(wrapper.emitted("applied")).toHaveLength(1);
+    expect(wrapper.emitted("submitted")).toBeUndefined();
   });
 });
