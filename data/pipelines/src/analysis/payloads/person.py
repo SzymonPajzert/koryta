@@ -41,6 +41,7 @@ from scrapers.pkw.affiliations import parties_of_statement, unclassified_names
 from scrapers.pkw.elections import (
     OTHER_PARTY,
     parties_of_committee,
+    partners_of_committee,
     party_key,
     party_sort_key,
 )
@@ -1158,8 +1159,8 @@ def parties_from_candidacies(elections: list[Election]) -> list[str]:
     lists of a few hundred names, which is why only 864 of 6077 people had one
     and why reviewers keep leaving notes that say nothing but "PIS".
 
-    A coalition counts as both of its parties. The candidate stood on a joint
-    list, which is what PKW recorded and all anybody can say from it.
+    A joint list gives the partner the person's own record names, and every
+    partner only where nothing does (`list_parties`).
 
     PKW also records what the candidate declared about their own membership,
     and which party or organisation backed the candidacy - on a voters'
@@ -1183,15 +1184,56 @@ def parties_from_candidacies(elections: list[Election]) -> list[str]:
     powiat miechowski in 2010 while he stood in powiat gryfiński.
     """
     clashing = in_two_places(elections)
+    counted = [
+        election for index, election in enumerate(elections) if index not in clashing
+    ]
+    named = named_parties(counted)
     parties: set[str] = set()
-    for index, election in enumerate(elections):
-        if index not in clashing:
-            parties.update(
+    for election in counted:
+        parties.update(list_parties(election, named))
+        parties.update(election.member_parties or [])
+        parties.update(election.backing_parties or [])
+    return sorted(parties, key=party_sort_key)
+
+
+def named_parties(elections: list[Election]) -> set[str]:
+    """The parties a person's own record names, joint lists aside: the lists
+    of one party they stood on, and PKW's statements of their membership and
+    backing on any of their candidacies."""
+    named: set[str] = set()
+    for election in elections:
+        if not partners_of_committee(election.committee, election.election_year):
+            named.update(
                 parties_of_committee(election.committee, election.election_year)
             )
-            parties.update(election.member_parties or [])
-            parties.update(election.backing_parties or [])
-    return sorted(parties, key=party_sort_key)
+        named.update(election.member_parties or [])
+        named.update(election.backing_parties or [])
+    return named
+
+
+def list_parties(election: Election, named: set[str]) -> list[str]:
+    """The parties a candidacy's list gives the person.
+
+    A list of one party gives that party. A joint list gives the partner the
+    candidate's own record names (decision on 2026-12-09): PKW's membership or
+    backing statement on this candidacy, or else `named`, what the person's
+    other lists and statements say. Only where nothing names a partner does it
+    give what `parties_of_committee` reads it as, which is every partner but on
+    Koalicja Obywatelska's lists, read as PO.
+
+    So a PO councillor who stood on a 2002 PO-PiS sejmik list stays PO, and a
+    PSL member on Trzecia Droga's list is not Polska 2050 as well.
+    """
+    year = election.election_year
+    partners = partners_of_committee(election.committee, year)
+    if not partners:
+        return parties_of_committee(election.committee, year)
+    stated = {*(election.member_parties or []), *(election.backing_parties or [])}
+    for evidence in (stated, named):
+        own = [party for party in partners if party in evidence]
+        if own:
+            return own
+    return parties_of_committee(election.committee, year)
 
 
 def main_party(elections: list[Election], parties: list[str]) -> str | None:
@@ -1200,10 +1242,11 @@ def main_party(elections: list[Election], parties: list[str]) -> str | None:
 
     Years are read newest first. A candidacy names the party its candidate
     declared, or failing that its list's. The first year whose candidacies
-    name exactly one of the person's parties decides. A joint list names two,
-    Trzecia Droga's PSL and Polska 2050, and narrows the choice to those for
-    the older years: a PSL run in 2018 then decides it, a PiS one cannot.
-    Backings are read the same way, last.
+    name exactly one of the person's parties decides. A joint list names the
+    partner it gives (`list_parties`), or one the person still holds where they
+    no longer hold that. Where that is two, Trzecia Droga's PSL and Polska
+    2050, it narrows the choice to those for the older years, so a PiS run of
+    2018 cannot decide it. Backings are read the same way, last.
 
     None where the person holds one named party or none, which the site reads
     off the list itself (`mainPartyOf` in frontend/shared/mainParty.ts), and
@@ -1219,9 +1262,13 @@ def main_party(elections: list[Election], parties: list[str]) -> str | None:
         return None
 
     clashing = in_two_places(elections)
+    counted = [
+        election for index, election in enumerate(elections) if index not in clashing
+    ]
+    on_record = named_parties(counted)
     by_year: dict[str, list[Election]] = collections.defaultdict(list)
-    for index, election in enumerate(elections):
-        if index not in clashing and election.election_year:
+    for election in counted:
+        if election.election_year:
             by_year[election.election_year].append(election)
 
     def first_naming(statements: list[set[str]], choice: set[str]) -> set[str]:
@@ -1255,7 +1302,8 @@ def main_party(elections: list[Election], parties: list[str]) -> str | None:
         keys,
         lambda election: [
             set(election.member_parties or []),
-            set(parties_of_committee(election.committee)),
+            set(list_parties(election, on_record)),
+            set(parties_of_committee(election.committee, election.election_year)),
         ],
     )
     if len(choice) > 1:
