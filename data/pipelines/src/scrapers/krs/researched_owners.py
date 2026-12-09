@@ -8,11 +8,12 @@ name a shareholder under 10% of a spółka z o.o. Each company here was found by
 scored as koryciarz - or, for SIM "KZN-Wielkopolska", by the BIP NIP list, or
 for Wodociągi i Kanalizacja-Zgierz by Szymon asking about it, or for PCO,
 PIT-RADWAR and Dezamet by the defence sector (`obronnosc`), or for Energa
-Elektrownie Ostrołęka by a reader's note that its owner was missing - and its
-owners were then read off a source that says so, given beside it: the
-company's own shareholder page, its parent's group page, a stock-exchange
-disclosure, a voivodeship's or city's own page, the press where nothing better
-exists.
+Elektrownie Ostrołęka by a reader's note that its owner was missing, or for the
+state groups' listed and dispersed S.A.s by the count of people on several state
+supervisory boards - and its owners were then read off a source that says so,
+given beside it: the company's own shareholder page, its parent's group page, a
+stock-exchange disclosure, a NIK audit, a ministry's answer to the Sejm, a
+voivodeship's or city's own page, the press where nothing better exists.
 
 Owners are written the way an odpis writes them, so that `CompaniesKRS` treats
 them like one: a company by its KRS number becomes an ownership edge, which
@@ -28,8 +29,9 @@ A mutual insurer (TUW) a state group holds counts the same (decision on
 being a public owner (decision on 2026-11-24). Checked 2026-10-09, the three
 defence companies 2026-10-20, Energa Elektrownie Ostrołęka 2026-10-30, the 31
 the likely-public read found 2026-11-19, the KRUS fund's two mutuals and the
-companies Szymon asked about 2026-11-29; a sale changes it, so a source older
-than a year or two is worth reading again before a page quotes it.
+companies Szymon asked about 2026-11-29, the state groups' S.A.s 2026-12-08; a
+sale changes it, so a source older than a year or two is worth reading again
+before a page quotes it.
 """
 
 import dataclasses
@@ -275,10 +277,15 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
         ),
         "https://krak-system.com.pl/o-spolce/akcjonariat/",
     ),
-    # ENERGOMONTAŻ-PÓŁNOC GDYNIA S.A., in ARP's Grupa Przemysłowa Baltic.
+    # ENERGOMONTAŻ-PÓŁNOC GDYNIA S.A., in ARP's Grupa Przemysłowa Baltic (NIK).
     "0000563117": Researched(
-        (ARP,),
-        "https://www.money.pl/gielda/arp-zlozyla-w-uokik-wniosek-ws-przejecia-spolki-energomontaz-polnoc-gdynia-6369141489366657a.html",
+        (
+            ResearchedOwner(
+                "GRUPA PRZEMYSŁOWA BALTIC SP. Z O.O.", "0000500263", "96.9%"
+            ),
+            dataclasses.replace(ARP, share="3.1%"),
+        ),
+        "https://bip.nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,kap~p_22_081_202302081129291675852169~id0~01,typ,kj.pdf",
     ),
     # TRANSGAZ S.A. (Zalesie): PKP Cargo Connect appoints three of the five
     # supervisory board members; the split of the shares is not published.
@@ -719,6 +726,168 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
     "0000120006": Researched(
         (SKARB_PANSTWA,),
         "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000120006?rejestr=P&format=json",
+    ),
+    # The state groups' S.A.s that name no shareholder in the register, read on
+    # 2026-12-08 for the count of people on several state supervisory boards.
+    # GRUPA AZOTY ZAKŁADY AZOTOWE "PUŁAWY", listed: the Treasury keeps one share.
+    "0000011737": Researched(
+        (dataclasses.replace(GRUPA_AZOTY, share="95.98%"),),
+        "https://www.biznesradar.pl/akcjonariat/PULAWY",
+    ),
+    # GRUPA AZOTY ZAKŁADY CHEMICZNE "POLICE", listed: the holders at the AGM of
+    # 2026-06-26, continued 2026-07-17.
+    "0000015501": Researched(
+        (
+            dataclasses.replace(GRUPA_AZOTY, share="62.86%"),
+            dataclasses.replace(ARP, share="13.13%"),
+            dataclasses.replace(SKARB_PANSTWA, share="7.47%"),
+        ),
+        "https://www.biznesradar.pl/akcjonariat/POLICE",
+    ),
+    # GRUPA AZOTY KOPALNIE I ZAKŁADY CHEMICZNE SIARKI "SIARKOPOL": the state
+    # assets ministry's answers to Sejm interpellations 15032 and 15283.
+    "0000185170": Researched(
+        (dataclasses.replace(GRUPA_AZOTY, share="99.56%"),),
+        "https://api.sejm.gov.pl/sejm/term10/interpellations/attachment/ATTDRLJYZ/i15032-o1.pdf",
+    ),
+    # ORLEN PETROBALTIC: ORLEN's 2025 separate statements, p. 47; the Treasury
+    # keeps 0.01%.
+    "0000171101": Researched(
+        (dataclasses.replace(ORLEN, share="99.99%"),),
+        "https://raportroczny.orlen.pl/pliki/ORL_SFS.pdf",
+    ),
+    # ENERGA: ORLEN's whole since the squeeze-out of 2026-10-05. Its group
+    # follows it.
+    "0000271591": Researched(
+        (dataclasses.replace(ORLEN, share="100%"),),
+        "https://www.biznesradar.pl/a/159739,energa-sa-50-2026-zawiadomienie-o-zmianie-stanu-posiadania-akcji-emitenta",
+    ),
+    # HUTA STALOWA WOLA: PGZ's (NIK had 83.22% in 2021); the Treasury's 5.49% is
+    # Prokuratoria's list of 2026-06-30. PGE Obrót and ORLEN hold under 1% each.
+    "0000004324": Researched(
+        (
+            dataclasses.replace(PGZ, share="86.09%"),
+            dataclasses.replace(SKARB_PANSTWA, share="5.49%"),
+        ),
+        "https://en.wikipedia.org/wiki/Huta_Stalowa_Wola",
+    ),
+    # POJAZDY SZYNOWE PESA BYDGOSZCZ: PFR's fund since 2018, the rest employees'.
+    "0000036552": Researched(
+        (dataclasses.replace(PFR, share="99.8%"),),
+        "https://biznes.interia.pl/gospodarka/news-pesa-przejmuje-niemieckiego-producenta-transakcja-w-duchu-te,nId,22506830",
+    ),
+    # POLSKIE KOLEJE LINOWE: held through PFR Koleje Linowe sp. z o.o., a PFR
+    # fund's company the crawl does not describe.
+    "0000429345": Researched(
+        (dataclasses.replace(PFR, share="99.77%"),),
+        "https://bip.nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,lkr~p_22_065_202207210838011658385481~id1~01,typ,kj.pdf",
+    ),
+    # POLIMEX MOSTOSTAL, listed: Enea, Energa, PGE and ORLEN Technologie under a
+    # shareholder agreement, 57-62% together in 2026-11; the split is not
+    # published. Its subsidiaries follow it.
+    "0000022460": Researched(
+        (
+            ENEA,
+            ResearchedOwner("ENERGA S.A.", "0000271591"),
+            ResearchedOwner("PGE POLSKA GRUPA ENERGETYCZNA S.A.", "0000059307"),
+            ResearchedOwner("ORLEN TECHNOLOGIE S.A.", "0000422566"),
+        ),
+        "https://www.bankier.pl/gielda/notowania/akcje/POLIMEXMS/akcjonariat",
+    ),
+    # BONDSPOT: GPW's, as its group page lists it.
+    "0000022931": Researched(
+        (dataclasses.replace(GPW, share="97.23%"),),
+        "https://gpw.pl/capital-group",
+    ),
+    # STOMIL-POZNAŃ, in liquidation since 2026-01-02.
+    "0000116560": Researched(
+        (
+            dataclasses.replace(PGZ, share="85.20%"),
+            dataclasses.replace(SKARB_PANSTWA, share="4.47%"),
+        ),
+        "https://nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,kgp~p_21_015_202102181033501613640830~id0~01,typ,kj.pdf",
+    ),
+    # HUTA ŁABĘDY: the state assets ministry's answer to Sejm question 3305.
+    "0000076693": Researched(
+        (
+            ResearchedOwner("WĘGLOKOKS S.A.", "0000095342", "98.25%"),
+            dataclasses.replace(SKARB_PANSTWA, share="0.99%"),
+        ),
+        "https://api.sejm.gov.pl/sejm/term10/interpellations/attachment/ATTDTDHRL/z03305-o1.pdf",
+    ),
+    # ROSOMAK (NIK 2018 and 2021): the rest its employees' and its own shares.
+    "0000231611": Researched(
+        (
+            dataclasses.replace(PGZ, share="99.59%"),
+            dataclasses.replace(SKARB_PANSTWA, share="0.05%"),
+        ),
+        "https://bip.nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,kgp~p_18_017_201809030946211535967981~02,typ,kk.pdf",
+    ),
+    # POLREGIO: ARP holds 50% and one share, the 16 voivodeships the rest.
+    "0000929422": Researched(
+        (dataclasses.replace(ARP, share="50% and one share"),),
+        "https://www.gov.pl/web/aktywa-panstwowe/polregio-z-umowa-na-nowe-pojazdy-elektryczne-od-polskiego-producenta",
+    ),
+    # POLSKIE LINIE OCEANICZNE: ARP's, the rest its employees' and the Gdynia
+    # shipyard's.
+    "0000037312": Researched(
+        (dataclasses.replace(ARP, share="98.25%"),),
+        "https://xyz.pl/?p=74514",
+    ),
+    # USŁUGI LOGISTYCZNE (formerly RUCH), in liquidation since 2025-06-27.
+    "0000020446": Researched(
+        (
+            dataclasses.replace(ORLEN, share="65%"),
+            dataclasses.replace(PZU, share="14.5%"),
+            ResearchedOwner(
+                "POWSZECHNY ZAKŁAD UBEZPIECZEŃ NA ŻYCIE S.A.", "0000030211", "14.5%"
+            ),
+            ResearchedOwner("ALIOR BANK S.A.", "0000305178", "6%"),
+        ),
+        "https://raportroczny2020.pzu.pl/en/node/5580.html",
+    ),
+    # BANK OCHRONY ŚRODOWISKA, listed: NFOŚiGW's majority, PFR's fund, and the
+    # State Forests' 5.54% that Prokuratoria's list gives the Treasury.
+    "0000015525": Researched(
+        (
+            ResearchedOwner(
+                "NARODOWY FUNDUSZ OCHRONY ŚRODOWISKA I GOSPODARKI WODNEJ",
+                share="58.05%",
+            ),
+            dataclasses.replace(PFR, share="8.61%"),
+            ResearchedOwner(
+                "PAŃSTWOWE GOSPODARSTWO LEŚNE LASY PAŃSTWOWE", share="5.54%"
+            ),
+        ),
+        "https://www.biznesradar.pl/akcjonariat/BOS",
+    ),
+    # Minority and joint stakes, public by the any-stake rule (decision on
+    # 2026-10-07; the listed ones by decide-state-minority-listed-firms).
+    # BANK PEKAO, listed. Its subsidiaries follow it.
+    "0000014843": Researched(
+        (
+            dataclasses.replace(PZU, share="20.00%"),
+            dataclasses.replace(PFR, share="12.80%"),
+        ),
+        "https://www.stockwatch.pl/inwestor/pzu-sa-wraz-z-pfr-sa.aspx",
+    ),
+    # ALIOR BANK, listed. Meritum Services follows it.
+    "0000305178": Researched(
+        (dataclasses.replace(PZU, share="31.98%"),),
+        "https://www.biznesradar.pl/akcjonariat/ALIOR-BANK",
+    ),
+    # PKP CARGO, listed, in restructuring. Its subsidiaries follow it.
+    "0000027702": Researched(
+        (ResearchedOwner("POLSKIE KOLEJE PAŃSTWOWE S.A.", "0000019193", "33%"),),
+        "https://pl.wikipedia.org/wiki/PKP_Cargo",
+    ),
+    # PŁOCKI PARK PRZEMYSŁOWO-TECHNOLOGICZNY: ORLEN and the city, half each.
+    "0000212700": Researched(
+        (
+            dataclasses.replace(ORLEN, share="50%"),
+            ResearchedOwner("GMINA MIASTO PŁOCK", share="50%"),
+        ),
+        "https://raportroczny.orlen.pl/pliki/ORL_SFS.pdf",
     ),
 }
 

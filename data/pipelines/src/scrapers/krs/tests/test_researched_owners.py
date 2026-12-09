@@ -31,6 +31,9 @@ FUNDACJA_ARP = "0000765394"
 ARP = "0000037957"
 PROGRESS_AND_BUSINESS = "0000155141"
 PB_INCUBATOR = "0000191741"
+POLIMEX = "0000022460"
+POLIMEX_ENERGETYKA = "0000192524"
+ENEA = "0000012483"
 EXPECTED = Path(__file__).parents[3] / "tests/pipelines/expected_public_companies.csv"
 
 
@@ -152,6 +155,21 @@ def test_the_flag_carries_down_to_what_the_company_owns():
     p.propagate_is_public(public, p.build_parent_to_children())
 
     assert p.companies[EUROTERMINAL].is_public
+
+
+def test_a_listed_company_state_groups_hold_carries_the_flag_to_its_own():
+    # Polimex Mostostal names no shareholder in the register, so until its
+    # owners were researched its subsidiaries read as private here, and the
+    # night never read their boards.
+    p = pipeline(POLIMEX, POLIMEX_ENERGETYKA, ENEA)
+    p.add_relation(POLIMEX, POLIMEX_ENERGETYKA)
+
+    p.add_researched_owners()
+    public = p.compute_public_krss({})
+    p.propagate_is_public(public, p.build_parent_to_children())
+
+    assert Owner(krs=ENEA, teryt=None) in p.companies[POLIMEX].parents
+    assert p.companies[POLIMEX_ENERGETYKA].is_public
 
 
 def test_every_founded_body_names_its_source_and_a_founder():
