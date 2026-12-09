@@ -26,9 +26,9 @@ export const OTHER_PARTY = "Inne";
  * Razem, Nowoczesna and „Bezpartyjni Samorządowcy" each come from their own
  * lists too: Razem's 2015 Sejm and 2018 sejmik ones, Nowoczesna's 2015 Sejm one,
  * and BS's from 2014 on. The joint „Konfederacja i Bezpartyjni Samorządowcy"
- * list of 2024 counts as both parties. Nowoczesna stays separate from PO on the
- * same reasoning as SLD: somebody who stood on a .Nowoczesna list in 2015 stood
- * for a party that was its own then.
+ * list of 2024 counts as both parties where nothing names the candidate's own.
+ * Nowoczesna stays separate from PO on the same reasoning as SLD: somebody who
+ * stood on a .Nowoczesna list in 2015 stood for a party that was its own then.
  *
  * Order is the graph legend's rank - `graph/Container.vue` sorts by
  * `parties.indexOf` - so a name goes on the end rather than in its historical

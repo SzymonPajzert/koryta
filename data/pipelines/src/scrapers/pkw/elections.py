@@ -119,8 +119,9 @@ committee_to_party: dict[str, list[str]] = {
     "komitet wyborczy przymierze społeczne: psl-up-kpeir": ["PSL"],
     "komitet wyborczy przymierze społeczne psl-up-kpeir": ["PSL"],
     "przymierze społeczne: psl-up-kpeir": ["PSL"],
-    # A coalition is both of its parties, and saying so is the honest reading:
-    # the candidate stood on a joint list and the list is what PKW recorded.
+    # A coalition is both of its parties where nothing names the candidate's
+    # own: the list is then all PKW recorded. Where something does, the person
+    # gets that one (`partners_of_committee`).
     "kkw trzecia droga psl-pl2050 szymona hołowni": ["PSL", "Polska 2050"],
     "koalicyjny komitet wyborczy trzecia droga polska 2050 szymona hołowni"
     " - polskie stronnictwo ludowe": ["PSL", "Polska 2050"],
@@ -449,3 +450,37 @@ def parties_of_committee(committee: str | None, year: object = None) -> list[str
         known = _year(year)
         return committee_by_year[name].get(known, []) if known is not None else []
     return committee_to_party.get(name, [])
+
+
+#: The site's parties on a joint list that `committee_to_party` reads as one of
+#: them. Nowoczesna, which the site names, stood on all four Koalicja
+#: Obywatelska lists; the map files them as PO, and that is what a candidate
+#: still gets where nothing names their own party.
+joint_list_partners: dict[str, list[str]] = {
+    "kkw koalicja obywatelska": ["Nowoczesna", "PO"],
+    "koalicyjny komitet wyborczy koalicja obywatelska": ["Nowoczesna", "PO"],
+    "koalicyjny komitet wyborczy koalicja obywatelska po .n ipl zieloni": [
+        "Nowoczesna",
+        "PO",
+    ],
+    "koalicyjny komitet wyborczy platforma.nowoczesna koalicja obywatelska": [
+        "Nowoczesna",
+        "PO",
+    ],
+}
+
+
+def partners_of_committee(committee: str | None, year: object = None) -> list[str]:
+    """The site's parties that stood together on a joint list, or nothing for
+    any other list.
+
+    A joint list gives a candidate the partner their own record names, and
+    what `parties_of_committee` reads it as only where nothing does (decision
+    on 2026-12-09). `year` is the election's, as there.
+    """
+    if not committee:
+        return []
+    partners = joint_list_partners.get(
+        normalise_committee(committee)
+    ) or parties_of_committee(committee, year)
+    return partners if len(partners) > 1 else []

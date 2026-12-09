@@ -6,12 +6,19 @@ import pytest
 from analysis.payloads.person import (
     _extract_elections,
     in_two_places,
+    list_parties,
+    main_party,
+    named_parties,
     parties_from_candidacies,
     party_of_candidacy,
     unmapped_committees,
 )
 from entities.composite import Election
-from scrapers.pkw.elections import OTHER_PARTY, parties_of_committee
+from scrapers.pkw.elections import (
+    OTHER_PARTY,
+    parties_of_committee,
+    partners_of_committee,
+)
 
 
 def candidacy(committee: str | None) -> Election:
@@ -640,3 +647,229 @@ def test_the_payload_reads_the_statements_off_the_candidacy():
     # The committee stays what it was: no party of its own.
     assert election.party is None
     assert election.party_from_committee is False
+
+
+PO = "KOMITET WYBORCZY PLATFORMA OBYWATELSKA RP"
+PO_PIS = "KOALICYJNY KW PLATFORMA OBYWATELSKA - PRAWO I SPRAWIEDLIWOŚĆ"
+KO = "KKW KOALICJA OBYWATELSKA"
+NOWOCZESNA = "KOMITET WYBORCZY NOWOCZESNA RYSZARDA PETRU"
+KBS = "KWW KONFEDERACJA I BEZPARTYJNI SAMORZĄDOWCY"
+
+
+@pytest.mark.parametrize(
+    ("committee", "partners"),
+    [
+        (TRZECIA_DROGA, ["PSL", "Polska 2050"]),
+        (PO_PIS, ["PO", "PiS"]),
+        (KBS, ["Konfederacja", "Bezpartyjni Samorządowcy"]),
+        (KO, ["Nowoczesna", "PO"]),
+        (
+            "KOALICYJNY KOMITET WYBORCZY KOALICJA OBYWATELSKA PO .N IPL ZIELONI",
+            ["Nowoczesna", "PO"],
+        ),
+        (PIS, []),
+        # SLD's partners are parties the site does not name: a list of SLD.
+        ("KOALICYJNY KW SOJUSZ LEWICY DEMOKRATYCZNEJ - UNIA PRACY", []),
+        (KWW, []),
+        (None, []),
+    ],
+)
+def test_the_partners_of_a_joint_list(committee, partners):
+    assert partners_of_committee(committee) == partners
+
+
+def test_a_joint_list_gives_the_partner_the_membership_on_it_names():
+    """A PSL member on Trzecia Droga's 2023 Sejm list is not Polska 2050."""
+    assert parties_from_candidacies(
+        [stated(TRZECIA_DROGA, member=["PSL"], year="2023", teryt="06")]
+    ) == ["PSL"]
+
+
+def test_a_joint_list_gives_the_partner_the_backing_on_it_names():
+    """The 2024 council files record only who backed a candidate."""
+    assert parties_from_candidacies(
+        [stated(TRZECIA_DROGA, backing=["Polska 2050"])]
+    ) == ["Polska 2050"]
+
+
+def test_a_joint_list_gives_the_partner_the_persons_own_lists_name():
+    """A PO councillor of 2006 and 2010 who stood on the 2002 PO-PiS sejmik
+    list is PO, not PiS as well."""
+    assert parties_from_candidacies(
+        [
+            placed(PO_PIS, "2002", "02"),
+            placed(PO, "2006", "0264"),
+            placed(PO, "2010", "0264"),
+        ]
+    ) == ["PO"]
+
+
+def test_a_joint_list_gives_the_partner_a_statement_on_another_run_names():
+    """The 2024 sejmik run says nothing; the 2023 Sejm run on the same list
+    records a Polska 2050 membership."""
+    assert parties_from_candidacies(
+        [
+            stated(TRZECIA_DROGA, member=["Polska 2050"], year="2023", teryt="14"),
+            stated(TRZECIA_DROGA, year="2024", teryt="14"),
+        ]
+    ) == ["Polska 2050"]
+
+
+def test_the_statement_on_the_run_comes_before_the_persons_other_lists():
+    """Somebody who stood for PSL in 2018 and for Trzecia Droga in 2024 as
+    Polska 2050's candidate was both, each in turn: the 2024 list gives what
+    its own statement names."""
+    assert list_parties(
+        stated(TRZECIA_DROGA, backing=["Polska 2050"]), named={"PSL"}
+    ) == ["Polska 2050"]
+    assert parties_from_candidacies(
+        [stated(PSL, year="2018"), stated(TRZECIA_DROGA, backing=["Polska 2050"])]
+    ) == ["PSL", "Polska 2050"]
+
+
+def test_a_joint_list_gives_every_partner_when_nothing_names_one():
+    assert parties_from_candidacies(
+        [stated(TRZECIA_DROGA), stated(KWW, year="2018")]
+    ) == ["PSL", "Polska 2050"]
+    assert parties_from_candidacies([placed(PO_PIS, "2002", "02")]) == ["PO", "PiS"]
+
+
+def test_a_party_that_is_no_partner_names_none():
+    """A membership or backing outside the list says nothing of which partner
+    the candidate is. It counts on its own, and the list gives every partner."""
+    assert parties_from_candidacies(
+        [stated(TRZECIA_DROGA, member=[OTHER_PARTY], backing=["PiS"])]
+    ) == ["PSL", "PiS", "Polska 2050", OTHER_PARTY]
+
+
+def test_a_backing_of_the_whole_coalition_names_both_partners():
+    assert parties_from_candidacies(
+        [
+            stated(TRZECIA_DROGA, backing=["PSL", "Polska 2050"]),
+            stated(PSL, year="2018"),
+        ]
+    ) == ["PSL", "Polska 2050"]
+
+
+def test_a_list_in_a_namesakes_place_names_no_partner():
+    """The 2010 runs put the person in two places at once, so the PSL list
+    among them says nothing of which Trzecia Droga partner they are."""
+    assert parties_from_candidacies(
+        [
+            placed(PSL, "2010", "1208"),
+            placed(SLD, "2010", "3206"),
+            placed(TRZECIA_DROGA, "2024", "1208"),
+        ]
+    ) == ["PSL", "Polska 2050"]
+
+
+def test_a_koalicja_obywatelska_candidate_is_po_unless_their_record_names_nowoczesna():
+    """The map reads Koalicja Obywatelska as PO, and so does a candidate whose
+    record names neither partner. A Nowoczesna member on its list, or somebody
+    who stood on Nowoczesna's own list in 2015, is Nowoczesna."""
+    assert parties_from_candidacies([stated(KO)]) == ["PO"]
+    assert parties_from_candidacies([stated(KO, member=["Nowoczesna"])]) == [
+        "Nowoczesna"
+    ]
+    assert parties_from_candidacies(
+        [placed(NOWOCZESNA, "2015", "14", kind="Sejm"), stated(KO)]
+    ) == ["Nowoczesna"]
+    assert parties_from_candidacies(
+        [stated(KO, member=["Nowoczesna"], backing=["PO"])]
+    ) == ["Nowoczesna", "PO"]
+
+
+def test_a_koalicja_obywatelska_candidate_backed_by_another_party_keeps_po():
+    """A wójt candidate on Koalicja Obywatelska's list whom PKW records as no
+    party member, backed by Polska 2050, who stood for PO in 2010: the list
+    gives PO, and the backing counts on its own."""
+    assert parties_from_candidacies(
+        [stated(KO, backing=["Polska 2050"]), stated(PO, year="2010")]
+    ) == ["PO", "Polska 2050"]
+
+
+def test_a_member_of_one_partner_on_the_2024_joint_sejmik_list():
+    assert parties_from_candidacies([stated(KBS, member=["Konfederacja"])]) == [
+        "Konfederacja"
+    ]
+
+
+@pytest.mark.parametrize(
+    ("year", "member", "expected"),
+    [
+        ("2024", None, ["Nowa Lewica"]),
+        ("2024", ["Nowa Lewica"], ["Nowa Lewica"]),
+        ("2010", None, []),
+        ("2010", ["SLD"], ["SLD"]),
+    ],
+)
+def test_a_members_statement_on_a_lewica_coalition_list(year, member, expected):
+    """The list gives what its year says, and the statement its own party: an
+    SLD member on the 2010 list is not Nowa Lewica as well."""
+    assert parties_from_candidacies([stated(LEWICA, member=member, year=year)]) == (
+        expected
+    )
+
+
+def test_a_lewica_list_and_a_joint_list_in_one_persons_record():
+    """The year picks the party of the Lewica lists, and the membership the
+    partner on Trzecia Droga's."""
+    elections = [
+        placed(LEWICA, "2010", "14"),
+        stated(TRZECIA_DROGA, member=["PSL"], year="2023", teryt="14"),
+        placed(LEWICA, "2024", None, kind="Parlament Europejski"),
+    ]
+    assert named_parties(elections) == {"Nowa Lewica", "PSL"}
+    assert parties_from_candidacies(elections) == ["Nowa Lewica", "PSL"]
+    assert parties_from_candidacies(elections[:2]) == ["PSL"]
+
+
+def test_the_main_party_of_a_joint_list_candidate_is_the_one_the_list_gives():
+    """A page that is up holds both partners until somebody takes one off."""
+    assert (
+        main_party(
+            [
+                stated(TRZECIA_DROGA, backing=["Polska 2050"]),
+                stated(PSL, year="2018"),
+            ],
+            ["PSL", "Polska 2050"],
+        )
+        == "Polska 2050"
+    )
+    assert (
+        main_party(
+            [placed(NOWOCZESNA, "2015", "14", kind="Sejm"), stated(KO)],
+            ["Nowoczesna", "PO"],
+        )
+        == "Nowoczesna"
+    )
+
+
+def test_the_main_party_of_a_joint_list_candidate_is_one_they_still_hold():
+    """A reviewer took Polska 2050 off, so the 2024 list says PSL."""
+    elections = [
+        stated(TRZECIA_DROGA, backing=["Polska 2050"]),
+        stated(PIS, year="2014"),
+    ]
+    assert main_party(elections, ["PSL", "PiS"]) == "PSL"
+
+
+def test_the_main_party_reads_a_lewica_list_by_its_year():
+    """Nowa Lewica's in 2024, and no party's in 2010."""
+    assert (
+        main_party(
+            [
+                placed(LEWICA, "2024", None, kind="Parlament Europejski"),
+                placed(PO, "2018", "1464"),
+            ],
+            ["Nowa Lewica", "PO"],
+        )
+        == "Nowa Lewica"
+    )
+    assert (
+        main_party(
+            [placed(LEWICA, "2010", "1464"), placed(PO, "2006", "1464")],
+            ["Nowa Lewica", "PO"],
+        )
+        == "PO"
+    )
