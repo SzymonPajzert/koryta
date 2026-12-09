@@ -159,8 +159,20 @@ describe("GET /api/nodes/[id]", () => {
     expect((await call()).node.name).toBe("Anna Nowak");
   });
 
-  it("still refuses a published page with no name", async () => {
+  // Production has published articles with no `name` field.
+  it("answers a published page stored with no name with an empty one", async () => {
     delete nodes["person-1"]!.name;
+    expect((await call()).node.name).toBe("");
+  });
+
+  it("answers a signed in reader whose revision has a null name", async () => {
+    revisions["person-1"]![0]!.data = { type: "person", name: null };
+    asSignedInEditor();
+    expect((await call()).node.name).toBe("");
+  });
+
+  it("still refuses a page of a type it does not know", async () => {
+    nodes["person-1"]!.type = "spaceship";
     await expect(call()).rejects.toThrow();
   });
 
