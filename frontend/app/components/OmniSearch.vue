@@ -24,7 +24,7 @@
       single-line
       variant="solo-filled"
       :menu-props="menuProps"
-      @update:menu="menuOpen = $event"
+      @update:menu="onMenu"
       @click:clear="nodeGroupPicked = null"
     >
       <!-- The name is written as a child element rather than handed over as
@@ -142,6 +142,12 @@ import type { ProposableNodeType } from "~~/shared/api";
 import { refDebounced } from "@vueuse/core";
 import { useCurrentUser } from "vuefire";
 import { authHeaders } from "~/composables/auth";
+import {
+  SEARCH_MENU_MAX_HEIGHT,
+  SEARCH_MENU_MAX_WIDTH,
+  searchMenuSize,
+  type SearchMenuSize,
+} from "~/utils/searchMenu";
 
 const router = useRouter();
 const { push, currentRoute } = router;
@@ -152,13 +158,39 @@ const props = defineProps<{
 }>();
 const { width = "300px" } = props;
 
-/** How wide the results menu may get.
+/** How large the results menu may get.
  *
  * The menu is at least as wide as the field, and with the rows wrapping rather
  * than clipped it would otherwise stretch to whatever the viewport allows - a
- * full-width sheet hanging off a 300px field. 520px is a 90-character register
- * name in two lines, and on a phone the overlay clamps to the viewport anyway. */
-const menuProps = { maxWidth: 520 };
+ * full-width sheet hanging off a 300px field. Within that, it opens at the
+ * size `searchMenuSize` gives it for where the field stands, measured as it
+ * opens and again as a phone's keyboard changes what can be seen, so that the
+ * results never move it. */
+const menuSize = reactive<SearchMenuSize>({
+  maxHeight: SEARCH_MENU_MAX_HEIGHT,
+  width: undefined,
+});
+const menuProps = computed(() => ({
+  contentClass: "omni-search-menu",
+  maxWidth: SEARCH_MENU_MAX_WIDTH,
+  ...menuSize,
+}));
+
+function measureMenu() {
+  // By its id: a template ref is not set until the page has hydrated, and a
+  // box clicked before that opens its menu sooner (`takeOverEarlyClick`).
+  const field = document.getElementById("omni-search")?.closest(".omni-search");
+  if (!field) return;
+  const seen = window.visualViewport;
+  Object.assign(
+    menuSize,
+    searchMenuSize(
+      field.getBoundingClientRect().bottom,
+      seen ? seen.offsetTop + seen.height : window.innerHeight,
+      document.documentElement.clientWidth,
+    ),
+  );
+}
 
 const loading = ref(false);
 const search = ref();
@@ -169,6 +201,19 @@ const autocompleteFocus = ref(false);
  * bound with `v-model:menu`: a bound `menu` reads the prop, a render behind what
  * VAutocomplete has just written. */
 const menuOpen = ref(false);
+
+/** Measured as it opens: Vuetify places the menu a tick later. */
+function onMenu(open: boolean) {
+  menuOpen.value = open;
+  if (open) measureMenu();
+}
+
+/** A phone's keyboard coming up, and the page scrolling the field clear of
+ * it, which comes after and not always with the keyboard's own events. */
+function onViewportChange() {
+  if (menuOpen.value) measureMenu();
+}
+
 const debouncedSearch = refDebounced(search, 300);
 const createDialog = ref<{ open: () => void } | null>(null);
 
@@ -192,13 +237,20 @@ function takeOverEarlyClick() {
 }
 if (import.meta.client && useNuxtApp().isHydrating) takeOverEarlyClick();
 
+/** Whether the menu's rows have been laid out since the box last changed what
+ * it lists. The list fills in over two frames, and add rows drawn under the
+ * first were pushed down, or out of the menu, by the second: most of what a
+ * search moved on a phone. */
+const rowsLaidOut = ref(true);
+
 /** The query to offer as a new person, empty when there is nothing to add.
  *
- * Only offered once the results for the current query have actually arrived.
- * Otherwise "dodaj nową osobę" would flash up as the only option during the
- * debounce, tempting people to add someone who is already in the database. */
+ * Only offered once the results for the current query have actually arrived,
+ * and been laid out. Otherwise "dodaj nową osobę" would flash up as the only
+ * option during the debounce, tempting people to add someone who is already in
+ * the database. */
 const createName = computed(() => {
-  if (loading.value) return "";
+  if (loading.value || !rowsLaidOut.value) return "";
   const settled = (debouncedSearch.value || "").trim();
   if (!settled || settled !== (search.value || "").trim()) return "";
   return settled;
@@ -383,10 +435,18 @@ onMounted(() => {
   stopRouteWatch = router.beforeEach(() => {
     leaveBox();
   });
+  window.visualViewport?.addEventListener("resize", onViewportChange);
+  window.visualViewport?.addEventListener("scroll", onViewportChange);
+  window.addEventListener("scroll", onViewportChange, { passive: true });
+  // For the keyboard of a click made before the page hydrated.
+  onViewportChange();
 });
 onBeforeUnmount(() => {
   document.removeEventListener("visibilitychange", onVisibility);
   stopRouteWatch?.();
+  window.visualViewport?.removeEventListener("resize", onViewportChange);
+  window.visualViewport?.removeEventListener("scroll", onViewportChange);
+  window.removeEventListener("scroll", onViewportChange);
 });
 
 watch(debouncedSearch, async (val) => {
@@ -586,6 +646,19 @@ const items = computed<ListItem[]>(() => {
   return result;
 });
 
+// Typed or answered, the list changes, and the rows under it wait for two
+// frames: Vuetify's list measures its rows in the first and fills in after.
+let listChanges = 0;
+watch([search, items], async () => {
+  const change = ++listChanges;
+  rowsLaidOut.value = false;
+  await nextTick();
+  await new Promise((laidOut) =>
+    requestAnimationFrame(() => requestAnimationFrame(laidOut)),
+  );
+  if (change === listChanges) rowsLaidOut.value = true;
+});
+
 watch(nodeGroupPicked, (value) => {
   if (!value) {
     return;
@@ -648,5 +721,20 @@ watch(nodeGroupPicked, (value) => {
   white-space: nowrap;
   text-overflow: ellipsis;
   line-height: 1.25rem;
+}
+</style>
+
+<style>
+/* The overlay is teleported, which no scoped rule reaches. While a search
+   waits for its answer the menu has no rows and would be a white strip under
+   the field, whose own loader says it already. */
+.omni-search-menu:not(:has(.v-list-item)) {
+  visibility: hidden;
+}
+
+/* Six rows, SEARCH_MENU_MAX_HEIGHT, so that Vuetify settles on the side of the
+   field the rows will need before they arrive. */
+.omni-search-menu:not(:has(.v-list-item)) .v-list {
+  height: 310px;
 }
 </style>

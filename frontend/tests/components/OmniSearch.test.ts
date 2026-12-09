@@ -340,6 +340,34 @@ describe("OmniSearch", () => {
     wrapper.unmount();
   });
 
+  it("opens its menu into the room under the field, and shrinks it for a keyboard", async () => {
+    const wrapper = mountSearch();
+    await flushPromises();
+    vi.spyOn(
+      wrapper.get(".omni-search").element,
+      "getBoundingClientRect",
+    ).mockReturnValue({ bottom: 200 } as DOMRect);
+    const screen = vi
+      .spyOn(document.documentElement, "clientWidth", "get")
+      .mockReturnValue(393);
+    const seen = { ...window.visualViewport };
+    Object.assign(window.visualViewport!, { height: 470, offsetTop: 0 });
+
+    await searchFor(wrapper, "ryb");
+    const menu = () => wrapper.findComponent({ name: "VMenu" }).props();
+    expect(menu()).toMatchObject({ maxHeight: 258, width: 369 });
+
+    // The page scrolls the field clear of a keyboard still coming up.
+    Object.assign(window.visualViewport!, { height: 400 });
+    window.dispatchEvent(new Event("scroll"));
+    await nextTick();
+    expect(menu()).toMatchObject({ maxHeight: 188, width: 369 });
+
+    Object.assign(window.visualViewport!, seen);
+    screen.mockRestore();
+    wrapper.unmount();
+  });
+
   it("writes the name once per row", async () => {
     // The slot still spreads Vuetify's own item props, `title` among them. Left
     // in, VListItem renders its title element as well as the one written here
@@ -702,6 +730,35 @@ describe("OmniSearch", () => {
       expect(hasRow("Anna Nowak")).toBe(true);
       expect(offerToAdd()).not.toBeNull();
 
+      wrapper.unmount();
+    });
+
+    it("offers to add somebody only once the rows over it are laid out", async () => {
+      // Vuetify draws the first of the rows, and the rest a frame or two on:
+      // an offer drawn between the two was pushed down as they came.
+      const wrapper = mountSearch();
+      await flushPromises();
+      let frames: FrameRequestCallback[] = [];
+      const held = vi
+        .spyOn(window, "requestAnimationFrame")
+        .mockImplementation((frame) => frames.push(frame));
+      const nextFrame = async () => {
+        const due = frames;
+        frames = [];
+        due.forEach((frame) => frame(performance.now()));
+        await flushPromises();
+      };
+
+      searched = [{ id: "jan", name: "Jan Kowalski", type: "person" }];
+      await searchFor(wrapper, "jan kow");
+      expect(hasRow("Jan Kowalski")).toBe(true);
+      expect(offerToAdd()).toBeNull();
+      await nextFrame();
+      expect(offerToAdd()).toBeNull();
+      await nextFrame();
+      expect(offerToAdd()).not.toBeNull();
+
+      held.mockRestore();
       wrapper.unmount();
     });
   });
