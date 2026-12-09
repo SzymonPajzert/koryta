@@ -291,8 +291,8 @@
 
         <!-- One menu per filter, holding exactly that one control, and the
              same menu whether the filter is set or not: in the mock a set
-             chip's body did nothing, so the only way to change „min. 5
-             głosów” to „min. 10” was to clear it and start again. -->
+             chip's body did nothing, so the only way to change „min. wynik
+             5” to „min. wynik 10” was to clear it and start again. -->
         <v-menu
           v-for="shortcut in workRowFilters"
           :key="shortcut.key"
@@ -629,7 +629,7 @@ function chipLook(chip: QueryChip): ChipLook {
   // name („Szpitale”) with nothing in front of it to say what is being
   // filtered. Every other chip names its filter in the label - „Region:
   // Małopolskie”, „Siedziba: Małopolskie”, „Zatrudnieni od 1 marca 2021”,
-  // „Min. 5 głosów”, „Tylko szkice” - so the icon repeated the word beside it,
+  // „Min. wynik 5”, „Tylko szkice” - so the icon repeated the word beside it,
   // in the width of a glyph and its gap, on a rail that shares one 44px line
   // with the heading, the „Filtry” button, the count and the sort. The rows
   // below put the same icon on the companies the sector matched.

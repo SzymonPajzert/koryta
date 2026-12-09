@@ -131,7 +131,7 @@ describe("the table's query bar", () => {
     expect(railChips(wrapper).map((chip) => chip.text())).toEqual([
       "Region: Mazowieckie",
       "Szpitale",
-      "Min. 5 głosów",
+      "Min. wynik 5",
     ]);
   });
 
@@ -297,7 +297,7 @@ describe("the query bar's sort control", () => {
     // Nothing inside it may be hidden at a width: the label is the whole
     // point of the button on a phone.
     expect(button.find(".d-none").exists()).toBe(false);
-    expect(button.attributes("aria-label")).toBe("Sortowanie: Suma ocen");
+    expect(button.attributes("aria-label")).toBe("Sortowanie: Wynik");
   });
 
   /** A freshly loaded table is in whatever order the api returned. The arrow
@@ -454,7 +454,7 @@ describe("the query bar's work row", () => {
     expect(wrapper.emitted("update:minVotes")?.[0]).toEqual([null]);
   });
 
-  /** In the mock the body of a set chip did nothing, so „min. 5 głosów” could
+  /** In the mock the body of a set chip did nothing, so „min. wynik 5” could
    * only be changed by clearing it and starting over. */
   it("opens the same one-control menu from a set chip", async () => {
     const wrapper = await mount({ showProgress: true, minVotes: 5 });
@@ -567,7 +567,7 @@ describe("the query bar's chip colours", () => {
 
   /** One icon on the rail, on the one chip whose label does not name its own
    * filter: „Szpitale” is a bare sector name, where „Region: Małopolskie”,
-   * „Zatrudnieni od 1 marca 2021” and „Min. 5 głosów” each say what they are
+   * „Zatrudnieni od 1 marca 2021” and „Min. wynik 5” each say what they are
    * narrowing. An icon on those repeated the word beside it and spent the
    * width of a glyph doing it, on a rail that shares one line with the
    * heading, the „Filtry” button, the count and the sort. */
@@ -623,7 +623,7 @@ describe("the query bar's chip colours", () => {
     const chip = workRow(wrapper).find(".v-chip");
     const [ink, background] = painted(chip);
     expect(contrastRatio(ink, background)).toBeGreaterThanOrEqual(AA_TEXT);
-    // „min. 5 głosów” says what it filters, so it carries no icon either.
+    // „min. wynik 5” says what it filters, so it carries no icon either.
     expect(chip.find(".v-chip__prepend .v-icon").exists()).toBe(false);
   });
 });

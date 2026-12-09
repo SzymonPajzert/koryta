@@ -288,5 +288,5 @@ class PeopleScoresPublishable(PeopleScoreModel):
         return scores
 
     def bands(self, raw: typing.Mapping[str, float]) -> dict[str, int]:
-        """By the chance itself rather than by rank: a 5 means at least 30 %."""
+        """By the chance itself rather than by rank: a 5 means at least 90 %."""
         return {key: chance_band(value) for key, value in raw.items()}

@@ -51,7 +51,7 @@ describe("ExploreTable's scoreWithName", () => {
   it("prints the total under the name when the page asks for it", async () => {
     const wrapper = await mountTable({ scoreWithName: true });
 
-    expect(wrapper.get("tbody td").text()).toContain("Suma ocen: 4");
+    expect(wrapper.get("tbody td").text()).toContain("Wynik: 4");
   });
 
   /** /eksploruj/tabela still declares the column, so its rows must come out
@@ -59,7 +59,7 @@ describe("ExploreTable's scoreWithName", () => {
   it("says nothing about the score by default", async () => {
     const wrapper = await mountTable();
 
-    expect(wrapper.text()).not.toContain("Suma ocen");
+    expect(wrapper.text()).not.toContain("Wynik");
   });
 
   it("reads a missing total as zero rather than as blank", async () => {
@@ -68,6 +68,6 @@ describe("ExploreTable's scoreWithName", () => {
       items: [{ ...person(), stats: undefined }],
     });
 
-    expect(wrapper.get("tbody td").text()).toContain("Suma ocen: 0");
+    expect(wrapper.get("tbody td").text()).toContain("Wynik: 0");
   });
 });

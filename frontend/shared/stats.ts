@@ -178,19 +178,18 @@ export function pipelineContribution(
  *
  * Human votes sum, because each is somebody's independent opinion and two
  * people saying +3 is a stronger claim than one. Pipeline votes do not: the
- * models look at the same data from different angles and largely agree, so
- * summing them would say "five voters" where there is one dataset, and adding
- * a sixth model would silently rescale a number the explore table sorts on and
- * `bucketPublicationCandidates` cuts into 1-5 bands. Instead the models add one
- * number, `pipelineContribution`: the chance the person gets published where
- * that model has scored them, the highest of the others where it has not.
+ * models all read the same data, so summing them would say "five voters"
+ * where there is one dataset, and adding a sixth model would silently rescale
+ * a number the explore table sorts on and `bucketPublicationCandidates` cuts
+ * into 1-5 bands. Instead the models add one number, `pipelineContribution`:
+ * the chance the person gets published where that model has scored them, the
+ * highest of the others where it has not.
  *
  * `models` keeps each model's own score so a reader can see which one
  * nominated a person, and `humanCount` how many people voted at all. Between
- * them they are what makes the total legible: summing and taking a maximum
- * produce the same 4, and a reader deciding where to spend the next click
- * wants to know whether it came from four models agreeing or one person
- * insisting. `VoteBreakdown` is what renders them.
+ * them they are what makes the total legible: a 4 can be a likely publication
+ * or one person insisting, and a reader deciding where to spend the next click
+ * wants to know which. `VoteBreakdown` is what renders them.
  *
  * `lastVotedAt` deliberately ignores the pipeline: it reads as "when did
  * somebody last look at this", and a nightly re-scoring is not somebody
