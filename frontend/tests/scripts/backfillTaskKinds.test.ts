@@ -46,6 +46,9 @@ function memoryStore(initial: Task[]) {
       for (const task of queued) docs.set(task.id, task);
       return result;
     },
+    transactionByIds: async () => {
+      throw new Error("the backfill writes in one transaction");
+    },
   };
   return { store, docs };
 }

@@ -479,8 +479,9 @@ indexes once this merges" - adds it there instead of only to its notes:
 
 The answers come from a copy of the list up to a minute old, one per server,
 so that a session's calls do not each read every task (`KORYTA_TASKS_TTL_MS`
-shortens it; 0 reads every time). A change is judged on the whole list as its
-transaction reads it afresh.
+shortens it; 0 reads every time). A change is judged on what its transaction
+reads afresh: a new task or dependency against the whole list, anything else
+against the task's own document and the decisions it may close.
 
 A task of kind `goal` groups others: it depends on the tasks that lead to it,
 so a task is put under a goal by adding it to the goal's `dependsOn`. The page
