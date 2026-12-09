@@ -747,13 +747,18 @@ const seoEntity = computed(() =>
 );
 // A teaser names the person in the tab as the page does, and says what the
 // page is: the reader is looking at a draft, not at what the site publishes.
-const seoTitle = computed(
-  () =>
-    seoEntity.value?.name ??
-    (teaser.value
-      ? `${teaser.value.name} - profil niezweryfikowany`
-      : "Strona nieznaleziona"),
-);
+// An article stored without a name is titled as its own page titles it.
+const seoTitle = computed(() => {
+  if (seoEntity.value) {
+    return (
+      seoEntity.value.name ||
+      (seoEntity.value.type === "article" ? "Artykuł" : "")
+    );
+  }
+  return teaser.value
+    ? `${teaser.value.name} - profil niezweryfikowany`
+    : "Strona nieznaleziona";
+});
 const seoDescription = computed(() =>
   seoEntity.value
     ? entityDescription(seoEntity.value, edges.value.length, edges.value)
