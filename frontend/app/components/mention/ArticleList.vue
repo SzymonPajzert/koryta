@@ -88,8 +88,12 @@
               class="mt-1"
             />
             <div class="flex-grow-1 min-w-0">
+              <!-- Worded as the article's own page words a missing name. -->
               <div class="text-body-2 font-weight-medium">
-                {{ mention.name ?? mention.nodeId }}
+                <template v-if="mention.name">{{ mention.name }}</template>
+                <span v-else class="text-medium-emphasis">
+                  Artykuł bez tytułu
+                </span>
               </div>
               <div
                 class="d-flex align-center flex-wrap ga-2 mt-1 text-caption text-medium-emphasis"
