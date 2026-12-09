@@ -3,6 +3,7 @@ import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { useRouter } from "#app";
 import RewizjePage from "../../../app/pages/admin/rewizje/index.vue";
+import { failedWith } from "../../serverRefusals";
 import type { Proposal } from "~~/shared/proposals";
 import type {
   QueueGroup,
@@ -522,6 +523,59 @@ describe("the review queue section", () => {
     expect(wrapper.find('[data-proposal-id="rev-1"]').exists()).toBe(false);
     expect(wrapper.find('[data-proposal-id="rev-2"]').exists()).toBe(true);
     expect(callsTo("/api/revisions/queue")).toHaveLength(1);
+  });
+
+  it("asks before an approval that would take fields off the page", async () => {
+    const erased = [
+      { field: "mainParty", label: "partia główna", from: "PiS", to: "" },
+    ];
+    const refusal = await failedWith(
+      409,
+      "Zatwierdzenie usunie z wpisu: partia główna.",
+      { erased },
+    );
+    serve({ queue: { revisions: [proposal({ published: false })] } });
+    const served = mockAuthRequest.getMockImplementation()!;
+    mockAuthRequest.mockImplementation(
+      async (
+        url: string,
+        options?: { body?: { overwriteNewer?: boolean } },
+      ) => {
+        if (url === "/api/revisions/approve" && !options?.body?.overwriteNewer)
+          throw refusal;
+        return served(url, options);
+      },
+    );
+    const wrapper = await mount();
+    const dialog = wrapper.getComponent({ name: "RevisionEraseDialog" });
+
+    await wrapper
+      .get('[data-proposal-id="rev-1"] [data-row-toggle]')
+      .trigger("click");
+    await wrapper.get('[data-testid="approve-publish-rev-1"]').trigger("click");
+    await flushPromises();
+
+    expect(dialog.props()).toMatchObject({
+      modelValue: true,
+      erased,
+      publish: true,
+      targetName: "Jan Testowy",
+    });
+    expect(wrapper.find('[data-proposal-id="rev-1"]').exists()).toBe(true);
+
+    dialog.vm.$emit("confirm");
+    await flushPromises();
+
+    // Still the approval that was asked for: with the publication.
+    expect(callsTo("/api/revisions/approve").at(-1)![1]).toEqual({
+      body: {
+        revision_id: "rev-1",
+        publish: true,
+        overwriteNewer: ["mainParty"],
+      },
+    });
+    expect(dialog.props("modelValue")).toBe(false);
+    expect(wrapper.find('[data-proposal-id="rev-1"]').exists()).toBe(false);
   });
 
   it("narrows to one author from an open row, with both filters off", async () => {

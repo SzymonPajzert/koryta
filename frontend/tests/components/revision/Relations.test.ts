@@ -3,6 +3,7 @@ import { ref } from "vue";
 import { flushPromises } from "@vue/test-utils";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import Relations from "../../../app/components/revision/Relations.vue";
+import { failedWith } from "../../serverRefusals";
 import type { Proposal } from "~~/shared/proposals";
 import type {
   NodeRelationHistory,
@@ -277,6 +278,46 @@ describe("RevisionRelations", () => {
         ([url]) => url === "/api/revisions/relations",
       ),
     ).toHaveLength(2);
+  });
+
+  it("asks before an approval that would take fields off the relation", async () => {
+    const erased = [
+      { field: "elected", label: "wybrany", from: "tak", to: "" },
+    ];
+    const refusal = await failedWith(
+      409,
+      "Zatwierdzenie usunie z wpisu: wybrany.",
+      { erased },
+    );
+    mockAuthRequest.mockImplementation(
+      async (
+        url: string,
+        options?: { body?: { overwriteNewer?: boolean } },
+      ) => {
+        if (url === "/api/revisions/relations") return structuredClone(PAGE);
+        if (!options?.body?.overwriteNewer) throw refusal;
+        return {};
+      },
+    );
+    const wrapper = await mountSection();
+    const dialog = wrapper.getComponent({ name: "RevisionEraseDialog" });
+
+    await wrapper.get("[data-testid='approve-rev-mayor']").trigger("click");
+    await flushPromises();
+
+    expect(dialog.props()).toMatchObject({
+      modelValue: true,
+      erased,
+      targetName: "Anna Nowak → Jelenia Góra (kandydatura)",
+    });
+
+    dialog.vm.$emit("confirm");
+    await flushPromises();
+
+    expect(mockAuthRequest).toHaveBeenCalledWith("/api/revisions/approve", {
+      body: { revision_id: "rev-mayor", overwriteNewer: ["elected"] },
+    });
+    expect(dialog.props("modelValue")).toBe(false);
   });
 
   it("publishes a draft as it stands", async () => {

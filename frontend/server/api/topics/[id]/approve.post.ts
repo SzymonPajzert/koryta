@@ -69,7 +69,7 @@ export default defineEventHandler(async (event) => {
       candidate.ref,
       { id: candidate.id, ...candidate.data() } as Revision,
       user,
-      true,
+      { publish: true },
     );
   }
 

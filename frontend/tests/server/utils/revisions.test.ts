@@ -1,4 +1,12 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import {
+  describe,
+  it,
+  expect,
+  vi,
+  beforeAll,
+  afterAll,
+  beforeEach,
+} from "vitest";
 import {
   applyRevision,
   getRevisionsForNodes,
@@ -466,6 +474,7 @@ describe("applyRevision", () => {
     stored: Record<string, unknown>,
     data: Record<string, unknown>,
     publish?: boolean,
+    overwriteNewer?: string[],
   ) {
     batch = { set: vi.fn(), update: vi.fn(), commit: vi.fn() };
     const targetRef = {
@@ -483,7 +492,7 @@ describe("applyRevision", () => {
       revisionRef,
       { node_id: "node-1", collection: "nodes", data } as never,
       user,
-      publish,
+      { publish, overwriteNewer },
     );
     return batch.set.mock.calls[0]![1] as Record<string, unknown>;
   }
@@ -607,16 +616,119 @@ describe("applyRevision", () => {
     );
     expect(written.deleted).toBe(true);
   });
+
+  describe("an approval that would erase what the page holds now", () => {
+    // Shaped on the approval of 2026-10-15: the page's creating revision,
+    // filed in March and still pending, states its name, parties and type;
+    // an import in October added a birth date and a register link, and is
+    // what the page shows.
+    const page = {
+      type: "person",
+      name: "Jan Testowy",
+      parties: ["PSL", "PiS"],
+      birthDate: "1970-01-03",
+      rejestrIo: "https://rejestr.io/osoby/1",
+      published: true,
+      revision_id: { id: "import-rev" },
+      stats: { isApproved: true },
+    };
+    const creating = { type: "person", name: "Jan Testowy", parties: ["PiS"] };
+
+    beforeAll(() => {
+      vi.stubGlobal("createError", (error: unknown) => error);
+    });
+    afterAll(() => {
+      vi.unstubAllGlobals();
+    });
+
+    it("is refused with 409, naming the fields, and writes nothing", async () => {
+      await expect(approveOver(page, creating)).rejects.toMatchObject({
+        statusCode: 409,
+        message: "Zatwierdzenie usunie z wpisu: data urodzenia, rejestr.io.",
+        data: {
+          erased: [
+            { field: "birthDate", label: "data urodzenia", from: "1970-01-03" },
+            { field: "rejestrIo", label: "rejestr.io" },
+          ],
+        },
+      });
+      expect(batch.set).not.toHaveBeenCalled();
+      expect(batch.commit).not.toHaveBeenCalled();
+    });
+
+    it("names the parties and the pins a later edit gave the page", async () => {
+      await expect(
+        approveOver(
+          {
+            ...page,
+            mainParty: "PSL",
+            connectedParties: ["PO"],
+            partiesSource: "manual",
+            wikipediaSource: "manual",
+          },
+          creating,
+        ),
+      ).rejects.toMatchObject({
+        message:
+          "Zatwierdzenie usunie z wpisu: data urodzenia, partia główna, " +
+          "partie ustawione ręcznie, powiązania z partiami, rejestr.io, " +
+          "Wikipedia ustawiona ręcznie.",
+      });
+    });
+
+    it("does not ask about a main party that was cleared", async () => {
+      const written = await approveOver(
+        { type: "person", name: "Jan Testowy", parties: ["PO"], mainParty: "" },
+        creating,
+      );
+      expect(written.parties).toEqual(["PiS"]);
+    });
+
+    it("writes the older snapshot once the reviewer confirmed", async () => {
+      const written = await approveOver(page, creating, undefined, [
+        "birthDate",
+        "rejestrIo",
+      ]);
+      expect(written.parties).toEqual(["PiS"]);
+      expect(written).not.toHaveProperty("birthDate");
+      expect(written).not.toHaveProperty("rejestrIo");
+      expect(batch.commit).toHaveBeenCalledTimes(1);
+    });
+
+    it("lets through a revision that states what the page holds", async () => {
+      // The fields the page owns are carried across, not erased.
+      const { published: _p, revision_id: _r, stats: _s, ...data } = page;
+      const written = await approveOver(page, { ...data, parties: ["PiS"] });
+      expect(written.parties).toEqual(["PiS"]);
+      expect(written.birthDate).toBe("1970-01-03");
+    });
+
+    it("does not ask about a removal, which takes the page away", async () => {
+      const written = await approveOver(page, {
+        deleted: true,
+        delete_reason: "duplikat",
+      });
+      expect(written.deleted).toBe(true);
+    });
+  });
 });
 
 describe("applyRevision, on a relation", () => {
   const revisionRef = { id: "rev-2" } as unknown as DocumentReference;
+
+  beforeAll(() => {
+    vi.stubGlobal("createError", (error: unknown) => error);
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
 
   /** Approve a revision saying `data` of an edge that currently holds
    * `stored`, and return what the edge was written with. */
   async function approveEdgeOver(
     stored: Record<string, unknown> | undefined,
     data: Record<string, unknown>,
+    options?: { overwriteNewer: string[] },
   ) {
     const batch = { set: vi.fn(), update: vi.fn(), commit: vi.fn() };
     const targetRef = {
@@ -634,6 +746,7 @@ describe("applyRevision, on a relation", () => {
       revisionRef,
       { node_id: "edge-1", collection: "edges", data } as never,
       { uid: "reviewer" },
+      options,
     );
     return batch.set.mock.calls[0]![1] as Record<string, unknown>;
   }
@@ -666,6 +779,26 @@ describe("applyRevision, on a relation", () => {
 
   it("takes the ends from the revision where nothing is stored", async () => {
     expect(await approveEdgeOver(undefined, filed)).toMatchObject(filed);
+  });
+
+  it("asks about what it would lose, not about the ends it keeps", async () => {
+    const moved = { ...filed, source: "person-new", end_date: "2024-06-30" };
+    const { source: _source, target: _target, ...said } = filed;
+
+    await expect(approveEdgeOver(moved, said)).rejects.toMatchObject({
+      statusCode: 409,
+      data: {
+        erased: [{ field: "end_date", label: "data do", from: "2024-06-30" }],
+      },
+    });
+    const written = await approveEdgeOver(moved, said, {
+      overwriteNewer: ["end_date"],
+    });
+    expect(written).toMatchObject({
+      source: "person-new",
+      target: "place-old",
+    });
+    expect(written).not.toHaveProperty("end_date");
   });
 });
 

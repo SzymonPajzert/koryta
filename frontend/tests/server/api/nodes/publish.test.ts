@@ -371,6 +371,52 @@ describe("api/nodes/publish", () => {
     expect(setPaths[0]).toBe("nodes/node-1");
   });
 
+  describe("the newest revision against what the page holds", () => {
+    // An ingest writes the page and its revision together, so the newest
+    // revision is the page as it stands and the 409 /api/revisions/approve
+    // gives a stale one does not come up. Where something wrote the page past
+    // it, it does.
+    const person = {
+      type: "person",
+      name: "Jan Testowy",
+      parties: ["PiS"],
+      birthDate: "1970-01-03",
+    };
+
+    it("publishes a page its newest revision describes", async () => {
+      stored["nodes/node-1"] = { ...person };
+      stored["revisions/rev-1"] = {
+        node_id: "node-1",
+        data: { ...person },
+        update_time: "2026-10-14T04:47:06Z",
+      };
+
+      const result = await handler({} as never);
+
+      expect(result).toMatchObject({
+        published: true,
+        approvedRevisionId: "rev-1",
+      });
+    });
+
+    it("refuses where approving it would erase what the page holds", async () => {
+      stored["nodes/node-1"] = { ...person };
+      stored["revisions/rev-1"] = {
+        node_id: "node-1",
+        data: { type: "person", name: "Jan Testowy", birthDate: "1970-01-03" },
+        update_time: "2026-10-14T04:47:06Z",
+      };
+
+      await expect(handler({} as never)).rejects.toMatchObject({
+        statusCode: 409,
+        message:
+          "Najnowsza wersja usunie z wpisu: partie. Wybierz wersję na liście rewizji.",
+        data: { erased: [{ field: "parties", from: "PiS", to: "" }] },
+      });
+      expect(mockCommit).not.toHaveBeenCalled();
+    });
+  });
+
   it("tells the author their suggestion went live", async () => {
     // The same message `/api/revisions/approve` sends. Somebody whose proposal
     // is approved this way is owed it as much as one approved from the queue.

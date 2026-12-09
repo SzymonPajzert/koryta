@@ -20,6 +20,9 @@ const bodyValidator = z.object({
   /** Publish the target in the same step. Left out, approving changes what the
    * page says without changing who can see it. */
   publish: z.boolean().optional(),
+  /** The fields the reviewer agreed to lose. An approval that erases any
+   * other answers 409 with all of them under `data.erased`. */
+  overwriteNewer: z.array(z.string()).optional(),
 });
 
 /** Refuses to leave an edge published while one of its ends is a draft.
@@ -68,6 +71,9 @@ async function assertEdgeRevisionPublishable(
  * an ingest writing a revision of its own, so nothing a person suggested could
  * be accepted. Approving is idempotent: re-approving the revision a target
  * already points at rewrites the same snapshot.
+ *
+ * Answers 409 where the snapshot lacks fields the target holds now, naming
+ * them, unless `overwriteNewer` names them all (see `applyRevision`).
  */
 export default defineEventHandler(async (event) => {
   const body = await readValidatedBody(event, (body) =>
@@ -115,7 +121,7 @@ export default defineEventHandler(async (event) => {
     revisionRef,
     revision as Revision,
     user,
-    body.publish,
+    { publish: body.publish, overwriteNewer: body.overwriteNewer },
   );
 
   // The node and entity endpoints are cached per handler, so a page approved

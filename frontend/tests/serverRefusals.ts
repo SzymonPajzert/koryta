@@ -10,21 +10,21 @@ import {
 // through on the site: Nuxt's own handler leaves JSON requests to it.
 import { defaultHandler } from "nitropack/runtime/internal/error/prod";
 
-/** A request turned down: the status, and the words, if any, that the
- * handler gave `createError`. */
-export type Refusing = { status: number; message?: string };
+/** A request turned down: the status, and the words and the data, if any,
+ * that the handler gave `createError`. */
+export type Refusing = { status: number; message?: string; data?: unknown };
 
 /**
  * Answers as the site's server does when a handler throws
- * `createError({ statusCode, message })`: through Nitro's error handler, as
+ * `createError({ statusCode, message, data })`: through Nitro's error handler, as
  * a production build runs it. Not h3's bare one, which `registerEndpoint`
  * would use for an error thrown in a handler: that leaves the message out of
  * the body, and a test against it would prove the page right for a shape no
  * server sends.
  */
-export function refuse(event: H3Event, { status, message }: Refusing) {
+export function refuse(event: H3Event, { status, message, data }: Refusing) {
   const response = defaultHandler(
-    createError({ statusCode: status, message }),
+    createError({ statusCode: status, message, data }),
     event,
   );
   setResponseHeaders(event, response.headers);
@@ -36,12 +36,13 @@ const REFUSAL = "/api/test/refusal";
 let registered = false;
 
 /** The error `$fetch` fails with when the server turns a request down with
- * `status` and `message`: fetched for real, through the ofetch the page's
- * requests go out with, from an endpoint that answers with `refuse`. For a
- * mocked `authRequest` to fail with, as a signed-in reader's request does. */
+ * `status`, `message` and `data`: fetched for real, through the ofetch the
+ * page's requests go out with, from an endpoint that answers with `refuse`. For
+ * a mocked `authRequest` to fail with, as a signed-in reader's request does. */
 export async function failedWith(
   status: number,
   message?: string,
+  data?: unknown,
 ): Promise<unknown> {
   if (!registered) {
     registered = true;
@@ -50,11 +51,17 @@ export async function failedWith(
       return refuse(event, {
         status: Number(query.status),
         message: typeof query.message === "string" ? query.message : undefined,
+        data:
+          typeof query.data === "string" ? JSON.parse(query.data) : undefined,
       });
     });
   }
   return await $fetch(REFUSAL, {
-    query: message === undefined ? { status } : { status, message },
+    query: {
+      status,
+      ...(message === undefined ? {} : { message }),
+      ...(data === undefined ? {} : { data: JSON.stringify(data) }),
+    },
   }).then(
     () => {
       throw new Error(`${REFUSAL} answered 200`);

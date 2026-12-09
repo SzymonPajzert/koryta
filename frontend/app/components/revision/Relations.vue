@@ -279,6 +279,12 @@
       @confirm="reject"
     />
 
+    <RevisionEraseDialog
+      v-model="eraseOpen"
+      v-bind="eraseDialog"
+      @confirm="confirmErase"
+    />
+
     <v-snackbar v-model="noticeShown" :timeout="4000">{{ notice }}</v-snackbar>
     <v-snackbar v-model="errorShown" color="error" :timeout="6000">
       {{ error }}
@@ -648,24 +654,18 @@ const publishing = ref<string | null>(null);
 const rejectOpen = ref(false);
 const rejectTarget = ref<Proposal | null>(null);
 
-async function approve(revision: Proposal, { publish }: { publish: boolean }) {
-  deciding.value = revision.id;
-  try {
-    await authRequest("/api/revisions/approve", {
-      body: { revision_id: revision.id, ...(publish ? { publish: true } : {}) },
-    });
+const { approve, eraseOpen, eraseDialog, confirmErase } = useRevisionApproval({
+  deciding,
+  failed: report,
+  approved: async (_revision, publish) => {
     announce(
       publish
         ? "Zatwierdzono zmianę i opublikowano powiązanie."
         : "Zatwierdzono zmianę powiązania.",
     );
     await load();
-  } catch (err) {
-    report(err);
-  } finally {
-    deciding.value = null;
-  }
-}
+  },
+});
 
 function openReject(revision: Proposal) {
   rejectTarget.value = revision;

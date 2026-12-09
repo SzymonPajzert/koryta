@@ -13,6 +13,9 @@
  */
 
 import { editSchemas } from "./api";
+import { warsawDate } from "./dates";
+import type { Company, Person } from "./model";
+import { normalizeUpdateTime } from "./revisions";
 
 /** One field a revision would change.
  *
@@ -29,15 +32,28 @@ export interface RevisionChange {
   to: string | null;
 }
 
+/** The pins that keep the importers off a value a person set, each written by
+ * `/api/revisions/create` beside the field it is named after. A diff leaves
+ * them out; `erasedFields` names them, since losing one hands the value back
+ * to the importers. */
+const pinLabels: Record<string, string> = {
+  partiesSource: "partie ustawione ręcznie",
+  wikipediaSource: "Wikipedia ustawiona ręcznie",
+  nameSource: "nazwa ustawiona ręcznie",
+  categoriesSource: "kategorie ustawione ręcznie",
+  isPublicSource: "własność ustawiona ręcznie",
+  paidSeatsSource: "płatne funkcje ustawione ręcznie",
+} satisfies Record<
+  Extract<keyof Person | keyof Company, `${string}Source`>,
+  string
+>;
+
 /** Fields nobody proposes and nobody should read as a change.
  *
  * Three groups. The structural ones say what the document *is* rather than what
- * it claims - an edge restates its own endpoints in every revision - and
- * `isPublicSource`, `categoriesSource`, `partiesSource`, `paidSeatsSource`
- * and `wikipediaSource` are bookkeeping `/api/revisions/create` writes
- * alongside `isPublic`, `categories`, `parties`, `paidSeats` and `wikipedia`.
- * Removal is rendered as its own thing, not as `deleted: — → tak`, so both of
- * its fields are dropped too.
+ * it claims - an edge restates its own endpoints in every revision - and the
+ * pins are bookkeeping (`pinLabels`). Removal is rendered as its own thing, not
+ * as `deleted: — → tak`, so both of its fields are dropped too.
  *
  * The rest is `INTERNAL_FIELDS` from `server/utils/revisions.ts`: bookkeeping
  * the document owns rather than states. The stored side already has these
@@ -55,11 +71,7 @@ export const skippedChangeFields = new Set([
   "type",
   "source",
   "target",
-  "isPublicSource",
-  "categoriesSource",
-  "partiesSource",
-  "paidSeatsSource",
-  "wikipediaSource",
+  ...Object.keys(pinLabels),
   "deleted",
   "delete_reason",
   "stats",
@@ -134,6 +146,14 @@ export const revisionFieldLabels: Record<string, string> = {
   member_parties: "partie członkostwa",
   supported_by: "poparcie (PKW)",
   backing_parties: "partie popierające",
+  // stored, and in no form: a public founder's edge, the 2025 dataset's
+  // relations and photos, what the article crawler keeps
+  founder: "założyciel",
+  text: "treść",
+  imageUrl: "zdjęcie",
+  meta: "metadane artykułu",
+  subtitle: "podtytuł",
+  estimates: "szacunki",
 };
 
 export function revisionFieldLabel(field: string): string {
@@ -244,4 +264,57 @@ export function revisionChanges(
   // every time - Firestore does not promise a key order and `Object.keys` on a
   // decoded document has followed insertion order more than once.
   return changes.sort((a, b) => a.label.localeCompare(b.label, "pl"));
+}
+
+/** Stamps written straight onto documents that no revision states: an old
+ * edit path's `update_time`/`update_user`, and the 2025 dataset's `user` and
+ * `date` (who created the page, epoch ms). Every approval drops them, and
+ * listing them would only teach a reviewer to click past the list. */
+const unstatedStamps = new Set(["update_time", "update_user", "user", "date"]);
+
+/** A stored value as text, or null where there is nothing to lose: absent,
+ * blank, an empty list or an empty map. A pin's `"manual"` reads as „tak”, a
+ * timestamp (or the map one was stored as) as its day, and a reference as its
+ * path, which spares `renderFieldValue` stringifying one (that can throw). */
+function heldValue(value: unknown): string | null {
+  if (value === "manual") return "tak";
+  if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+    const moment = normalizeUpdateTime(value);
+    if (moment) return warsawDate(new Date(moment));
+    const { path } = value as { path?: unknown };
+    if (typeof path === "string") return path;
+    if (Object.keys(value).length === 0) return null;
+  }
+  const text = renderFieldValue(value);
+  return text === null || text.trim() === "" ? null : text;
+}
+
+/** The fields `stored` holds that writing `next` over it would delete or
+ * blank, each as a change to `""`.
+ *
+ * Approving writes a revision with `set`, so whatever it lacks goes, and a
+ * field it states empty is blanked. `revisionChanges` measures a proposal
+ * against the approved revision rather than the document, and skips what the
+ * proposal does not mention, so a field that reached the page after the
+ * proposal was filed (a birth date from a later import) is erased without
+ * ever being shown. This is the list /api/revisions/approve refuses on unless
+ * told to go ahead (decision on 2026-11-18).
+ *
+ * Stated empty counts as erasing: the edit dialog posts every field of its
+ * form, so a stale proposal says `birthDate: ""` for a page that had none when
+ * it was filed.
+ */
+export function erasedFields(
+  stored: Record<string, unknown>,
+  next: Record<string, unknown>,
+): RevisionChange[] {
+  const erased: RevisionChange[] = [];
+  for (const [field, value] of Object.entries(stored)) {
+    if (unstatedStamps.has(field)) continue;
+    const from = heldValue(value);
+    if (from === null || heldValue(next[field]) !== null) continue;
+    const label = pinLabels[field] ?? revisionFieldLabel(field);
+    erased.push({ field, label, from, to: "" });
+  }
+  return erased.sort((a, b) => a.label.localeCompare(b.label, "pl"));
 }

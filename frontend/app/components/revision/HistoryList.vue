@@ -208,6 +208,12 @@
       @confirm="reject"
     />
 
+    <RevisionEraseDialog
+      v-model="eraseOpen"
+      v-bind="eraseDialog"
+      @confirm="confirmErase"
+    />
+
     <v-snackbar v-model="noticeShown" :timeout="4000">{{ notice }}</v-snackbar>
     <v-snackbar v-model="errorShown" color="error" :timeout="6000">
       {{ error }}
@@ -492,15 +498,13 @@ const deciding = ref<string | null>(null);
 const rejectOpen = ref(false);
 const rejectTarget = ref<Proposal | null>(null);
 
-/** Re-read after a decision rather than patched in place: approving one
- * revision supersedes whichever was approved before, and the statuses of both
- * have to change together. */
-async function approve(row: Proposal, { publish }: { publish: boolean }) {
-  deciding.value = row.id;
-  try {
-    await authRequest("/api/revisions/approve", {
-      body: { revision_id: row.id, ...(publish ? { publish: true } : {}) },
-    });
+const { approve, eraseOpen, eraseDialog, confirmErase } = useRevisionApproval({
+  deciding,
+  failed: report,
+  /** Re-read after a decision rather than patched in place: approving one
+   * revision supersedes whichever was approved before, and the statuses of
+   * both have to change together. */
+  approved: async (_row, publish) => {
     announce(
       publish
         ? "Zatwierdzono tę wersję i opublikowano stronę."
@@ -508,12 +512,8 @@ async function approve(row: Proposal, { publish }: { publish: boolean }) {
     );
     await load();
     emit("changed");
-  } catch (err) {
-    report(err);
-  } finally {
-    deciding.value = null;
-  }
-}
+  },
+});
 
 function openReject(row: Proposal) {
   rejectTarget.value = row;

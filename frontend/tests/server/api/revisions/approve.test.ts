@@ -698,4 +698,91 @@ describe("api/revisions/approve", () => {
       expect(afterHandPublication).not.toHaveBeenCalled();
     });
   });
+
+  describe("an approval that would erase what the page holds now", () => {
+    // Shaped on the approval of 2026-10-15: the page's creating revision,
+    // filed in March by the pipeline and still pending, against the page an
+    // October import filled in with a birth date and a register link.
+    beforeEach(() => {
+      stored["revisions/rev-1"] = {
+        node_id: "node-1",
+        collection: "nodes",
+        status: "pending",
+        update_automatic: true,
+        data: { type: "person", name: "Jan Testowy", parties: ["PiS"] },
+      };
+      stored["nodes/node-1"] = {
+        type: "person",
+        name: "Jan Testowy",
+        parties: ["PSL", "PiS"],
+        birthDate: "1970-01-03",
+        rejestrIo: "https://rejestr.io/osoby/1",
+        published: true,
+        revision_id: { path: "revisions/import-rev" },
+      };
+    });
+
+    it("answers 409 with the fields, and approves nothing", async () => {
+      await expect(handler({} as never)).rejects.toMatchObject({
+        statusCode: 409,
+        data: {
+          erased: [
+            {
+              field: "birthDate",
+              label: "data urodzenia",
+              from: "1970-01-03",
+              to: "",
+            },
+            {
+              field: "rejestrIo",
+              label: "rejestr.io",
+              from: "https://rejestr.io/osoby/1",
+              to: "",
+            },
+          ],
+        },
+      });
+      expect(mockCommit).not.toHaveBeenCalled();
+      expect(notifyRevisionReviewed).not.toHaveBeenCalled();
+    });
+
+    it("approves once the request says the reviewer saw them", async () => {
+      requestApproval({ overwriteNewer: ["birthDate", "rejestrIo"] });
+
+      await handler({} as never);
+
+      expect(writtenTarget()).toMatchObject({ parties: ["PiS"] });
+      expect(writtenTarget()).not.toHaveProperty("birthDate");
+      expect(writtenTarget()).not.toHaveProperty("rejestrIo");
+      expect(mockCommit).toHaveBeenCalledTimes(1);
+    });
+
+    it("asks again when the page gained a field since the question", async () => {
+      requestApproval({ overwriteNewer: ["birthDate"] });
+
+      await expect(handler({} as never)).rejects.toMatchObject({
+        statusCode: 409,
+        data: { erased: [{ field: "birthDate" }, { field: "rejestrIo" }] },
+      });
+      expect(mockCommit).not.toHaveBeenCalled();
+    });
+
+    it("asks the same of a relation", async () => {
+      storeEdgeRevision(
+        { source: "a", target: "b", type: "employed", name: "Prezes" },
+        {
+          source: "a",
+          target: "b",
+          type: "employed",
+          name: "Prezes",
+          end_date: "2024-06-30",
+        },
+      );
+
+      await expect(handler({} as never)).rejects.toMatchObject({
+        statusCode: 409,
+        data: { erased: [{ field: "end_date", label: "data do" }] },
+      });
+    });
+  });
 });

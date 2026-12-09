@@ -8,6 +8,7 @@ import { cascadeUnpublishEdges } from "~~/server/utils/edgePublication";
 import {
   applyRevision,
   latestApplicableRevision,
+  type ErasedFieldsRefusal,
 } from "~~/server/utils/revisions";
 import { CONTENT_CHANGED_AT } from "~~/shared/lastmod";
 import { notifyRevisionReviewed } from "~~/server/utils/revisionNotifications";
@@ -56,12 +57,29 @@ export default defineEventHandler(async (event) => {
           "Nie można opublikować strony: nie ma żadnej rewizji, którą dałoby się zatwierdzić.",
       });
     }
-    await applyRevision(
-      db,
-      approvedRevision.ref,
-      approvedRevision.revision,
-      user,
-    );
+    // The newest revision is normally what the page holds. Where something
+    // wrote the page past it, approving it here would erase that unseen, so
+    // the version is picked on the list instead, whose confirm names the
+    // fields.
+    try {
+      await applyRevision(
+        db,
+        approvedRevision.ref,
+        approvedRevision.revision,
+        user,
+      );
+    } catch (err) {
+      const erased = (err as { data?: Partial<ErasedFieldsRefusal> }).data
+        ?.erased;
+      if (!erased) throw err;
+      throw createError({
+        statusCode: 409,
+        message: `Najnowsza wersja usunie z wpisu: ${erased
+          .map((change) => change.label)
+          .join(", ")}. Wybierz wersję na liście rewizji.`,
+        data: { erased } satisfies ErasedFieldsRefusal,
+      });
+    }
   }
 
   // Hiding the page hides the relations that lean on it, and in that order: no
