@@ -129,11 +129,12 @@ committee_to_party: dict[str, list[str]] = {
     "kkw sld+sdpl+pd+up lewica i demokraci": ["SLD"],
     "koalicyjny komitet wyborczy lewica i demokraci sld+sdpl+pd+up": ["SLD"],
     "koalicyjny komitet wyborczy zjednoczona lewica sld+tr+pps+up+zieloni": ["SLD"],
-    "kkw lewica": ["SLD"],
     # Nowa Lewica is SLD renamed, in 2021. Before that date the list said SLD
-    # and this says SLD; after it, both say Nowa Lewica.
+    # and this says SLD; after it, both say Nowa Lewica. 'KKW Lewica' is the
+    # name only its 2024 local lists have (decision on 2026-11-18); its 2024
+    # European list is in `committee_by_year`.
     "komitet wyborczy nowa lewica": ["Nowa Lewica"],
-    "koalicyjny komitet wyborczy lewica": ["Nowa Lewica"],
+    "kkw lewica": ["Nowa Lewica"],
     "komitet wyborczy partia razem": ["Razem"],
     "komitet wyborczy partii razem": ["Razem"],
     "komitet wyborczy nowoczesna ryszarda petru": ["Nowoczesna"],
@@ -406,8 +407,33 @@ committee_to_party: dict[str, list[str]] = {
 }
 
 
-def parties_of_committee(committee: str | None) -> list[str]:
-    """The parties a committee stands for, or nothing if it is not known."""
+#: The names PKW gave to different committees in different elections, with the
+#: parties each stands for by the year of the election. Any other year gives no
+#: party, and so does a candidacy with no year: nothing says which it was.
+committee_by_year: dict[str, dict[int, list[str]]] = {
+    # Nowa Lewica's 2024 European list. The 2010 local lists of that name, in
+    # twelve województwa, were not SLD's: SLD stood on its own that year, and
+    # Nowa Lewica did not exist (decision on 2026-11-18).
+    "koalicyjny komitet wyborczy lewica": {2024: ["Nowa Lewica"]},
+}
+
+
+def _year(value: object) -> int | None:
+    """The election year as a number, whichever type the row has it in: a
+    payload's is a string, a frame's an int or a float."""
+    text = str(value).strip()[:4]
+    return int(text) if len(text) == 4 and text.isdigit() else None
+
+
+def parties_of_committee(committee: str | None, year: object = None) -> list[str]:
+    """The parties a committee stands for, or nothing if it is not known.
+
+    `year` is the election's, which a name in `committee_by_year` needs.
+    """
     if not committee:
         return []
-    return committee_to_party.get(normalise_committee(committee), [])
+    name = normalise_committee(committee)
+    if name in committee_by_year:
+        known = _year(year)
+        return committee_by_year[name].get(known, []) if known is not None else []
+    return committee_to_party.get(name, [])

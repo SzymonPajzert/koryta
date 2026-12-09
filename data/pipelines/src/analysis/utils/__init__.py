@@ -77,7 +77,9 @@ def append_nice_history(ctx: Context, df, company_names, teryt: Teryt):
 
         elections = []
         for el in empty_list_if_nan(row["elections"]):
-            parties_simplified.update(parties_of_committee(el["party"]))
+            parties_simplified.update(
+                parties_of_committee(el["party"], el["election_year"])
+            )
 
             start_election: date = election_date.get(
                 el["election_year"], date(year=int(el["election_year"]), month=1, day=1)

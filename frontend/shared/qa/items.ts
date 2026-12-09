@@ -99,6 +99,7 @@ export { default as kategoria_w_likwidacji } from "./items/kategoria-w-likwidacj
 export { default as kategorie_firm_edytowalne } from "./items/kategorie-firm-edytowalne";
 export { default as kategorie_firm_na_listach } from "./items/kategorie-firm-na-listach";
 export { default as kategorie_spolek_wedlug_glownej_dzialalnosci } from "./items/kategorie-spolek-wedlug-glownej-dzialalnosci";
+export { default as kkw_lewica_2024_to_nowa_lewica } from "./items/kkw-lewica-2024-to-nowa-lewica";
 export { default as kolejka_i_autograf_od_razu } from "./items/kolejka-i-autograf-od-razu";
 export { default as kolejka_imie_prowadzi_do_strony_osoby } from "./items/kolejka-imie-prowadzi-do-strony-osoby";
 export { default as kolejka_mowi_co_oznacza_glos } from "./items/kolejka-mowi-co-oznacza-glos";

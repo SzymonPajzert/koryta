@@ -21,12 +21,12 @@ class Election:
     election_year: str | None = None
     teryt: str | None = None
     # The national party this candidacy puts the person with, when
-    # `committee_to_party` names exactly one. A coalition leaves this None on
+    # `parties_of_committee` names exactly one. A coalition leaves this None on
     # purpose: the stored edge holds a single `party`, and picking one half of
     # Trzecia Droga would assert something PKW never recorded. The committee is
     # still stored, and the person's own `parties` still gets both.
     party: str | None = None
-    # Whether `committee_to_party` recognised the committee at all - true for a
+    # Whether `parties_of_committee` recognised the committee at all - true for a
     # coalition too, where `party` stays None. This is what the ingest approves
     # an enrichment revision on: the map is a curated table of exact committee
     # names, so a hit means a human has already vouched for this committee, and
