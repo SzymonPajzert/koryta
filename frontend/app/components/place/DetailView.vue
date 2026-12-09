@@ -292,15 +292,13 @@ const subjectPublished = computed(() => company.value?.published === true);
 
 const { sources, targets, refresh: refreshEdges } = await useEdges(nodeId);
 const edges = computed(() => [...sources.value, ...targets.value]);
-// Shareholders, and the seat while the migration is still running - once no
-// region->place `owns` edge is left, `seat` here can become its own row.
+/** Shareholders and founders. Not the seat: it says where the company is
+ * registered, and the header prints it as „Lokalizacja". */
 const ownerEdges = computed(() =>
-  sources.value.filter((e) => e.type === "owns" || e.type === "seat"),
+  sources.value.filter((e) => e.type === "owns"),
 );
-/** One row per owner. A gmina that owns the company it seats has both edges,
- * and the row is its `owns` one - the seat is still what „Lokalizacja" is read
- * from. See `onePerNode`. */
-const owners = computed(() => onePerNode(ownerEdges.value, ["owns", "seat"]));
+/** One row per owner, however many copies of the relation there are. */
+const owners = computed(() => onePerNode(ownerEdges.value));
 /** What the company holds, and the foundations and associations it set up,
  * which hold no shares to be held: those come in as an `owns` edge marked
  * `founder`, and the list says „założona” beside them (Szymon picked them
@@ -321,13 +319,15 @@ const subsidiaries = computed(() =>
  * is not a place off the page altogether. Identity works as the key because
  * both lists and `edges` read the same cached `sources`/`targets` computeds
  * from `useEdges`, so they hold the same objects. Every owner edge counts as
- * drawn, the ones `owners` folded into another row included: the seat of a
- * gmina already listed as an owner would otherwise turn up again down here. */
+ * drawn, the copies `owners` folded into one row included.
+ *
+ * The seat is left out by its type: it is „Lokalizacja" in the header, and a
+ * row for it here would print the town on every company page. */
 const listedAbove = computed(
   () => new Set([...ownerEdges.value, ...subsidiaries.value]),
 );
 const historyEdges = computed(() =>
-  edges.value.filter((e) => !listedAbove.value.has(e)),
+  edges.value.filter((e) => e.type !== "seat" && !listedAbove.value.has(e)),
 );
 
 /** Where the institution sits: the region at the other end of its `seat`.
