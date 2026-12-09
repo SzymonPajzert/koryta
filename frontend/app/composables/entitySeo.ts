@@ -5,6 +5,7 @@ import { displayRole } from "~~/shared/companyBodies";
 import { isoDay, longDate } from "~~/shared/dates";
 import { relationsPlural, type EdgeNode } from "~/composables/edges";
 import { polishCounting } from "~/composables/polish";
+import { partiesOnlyBacked } from "~/utils/partyStatements";
 
 export type EntityNode = Person | Company | Article | Region | Topic;
 
@@ -57,12 +58,16 @@ export function entityDescription(
 
   switch (entity.type) {
     case "person": {
+      // Less a party only a PKW backing ties them to, which the header draws
+      // apart: a name with its parties reads as a membership.
+      const backed = partiesOnlyBacked(edges);
+      const own = asArray(entity.parties).filter((party) => !backed.has(party));
       const facts = compose(
-        withParties(entity.name, entity.parties),
+        withParties(entity.name, own),
         personClauses(edges),
       );
       if (facts) return facts;
-      const named = namedParties(entity.parties);
+      const named = namedParties(own);
       const parties = named.length ? ` (${named.join(", ")})` : "";
       const lead = `${entity.name}${parties} w bazie koryciarstwa`;
       return truncateDescription(

@@ -77,8 +77,10 @@
                voters' committee does (decision on 2026-11-17).
                A backing party is the backing chip alone, which says what it is
                on hover, as the list's party has no label either (decision on
-               2026-11-17). A backer that is no party keeps the word: its name
-               beside the committee's would read as one. -->
+               2026-11-17). A backer named by its name - no party, or one under
+               „Inne” - keeps the word: its name beside the committee's would
+               read as one. What the row already says is not said again; see
+               `backingOf`. -->
           <span
             v-if="pkw.get(edge)"
             class="statements"
@@ -671,7 +673,8 @@ function predecessorOf(edge: EdgeNode): Predecessor[] {
    word beside its label, where a flex row put the label on a line of its
    own. */
 .statements {
-  line-height: 1.5;
+  /* As `text-caption` beside it: a wrapped name read as two. */
+  line-height: 1.25rem;
 }
 
 .statements > *,
@@ -684,6 +687,7 @@ function predecessorOf(edge: EdgeNode): Predecessor[] {
 }
 
 .statement > .chip {
+  line-height: 1.5;
   margin-right: 4px;
 }
 

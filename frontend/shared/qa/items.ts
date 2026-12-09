@@ -198,6 +198,7 @@ export { default as polityka_prywatnosci_zapytania_wyszukiwarki } from "./items/
 export { default as pomiar_tabeli_eksploruj } from "./items/pomiar-tabeli-eksploruj";
 export { default as pomiar_uzycia_strony } from "./items/pomiar-uzycia-strony";
 export { default as poparcie_pkw_na_kandydaturach } from "./items/poparcie-pkw-na-kandydaturach";
+export { default as poparcie_pkw_raz } from "./items/poparcie-pkw-raz";
 export { default as poprawianie_powiazan } from "./items/poprawianie-powiazan";
 export { default as porownanie_rewizji_da_sie_przewinac } from "./items/porownanie-rewizji-da-sie-przewinac";
 export { default as postep_oswiadczen_na_biezaco } from "./items/postep-oswiadczen-na-biezaco";

@@ -547,6 +547,73 @@ describe("EmploymentHistory", () => {
     expect(wrapper.findComponent(PartyChip).exists()).toBe(false);
   });
 
+  it("draws the list's own party once where the backing repeats it", () => {
+    const wrapper = mountHistory([
+      candidacy({
+        party: "PO",
+        committee: "KKW KOALICJA OBYWATELSKA",
+        supported_by: "Platforma Obywatelska RP",
+        backing_parties: ["PO"],
+      }),
+    ]);
+
+    const chips = wrapper.findAllComponents(PartyChip);
+    expect(chips.map((chip) => chip.text())).toEqual(["PO"]);
+    expect(chips[0]!.get(".chip").classes()).not.toContain("chip--backing");
+    expect(wrapper.find('[data-testid="edge-statements-e1"]').exists()).toBe(
+      false,
+    );
+  });
+
+  it("keeps the backing chip of a party the list does not name beside its own", () => {
+    const wrapper = mountHistory([
+      candidacy({
+        party: "PO",
+        supported_by: "popierana przez: PO, PSL",
+        backing_parties: ["PO", "PSL"],
+      }),
+    ]);
+
+    const chips = wrapper.findAllComponents(PartyChip);
+    expect(chips.map((chip) => chip.text())).toEqual(["PO", "PSL"]);
+    expect(chips[1]!.get(".chip").classes()).toContain("chip--backing");
+  });
+
+  it("names a backer filed under „Inne” after „poparcie”, with no second chip", () => {
+    const wrapper = mountHistory([
+      candidacy({
+        party: "Inne",
+        committee: "KWW PRZYKŁADOWE JUTRO",
+        supported_by: "popierana przez partię polityczną: Ruch Przykładowy",
+        backing_parties: ["Inne"],
+      }),
+    ]);
+
+    const chips = wrapper.findAllComponents(PartyChip);
+    expect(chips.map((chip) => chip.text())).toEqual(["Inne"]);
+    expect(chips[0]!.get(".chip").classes()).not.toContain("chip--backing");
+    const statements = wrapper.get('[data-testid="edge-statements-e1"]');
+    expect(statements.text()).toBe("poparcie Ruch Przykładowy");
+    expect(statements.get(".statement__name").attributes("title")).toBe(
+      "PKW: popierana przez partię polityczną: Ruch Przykładowy",
+    );
+  });
+
+  it("does not name a backer that is the committee itself", () => {
+    const wrapper = mountHistory([
+      candidacy({
+        committee: 'KOMITET WYBORCZY "NASZ PRZYKŁAD"',
+        supported_by: "Komitet Wyborczy Nasz Przykład",
+      }),
+    ]);
+
+    expect(wrapper.text()).toContain('KOMITET WYBORCZY "NASZ PRZYKŁAD"');
+    expect(wrapper.text()).not.toContain("poparcie");
+    expect(wrapper.find('[data-testid="edge-statements-e1"]').exists()).toBe(
+      false,
+    );
+  });
+
   it("names a party the candidate declared that the list does not", () => {
     const wrapper = mountHistory([
       candidacy({

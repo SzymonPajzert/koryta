@@ -1,4 +1,5 @@
 import { asArray } from "~~/shared/model";
+import { OTHER_PARTY } from "~~/shared/misc";
 
 /** What PKW says on a candidacy beyond the list it was on: who backed it and
  * which party the candidate declared, read by the pipeline
@@ -6,25 +7,48 @@ import { asArray } from "~~/shared/model";
 type Statements = {
   type?: string;
   party?: string;
+  committee?: string;
   supported_by?: string;
   backing_parties?: string[];
   party_member?: string;
   member_parties?: string[];
 };
 
-/** Who backed a candidacy: the site's parties PKW's statement names, or the
- * backer's own name where it names none (an association, a local committee).
- * Undefined where PKW says nothing. */
+/** Who backed a candidacy, where PKW says more than the row does: the site's
+ * parties its statement names, or the backer's own name where it names none
+ * of them - an association, a local committee, or a party the site files
+ * under „Inne”, which says there is one and not which.
+ *
+ * Undefined where PKW says nothing new: nothing at all, the list's own party
+ * (a PO list backed by PO), or the committee's own name again. */
 export function backingOf(
   edge: Statements,
 ): { parties: string[]; name?: string; said: string } | undefined {
   if (edge.type !== "election" || !edge.supported_by) return undefined;
-  const parties = asArray<string>(edge.backing_parties);
-  return {
-    parties,
-    name: parties.length ? undefined : backerName(edge.supported_by),
-    said: edge.supported_by,
-  };
+  const said = edge.supported_by;
+  const listed = asArray<string>(edge.backing_parties);
+  // „Inne” on the list and „Inne” in the backing need not be one party.
+  const parties = listed.filter(
+    (party) => party === OTHER_PARTY || party !== edge.party,
+  );
+  if (listed.length && !parties.length) return undefined;
+  if (parties.some((party) => party !== OTHER_PARTY)) {
+    return { parties, name: undefined, said };
+  }
+  const name = backerName(said);
+  if (edge.committee && folded(name) === folded(edge.committee)) {
+    return undefined;
+  }
+  return { parties: [], name, said };
+}
+
+/** A committee's name as PKW's files spell it one way or another: „KOMITET
+ * WYBORCZY "NASZ REGION"” and „Komitet Wyborczy Nasz Region” are one. */
+function folded(name: string): string {
+  return name
+    .toLocaleLowerCase("pl")
+    .replace(/[\s"„”']+/g, " ")
+    .trim();
 }
 
 /** The parties a candidate declared they belong to, less the one the row
@@ -48,9 +72,11 @@ function saysNoParty(edge: Statements): boolean {
 
 /** The backer as PKW names it, without the words around the name:
  * „popierany przez organizację: Mareckie Stowarzyszenie Gospodarcze” is
- * „Mareckie Stowarzyszenie Gospodarcze”. The older files hold the bare name. */
+ * „Mareckie Stowarzyszenie Gospodarcze”, and so is „popierany przez Mareckie
+ * Stowarzyszenie Gospodarcze”, as some files have it. The older files hold
+ * the bare name. */
 export function backerName(said: string): string {
-  const named = said.match(/^(?:popiera\S*|pop\.)\s+przez[^:]*:\s*(.+)$/i);
+  const named = said.match(/^(?:popiera\S*|pop\.)\s+przez(?:[^:]*:)?\s*(.+)$/i);
   return (named?.[1] ?? said).trim();
 }
 
