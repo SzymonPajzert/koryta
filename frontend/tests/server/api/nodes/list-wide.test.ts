@@ -125,7 +125,14 @@ const { db, personQueries, regions, companies } = vi.hoisted(() => {
           .filter((ref): ref is { id: string } =>
             Boolean((ref as { id?: string } | null)?.id),
           )
-          .map((ref) => ({ id: ref.id, data: () => undefined })),
+          .map((ref) => {
+            const doc = docs.find((d) => d.id === ref.id);
+            return {
+              id: ref.id,
+              exists: doc !== undefined,
+              data: () => (doc ? structuredClone(doc.data) : undefined),
+            };
+          }),
     },
     personQueries,
     regions,
@@ -270,16 +277,23 @@ describe("GET /api/nodes for more companies than one query takes", () => {
     expect(personQueries).toHaveLength(2);
   });
 
-  it("reads afresh for a signed-in reader", async () => {
+  it("keeps a signed-in reader's list too, and reads its page by id", async () => {
     personQueries.length = 0;
-    await list(
+    const first = await list(
       { type: "person", place: companies, limit: "10" } as never,
       true,
     );
-    await list(
+    const second = await list(
       { type: "person", place: companies, limit: "10" } as never,
       true,
     );
-    expect(personQueries).toHaveLength(4);
+    expect(personQueries).toHaveLength(2);
+    expect(Object.keys(second.nodes)).toEqual([
+      "anna",
+      "bartosz",
+      "celina",
+      "draft",
+    ]);
+    expect(Object.keys(second.nodes)).toEqual(Object.keys(first.nodes));
   });
 });
