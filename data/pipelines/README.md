@@ -164,6 +164,29 @@ costs a request and a lookup rather than a revision on every company in the run.
 The filter is what saves the request; the endpoint is what guarantees the
 database is not touched.
 
+## Pages for public companies with no people
+
+A company otherwise gets a page only when the people import uploads somebody
+who works there. `--public-without-page` makes `CompaniesPayloads` emit the
+public companies the site has no page for, instead of the ones it has, and the
+company ingest creates a page for each (decision on 2026-12-09). It leaves out
+the companies the register has struck off, or `company_krs` does not hold, and
+every SPZOZ, and sends an owner before what it owns, since the ingest draws an
+ownership edge only from a page that exists.
+
+```bash
+uv run koryta CompaniesPayloads --public-without-page --no-backup \
+  --refresh :Companies --refresh :CompaniesKRS --refresh :KrsOdpisEntries \
+  --output stderr 2> new-companies.jsonl
+uv run koryta_uploader --type company < new-companies.jsonl  # counts, sends nothing
+uv run koryta_uploader --type company --submit < new-companies.jsonl
+```
+
+The run says how many public companies have no page and why it left the rest
+out. The three `--refresh :` pins read `companies_merged`, `company_krs` and
+`krs_odpis_entries` as they are in `versioned/`, so take them from the same
+night. Without the last, the run parses every odpis on file.
+
 ## The compressed mirror
 
 Pipelines that read a whole hostname prefix -- the KRS ones, off
