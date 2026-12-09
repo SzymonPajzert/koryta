@@ -2,6 +2,7 @@ import type { NodeTypeMap, NodeType } from "~~/shared/model";
 import {
   computed,
   toValue,
+  watch,
   type Ref,
   type ComputedRef,
   type MaybeRefOrGetter,
@@ -56,13 +57,29 @@ export function useEntities<N extends NodeType>(
     ...toValue(filters),
     ...(user.value ? { latest: true } : {}),
   }));
-  const { data: response, refresh } = authFetch<{
+  const {
+    data: response,
+    refresh,
+    status,
+  } = authFetch<{
     nodes: Record<string, NodeTypeMap[N]>;
     total?: number;
   }>(`/api/nodes?type=${nodeType}`, {
     query,
     ...options,
   });
+
+  // `useFetch` acts on `enabled` turning off, not on it turning back on, so
+  // the collection is asked for here.
+  const { enabled } = options;
+  if (enabled !== undefined && typeof enabled !== "boolean") {
+    watch(
+      () => toValue(enabled),
+      (on) => {
+        if (on && status.value === "idle") void refresh();
+      },
+    );
+  }
 
   const entitiesRaw = computed(() => response?.value?.nodes ?? {});
 
@@ -74,7 +91,7 @@ export function useEntities<N extends NodeType>(
    * for an anonymous reader by however many private rows the client then drops. */
   const total = computed(() => response?.value?.total ?? 0);
 
-  return { entities, total, refresh };
+  return { entities, total, refresh, status };
 }
 
 export interface EntityWithVisibility {

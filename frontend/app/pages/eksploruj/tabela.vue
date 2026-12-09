@@ -47,6 +47,7 @@
         :available-parties="availableParties"
         :available-regions="availableRegions"
         :available-companies="availableCompanies"
+        :companies-loading="companiesLoading"
         :show-visibility="!!user"
         :total-items="totalItems"
         :page="page"
@@ -58,6 +59,7 @@
         show-share
         @clear="clearFilters"
         @share="trackGoal('tabela:shared')"
+        @want-companies="loadCompanies"
       />
 
       <v-card class="table-card">
@@ -337,17 +339,12 @@ const hiddenCount = computed(() => {
   if (region.value) {
     stats = regions.value?.[region.value[0]]?.stats;
   } else if (company.value) {
-    stats = places.value?.[company.value[0]]?.stats;
+    stats = pickedPlaces.value[company.value[0]]?.stats;
   }
 
   return hiddenTargetCount(stats);
 });
 
-// This page's whole template is a <ClientOnly>, so the server renders none of
-// it - but these two fetches still ran during SSR and their results were
-// serialised into __NUXT_DATA__, which is where most of an ~8 MB response came
-// from. Every reader waited on all of it before seeing anything.
-const { entities: places } = useEntities("place", {}, { server: false });
 // Shared with the drawer and the table rows, which need the region each company
 // sits in rather than the region nodes themselves.
 const { regions, companyRegions, companyLocations } = useCompanyLocations();
@@ -366,15 +363,15 @@ const region = computed<[string, string] | undefined>(() => {
 
 const company = computed<[string, string] | undefined>(() => {
   const id = filterPlace.value?.[0];
-  const place = id ? places.value?.[id] : undefined;
+  const place = id ? pickedPlaces.value[id] : undefined;
   return id && place ? [id, place.name] : undefined;
 });
 
 const selectedCompaniesData = computed(() => {
-  if (!filterPlace.value || !places.value) return [];
+  if (!filterPlace.value) return [];
   const selected = [];
   for (const id of filterPlace.value) {
-    const place = places.value[id];
+    const place = pickedPlaces.value[id];
     if (place) {
       selected.push({ id, ...place, location: companyLocations.value[id] });
     }
@@ -407,11 +404,14 @@ const filterElectionResult = choiceFilter<"all" | "won" | "lost">(
 );
 const filterTeryt = stringFilter("teryt");
 const filterCompanyTeryt = stringFilter("companyTeryt");
-const { filterPlace, legacyKrs, availableCompanies } = usePlaceFilter(
-  places,
-  arrayFilter,
-  setQuery,
-);
+const {
+  filterPlace,
+  legacyKrs,
+  availableCompanies,
+  pickedPlaces,
+  companiesLoading,
+  loadCompanies,
+} = usePlaceFilterOnDemand(arrayFilter, setQuery);
 const filterCategory = stringFilter("category");
 const filterCurrentlyEmployed = choiceFilter<"all" | "any" | "selected">(
   "currentlyEmployed",

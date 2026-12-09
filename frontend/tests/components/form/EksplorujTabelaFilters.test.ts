@@ -3,6 +3,7 @@ import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { enableAutoUnmount } from "@vue/test-utils";
 import { nextTick } from "vue";
 import Filters from "../../../app/components/form/EksplorujTabelaFilters.vue";
+import FilterPanel from "../../../app/components/form/EksplorujTabelaFilterPanel.vue";
 import {
   AA_TEXT,
   brand,
@@ -206,6 +207,21 @@ describe("the table's query bar", () => {
     expect(openOverlayText()).toContain("Region osoby");
     expect(openOverlayText()).toContain("Typ podmiotu");
     expect(openOverlayText()).toContain("Zatrudnienie");
+  });
+
+  /** The page holds the list of every place back until the employer field
+   * asks for it, and says when it is on its way. */
+  it("passes the employer field's call for its options up, and the wait down", async () => {
+    const wrapper = await mount({ companiesLoading: true });
+
+    await toggle(wrapper).trigger("click");
+    await nextTick();
+
+    const panel = wrapper.findComponent(FilterPanel);
+    expect(panel.props("companiesLoading")).toBe(true);
+    panel.vm.$emit("wantCompanies");
+
+    expect(wrapper.emitted("wantCompanies")).toHaveLength(1);
   });
 
   /** The width decision is made in css, because Vuetify's `useDisplay()` under

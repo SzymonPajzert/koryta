@@ -2,6 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
+import { VAutocomplete } from "vuetify/components";
 import FilterPanel from "../../../app/components/form/EksplorujTabelaFilterPanel.vue";
 import {
   AA_TEXT,
@@ -187,5 +188,40 @@ describe("the filter panel's election result", () => {
       .findAll(".v-autocomplete")
       .find((candidate) => candidate.text().includes("Wybory"));
     expect(field!.find("label").text()).toBe("Wybory");
+  });
+});
+
+describe("the filter panel's employers", () => {
+  /** „Więcej filtrów” opens by itself when an employer is set, which puts
+   * the field in the dom. */
+  const employerField = (wrapper: Awaited<ReturnType<typeof mount>>) =>
+    wrapper
+      .findAllComponents(VAutocomplete)
+      .find((field) => field.props("label") === "Instytucje")!;
+
+  /** /eksploruj/tabela asks for every place only when somebody is about to
+   * pick one. */
+  it("asks for its options when the field gets focus", async () => {
+    const wrapper = await mount({ place: ["company-1"] });
+
+    expect(wrapper.emitted("wantCompanies")).toBeUndefined();
+    await employerField(wrapper).find("input").trigger("focus");
+
+    expect(wrapper.emitted("wantCompanies")).toHaveLength(1);
+  });
+
+  it("says the options are on their way while they are", async () => {
+    const wrapper = await mount({ place: ["company-1"] });
+    expect(employerField(wrapper).props("loading")).toBe(false);
+    expect(employerField(wrapper).props("noDataText")).toBe(
+      "Nie ma takiej instytucji",
+    );
+
+    await wrapper.setProps({ companiesLoading: true });
+
+    expect(employerField(wrapper).props("loading")).toBe(true);
+    expect(employerField(wrapper).props("noDataText")).toBe(
+      "Wczytuję instytucje",
+    );
   });
 });
