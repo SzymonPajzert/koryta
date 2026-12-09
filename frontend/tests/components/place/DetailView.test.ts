@@ -1,11 +1,11 @@
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { ref } from "vue";
 import PlaceDetailView from "../../../app/components/place/DetailView.vue";
 import CompanySummary from "../../../app/components/card/CompanySummary.vue";
 import ConnectionList from "../../../app/components/card/ConnectionList.vue";
 import EmploymentHistory from "../../../app/components/card/EmploymentHistory.vue";
-import { authFetch } from "~/composables/auth";
+import { authFetch, useAuthState } from "~/composables/auth";
 import { useEdges, type EdgeNode } from "~/composables/edges";
 import type { EdgeType, Node } from "../../../shared/model";
 
@@ -119,5 +119,45 @@ describe("place/DetailView", () => {
     expect(page.findComponent(CompanySummary).props("location")).toBe(
       undefined,
     );
+  });
+});
+
+/** An admin's edit of the company is its own review, so the page lets it go
+ * live on saving - see `apply` on /api/revisions/create. */
+describe("place/DetailView, an admin's edit of the company", () => {
+  const signedIn = (admin: boolean) =>
+    vi.mocked(useAuthState).mockReturnValue({
+      user: ref({ uid: "reader" }),
+      isAdmin: ref(admin),
+    } as never);
+
+  afterEach(() => {
+    vi.mocked(useAuthState).mockImplementation(
+      () => ({ user: ref(null), isAdmin: ref(false) }) as never,
+    );
+  });
+
+  it("lets an admin's edit go live, and nobody else's", async () => {
+    signedIn(true);
+    const admin = await mountWith([]);
+    expect(admin.findComponent(CompanySummary).props("canApply")).toBe(true);
+
+    signedIn(false);
+    const contributor = await mountWith([]);
+    expect(contributor.findComponent(CompanySummary).props("canApply")).toBe(
+      false,
+    );
+  });
+
+  it("reads the company again once the edit went live", async () => {
+    signedIn(true);
+    const page = await mountWith([]);
+    const { refresh } = vi.mocked(authFetch).mock.results.at(-1)!.value as {
+      refresh: ReturnType<typeof vi.fn>;
+    };
+
+    page.findComponent(CompanySummary).vm.$emit("applied");
+
+    expect(refresh).toHaveBeenCalledTimes(1);
   });
 });

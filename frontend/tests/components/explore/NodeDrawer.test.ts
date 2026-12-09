@@ -1,8 +1,9 @@
-import { describe, it, expect } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
-import { defineComponent, h } from "vue";
+import { defineComponent, h, ref } from "vue";
 import { VApp } from "vuetify/components";
 import NodeDrawer from "../../../app/components/explore/NodeDrawer.vue";
+import ProposeChange from "../../../app/components/explore/ProposeChange.vue";
 import {
   AA_LARGE_TEXT,
   brand,
@@ -11,6 +12,14 @@ import {
   surface,
 } from "../../../shared/colors";
 import type { NodeMaybeRich } from "../../../shared/model";
+
+/** Whether the reader holds the admin claim. Nobody signed in otherwise. */
+const reader = vi.hoisted(() => ({ admin: false }));
+
+vi.mock("~/composables/auth", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~/composables/auth")>()),
+  useAuthState: () => ({ user: ref(null), isAdmin: ref(reader.admin) }),
+}));
 
 // Vuetify's overlay machinery observes its activator, and happy-dom ships no
 // ResizeObserver - without this the drawer throws instead of rendering.
@@ -74,5 +83,59 @@ describe("ExploreNodeDrawer", () => {
     expect(contrastRatio(brand.primary, surface.white)).toBeLessThan(
       AA_LARGE_TEXT,
     );
+  });
+});
+
+/** /eksploruj/tabela and /admin/notatki open a person here, and an admin's
+ * edit of them is its own review - see `apply` on /api/revisions/create. */
+describe("ExploreNodeDrawer, an admin's edit of the person", () => {
+  const person = (): NodeMaybeRich =>
+    ({ id: "p1", type: "person", name: "Jan Kowalski" }) as NodeMaybeRich;
+
+  const mountPerson = () =>
+    mountSuspended(
+      defineComponent({
+        setup: () => () =>
+          h(VApp, null, {
+            default: () => h(NodeDrawer, { modelValue: true, node: person() }),
+          }),
+      }),
+      {
+        global: {
+          stubs: {
+            NoteEditor: true,
+            CardEmploymentHistory: true,
+            DialogRemoveEdgeHost: true,
+            ChartPersonLocations: true,
+            CardExplorePerson: true,
+            ExploreProposeChange: true,
+          },
+        },
+      },
+    );
+
+  afterEach(() => {
+    reader.admin = false;
+  });
+
+  it("lets an admin's edit go live, and nobody else's", async () => {
+    reader.admin = true;
+    const admin = await mountPerson();
+    expect(admin.findComponent(ProposeChange).props("canApply")).toBe(true);
+
+    reader.admin = false;
+    const contributor = await mountPerson();
+    expect(contributor.findComponent(ProposeChange).props("canApply")).toBe(
+      false,
+    );
+  });
+
+  it("asks its host to read the person again once the edit went live", async () => {
+    reader.admin = true;
+    const wrapper = await mountPerson();
+
+    wrapper.findComponent(ProposeChange).vm.$emit("applied");
+
+    expect(wrapper.findComponent(NodeDrawer).emitted("edited")).toHaveLength(1);
   });
 });

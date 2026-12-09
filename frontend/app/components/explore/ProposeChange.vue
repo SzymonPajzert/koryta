@@ -3,6 +3,7 @@
     <div class="d-flex flex-wrap justify-center align-center ga-4 mb-4">
       <DialogProposeEditNode
         :entity="person"
+        :can-apply="canApply"
         skip-redirect
         @submitted="onRevisionSubmitted"
       >
@@ -31,11 +32,16 @@
          po co są dwa” - and the two are genuinely different mechanisms
          reaching different queues: this one files a revision on the record's
          own fields, the note under it is free text an admin reads. Hidden once
-         a change has been submitted, so the panel says one thing at a time. -->
+         a change has been proposed, so the panel says one thing at a time. -->
     <p v-if="!submittedRevisionId" class="k-lead text-center">
       Poprawia metryczkę: imię i nazwisko, partię, datę urodzenia, wykształcenie
-      i linki. Propozycja czeka na zatwierdzenie. Cokolwiek innego - opisz w
-      notatce niżej.
+      i linki.
+      {{
+        canApply
+          ? "Zmiana wchodzi od razu."
+          : "Propozycja czeka na zatwierdzenie."
+      }}
+      Cokolwiek innego - opisz w notatce niżej.
     </p>
 
     <!-- `color` for the same reason as the button above: `type="info"` alone
@@ -74,13 +80,31 @@ import { computed, shallowRef } from "vue";
 import type { PersonRich } from "~~/shared/model";
 import { generateEntityUrl } from "~~/shared/slugs";
 
-const props = defineProps<{ person: PersonRich }>();
+const props = defineProps<{
+  person: PersonRich;
+  /** Whether this reader's edit goes live on saving - see
+   * `DialogProposeEditNode`. */
+  canApply?: boolean;
+}>();
+
+/** An edit went live rather than to review. The person is the caller's, so
+ * the caller reads it again. */
+const emit = defineEmits<{ applied: [] }>();
 
 // Callers key this component by person id, so the notice resets on its own
 // when the focused person changes.
 const submittedRevisionId = shallowRef<string | undefined>(undefined);
 
-const onRevisionSubmitted = (revisionId: string) => {
+const onRevisionSubmitted = (
+  revisionId: string,
+  _duplicate?: boolean,
+  applied?: boolean,
+) => {
+  // Nothing was proposed, so there is no proposal to confirm or preview.
+  if (applied) {
+    emit("applied");
+    return;
+  }
   submittedRevisionId.value = revisionId;
 };
 

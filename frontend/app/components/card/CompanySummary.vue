@@ -116,6 +116,7 @@
 
         <DialogProposeEditNode
           :entity="company"
+          :can-apply="canApply"
           skip-redirect
           @submitted="onSubmitted"
         >
@@ -201,6 +202,9 @@ const props = defineProps<{
    * page renders this card as its own heading, and a heading that links to the
    * page you are already on is a dead end. */
   linkToPage?: boolean;
+  /** Whether this reader's edit goes live on saving - see
+   * `DialogProposeEditNode`. The company's own page decides. */
+  canApply?: boolean;
 }>();
 
 const identifiers = computed(() => companyIdentifiers(props.company));
@@ -212,10 +216,13 @@ const notesOpen = ref(false);
 const nodeId = computed(() => props.company.id ?? "");
 
 const emit = defineEmits<{
-  (e: "submitted", id: string): void;
+  submitted: [id: string];
   /** The page went live from the badge beside the name; the page around this
    * card holds the response the badge read and has to refetch it. */
-  (e: "published"): void;
+  published: [];
+  /** An edit went live rather than to review. The page holds the company and
+   * reads it again. */
+  applied: [];
 }>();
 
 const { user, isAdmin } = useAuthState();
@@ -236,7 +243,12 @@ const submittedRevisionId = ref<string | undefined>(undefined);
  * twice". */
 const wasDuplicate = ref(false);
 
-function onSubmitted(id: string, duplicate?: boolean) {
+function onSubmitted(id: string, duplicate?: boolean, applied?: boolean) {
+  // Nothing was proposed, so there is no proposal to confirm or preview.
+  if (applied) {
+    emit("applied");
+    return;
+  }
   submittedRevisionId.value = id;
   wasDuplicate.value = duplicate === true;
   // The page around this card lists what the reader has proposed, and it has

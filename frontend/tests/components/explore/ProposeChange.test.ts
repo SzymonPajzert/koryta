@@ -72,6 +72,43 @@ describe("ExploreProposeChange", () => {
     expect(wrapper.find("p.k-lead").exists()).toBe(false);
   });
 
+  it("tells a reader whose edit goes live that it does, not that it waits", async () => {
+    const proposes = await mount();
+    expect(proposes.get("p.k-lead").text()).toContain(
+      "Propozycja czeka na zatwierdzenie.",
+    );
+    expect(
+      proposes
+        .findComponent({ name: "DialogProposeEditNode" })
+        .props("canApply"),
+    ).toBe(false);
+
+    const applies = await mountSuspended(ProposeChange, {
+      props: { person: person(), canApply: true },
+    });
+    expect(applies.get("p.k-lead").text()).toContain("Zmiana wchodzi od razu.");
+    expect(applies.get("p.k-lead").text()).not.toContain("czeka");
+    expect(
+      applies
+        .findComponent({ name: "DialogProposeEditNode" })
+        .props("canApply"),
+    ).toBe(true);
+  });
+
+  it("confirms no proposal once an edit went live, and asks for the person again", async () => {
+    // The person is the drawer's host's, so the host reads it again.
+    const wrapper = await mountSuspended(ProposeChange, {
+      props: { person: person(), canApply: true },
+    });
+
+    const dialog = wrapper.findComponent({ name: "DialogProposeEditNode" });
+    dialog.vm.$emit("submitted", "rev-2", false, true);
+    await nextTick();
+
+    expect(wrapper.find(".v-alert").exists()).toBe(false);
+    expect(wrapper.emitted("applied")).toHaveLength(1);
+  });
+
   /** The confirmation a reader gets after submitting a change, and the link in
    * it is the only way to see what they submitted. It was `text-primary` on a
    * tinted alert: 1.63:1. */

@@ -5,6 +5,7 @@ import {
   registerEndpoint,
 } from "@nuxt/test-utils/runtime";
 import { createError } from "h3";
+import { flushPromises } from "@vue/test-utils";
 import { ref } from "vue";
 import EntityDetailView from "../../app/components/EntityDetailView.vue";
 import NoteEditor from "../../app/components/note/Editor.vue";
@@ -19,12 +20,13 @@ import { authFetch, authRequest } from "~/composables/auth";
  * Undefined is Firebase not having said yet. */
 const reader = vi.hoisted(() => ({
   user: { uid: "test-user" } as { uid: string } | null | undefined,
+  admin: false,
 }));
 
 vi.mock("~/composables/auth", () => ({
   useAuthState: vi.fn(() => ({
     user: ref(reader.user),
-    isAdmin: ref(false),
+    isAdmin: ref(reader.admin),
   })),
   authFetch: vi.fn(),
   authRequest: vi.fn(),
@@ -294,5 +296,50 @@ describe("EntityDetailView, previewing a proposed change", () => {
     expect(view.findComponent(EntityDetailsCard).props("entity")).toMatchObject(
       { name: "Jan Kowalski" },
     );
+  });
+});
+
+/** An admin's edit of the person is its own review, so the page lets it go
+ * live on saving - see `apply` on /api/revisions/create. */
+describe("EntityDetailView, an admin's edit of the person", () => {
+  afterEach(() => {
+    reader.admin = false;
+    vi.mocked(authRequest).mockReset();
+  });
+
+  it("lets an admin's edit go live, and nobody else's", async () => {
+    reader.admin = true;
+    const admin = await mountFor("person", "success", "a1");
+    expect(admin.findComponent(EntityDetailsCard).props("canApply")).toBe(true);
+
+    reader.admin = false;
+    const contributor = await mountFor("person", "success", "a2");
+    expect(contributor.findComponent(EntityDetailsCard).props("canApply")).toBe(
+      false,
+    );
+  });
+
+  it("reads the page again once the edit went live, and leaves a preview", async () => {
+    // Left on, the preview would lay the old proposal back over the change.
+    reader.admin = true;
+    vi.mocked(authRequest).mockResolvedValue({
+      node_id: "a3",
+      data: { name: "Jan Nowak" },
+    });
+    const view = await mountFor(
+      "person",
+      "success",
+      "a3",
+      "/?revisionId=rev-3",
+    );
+    const { refresh } = vi.mocked(authFetch).mock.results.at(-1)!.value as {
+      refresh: ReturnType<typeof vi.fn>;
+    };
+
+    view.findComponent(EntityDetailsCard).vm.$emit("applied");
+    await flushPromises();
+
+    expect(refresh).toHaveBeenCalledTimes(1);
+    expect(view.vm.$route.query.revisionId).toBeUndefined();
   });
 });
