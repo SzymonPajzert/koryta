@@ -113,7 +113,7 @@
                 aria-controls="declaration-tally-info"
                 :aria-expanded="tallyInfoOpen"
                 data-testid="declaration-tally-more"
-                @click="tallyInfoOpen = !tallyInfoOpen"
+                @click="toggleTallyInfo"
               >
                 <v-icon :icon="mdiHelp" size="18" />
               </v-btn>
@@ -185,7 +185,7 @@
               :task="current.task"
               :draft="current.draft"
               :autofocus="autofocus"
-              @answer="answer"
+              @answer="sendAnswer"
             />
 
             <!-- Answers on their way and nothing to show meanwhile: the
@@ -237,7 +237,12 @@
              came back with what the reader typed, which the account is to
              send. The dialog outlives the tally's button, for what it asks a
              reader who has just signed in. -->
-        <DialogLogin v-model="signingIn" form="login" hide-activator />
+        <DialogLogin
+          v-model="signingIn"
+          form="login"
+          reason="oswiadczenia"
+          hide-activator
+        />
       </template>
 
       <template #fallback>
@@ -293,6 +298,7 @@
 import type { ComponentPublicInstance } from "vue";
 import { mdiCheckAll, mdiHelp } from "@mdi/js";
 import { useCurrentUser, useIsCurrentUserLoaded } from "vuefire";
+import { trackGoal } from "~/composables/analytics";
 import {
   claimStoredReadings,
   firstClaimRefusal,
@@ -304,7 +310,12 @@ import {
 import { polishNumber } from "~/composables/polish";
 import { useSignInOnScreen } from "~/composables/signInOnScreen";
 import { lineParts } from "~/utils/declarationReading";
-import { READ_NAMES, type DeclarationPeople } from "~~/shared/declarations";
+import {
+  READ_NAMES,
+  type DeclarationAnswer,
+  type DeclarationPeople,
+  type DeclarationTask,
+} from "~~/shared/declarations";
 
 /**
  * /oswiadczenia: readers type the birth date off a line cut out of a
@@ -426,6 +437,22 @@ const allRead = computed(
 /** Whether the reader has ever read a crop: a thank-you is for them only. */
 const readAny = computed(() => given.value > 0 || (mine.value?.total ?? 0) > 0);
 
+/** A reading was sent on this visit. */
+let readHere = false;
+
+/** Sends the card's answer. The visit's first reading goes to Plausible too,
+ * with whether the reader has an account; a skip is no reading, as the tally
+ * counts them. */
+function sendAnswer(task: DeclarationTask, body: DeclarationAnswer) {
+  if (body.verdict !== "skip" && !readHere) {
+    readHere = true;
+    trackGoal("oswiadczenia:first-reading", {
+      "signed-in": user.value ? "yes" : "no",
+    });
+  }
+  void answer(task, body);
+}
+
 /** A phone's keyboard covers half the screen, so the first crop is shown
  * before the caret is put in the field; from the first answer on the reader
  * is typing anyway, and the keyboard stays up from crop to crop. */
@@ -527,6 +554,20 @@ watch(tallyInfoOpen, (open) => {
   noteTallyInfoSeen();
 });
 
+/** Tells Plausible the reason to sign in is opening for a reader without an
+ * account, the first time on this visit. Called before it opens, which the
+ * watch above notes. */
+function askShown(how: "auto-after-10" | "opened") {
+  if (user.value || tallyInfoShown) return;
+  trackGoal("oswiadczenia:ask-shown", { how });
+}
+
+/** The tally's „?”. */
+function toggleTallyInfo() {
+  if (!tallyInfoOpen.value) askShown("opened");
+  tallyInfoOpen.value = !tallyInfoOpen.value;
+}
+
 // Opened over the work: the caret leaves the date field, so a phone's
 // keyboard goes down and the reason is read before the next date is typed,
 // and the box comes into the middle of the window. Not under a sign-in: the
@@ -543,6 +584,7 @@ watch(readSoFar, async (count) => {
   ) {
     return;
   }
+  askShown("auto-after-10");
   tallyInfoOpen.value = true;
   (document.activeElement as HTMLElement | null)?.blur();
   await nextTick();

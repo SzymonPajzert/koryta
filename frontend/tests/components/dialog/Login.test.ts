@@ -4,6 +4,8 @@ import { flushPromises } from "@vue/test-utils";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import DialogLogin from "../../../app/components/dialog/Login.vue";
 import { useSignInOnScreen } from "../../../app/composables/signInOnScreen";
+import { signInReason } from "../../../app/composables/signInReason";
+import type { LoginReason } from "../../../shared/analytics";
 
 /** The dialog's content, in place, while it is open: the real one is an
  * overlay teleported out of the wrapper. */
@@ -67,7 +69,9 @@ afterEach(() => {
   for (const wrapper of mounted.splice(0)) wrapper.unmount();
 });
 
-async function mount(props: { form?: "login" | "signup" } = {}) {
+async function mount(
+  props: { form?: "login" | "signup"; reason?: LoginReason } = {},
+) {
   const wrapper = await mountSuspended(DialogLogin, {
     props: { hideActivator: true, modelValue: false, ...props },
     global: {
@@ -202,5 +206,33 @@ describe("DialogLogin on screen", () => {
     mounted.splice(mounted.indexOf(gone), 1);
 
     expect(onScreen.value).toBe(false);
+  });
+});
+
+/** Why a page opened the dialog, for the sign-in made in it: the app's
+ * sign-in counter reports it to Plausible (`login:success`'s `from`). */
+describe("DialogLogin's reason", () => {
+  it("holds the reason it was opened with while it is open", async () => {
+    const wrapper = await mount({ reason: "oswiadczenia" });
+    expect(signInReason()).toBeNull();
+
+    await wrapper.setProps({ modelValue: true });
+    expect(signInReason()).toBe("oswiadczenia");
+
+    await wrapper.setProps({ modelValue: false });
+    expect(signInReason()).toBeNull();
+  });
+
+  it("lets it go once gone while open, and holds none where it was given none", async () => {
+    const gone = await mount({ reason: "oswiadczenia" });
+    await gone.setProps({ modelValue: true });
+    gone.unmount();
+    mounted.splice(mounted.indexOf(gone), 1);
+    expect(signInReason()).toBeNull();
+
+    // The app bar's.
+    const appBar = await mount();
+    await appBar.setProps({ modelValue: true });
+    expect(signInReason()).toBeNull();
   });
 });

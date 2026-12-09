@@ -74,6 +74,8 @@ import { mdiClose } from "@mdi/js";
 import { useCurrentUser } from "vuefire";
 import { signedInAs, useSignInMethod } from "~/composables/signInMethod";
 import { countSignInOnScreen } from "~/composables/signInOnScreen";
+import { holdSignInReason } from "~/composables/signInReason";
+import type { LoginReason } from "~~/shared/analytics";
 
 const dialog = defineModel<boolean>();
 const props = withDefaults(
@@ -84,10 +86,15 @@ const props = withDefaults(
      * they have no account for (/login?konto=nowe does the same). Absent, it
      * opens on whichever form it was left on. */
     form?: "login" | "signup";
+    /** Why the page opened it: a sign-in made in it counts in Plausible
+     * under this reason (`login:success`'s `from`), as one on /login does
+     * under the `powod` its link gave. */
+    reason?: LoginReason;
   }>(),
   {
     hideActivator: false,
     form: undefined,
+    reason: undefined,
   },
 );
 const isLogin = ref(props.form !== "signup");
@@ -109,6 +116,9 @@ const snackbarText = ref("");
 // On screen until its note has gone too: a page with a line of its own for
 // the foot of the window holds it while the dialog is (`useSignInOnScreen`).
 countSignInOnScreen(() => !!dialog.value || snackbar.value);
+
+// While it is open, which is when a sign-in can be made in it.
+holdSignInReason(() => (dialog.value ? props.reason : undefined));
 
 /** `success` has gone out for this sign-in. */
 let finished = false;

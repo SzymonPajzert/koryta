@@ -59,8 +59,9 @@ type GoalSpec = {
   description: string;
   props: readonly string[];
   /** True when the event fires from a page load rather than from something the
-   * reader did. Sent as `interactive: false`, so it does not touch the bounce
-   * rate. Defaults to false, i.e. the reader did it. */
+   * reader did, or must leave the bounce rate alone for another reason (the
+   * /oswiadczenia goals). Sent as `interactive: false`, so it does not touch
+   * the bounce rate. Defaults to false, i.e. the reader did it. */
   passive?: true;
 };
 
@@ -164,8 +165,26 @@ export const GOALS = {
   // --- Signing in ---------------------------------------------------------
   "login:success": {
     description:
-      "Somebody signed in or created an account, on /login or in the sign-in dialog. `mode` is `login` or `signup`. `from` is the reason the link to /login carried (`powod`), from the closed list in `LOGIN_REASONS` - `profil-osoby` is a teaser on an unpublished person's page, `partie-w-skladzie` the hidden parties on a company's board - or `inne`. A session restored on page load does not count.",
+      "Somebody signed in or created an account, on /login or in the sign-in dialog. `mode` is `login` or `signup`. `from` is the reason the link to /login carried (`powod`), or the sign-in dialog was opened with, from the closed list in `LOGIN_REASONS` - `profil-osoby` is a teaser on an unpublished person's page, `partie-w-skladzie` the hidden parties on a company's board, `oswiadczenia` the tally's „Zaloguj się” on /oswiadczenia - or `inne`. A session restored on page load does not count.",
     props: ["mode", "from"],
+  },
+
+  // --- /oswiadczenia ------------------------------------------------------
+  // The reading funnel, decision on 2026-11-20: a visit, its first reading,
+  // the reason to sign in, then login:success with `from` oswiadczenia. Both
+  // passive by the same decision, though the reader does them: the page's
+  // bounce rate stays the measurement it was.
+  "oswiadczenia:first-reading": {
+    description:
+      "Reader sent the first date of a page view of /oswiadczenia. `signed-in` is `yes` or `no`: whether they have an account. Against the page's visitors, the share who read at all; with `no`, the first step of the sign-in funnel.",
+    props: ["signed-in"],
+    passive: true,
+  },
+  "oswiadczenia:ask-shown": {
+    description:
+      "A reader without an account was shown why to sign in, under the tally on a phone, where it waits behind the „?”. `how` is `auto-after-10` (opened by itself once the reader has ten readings) or `opened` (the reader tapped the „?”). Once a page view. On a wider screen the reason stands beside „Zaloguj się” from the first reading, so there the step is first-reading with `signed-in` `no`.",
+    props: ["how"],
+    passive: true,
   },
 
   // --- The contribution funnel -----------------------------------------
@@ -451,11 +470,15 @@ export function teaserDestination(path: string): string {
   return "inne";
 }
 
-/** The reasons a link to /login may give in `powod`, as `login:success`
- * reports them. Closed, because the parameter is in the url and anybody can
- * type anything into it; a reason that is not here is reported as `inne`.
- * Add one here with the link that sends it. */
-export const LOGIN_REASONS = ["profil-osoby", "partie-w-skladzie"] as const;
+/** The reasons a link to /login may give in `powod`, or a sign-in dialog in
+ * `reason`, as `login:success` reports them. Closed, because the parameter is
+ * in the url and anybody can type anything into it; a reason that is not here
+ * is reported as `inne`. Add one here with the link or dialog that sends it. */
+export const LOGIN_REASONS = [
+  "profil-osoby",
+  "partie-w-skladzie",
+  "oswiadczenia",
+] as const;
 export type LoginReason = (typeof LOGIN_REASONS)[number];
 
 /** `powod` off a /login url, as `login:success`'s `from`. */
