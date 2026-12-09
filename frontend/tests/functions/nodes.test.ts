@@ -12,6 +12,10 @@ vi.mock("firebase-functions/logger", () => ({
   error: vi.fn(),
 }));
 
+vi.mock("firebase-admin/firestore", () => ({
+  FieldValue: { delete: () => "<delete>" },
+}));
+
 type Data = Record<string, unknown>;
 
 /** A write of `nodes/n1` from `before` to `after`, and what the trigger
@@ -118,5 +122,58 @@ describe("onNodeWritten, the search index", () => {
     });
 
     expect(update).not.toHaveBeenCalled();
+  });
+});
+
+describe("onNodeWritten, whether a page is listed", () => {
+  beforeEach(() => vi.clearAllMocks());
+
+  /** With its search index up to date, so that only `stats.isApproved` is
+   * left for the trigger to have an opinion on. */
+  const indexed = (extra: Data): Data =>
+    person("Jan Kowalski", {
+      nameChunksLower: generateChunksLower("Jan Kowalski"),
+      ...extra,
+    });
+
+  it("writes false onto a page unpublished", async () => {
+    const update = await write(indexed({}), indexed({ published: false }));
+
+    expect(update).toHaveBeenCalledWith({ "stats.isApproved": false });
+  });
+
+  it("writes nothing back onto a published page merged away", async () => {
+    // The merge takes `stats.isApproved` off in its own batch. A `false` put
+    // back here returned the page to every queue of unpublished people, where
+    // /api/nodes dropped it only after the query.
+    const update = await write(
+      indexed({}),
+      indexed({
+        deleted: true,
+        merged_into: "survivor",
+        published: false,
+        stats: { votes: { humanVoted: false } },
+      }),
+    );
+
+    expect(update).not.toHaveBeenCalled();
+  });
+
+  it("takes `stats.isApproved` off a page removed", async () => {
+    // An approved removal keeps the stats the page had.
+    const update = await write(indexed({}), indexed({ deleted: true }));
+
+    expect(update).toHaveBeenCalledWith({ "stats.isApproved": "<delete>" });
+  });
+
+  it("takes it off an unpublished page removed too", async () => {
+    // Nothing about who may see it changes, and it was in the queues.
+    const draft = { published: false, stats: { isApproved: false } };
+    const update = await write(
+      indexed(draft),
+      indexed({ ...draft, deleted: true }),
+    );
+
+    expect(update).toHaveBeenCalledWith({ "stats.isApproved": "<delete>" });
   });
 });

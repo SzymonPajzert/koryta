@@ -1,5 +1,6 @@
 import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import * as logger from "firebase-functions/logger";
+import { FieldValue } from "firebase-admin/firestore";
 import { pageIsPublic } from "../../shared/model";
 import { nameChunksToWrite } from "../../shared/search";
 
@@ -23,7 +24,14 @@ export const onNodeWritten = onDocumentWritten(
 
     const updatePayload: Record<string, unknown> = {};
 
-    if (beforePublic !== afterPublic) {
+    if (afterData.deleted === true) {
+      // Merged away or removed: in no list, so it carries no `stats.isApproved`
+      // (see /api/stats/computeNodes). A `false` would put it in every queue of
+      // unpublished people.
+      if (afterData.stats?.isApproved !== undefined) {
+        updatePayload["stats.isApproved"] = FieldValue.delete();
+      }
+    } else if (beforePublic !== afterPublic) {
       // Avoid infinite loops by only updating if stats.isApproved doesn't match
       const currentStatsApproved = afterData.stats?.isApproved;
       if (currentStatsApproved !== afterPublic) {
