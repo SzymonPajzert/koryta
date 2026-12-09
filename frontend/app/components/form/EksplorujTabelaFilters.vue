@@ -71,11 +71,13 @@
             :available-parties="availableParties"
             :available-regions="availableRegions"
             :available-companies="availableCompanies"
+            :companies-loading="companiesLoading"
             :show-visibility="showVisibility"
             :total-items="totalItems"
             show-header
             @close="menuOpen = false"
             @clear="clearAll"
+            @want-companies="emit('wantCompanies')"
           />
         </v-card>
       </v-menu>
@@ -129,10 +131,12 @@
               :available-parties="availableParties"
               :available-regions="availableRegions"
               :available-companies="availableCompanies"
+              :companies-loading="companiesLoading"
               :show-visibility="showVisibility"
               :total-items="totalItems"
               @close="dialogOpen = false"
               @clear="clearAll"
+              @want-companies="emit('wantCompanies')"
             />
           </div>
         </v-card>
@@ -414,6 +418,8 @@ const props = withDefaults(
     availableParties: { title: string; value: string }[] | string[];
     availableRegions: { title: string; value: string }[];
     availableCompanies: { title: string; value: string }[];
+    /** The list behind `availableCompanies` is on its way. */
+    companiesLoading?: boolean;
     /** The reader is signed in: the verification filters are theirs to use,
      * and their chips are worth drawing. */
     showVisibility?: boolean;
@@ -442,6 +448,7 @@ const props = withDefaults(
     itemsPerPage?: number;
   }>(),
   {
+    companiesLoading: false,
     showVisibility: true,
     totalItems: undefined,
     progressQuery: undefined,
@@ -469,6 +476,8 @@ const emit = defineEmits<{
    * than counted here for the same reason `clear` is: the page owns what its
    * surface is called. */
   share: [];
+  /** The employer field got focus, so its options are needed now. */
+  wantCompanies: [];
 }>();
 
 const visibility = defineModel<"all" | "public" | "private">("visibility");
