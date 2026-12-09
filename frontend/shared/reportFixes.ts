@@ -30,6 +30,12 @@ export type ReportFix = {
 export const REPORT_FIXES: ReportFix[] = [
   {
     change:
+      "Strona scalona z inną nie zajmuje już miejsca w kolejce osób do sprawdzenia, więc kolejka najłatwiejszego poziomu po głosach nie ma pustych stron. Działa od najbliższego nocnego przeliczenia statystyk.",
+    fixes: ["crR0DWk9Y1gTfy0vp2Mg"],
+    link: "/eksploruj/nowe?tier=1&order=votes",
+  },
+  {
+    change:
       "Tytuł artykułu dodanego z linku do strony w ISO-8859-2 lub windows-1250 ma polskie litery zamiast „�”. Tytuły zapisane wcześniej, także na tej stronie, poprawią się po wdrożeniu getPageMeta i migracji refetch-garbled-article-titles.",
     fixes: ["3qIISyfU0iXo0Sus5bgJ"],
   },

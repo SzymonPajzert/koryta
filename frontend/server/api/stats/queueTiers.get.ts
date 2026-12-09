@@ -61,9 +61,9 @@ export default defineCachedEventHandler(
             // It matches the queue the card opens because that queue is the
             // score order (`queueTierLink`), which adds no filter of its own.
             // The default order would not: it hides the people with no dated
-            // job and puts a floor on the score. All the queue drops beyond
-            // this are pages merged away, which it filters out in memory
-            // after the query - and its own „W kolejce” counts those too.
+            // job and puts a floor on the score. A page merged away is in
+            // neither: it carries no `stats.isApproved` or `stats.queueTier`
+            // (see /api/stats/computeNodes).
             inTier
               .where("stats.isApproved", "==", false)
               .where("stats.votes.humanVoted", "==", false)
