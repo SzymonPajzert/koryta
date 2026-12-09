@@ -28,6 +28,7 @@ import {
 } from "~~/server/utils/handlers";
 import { getUser } from "~~/server/utils/auth";
 import { nodeTypes, pageIsPublic } from "~~/shared/model";
+import { tableSortOptions } from "~~/shared/queryUrl";
 import { defineEventHandler } from "h3";
 import { logger } from "firebase-functions/logger";
 
@@ -129,30 +130,34 @@ function humanVotedOp(voted: boolean): NodeFilterOp {
   };
 }
 
+/** The document field a `sortBy` orders on. */
+function sortFieldOf(sortBy: string, signedIn: boolean): string {
+  if (sortBy === "experience") {
+    return signedIn
+      ? "stats.edges.all.experienceMonths"
+      : "stats.edges.approved.experienceMonths";
+  } else if (sortBy === "latestEmploymentStart") {
+    return signedIn
+      ? "stats.edges.all.latestEmploymentStart"
+      : "stats.edges.approved.latestEmploymentStart";
+  } else if (sortBy === "notesCount") {
+    return "stats.notesCount";
+  } else if (sortBy === "factsCount") {
+    return "stats.factsCount";
+  } else if (sortBy === "visibility") {
+    return "stats.isApproved";
+  } else if (sortBy.startsWith("votes.")) {
+    return `stats.votes.${sortBy.split(".")[1]}`;
+  }
+  return sortBy;
+}
+
 function buildSortOp(
   sortBy: string,
   desc: boolean,
   signedIn: boolean,
 ): NodeFilterOp {
-  let sortField = sortBy;
-  if (sortField === "experience") {
-    sortField = signedIn
-      ? "stats.edges.all.experienceMonths"
-      : "stats.edges.approved.experienceMonths";
-  } else if (sortField === "latestEmploymentStart") {
-    sortField = signedIn
-      ? "stats.edges.all.latestEmploymentStart"
-      : "stats.edges.approved.latestEmploymentStart";
-  } else if (sortField === "notesCount") {
-    sortField = "stats.notesCount";
-  } else if (sortField === "factsCount") {
-    sortField = "stats.factsCount";
-  } else if (sortField === "visibility") {
-    sortField = "stats.isApproved";
-  } else if (sortField.startsWith("votes.")) {
-    sortField = `stats.votes.${sortField.split(".")[1]}`;
-  }
-
+  const sortField = sortFieldOf(sortBy, signedIn);
   const direction = desc ? "desc" : "asc";
   return {
     applyFs: (q) => q.orderBy(sortField, direction),
@@ -250,15 +255,123 @@ async function readIndexedPage(
  * 2026-11-23. A newly published person can take that long to join a list. */
 const publicLists = new ListMemo<NodeRow>(10 * 60 * 1000, 15_000);
 
+/** Signed-in lists put together in memory, for a minute: who is in each, and
+ * the fields every order the table offers sorts on, but no rows. A page is
+ * read by id each time, so its rows carry the latest votes and publications;
+ * who is in a list, and its order, can lag a minute (decision on 2026-12-09).
+ * Read whole, szpitale was 7,783 people for each page, sort and queue step
+ * on the 2026-11-28 export. */
+const signedInLists = new ListMemo<NodeRow>(60 * 1000, 30_000, 100);
+
+/** What `signedInLists` keeps of a row besides its id. */
+const SIGNED_IN_SORT_FIELDS = tableSortOptions.map(({ key }) =>
+  sortFieldOf(key, true),
+);
+
 const PAGING = new Set(["page", "limit", "sortBy", "sortDesc"]);
 
-/** What a public list holds, whatever page of it or order is asked. */
+/** What a list holds, whatever page of it or order is asked. */
 function listKey(query: Query): string {
   return JSON.stringify(
     Object.entries(query)
       .filter(([key]) => !PAGING.has(key))
       .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
   );
+}
+
+/** Every row `ops` match, read and filtered in memory. */
+async function readList(
+  db: FirebaseFirestore.Firestore,
+  ops: NodeFilterOp[],
+): Promise<NodeRow[]> {
+  const { docs } = await readMatching(db, ops, { label: "api/nodes" });
+  let rows = docs.map(toNodeRow);
+  for (const op of ops) {
+    rows = op.applyMem(rows);
+  }
+  return rows.filter(notMergedAway);
+}
+
+/** The page `query` asks for, or all of `rows` without a limit. */
+function pageOf<T>(rows: T[], query: Query): T[] {
+  const page = query.page || 1;
+  const limit = query.limit || rows.length;
+  const offset = (page - 1) * limit;
+  return rows.slice(offset, offset + limit);
+}
+
+/** `row` with nothing but its id and `fields`, nested as in the document, so
+ * a sort op orders it as it orders the whole row. */
+function keepFields(row: NodeRow, fields: string[]): NodeRow {
+  const kept: NodeRow = { id: row.id };
+  for (const field of fields) {
+    const path = field.split(".");
+    const value = path.reduce((o, key) => o?.[key], row as any);
+    if (value === undefined) continue;
+    let into: any = kept;
+    for (const key of path.slice(0, -1)) {
+      into = into[key] ??= {};
+    }
+    into[path[path.length - 1]!] = value;
+  }
+  return kept;
+}
+
+/** The documents `ids` name, in that order, as they are now, 100 to a
+ * `getAll` as in `fetchNodesByIds`. One deleted or merged away since its id
+ * was listed is left out. */
+async function readRows(
+  db: FirebaseFirestore.Firestore,
+  ids: string[],
+): Promise<NodeRow[]> {
+  const rows: NodeRow[] = [];
+  for (let i = 0; i < ids.length; i += 100) {
+    const snapshots = await db.getAll(
+      ...ids.slice(i, i + 100).map((id) => db.collection("nodes").doc(id)),
+    );
+    for (const doc of snapshots) {
+      if (doc.exists) {
+        rows.push(toNodeRow(doc as FirebaseFirestore.QueryDocumentSnapshot));
+      }
+    }
+  }
+  return rows.filter(notMergedAway);
+}
+
+/** A signed-in reader's page of a list put together in memory: the list from
+ * `signedInLists` while it is kept, the page's rows read afresh. Not kept: a
+ * page by its id, which is one read anyway, a list asked whole, and an order
+ * the memo holds no field for. */
+async function readSignedInPage(
+  db: FirebaseFirestore.Firestore,
+  ops: NodeFilterOp[],
+  sortOp: NodeFilterOp | undefined,
+  query: Query,
+  edgeScope: "all" | "approved",
+): Promise<{ rows: NodeRow[]; total: number }> {
+  const sortField = sortOp?.fields?.[0];
+  const keep =
+    !query.id &&
+    !!query.limit &&
+    (!sortField || SIGNED_IN_SORT_FIELDS.includes(sortField));
+  const key = `${edgeScope}:${listKey(query)}`;
+
+  const kept = keep ? signedInLists.get(key) : undefined;
+  if (kept) {
+    const ordered = sortOp ? sortOp.applyMem(kept) : kept;
+    const ids = pageOf(ordered, query).map((row) => row.id);
+    return { rows: await readRows(db, ids), total: kept.length };
+  }
+
+  const rows = await readList(db, ops);
+  if (keep) {
+    signedInLists.set(
+      key,
+      rows.map((row) => keepFields(row, SIGNED_IN_SORT_FIELDS)),
+    );
+  }
+  const ordered = sortOp ? sortOp.applyMem(rows) : rows;
+  return { rows: pageOf(ordered, query), total: rows.length };
 }
 
 export default defineEventHandler(async (event) => {
@@ -335,27 +448,22 @@ export default defineEventHandler(async (event) => {
       : await readIndexedPage(db, ops, sortOp, query);
     if (indexed) {
       ({ rows: nodesArray, total } = indexed);
+    } else if (user) {
+      ({ rows: nodesArray, total } = await readSignedInPage(
+        db,
+        ops,
+        sortOp,
+        query,
+        edgeScope,
+      ));
     } else {
-      let rows = user ? undefined : publicLists.get(listKey(query));
+      let rows = publicLists.get(listKey(query));
       if (!rows) {
-        const { docs } = await readMatching(db, ops, { label: "api/nodes" });
-        rows = docs.map(toNodeRow);
-        for (const op of ops) {
-          rows = op.applyMem(rows);
-        }
-        rows = rows.filter(notMergedAway);
-        // Signed-in readers read back their own votes and publications from
-        // these lists, so only the public ones are kept.
-        if (!user) publicLists.set(listKey(query), rows);
-      }
-      if (sortOp) {
-        rows = sortOp.applyMem(rows);
+        rows = await readList(db, ops);
+        publicLists.set(listKey(query), rows);
       }
       total = rows.length;
-      const page = query.page || 1;
-      const limit = query.limit || rows.length;
-      const offset = (page - 1) * limit;
-      nodesArray = rows.slice(offset, offset + limit);
+      nodesArray = pageOf(sortOp ? sortOp.applyMem(rows) : rows, query);
     }
 
     const nodesRecord: Record<string, unknown> = {};

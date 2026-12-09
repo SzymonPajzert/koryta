@@ -318,4 +318,14 @@ describe("ListMemo", () => {
     expect(memo.get("a", 3)).toEqual([1, 2, 3]);
     expect(memo.get("b", 3)).toEqual([4]);
   });
+
+  it("drops the oldest lists past its bound on lists, empty ones too", () => {
+    const memo = new ListMemo<number>(1000, 100, 2);
+    memo.set("a", [], 0);
+    memo.set("b", [], 1);
+    memo.set("c", [1], 2);
+    expect(memo.get("a", 3)).toBeUndefined();
+    expect(memo.get("b", 3)).toEqual([]);
+    expect(memo.get("c", 3)).toEqual([1]);
+  });
 });
