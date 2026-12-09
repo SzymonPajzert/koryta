@@ -239,6 +239,59 @@ describe("POST /api/stats/computeNodes", () => {
     });
   });
 
+  /** A merged-away page keeps its wikipedia and rejestr.io links, which is
+   * tier 1, and computed as unpublished it sat in the checking queue: a place
+   * /api/nodes dropped after the query, so a one-person page of
+   * /eksploruj/nowe came back empty, and one more person on /pomoc's count. */
+  it("writes a merged-away page without the stats the queues filter on", async () => {
+    const links = {
+      wikipedia: "https://pl.wikipedia.org/wiki/Jan_Kowalski",
+      rejestrIo: "https://rejestr.io/osoby/1/jan-kowalski",
+    };
+    collections.nodes = [
+      {
+        id: "survivor",
+        data: () => ({ type: "person", name: "Jan Kowalski", ...links }),
+      },
+      {
+        id: "tombstone",
+        data: () => ({
+          type: "person",
+          name: "Jan Kowalski",
+          ...links,
+          deleted: true,
+          merged_into: "survivor",
+        }),
+      },
+    ];
+    collections.extractions = [
+      { get: (field: string) => (field === "personNodeId" ? "tombstone" : "") },
+    ];
+    collections.revisions = [
+      {
+        id: "rev-1",
+        data: () => ({
+          node_id: "tombstone",
+          update_time: "2026-01-01T10:00:00.000Z",
+        }),
+      },
+    ];
+
+    await handler({} as never);
+
+    const written = writtenBy((data) => data);
+    expect(written.survivor!.stats).toMatchObject({
+      isApproved: false,
+      queueTier: 1,
+    });
+    const tombstone = written.tombstone!;
+    expect(tombstone.stats).not.toHaveProperty("isApproved");
+    expect(tombstone.stats).not.toHaveProperty("queueTier");
+    // The rest stays: the night's invariants expect it on every node.
+    expect(tombstone.stats).toMatchObject({ factsCount: 1, nodeGroupSize: 0 });
+    expect(tombstone.revisions).toMatchObject({ latest_id: "rev-1", total: 1 });
+  });
+
   /** The newest revision, how many there are, and whether the approved one
    * is behind - by `node_id`, or by the `nodeId` older revisions carry. */
   it("sums up each node's revisions", async () => {
