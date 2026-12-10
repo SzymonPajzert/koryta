@@ -267,6 +267,10 @@ def test_an_end_in_april_2024_goes_to_the_term_the_decision_names():
     assert changed(left("Rafał GŁUSZEC"), old, new) == [
         ("GŁUSZEC Rafał", 2024, "ended", day)
     ]
+    # Where it does not say, to the term the delegatura keeps it with.
+    assert changed(left("Rafał GŁUSZEC"), old, new, section=2018) == [
+        ("GŁUSZEC Rafał", 2018, "ended", day)
+    ]
 
 
 def test_a_paper_that_ends_no_mandate_changes_nothing():
@@ -438,6 +442,31 @@ def test_table_rows():
         ),
         ("JAWOREK Michał", "Sejmik", "took_over", date(2024, 7, 8), "table", None),
     }
+
+
+def test_a_day_outside_its_term_dates_nothing():
+    (one,) = [c for c in POOL._by_key[("14", "kra")]]
+    # A scan without its heading: the day is the cited act's.
+    act = Event(one, "ended", date(2011, 1, 5), "decided", "śmierć", "scan")
+    table = Event(one, "ended", date(2024, 6, 26), "table", None, "page")
+
+    (undated,) = merge([act])
+    assert (undated.day, undated.day_kind, undated.reason) == (None, None, "śmierć")
+    (dated,) = merge([act, table])
+    assert (dated.day, dated.day_kind) == (date(2024, 6, 26), "table")
+    # A seat won beside a mayor's ends on the vote day; none is taken over then.
+    vote_day = Event(one, "ended", date(2024, 4, 7), "effective", None, "pdf")
+    assert merge([vote_day])[0].day == date(2024, 4, 7)
+    assert merge([replace(vote_day, role="took_over")])[0].day is None
+    # A term runs to its last day, past the vote for the next one.
+    for year, day, dated in (
+        (2018, date(2024, 4, 21), True),
+        (2018, date(2024, 4, 30), True),
+        (2018, date(2024, 5, 1), False),
+        (2014, date(2018, 11, 16), True),
+    ):
+        earlier = replace(vote_day, candidacy=replace(one, election_year=year), day=day)
+        assert merge([earlier])[0].day == (day if dated else None)
 
 
 def test_merge_keeps_the_most_precise_day_and_any_reason():

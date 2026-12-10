@@ -86,8 +86,9 @@ REASONS: tuple[tuple[re.Pattern[str], str], ...] = (
     (re.compile(r"\b(wyrok|skazan|orzeczenia sadu)"), "utrata prawa wybieralności"),
     (re.compile(r"\breferend"), "odwołanie w referendum"),
 )
-#: „art. 383 § 1 pkt 4”, „art. 383 § 2a w związku z § 1 pkt 4”.
-_LEGAL_BASIS = re.compile(r"\bart 383 (?:(?!art ).){0,30}?1 pkt (\d)\b")
+#: „art. 383 § 1 pkt 4”, „art. 383 § 2a w związku z § 1 pkt 4”; „art. 3831 pkt 4”
+#: and „art.383 s 1 pkt 4” where the text lost its „§”.
+_LEGAL_BASIS = re.compile(r"art ?383(?:(?!art).){0,30}?1 ?pkt ?(\d)(?!\d)")
 #: Art. 383 § 1 of the Kodeks wyborczy, point by point, as 1,700 decisions
 #: that cite a point and word the reason too use them (2014-2026): 407 deaths
 #: under point 1, 1,205 resignations under point 4. Point 6 is any election

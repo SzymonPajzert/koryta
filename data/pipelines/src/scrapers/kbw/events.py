@@ -8,7 +8,7 @@ side, dated by the most precise of them.
 """
 
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date
 
 from scrapers.kbw.decisions import (
@@ -25,6 +25,7 @@ from scrapers.kbw.match import (
     COUNCILS,
     ELECTION_DAYS,
     OFFICES,
+    TERM_ENDS,
     Candidacy,
     Places,
     Pool,
@@ -217,11 +218,26 @@ class Change:
     sources: tuple[str, ...]
 
 
+def in_term(event: Event) -> Event:
+    """The event, undated where its day is not in the term its seat was won
+    for: a scan without its heading gives the day of the act it cites, 5
+    January 2011 for the Kodeks wyborczy."""
+    vote = ELECTION_DAYS[event.candidacy.election_year]
+    last_day = TERM_ENDS.get(event.candidacy.election_year, date.max)
+    if event.day is None:
+        return event
+    # A seat won beside a mayor's ends on the vote day; none is taken over then.
+    begun = event.day > vote or (event.day == vote and event.role == ENDED)
+    if begun and event.day <= last_day:
+        return event
+    return replace(event, day=None)
+
+
 def merge(events: Iterable[Event]) -> list[Change]:
     """One change per candidacy and side, dated by its most precise event and
     given the reason of the most precise one that names it."""
     grouped: dict[tuple, list[Event]] = {}
-    for event in events:
+    for event in map(in_term, events):
         grouped.setdefault((event.candidacy.key, event.role), []).append(event)
     out = []
     for group in grouped.values():
