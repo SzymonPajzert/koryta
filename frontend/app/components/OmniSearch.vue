@@ -172,6 +172,26 @@ const menuOpen = ref(false);
 const debouncedSearch = refDebounced(search, 300);
 const createDialog = ref<{ open: () => void } | null>(null);
 
+/** Takes over a box the reader clicked before the page hydrated. Vuetify has
+ * not heard of that focus and opens no menu for a field it takes for
+ * unfocused, and hydration empties what was typed. Not left to `onMounted`,
+ * which waits for the rest of the page while the reader types on. */
+function takeOverEarlyClick() {
+  const field = document.activeElement;
+  if (!(field instanceof HTMLInputElement) || field.id !== "omni-search") {
+    return;
+  }
+  const typed = field.value;
+  nextTick(async () => {
+    field.dispatchEvent(new FocusEvent("focus"));
+    if (!typed) return;
+    // Vuetify empties a field as it gains the focus.
+    await nextTick();
+    search.value = typed;
+  });
+}
+if (import.meta.client && useNuxtApp().isHydrating) takeOverEarlyClick();
+
 /** The query to offer as a new person, empty when there is nothing to add.
  *
  * Only offered once the results for the current query have actually arrived.
