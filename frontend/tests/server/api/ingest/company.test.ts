@@ -971,6 +971,49 @@ describe("api/ingest/company", () => {
     );
   });
 
+  it.each([
+    ["a person set", "https://pl.wikipedia.org/wiki/Presspublica"],
+    ["a person took off", ""],
+  ])("leaves a Wikipedia link %s alone", async (_, stored) => {
+    mockReadBody.mockResolvedValue({
+      krs: "0000134482",
+      name: "GREMI MEDIA",
+      wikipedia: "https://pl.wikipedia.org/wiki/Gremi_Media",
+    });
+    const existingRef = { id: "existing-id" };
+    mockGet.mockResolvedValue({
+      empty: false,
+      docs: [
+        {
+          ref: existingRef,
+          data: () => ({
+            wikipedia: stored,
+            wikipediaSource: "manual",
+            published: true,
+          }),
+        },
+      ],
+    });
+
+    await handler({} as any);
+
+    expect(createRevisionTransaction).toHaveBeenNthCalledWith(
+      1,
+      mockDb,
+      expect.anything(),
+      caller,
+      existingRef,
+      {
+        name: "GREMI MEDIA",
+        type: "place",
+        krsNumber: "0000134482",
+        wikipedia: stored,
+        wikipediaSource: "manual",
+      },
+      expect.objectContaining({ automatic: true }),
+    );
+  });
+
   it("rejects an organ name the site does not understand", async () => {
     // An enum rather than a free string, so a value nothing can filter on is a
     // 400 rather than a row that quietly never matches. Safe only because the

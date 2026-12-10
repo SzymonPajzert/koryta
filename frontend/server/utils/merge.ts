@@ -208,6 +208,9 @@ export function votesToMove(
  * `name` is deliberately not carried. Which page survives *is* the decision
  * about what it is called, and renaming it here would quietly undo the choice
  * an admin just made in the dialog.
+ *
+ * `wikipedia` and `wikipediaSource` are one answer: a link a person took off
+ * the survivor stays off, and the mark does not reach a link it is not about.
  */
 export function carriedFields(
   duplicate: Record<string, unknown>,
@@ -252,6 +255,8 @@ export function carriedFields(
       continue;
     if (value === undefined || value === null || value === "") continue;
     const held = survivor[key];
+    if (key === "wikipedia" && survivor.wikipediaSource === "manual") continue;
+    if (key === "wikipediaSource" && survivor.wikipedia) continue;
     if (held === undefined || held === null || held === "")
       carried[key] = value;
   }
