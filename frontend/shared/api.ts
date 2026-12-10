@@ -439,6 +439,7 @@ export const personEditSchema = z.object({
    * revision is a whole snapshot, so leaving the field out would erase it. */
   mainParty: z.string().optional(),
   connectedParties: z.array(z.string()).optional(),
+  confirmedParties: z.array(z.string()).optional(),
   birthDate: birthDateField(),
   education: z.string().optional(),
   wikipedia: z.string().optional(),
@@ -452,6 +453,7 @@ export const personEditSchema = z.object({
     | "parties"
     | "mainParty"
     | "connectedParties"
+    | "confirmedParties"
     | "birthDate"
     | "education"
     | "wikipedia"

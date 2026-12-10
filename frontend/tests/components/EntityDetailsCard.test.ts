@@ -286,51 +286,148 @@ describe("EntityDetailsCard", () => {
     expect(title.classes()).toContain("text-wrap");
   });
 
-  it("puts a party only a backing ties the person to after the rest, in the backing chip", async () => {
-    const wrapper = await mountSuspended(EntityDetailsCard, {
-      props: {
-        entity: { ...person, parties: ["PO", "PSL"] } as Person,
-        type: "person",
-        backed: { PSL: ["2018"] },
-      },
-    });
-    const chips = wrapper.findAllComponents(PartyChip);
-
-    expect(chips.map((chip) => chip.props("party"))).toEqual(["PO", "PSL"]);
-    expect(chips[0]!.props("tie")).toBeUndefined();
-    expect(chips[1]!.props("tie")).toBe("backing");
-    expect(chips[1]!.props("note")).toBe(
-      "Poparcie kandydatury w wyborach 2018 (PKW)",
-    );
-    // Reached by the keyboard, for its note.
-    expect(chips[1]!.get(".chip").attributes("tabindex")).toBe("0");
-  });
-
-  it("leads with the main party, whatever ties the person to it (decision on 2026-11-28)", async () => {
-    const chips = async (fields: Partial<Person>) => {
-      const wrapper = await mountSuspended(EntityDetailsCard, {
-        props: { entity: { ...person, ...fields } as Person, type: "person" },
+  describe("the party tags", () => {
+    const mountTags = async (
+      fields: Partial<Person>,
+      {
+        user = null as { uid: string } | null,
+        isAdmin = false,
+        backed = undefined as Record<string, string[]> | undefined,
+      } = {},
+    ) => {
+      (useAuthState as unknown as ReturnType<typeof vi.fn>).mockReturnValue({
+        user: ref(user),
+        isAdmin: ref(isAdmin),
       });
-      return wrapper
-        .findAllComponents(PartyChip)
-        .map((chip) => [
-          chip.props("party"),
-          chip.props("tie") === "connected",
-        ]);
+      return mountSuspended(EntityDetailsCard, {
+        props: {
+          entity: { ...person, ...fields } as Person,
+          type: "person",
+          backed,
+        },
+      });
     };
+    const tags = (wrapper: Awaited<ReturnType<typeof mountTags>>) =>
+      wrapper
+        .findAllComponents(PartyChip)
+        .map((chip) => [chip.props("party"), chip.props("tie")]);
+    const reader = { uid: "reader" };
 
-    expect(await chips({ parties: ["PiS", "PSL"], mainParty: "PSL" })).toEqual([
-      ["PSL", false],
-      ["PiS", false],
-    ]);
-    // His own voters' committee, and his brother's party, which he is
-    // counted under.
-    expect(
-      await chips({ parties: ["Inne"], connectedParties: ["PO"] }),
-    ).toEqual([
-      ["PO", true],
-      ["Inne", false],
-    ]);
+    it("puts a party only a backing ties the person to after the rest, pale", async () => {
+      const wrapper = await mountTags(
+        { parties: ["PSL", "PO"], mainParty: "PO" },
+        { backed: { PSL: ["2018"] } },
+      );
+
+      expect(tags(wrapper)).toEqual([
+        ["PO", undefined],
+        ["PSL", "backing"],
+      ]);
+      const backing = wrapper.findAllComponents(PartyChip)[1]!;
+      expect(backing.props("note")).toBe(
+        "Poparcie kandydatury w wyborach 2018 (PKW)",
+      );
+      // Reached by the keyboard, for its note.
+      expect(backing.get(".chip").attributes("tabindex")).toBe("0");
+    });
+
+    it("leads with the main party, whatever ties the person to it (decision on 2026-11-28)", async () => {
+      expect(
+        tags(await mountTags({ parties: ["PiS", "PSL"], mainParty: "PSL" })),
+      ).toEqual([
+        ["PSL", undefined],
+        ["PiS", undefined],
+      ]);
+      // A voters' committee of their own, and a relative's party, which they
+      // are counted under.
+      expect(
+        tags(await mountTags({ parties: ["Inne"], connectedParties: ["PO"] })),
+      ).toEqual([
+        ["PO", "connected"],
+        ["Inne", undefined],
+      ]);
+    });
+
+    it("are menus for a signed in reader alone", async () => {
+      const out = await mountTags({ parties: ["PO"] });
+      expect(out.find('[data-testid="party-tag-PO"]').exists()).toBe(false);
+      expect(out.find('[data-testid="party-tag-add"]').exists()).toBe(false);
+
+      const signedIn = await mountTags({ parties: ["PO"] }, { user: reader });
+      expect(signedIn.find('[data-testid="party-tag-PO"]').exists()).toBe(true);
+      expect(signedIn.find('[data-testid="party-tag-add"]').exists()).toBe(
+        true,
+      );
+    });
+
+    /** What reached /api/revisions/create. */
+    const sent = () =>
+      vi
+        .mocked(authRequest)
+        .mock.calls.find(([url]) => url === "/api/revisions/create")?.[1]?.body;
+    const answer = (applied: boolean) =>
+      vi.mocked(authRequest).mockImplementation(async (url: string) => {
+        if (url === "/api/revisions/create") return { id: "rev-1", applied };
+        throw new Error("Page not found");
+      });
+
+    it("send a tag made only a tie, and open its preview", async () => {
+      answer(false);
+      const push = vi.spyOn(useRouter(), "push").mockResolvedValue(undefined);
+      const wrapper = await mountTags(
+        { parties: ["PO", "Polska 2050"] },
+        { user: reader },
+      );
+
+      wrapper
+        .findAllComponents({ name: "PartyTagMenu" })[1]!
+        .vm.$emit("set", false);
+      await flushPromises();
+
+      expect(sent()).toEqual({
+        node_id: "jan",
+        apply: false,
+        parties: ["PO"],
+        connectedParties: ["Polska 2050"],
+      });
+      expect(push).toHaveBeenCalledWith(
+        expect.objectContaining({
+          query: expect.objectContaining({ revisionId: "rev-1" }),
+        }),
+      );
+      expect(wrapper.emitted("applied")).toBeUndefined();
+      push.mockRestore();
+    });
+
+    it("read an admin's change back where it went live", async () => {
+      answer(true);
+      const wrapper = await mountTags(
+        { parties: ["PO"] },
+        { user: reader, isAdmin: true },
+      );
+
+      wrapper.findComponent({ name: "PartyTagAdd" }).vm.$emit("add", "PiS");
+      await flushPromises();
+
+      expect(sent()).toEqual({
+        node_id: "jan",
+        apply: true,
+        parties: ["PO", "PiS"],
+      });
+      expect(wrapper.emitted("applied")).toHaveLength(1);
+    });
+
+    it("say why a change was not saved", async () => {
+      vi.mocked(authRequest).mockRejectedValue({
+        data: { message: "Ten wpis został usunięty." },
+      });
+      const wrapper = await mountTags({ parties: ["PO"] }, { user: reader });
+
+      wrapper.findComponent({ name: "PartyTagMenu" }).vm.$emit("remove");
+      await flushPromises();
+
+      expect(document.body.textContent).toContain("Ten wpis został usunięty.");
+    });
   });
 
   it("marks an unpublished page as a draft, and says nothing on a live one", async () => {

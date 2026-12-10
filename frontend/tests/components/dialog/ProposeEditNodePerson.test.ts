@@ -39,9 +39,12 @@ const pilch = (fields: Record<string, unknown> = {}) => ({
   ...fields,
 });
 
-async function mount(entity: Record<string, unknown>) {
+async function mount(
+  entity: Record<string, unknown>,
+  props: Record<string, unknown> = {},
+) {
   return mountSuspended(ProposeEditNode, {
-    props: { entity, skipRedirect: true },
+    props: { entity, skipRedirect: true, ...props },
     route: "/osoba/jozef-adam-pilch-pilch",
     global: { stubs: { DialogLogin: true } },
   });
@@ -129,6 +132,23 @@ describe("DialogProposeEditNode on a person", () => {
       mainParty: "PSL",
     });
     expect(sent()).not.toHaveProperty("connectedParties");
+  });
+
+  it("lists a party PKW only backs with the ties, as the page draws it", async () => {
+    const wrapper = await mount(
+      pilch({ parties: ["PO", "PSL"], mainParty: undefined }),
+      { onlyBacked: ["PSL"] },
+    );
+    await open(wrapper);
+
+    expect(select("Przynależność partyjna").textContent).not.toContain("PSL");
+    expect(select("Powiązania z partiami").textContent).toContain("PSL");
+    await submit();
+
+    // Nobody moved it, so it stays where it was.
+    expect(sent()).toMatchObject({ parties: ["PO", "PSL"] });
+    expect(sent()).not.toHaveProperty("connectedParties");
+    expect(sent()).not.toHaveProperty("confirmedParties");
   });
 
   it("states neither field for a person who had none", async () => {

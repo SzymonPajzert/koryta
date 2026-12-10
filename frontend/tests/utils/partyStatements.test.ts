@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  backedParties,
   backerName,
   backingOf,
   backingYears,
@@ -243,6 +244,28 @@ describe("partiesOnlyBacked", () => {
         }),
       ]),
     ).toEqual(new Set(["SLD"]));
+  });
+});
+
+describe("backedParties", () => {
+  const runs = [
+    run({ start_date: "2018-10-21", backing_parties: ["PSL"] }),
+    run({
+      start_date: "2024-04-07",
+      backing_parties: ["PSL", "Polska 2050"],
+      visibility: false,
+    }),
+    run({ start_date: "2024-04-07", party: "PSL", visibility: false }),
+  ];
+
+  it("reads a live page's live rows alone, which is what everybody sees", () => {
+    expect(backedParties(runs, { live: true })).toEqual({ PSL: ["2018"] });
+  });
+
+  it("reads every row of a draft page", () => {
+    expect(backedParties(runs, { live: false })).toEqual({
+      "Polska 2050": ["2024"],
+    });
   });
 });
 

@@ -107,6 +107,26 @@ export function partiesOnlyBacked(edges: readonly Statements[]): Set<string> {
   return new Set([...backed].filter((party) => !otherwise.has(party)));
 }
 
+/** The parties only a backing ties the person to, with the years it did.
+ *
+ * On a live page off the live rows alone, though a signed-in reader is handed
+ * the drafts too: the tags they correct are the ones everybody sees. */
+export function backedParties(
+  edges: readonly (Statements & {
+    start_date?: string;
+    visibility?: boolean;
+  })[],
+  { live }: { live: boolean },
+): Record<string, string[]> {
+  const shown = edges.filter((edge) => !live || edge.visibility !== false);
+  return Object.fromEntries(
+    [...partiesOnlyBacked(shown)].map((party) => [
+      party,
+      backingYears(shown, party),
+    ]),
+  );
+}
+
 /** The years each backed party is recorded in, for a chip's tooltip. */
 export function backingYears(
   edges: readonly (Statements & { start_date?: string })[],

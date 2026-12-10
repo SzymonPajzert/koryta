@@ -409,6 +409,9 @@ export interface Person extends Omit<Node, "type"> {
    * boss, a patron - rather than as a member or a candidate. Never one of
    * `parties`. Filled in by people only. */
   connectedParties?: string[];
+  /** Of `parties`, the ones a person confirmed as the person's own where PKW
+   * has only a backing, which would draw them pale. See `partyTags`. */
+  confirmedParties?: string[];
   /** Where the party fields came from, so an ingest does not overwrite a human.
    *
    * `ingest/person` merges the parties it was handed into the stored ones as a

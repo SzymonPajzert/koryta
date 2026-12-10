@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./test";
 import { logIn, USERS } from "../e2e/helpers/auth";
 import { freezeClock } from "./clock";
+import { openInApp } from "./openInApp";
 import {
   STATEMENTS_PERSON,
   statementsGraph,
@@ -18,12 +19,13 @@ import { expectFitsThePhone } from "./phoneWidth";
  * 2026-12-10).
  *
  * The seed has no candidacy carrying any of it, so the page is answered by
- * route handlers from ./fixtures/pkwStatements.ts, reached by the client-side
- * navigation `logIn` ends in. */
+ * route handlers from ./fixtures/pkwStatements.ts, reached by a client-side
+ * navigation: the one `logIn` ends in, or `openInApp` for the header as a
+ * reader sees it, whose tags are no menus. */
 
 const PERSON = { tag: pageTag("[seoType]/[slug]") };
 
-async function openPage(page: Page) {
+async function openPage(page: Page, { signedIn = false } = {}) {
   // The rows' bars are scaled to today: frozen, so the shot is the same
   // tomorrow.
   await freezeClock(page);
@@ -36,7 +38,11 @@ async function openPage(page: Page) {
     (url) => url.pathname.startsWith("/api/graph/local/"),
     (route) => route.fulfill({ json: statementsGraph() }),
   );
-  await logIn(page, USERS.normal, `/entity/person/${STATEMENTS_PERSON}`);
+  if (signedIn) {
+    await logIn(page, USERS.normal, `/entity/person/${STATEMENTS_PERSON}`);
+  } else {
+    await openInApp(page, `/osoba/barbara-przykladowa-${STATEMENTS_PERSON}`);
+  }
   await expect(page.getByTestId("edge-statements-visrunopole2018")).toBeVisible(
     { timeout: 30_000 },
   );
@@ -47,7 +53,7 @@ async function openPage(page: Page) {
 
 test("poparcie-pkw-powiazania", PERSON, async ({ page }, testInfo) => {
   test.setTimeout(120_000);
-  await openPage(page);
+  await openPage(page, { signedIn: true });
 
   const relations = page.getByTestId("relations-history");
   const statements = (run: string) =>

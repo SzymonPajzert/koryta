@@ -41,6 +41,7 @@
 import { computed } from "vue";
 import { backingChipPaint, OTHER_PARTY, partyChipPaint } from "~~/shared/misc";
 import { ink } from "~~/shared/colors";
+import { TIE_NOTE } from "~~/shared/partyTags";
 
 const {
   party,
@@ -72,11 +73,7 @@ const kind = computed(() =>
 
 /** What the chip says of itself, where its look alone does not. */
 const says = computed(
-  () =>
-    note ??
-    (tie === "connected"
-      ? "Powiązanie z partią, np. przez rodzinę"
-      : undefined),
+  () => note ?? (tie === "connected" ? TIE_NOTE : undefined),
 );
 
 // The ink used to be a three-name map of the parties that get white text, with
