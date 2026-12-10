@@ -82,7 +82,8 @@ export default defineEventHandler(async (event): Promise<RevisionCreated> => {
     dataFields = { ...removal };
   } else {
     // An edit of a page that is there may leave out any field, its name
-    // included: what it leaves out stays as stored.
+    // included: what it leaves out stays as stored. An applied edit states
+    // only what it changes.
     const parsed = (isNewNode ? schema : schema.partial()).safeParse(rawBody);
     if (!parsed.success) {
       throw createError({
