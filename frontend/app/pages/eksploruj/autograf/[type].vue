@@ -276,6 +276,33 @@ const partyStackYears = computed<[number, number] | null>({
 });
 const filterMinVotes = numberFilter("minVotes");
 
+/** The category „Partie w czasie” is cut to; null for one it does not know,
+ * which draws every institution. */
+const knownCategory = computed(() => {
+  const category = partyStackCategory.value;
+  return category && isKnownCategory(category) ? category : null;
+});
+
+/** Facebook takes og:url as the post's link and reads the preview from there,
+ * so a link keeps its category and years. The canonical stays bare. */
+const siteUrl = useSiteConfig().url || useRequestURL().origin;
+const partyStackUrl = computed(() => {
+  if (!isPartyStack.value) return null;
+  const query = new URLSearchParams();
+  if (knownCategory.value) query.set("kategoria", knownCategory.value);
+  if (yearFrom.value != null) query.set("od", String(yearFrom.value));
+  if (yearTo.value != null) query.set("do", String(yearTo.value));
+  const params = query.toString();
+  return params && `${siteUrl.replace(/\/$/, "")}${route.path}?${params}`;
+});
+// Not in `useSeoMeta`: an undefined og:url there removes the one every page has.
+useHead({
+  meta: () =>
+    partyStackUrl.value
+      ? [{ property: "og:url", content: partyStackUrl.value }]
+      : [],
+});
+
 /** A shared link to „Partie w czasie” is named after the chart it shows. */
 useSeoMeta({
   title: () =>
@@ -422,8 +449,7 @@ function within<T>(promise: Promise<T>, ms: number): Promise<T | null> {
 // link's category and years. Server only, after every other await here, and
 // read once: a crawler takes the head of the first response and nothing else.
 if (import.meta.server && isPartyStack.value) {
-  const category = partyStackCategory.value;
-  const known = category && isKnownCategory(category) ? category : null;
+  const known = knownCategory.value;
   const stack = await within(
     $fetch<PartyStackResponse>("/api/stats/partyStack", {
       query: known ? { category: known } : {},
