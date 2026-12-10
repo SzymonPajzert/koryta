@@ -609,6 +609,66 @@ describe("applyRevision", () => {
   });
 });
 
+describe("applyRevision, on a relation", () => {
+  const revisionRef = { id: "rev-2" } as unknown as DocumentReference;
+
+  /** Approve a revision saying `data` of an edge that currently holds
+   * `stored`, and return what the edge was written with. */
+  async function approveEdgeOver(
+    stored: Record<string, unknown> | undefined,
+    data: Record<string, unknown>,
+  ) {
+    const batch = { set: vi.fn(), update: vi.fn(), commit: vi.fn() };
+    const targetRef = {
+      id: "edge-1",
+      parent: { id: "edges" },
+      get: vi.fn().mockResolvedValue({ data: () => stored }),
+    };
+    const db = {
+      collection: vi.fn(() => ({ doc: vi.fn(() => targetRef) })),
+      batch: vi.fn(() => batch),
+    } as unknown as Firestore;
+
+    await applyRevision(
+      db,
+      revisionRef,
+      { node_id: "edge-1", collection: "edges", data } as never,
+      { uid: "reviewer" },
+    );
+    return batch.set.mock.calls[0]![1] as Record<string, unknown>;
+  }
+
+  const filed = {
+    source: "person-old",
+    target: "place-old",
+    type: "employed",
+    name: "Prezes zarządu",
+  };
+
+  it.each([
+    ["source", { source: "person-new", target: "place-old" }],
+    ["target", { source: "person-old", target: "place-new" }],
+  ])("leaves the %s where it was moved to", async (_end, ends) => {
+    const written = await approveEdgeOver(
+      { ...filed, ...ends, name: "Członek zarządu" },
+      filed,
+    );
+
+    expect(written).toMatchObject({ ...ends, name: "Prezes zarządu" });
+  });
+
+  it("keeps the ends of a relation whose revision names neither", async () => {
+    const { source, target, ...said } = filed;
+    const written = await approveEdgeOver({ source, target }, said);
+
+    expect(written).toMatchObject(filed);
+  });
+
+  it("takes the ends from the revision where nothing is stored", async () => {
+    expect(await approveEdgeOver(undefined, filed)).toMatchObject(filed);
+  });
+});
+
 describe("withoutInternalFields", () => {
   it("drops the pointer to the revision the document currently says it by", () => {
     // Carrying it into a proposal would freeze a stale answer into it.
