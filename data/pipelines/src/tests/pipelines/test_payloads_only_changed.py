@@ -516,6 +516,29 @@ def test_a_removed_job_learns_no_end(deleted):
     assert snapshot.changes(payload(companies=[closed])) == []
 
 
+@pytest.mark.parametrize("other", [{"end_date": "2024-03-01"}, {"deleted": True}])
+def test_an_open_copy_of_a_job_stored_twice_learns_its_end(other):
+    """Beside a copy that holds the end already, or one that was removed."""
+    stored_twice = edges(
+        dict(STORED_EMPLOYMENT, **other), dict(STORED_EMPLOYMENT, id="edge-employed-2")
+    )
+    snapshot = SiteSnapshot(nodes(), stored_twice)
+    closed = dict(EMPLOYMENT, end="2024-03-01")
+
+    assert snapshot.changes(payload(companies=[closed])) == [ENDED_EMPLOYMENT]
+
+
+def test_a_removed_copy_beside_one_that_has_ended_is_no_change():
+    stored_twice = edges(
+        dict(STORED_EMPLOYMENT, deleted=True),
+        dict(STORED_EMPLOYMENT, id="edge-employed-2", end_date="2024-03-01"),
+    )
+    snapshot = SiteSnapshot(nodes(), stored_twice)
+    closed = dict(EMPLOYMENT, end="2024-03-01")
+
+    assert snapshot.changes(payload(companies=[closed])) == []
+
+
 def test_a_candidacy_that_would_learn_a_committee_is_kept():
     """Every stored candidacy predates the ingest accepting a committee."""
     snapshot = SiteSnapshot(nodes(), edges(STORED_CANDIDACY))

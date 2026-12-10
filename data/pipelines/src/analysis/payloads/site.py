@@ -1613,12 +1613,19 @@ class _EdgeMatcher:
             for stored in same
             if self.claimed.get(str(stored.get("id")), identity) == identity
         ]
+        # A live copy before a removed one, as `findEdgeMatches` sorts them.
+        unclaimed.sort(key=lambda stored: stored.get("deleted") == 1)
         if occurrence < len(unclaimed):
             taken = unclaimed[occurrence]
             self.claimed[str(taken.get("id"))] = identity
             # Matched exactly and still a write: the ingest fills in what the
-            # row says about the episode and the edge does not (`fillAnnotations`).
-            return "enriches" if fills_annotations(taken, edge) else "same"
+            # row says about the episode and the edge does not
+            # (`fillAnnotations`), on the spare copies past it as well. A
+            # payload states each spell once (`one_row_per_spell`), so no other
+            # row takes those.
+            spell = unclaimed[occurrence:]
+            fills = any(fills_annotations(stored, edge) for stored in spell)
+            return "enriches" if fills else "same"
 
         for candidate in enrichable:
             if str(candidate.get("id")) not in self.claimed:

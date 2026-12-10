@@ -1367,6 +1367,8 @@ async function findEdgeOrCreate(
   }
 
   let existing: string | undefined;
+  /** Further copies of the same fact, which no row of the payload takes. */
+  let spare: string[] = [];
   let candidate: { id: string; stored: Record<string, unknown> } | undefined;
   if (edgeSemantics(edge.type).enrichable) {
     // The copy that is this row's own, out of those no earlier row has taken
@@ -1409,12 +1411,25 @@ async function findEdgeOrCreate(
     // stored edges. Round-tripping the 31 August export found 826 identity
     // groups with a repeat, across 605 people, that a re-upload would have
     // grown by 839 edges before settling.
-    existing = same.filter(
+    const copies = same.filter(
       (id) => (ctx.claimedEdgeIds.get(id) ?? identity) === identity,
-    )[occurrence];
+    );
+    existing = copies[occurrence];
+    // Known to the last row of the identity alone: the rows sent off together
+    // were all counted before the first got past the read above.
+    if (occurrence + 1 === ctx.edgeOccurrences.get(identity)) {
+      spare = copies.slice(occurrence + 1);
+    }
   }
   if (existing) {
     ctx.claimedEdgeIds.set(existing, identity);
+    // A job stored twice ends in both copies. The page shows both, and the one
+    // left open would say the job is still held.
+    for (const id of spare) {
+      const copy = documents.get(id);
+      if (copy?.deleted === true || endOf(copy?.end_date) !== null) continue;
+      fillAnnotations(ctx, id, copy, edge, false);
+    }
     const published = verified && (await approveVerifiedEdge(ctx, existing));
     fillAnnotations(ctx, existing, documents.get(existing), edge, published);
     return { edgeId: existing, created: false, published };

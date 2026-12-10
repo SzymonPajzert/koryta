@@ -943,7 +943,10 @@ export async function findEdgeMatches(
   // Sorted so a dry run predicts the real one and a re-run picks the same
   // document again: which of several indistinguishable candidacies gets which
   // committee is arbitrary, but it must not be arbitrary *differently* twice.
-  same.sort();
+  // A live copy comes before a removed one, so that a row lands on the copy
+  // the page shows.
+  const removed = (id: string) => (documents.get(id)?.deleted === true ? 1 : 0);
+  same.sort((a, b) => removed(a) - removed(b) || (a < b ? -1 : 1));
   enrichable.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return { same, enrichable, ids, documents };
 }
