@@ -1,11 +1,16 @@
 import base64
 import hashlib
+from pathlib import Path
 
 import pytest
 from google.api_core import exceptions
 from google.cloud import storage
 
 from stores.storage import Client, _make_gcs_client
+
+pytest_plugins = ["pytester"]
+
+SRC_TESTS_CONFTEST = Path(__file__).parents[1] / "tests/conftest.py"
 
 
 def test_the_gcs_client_asks_for_scopes(monkeypatch: pytest.MonkeyPatch):
@@ -98,3 +103,54 @@ def test_a_name_already_holding_other_bytes_is_refused():
 
     with pytest.raises(exceptions.PreconditionFailed):
         client.create_object("b", "p", b"part", "application/gzip")
+
+
+#: Two pipeline outputs going to the shared cache, through a client with
+#: nothing in it: an upload that is not refused fails.
+UPLOAD = """
+import pytest
+from conductor import Conductor
+from scrapers.stores.file import VersionedBackup
+from stores.storage import Client
+
+def upload():
+    conductor = Conductor(dumper=None)
+    conductor.storage = Client.__new__(Client)
+    conductor.write_file(VersionedBackup("people"), "{}")
+    conductor.upload_backup_from_path("people", __file__)
+"""
+
+INSIDE = """
+@pytest.fixture(scope="module")
+def rebuilt():
+    upload()
+
+def test_inside(rebuilt):
+    pass
+"""
+
+OUTSIDE = """
+def test_outside():
+    with pytest.raises(AttributeError, match="storage_client"):
+        upload()
+"""
+
+
+def test_what_src_tests_rebuild_is_not_uploaded(
+    pytester: pytest.Pytester, monkeypatch: pytest.MonkeyPatch
+):
+    monkeypatch.setenv("USERNAME", "tester")
+    guarded = pytester.mkpydir("guarded")
+    (guarded / "conftest.py").write_text(SRC_TESTS_CONFTEST.read_text())
+    pytester.makepyfile(
+        **{
+            "guarded/sub/test_inside": UPLOAD + INSIDE,
+            "outside/test_outside": UPLOAD + OUTSIDE,
+        }
+    )
+
+    # In this order, a patch that outlives `guarded` shows. A process of its
+    # own, as duckdb cannot be imported a second time into this one.
+    result = pytester.runpytest_subprocess("guarded", "outside")
+
+    result.assert_outcomes(passed=2)
