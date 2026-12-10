@@ -73,6 +73,20 @@ async function click(label: string) {
   await flushPromises();
 }
 
+/** Picks in the select labelled `label`. */
+async function choose(
+  wrapper: Awaited<ReturnType<typeof mount>>,
+  label: string,
+  value: string[],
+) {
+  const select = wrapper
+    .findAllComponents({ name: "VSelect" })
+    .find((component) => component.props("label") === label);
+  if (!select) throw new Error(`no select labelled ${label}`);
+  select.vm.$emit("update:modelValue", value);
+  await flushPromises();
+}
+
 async function open(wrapper: Awaited<ReturnType<typeof mount>>) {
   await wrapper.find("button").trigger("click");
   await flushPromises();
@@ -148,6 +162,116 @@ describe("DialogProposeEditNode, whether a change waits for review", () => {
       apply: true,
     });
     expect(wrapper.emitted("submitted")).toEqual([["rev-2", false, true]]);
+  });
+
+  it("applies only what the admin changed, not the rest of the form", async () => {
+    // What fills the form may be somebody's unreviewed proposal, or a copy of
+    // the page older than the last save.
+    answers({ applied: true });
+    const wrapper = await mount({
+      entity: { ...person(), parties: ["PSL"], education: "prawnik" },
+      canApply: true,
+      skipRedirect: true,
+    });
+    await open(wrapper);
+
+    await type("Treść (opcjonalnie)", "Radny miasta");
+    await type("Wykształcenie", "");
+    await click("Zapisz zmianę");
+
+    expect(sent()).toEqual({
+      node_id: "p1",
+      content: "Radny miasta",
+      education: "",
+      apply: true,
+    });
+  });
+
+  it("applies the party fields together, or not at all", async () => {
+    // A party PKW only backs is listed with the ties, and stored with the
+    // person's own.
+    answers({ applied: true });
+    const backed = {
+      ...person(),
+      parties: ["PO", "PSL"],
+      confirmedParties: ["PO"],
+    };
+    const wrapper = await mount({
+      entity: backed,
+      onlyBacked: ["PO", "PSL"],
+      canApply: true,
+      skipRedirect: true,
+    });
+    await open(wrapper);
+    await choose(wrapper, "Powiązania z partiami", []);
+    await click("Zapisz zmianę");
+
+    expect(sent()).toEqual({
+      node_id: "p1",
+      parties: ["PO"],
+      confirmedParties: ["PO"],
+      apply: true,
+    });
+
+    mockAuthRequest.mockClear();
+    await open(wrapper);
+    await type("Treść (opcjonalnie)", "Radny miasta");
+    await click("Zapisz zmianę");
+
+    expect(sent()).toEqual({
+      node_id: "p1",
+      content: "Radny miasta",
+      apply: true,
+    });
+  });
+
+  it("applies whether a seat is paid with its reason", async () => {
+    answers({ applied: true });
+    const wrapper = await mount({
+      entity: {
+        id: "p1",
+        type: "place",
+        name: "Związek Testowy",
+        paidSeats: false,
+        paidSeatsReason: "Statut, § 12",
+      },
+      canApply: true,
+      skipRedirect: true,
+    });
+    await open(wrapper);
+
+    const reason = overlay()!.querySelector<HTMLTextAreaElement>(
+      '[data-testid="paid-seats-reason"] textarea',
+    )!;
+    reason.value = "Statut, § 12 ust. 2";
+    reason.dispatchEvent(new Event("input"));
+    await flushPromises();
+    await click("Zapisz zmianę");
+
+    expect(sent()).toEqual({
+      node_id: "p1",
+      paidSeats: false,
+      paidSeatsReason: "Statut, § 12 ust. 2",
+      apply: true,
+    });
+  });
+
+  it("proposes the whole form, for a reviewer to compare with the page", async () => {
+    const wrapper = await mount({
+      entity: { ...person(), parties: ["PSL"], education: "prawnik" },
+      skipRedirect: true,
+    });
+    await open(wrapper);
+
+    await type("Treść (opcjonalnie)", "Radny miasta");
+    await click("Zaproponuj");
+
+    expect(sent()).toMatchObject({
+      name: "Jan Kowalski",
+      content: "Radny miasta",
+      parties: ["PSL"],
+      education: "prawnik",
+    });
   });
 
   it("does not send an applied edit off to preview itself", async () => {
