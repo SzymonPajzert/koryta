@@ -67,6 +67,8 @@ def party_sort_key(party: str) -> tuple[bool, str]:
 #:
 #: Both the full names and the abbreviations are here because PKW uses both;
 #: `normalise_committee` settles case and spacing, nothing else.
+#:
+#: The committees of several parties are in frontend/shared/jointLists.json too.
 committee_to_party: dict[str, list[str]] = {
     "komitet wyborczy prawo i sprawiedliwość": ["PiS"],
     'komitet wyborczy "prawo i sprawiedliwość"': ["PiS"],

@@ -76,7 +76,7 @@ import {
 } from "~~/shared/revisions";
 import { isAutomatedUid, isPublicEmployment } from "~~/shared/stats";
 import {
-  candidacyParties,
+  possibleParties,
   partiesOnlyFrom,
   placeClashes,
   runsElsewhere,
@@ -2106,7 +2106,7 @@ async function fileParties(
   const dropped = partiesOnlyFrom(
     before,
     args.candidacies,
-    ({ data }) => candidacyParties(data as unknown as DocumentData),
+    ({ data }) => possibleParties(data as unknown as DocumentData),
     ({ id }) => args.namesakes.has(id),
   );
   const kept = before.filter((party) => !dropped.includes(party));

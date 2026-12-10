@@ -144,6 +144,7 @@ export { default as oceny_modeli_co_noc } from "./items/oceny-modeli-co-noc";
 export { default as ocr_zgodny_ze_strona_bez_czytelnikow } from "./items/ocr-zgodny-ze-strona-bez-czytelnikow";
 export { default as odczyty_oswiadczen_w_statystykach } from "./items/odczyty-oswiadczen-w-statystykach";
 export { default as okno_publikacji_propozycja_zmiany } from "./items/okno-publikacji-propozycja-zmiany";
+export { default as okno_publikacji_wspolne_listy } from "./items/okno-publikacji-wspolne-listy";
 export { default as okragly_staz_w_instytucjach_publicznych } from "./items/okragly-staz-w-instytucjach-publicznych";
 export { default as omnisearch_opuszcza_podglad_rewizji } from "./items/omnisearch-opuszcza-podglad-rewizji";
 export { default as opinie_kolejka } from "./items/opinie-kolejka";
