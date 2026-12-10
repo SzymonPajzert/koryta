@@ -1063,6 +1063,9 @@ class SiteSnapshot:
             if main_party_to_learn({**data, **learned}, offered):
                 learned["mainParty"] = offered
         for key in ("content", "wikipedia", "rejestrIo"):
+            # A link a person set or took off is left alone as well.
+            if key == "wikipedia" and data.get("wikipediaSource") == "manual":
+                continue
             value = field(payload, key)
             if value:
                 learned[key] = value
@@ -1190,10 +1193,10 @@ class SiteSnapshot:
 
         The `...Source: "manual"` markers are why this cannot be a plain
         comparison: a person who has named a company, set its categories or
-        said who owns it has the last word, and the ingest then declines to
-        write the payload's answer at all - so disagreeing with them is not a
-        change. "Stawy Milickie" against the register's "STAWY MILICKIE (Ruda
-        Sułowska)" is none.
+        its Wikipedia link, or said who owns it has the last word, and the
+        ingest then declines to write the payload's answer at all - so
+        disagreeing with them is not a change. "Stawy Milickie" against the
+        register's "STAWY MILICKIE (Ruda Sułowska)" is none.
         """
         data = {k: v for k, v in stored.items() if k not in INTERNAL_FIELDS}
         named_by_hand = data.get("nameSource") == "manual" and data.get("name")
@@ -1231,13 +1234,14 @@ class SiteSnapshot:
         # Written when the payload has one and left alone when it has not: the
         # register's form and organ, and the company's Wikipedia article - which
         # is overwritten when the pipelines find one, as a person's link is (see
-        # `updatedPerson` in `frontend/server/api/ingest/person.post.ts`).
-        for key, field_name in (
-            ("legal_form", "legalForm"),
-            ("supervisory_organ", "supervisoryOrgan"),
-            ("wikipedia", "wikipedia"),
+        # `updatedPerson` in `frontend/server/api/ingest/person.post.ts`), unless
+        # a person set it or took it off.
+        for key, field_name, by_hand in (
+            ("legal_form", "legalForm", False),
+            ("supervisory_organ", "supervisoryOrgan", False),
+            ("wikipedia", "wikipedia", data.get("wikipediaSource") == "manual"),
         ):
-            if payload.get(key):
+            if payload.get(key) and not by_hand:
                 written[field_name] = payload[key]
 
         for key, value in written.items():

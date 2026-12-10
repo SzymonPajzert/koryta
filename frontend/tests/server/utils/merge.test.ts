@@ -861,6 +861,33 @@ describe("carriedFields", () => {
     ).toEqual({});
   });
 
+  describe("a Wikipedia link a person set or took off", () => {
+    const link = "https://pl.wikipedia.org/wiki/X";
+    const pinned = { wikipediaSource: "manual" };
+
+    it("is carried with its mark to a survivor without one", () => {
+      const duplicate = { wikipedia: link, ...pinned };
+      expect(carriedFields(duplicate, {})).toEqual(duplicate);
+      // Taken off the duplicate: the survivor is not to have it either.
+      expect(carriedFields({ wikipedia: "", ...pinned }, {})).toEqual(pinned);
+    });
+
+    it("leaves its mark behind where the survivor has another", () => {
+      expect(
+        carriedFields(
+          { wikipedia: link, ...pinned },
+          { wikipedia: "https://pl.wikipedia.org/wiki/Y" },
+        ),
+      ).toEqual({});
+    });
+
+    it("stays off a survivor it was taken off", () => {
+      expect(
+        carriedFields({ wikipedia: link }, { wikipedia: "", ...pinned }),
+      ).toEqual({});
+    });
+  });
+
   it("does not carry the name, which would undo the choice of survivor", () => {
     expect(
       carriedFields(

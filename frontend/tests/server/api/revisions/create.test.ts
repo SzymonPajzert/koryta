@@ -442,6 +442,113 @@ describe("api/revisions/create, place edits", () => {
     expect(writtenRevision().data).not.toHaveProperty("partiesSource");
   });
 
+  describe("a Wikipedia link", () => {
+    const WIKI = "https://pl.wikipedia.org/wiki/";
+
+    /** The revision a proposal leaves, of the link an entry stores and the
+     * one sent. The description changes too, so that there is always
+     * something to review. */
+    async function proposed(
+      type: "person" | "place",
+      stored: string | undefined,
+      sent: string | undefined,
+    ) {
+      vi.mocked(baseNodeFields).mockResolvedValueOnce({
+        type,
+        name: "Jan Testowy",
+        ...(stored === undefined ? {} : { wikipedia: stored }),
+      });
+      mockReadBody.mockResolvedValue({
+        node_id: "testowy",
+        name: "Jan Testowy",
+        content: "Nowy opis.",
+        ...(sent === undefined ? {} : { wikipedia: sent }),
+      });
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await handler({} as any);
+      return writtenRevision().data;
+    }
+
+    it.each(["person", "place"] as const)(
+      "is marked as set by hand where a %s proposal changes it",
+      async (type) => {
+        expect(
+          await proposed(
+            type,
+            `${WIKI}Jan_Testowy`,
+            `${WIKI}Jan_Testowy_(polityk)`,
+          ),
+        ).toMatchObject({
+          wikipedia: `${WIKI}Jan_Testowy_(polityk)`,
+          wikipediaSource: "manual",
+        });
+      },
+    );
+
+    it("is marked where a proposal adds it", async () => {
+      expect(
+        await proposed("person", undefined, `${WIKI}Jan_Testowy`),
+      ).toMatchObject({ wikipediaSource: "manual" });
+    });
+
+    it("is marked where a proposal takes it off", async () => {
+      // "Not this article" is an answer too, and the next payload would put
+      // the same one back.
+      expect(await proposed("person", `${WIKI}Jan_Testowy`, "")).toMatchObject({
+        wikipedia: "",
+        wikipediaSource: "manual",
+      });
+    });
+
+    it.each([
+      // The form sends the field with every edit, filled in from the page.
+      ["sends back", `${WIKI}Jan_Testowy`, `${WIKI}Jan_Testowy`],
+      ["leaves empty", undefined, ""],
+      ["does not mention", `${WIKI}Jan_Testowy`, undefined],
+    ])("is not marked where a proposal %s it", async (_, stored, sent) => {
+      expect(await proposed("person", stored, sent)).not.toHaveProperty(
+        "wikipediaSource",
+      );
+    });
+
+    it("stays marked through a proposal that changes something else", async () => {
+      vi.mocked(baseNodeFields).mockResolvedValueOnce({
+        type: "person",
+        name: "Jan Testowy",
+        wikipedia: `${WIKI}Jan_Testowy`,
+        wikipediaSource: "manual",
+      });
+      mockReadBody.mockResolvedValue({
+        node_id: "testowy",
+        name: "Jan Testowy",
+        content: "Nowy opis.",
+        wikipedia: `${WIKI}Jan_Testowy`,
+      });
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await handler({} as any);
+
+      expect(writtenRevision().data).toMatchObject({
+        wikipediaSource: "manual",
+      });
+    });
+
+    it("is marked on a page a person creates with one", async () => {
+      mockReadBody.mockResolvedValue({
+        type: "person",
+        name: "Jan Testowy",
+        wikipedia: `${WIKI}Jan_Testowy`,
+      });
+
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      await handler({} as any);
+
+      expect(writtenRevision().data).toMatchObject({
+        wikipediaSource: "manual",
+      });
+    });
+  });
+
   it("rejects a category the site does not offer", async () => {
     vi.mocked(baseNodeFields).mockResolvedValueOnce({
       type: "place",
