@@ -483,6 +483,25 @@ const identifierRule =
  * would gain a blank field it never had. */
 const identifierFields = ["krsNumber", "regonNumber", "nipNumber"] as const;
 
+/** Fields that are one answer: the two party lists settle all the party fields
+ * between them, and whether a seat is paid comes with its reason. */
+const oneAnswer = [
+  ["parties", "connectedParties", "confirmedParties", "mainParty"],
+  ["paidSeats", "paidSeatsReason"],
+];
+
+const formState = () =>
+  Object.fromEntries(
+    Object.entries(editData).map(([field, value]) => [
+      field,
+      JSON.stringify(value),
+    ]),
+  );
+
+/** The form as it opened. That need not be the stored page: a signed in reader
+ * is given its newest revision, approved or not. */
+let prefilled = formState();
+
 watch(dialog, (val) => {
   if (!val) return;
   // Prefill from the edited entity, or from `initialName` when proposing a new one
@@ -521,6 +540,7 @@ watch(dialog, (val) => {
   editData.sourceURL = entity.sourceURL || "";
   editData.shortName = entity.shortName || "";
   editData.description = entity.description || "";
+  prefilled = formState();
 });
 
 /** A changed answer starts with an empty reason rather than the old one, which
@@ -557,7 +577,7 @@ async function submit() {
   error.value = null;
 
   try {
-    const body: Record<string, unknown> = {
+    let body: Record<string, unknown> = {
       name: editData.name,
       content: editData.content,
     };
@@ -629,7 +649,16 @@ async function submit() {
     }
 
     if (applies.value) {
-      body.apply = true;
+      // Only what the admin changed, since nobody compares the rest with the
+      // page before it goes live. The server keeps what it is not sent.
+      const state = formState();
+      const changed = (field: string) => state[field] !== prefilled[field];
+      const sent = Object.entries(body).filter(([field]) => {
+        const answer = oneAnswer.find((fields) => fields.includes(field));
+        if (answer) return answer.some(changed);
+        return !(field in state) || changed(field);
+      });
+      body = { ...Object.fromEntries(sent), apply: true };
     }
 
     const response = await authRequest<RevisionCreated>(
