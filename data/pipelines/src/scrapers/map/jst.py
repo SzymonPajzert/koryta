@@ -162,6 +162,8 @@ _FIXUPS = (
     ("MIAST0", "MIASTO"),
     ("STARGARD SZCZECINSKI", "STARGARD"),
     ("SIEMIANOWICE", "SIEMIANOWICE SLASKIE"),
+    # The town; its first word alone matches gmina Nowe.
+    ("GMINA NOWA SOL-MIASTO", "GMINA MIEJSKA NOWA SOL"),
 )
 
 #: Genitive and adjectival endings, longest first. Chopped to build a key that a
