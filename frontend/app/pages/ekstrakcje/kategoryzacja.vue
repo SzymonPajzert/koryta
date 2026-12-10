@@ -199,7 +199,7 @@ import {
   useIsCurrentUserLoaded,
 } from "vuefire";
 import { useExtraction, useExtractions } from "~/composables/extractions";
-import { castVoteOnce, saveCommentOnce } from "~/composables/votes";
+import { castVoteOnce } from "~/composables/votes";
 import { factSubject } from "~/utils/extraction";
 import type { ExtractionFact, VoteDocument } from "~~/shared/model";
 
@@ -372,9 +372,10 @@ function recordVote(verdict: Verdict) {
   const fact = currentFact.value;
   if (!fact?.id) return;
 
+  const text = comment.value.trim();
   if (verdict === "insufficient") {
     // Separate axis: the reviewer can't decide from the available context.
-    castVoteOnce(fact.id, "insufficient", 1, "extraction");
+    castVoteOnce(fact.id, "insufficient", 1, "extraction", text);
   } else {
     // right = correct (+1), left = incorrect (-1)
     castVoteOnce(
@@ -382,6 +383,7 @@ function recordVote(verdict: Verdict) {
       "correct",
       verdict === "correct" ? 1 : -1,
       "extraction",
+      text,
     );
   }
 
@@ -390,10 +392,6 @@ function recordVote(verdict: Verdict) {
 }
 
 function advance() {
-  const fact = currentFact.value;
-  const text = comment.value.trim();
-  if (fact?.id && text) saveCommentOnce(fact.id, text, "extraction");
-
   comment.value = "";
   commentOpen.value = false;
 

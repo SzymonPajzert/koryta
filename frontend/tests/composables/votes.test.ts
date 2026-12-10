@@ -1,6 +1,20 @@
-import { describe, it, expect } from "vitest";
-import { voteCategoryConfig } from "../../app/composables/votes";
+import { describe, it, expect, vi, beforeEach } from "vitest";
+import { castVoteOnce, voteCategoryConfig } from "../../app/composables/votes";
 import { AA_TEXT, contrastRatio, ink, surface } from "../../shared/colors";
+
+const { setDoc } = vi.hoisted(() => ({ setDoc: vi.fn() }));
+
+vi.mock("vuefire", () => ({
+  useFirebaseApp: () => ({}),
+  useCurrentUser: () => ({ value: { uid: "reader" } }),
+  useDocument: vi.fn(),
+}));
+vi.mock("firebase/firestore", () => ({
+  getFirestore: () => ({}),
+  doc: (_db: unknown, ...path: string[]) => path.join("/"),
+  setDoc,
+}));
+vi.mock("../../app/composables/auth", () => ({ useAuthState: vi.fn() }));
 
 /** The two colour fields of a vote category are written verbatim into
  * `text-<name>` on the count and into `:color` on the arrows by
@@ -52,5 +66,34 @@ describe("vote colours", () => {
     expect(voteCategoryConfig.correct.color).not.toBe(
       voteCategoryConfig.correct.downColor,
     );
+  });
+});
+
+describe("castVoteOnce", () => {
+  beforeEach(() => {
+    setDoc.mockClear();
+  });
+
+  it("saves a comment in the write that casts the verdict", async () => {
+    await castVoteOnce("fact-1", "correct", -1, "extraction", "Inna spółka");
+
+    // One write, and no `categoryVotes: {}` in it: merged, an empty map wipes
+    // the verdicts already stored.
+    expect(setDoc).toHaveBeenCalledTimes(1);
+    expect(setDoc).toHaveBeenCalledWith(
+      "votes/fact-1_reader",
+      expect.objectContaining({
+        extractionId: "fact-1",
+        categoryVotes: { correct: -1 },
+        comment: "Inna spółka",
+      }),
+      { merge: true },
+    );
+  });
+
+  it("does not touch an earlier comment when none is written", async () => {
+    await castVoteOnce("fact-1", "correct", 1, "extraction", "");
+
+    expect(setDoc.mock.calls[0]![1]).not.toHaveProperty("comment");
   });
 });

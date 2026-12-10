@@ -106,6 +106,7 @@ export { default as kolejka_i_autograf_od_razu } from "./items/kolejka-i-autogra
 export { default as kolejka_imie_prowadzi_do_strony_osoby } from "./items/kolejka-imie-prowadzi-do-strony-osoby";
 export { default as kolejka_mowi_co_oznacza_glos } from "./items/kolejka-mowi-co-oznacza-glos";
 export { default as kolejka_strona_osoby } from "./items/kolejka-strona-osoby";
+export { default as komentarz_nie_kasuje_oceny_faktu } from "./items/komentarz-nie-kasuje-oceny-faktu";
 export { default as komisja_rewizyjna_zamiast_rady_nadzorczej } from "./items/komisja-rewizyjna-zamiast-rady-nadzorczej";
 export { default as krotsze_id_rewizji } from "./items/krotsze-id-rewizji";
 export { default as krotsze_wiersze_powiazan_na_telefonie } from "./items/krotsze-wiersze-powiazan-na-telefonie";
