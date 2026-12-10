@@ -61,6 +61,10 @@ pending revision and waits in /admin/rewizje#powiazania; an admin's is applied a
 it is written. `/api/edges/update` decides that, not the dialog - the dialog only
 says which of the two is about to happen.
 
+A relation anybody adds is a draft, unless an admin turns on „Opublikuj od razu”
+in the dialog (`form/RelationActions.vue`, decision on 2026-12-09).
+`/api/edges/create` honours it where both ends are live.
+
 **A relation's ends and its type are not editable anywhere.** `edgeEditSchema`
 leaves `source`, `target` and `type` off the allowlist on purpose: moving an end
 turns a wrong claim into a different claim, and the honest version of that is a
