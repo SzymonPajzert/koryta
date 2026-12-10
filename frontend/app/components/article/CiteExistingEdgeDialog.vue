@@ -187,7 +187,7 @@ const candidates = computed<Candidate[]>(() => {
     .map((edge): Candidate => {
       const sourceName = layout.nodes[edge.source]?.name ?? edge.source;
       const targetName = layout.nodes[edge.target]?.name ?? edge.target;
-      const period = [edge.start_date, edge.end_date]
+      const period = [...new Set([edge.start_date, edge.end_date])]
         .filter(Boolean)
         .join(" - ");
       return {

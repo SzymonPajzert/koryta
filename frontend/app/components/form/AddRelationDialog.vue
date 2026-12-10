@@ -174,6 +174,8 @@ function emptyDetails(): RelationDetails {
     name: "",
     start_date: "",
     end_date: "",
+    end_reason: "",
+    seat_from: "",
     party: "",
     committee: "",
     position: "",
@@ -295,6 +297,7 @@ async function submit() {
         // company picked after it.
         position: type === "election" ? details.value.position : "",
         elected: type === "election" && details.value.elected,
+        end_reason: type === "election" ? details.value.end_reason : "",
         references: reference.value ? [reference.value.id] : [],
         publish: publish.value,
       },

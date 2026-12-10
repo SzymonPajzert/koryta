@@ -131,6 +131,23 @@ describe("api/edges/unpublished", () => {
     request();
   });
 
+  it("dates a candidacy by its election, not by the end of its mandate", async () => {
+    edges[edgeId(1)] = {
+      source: "live1",
+      target: "live2",
+      type: "election",
+      position: "Rada powiatu",
+      start_date: "2024-01-01",
+      end_date: "2024-06-04",
+      published: false,
+    };
+
+    expect((await call()).edges[0]).toMatchObject({
+      start_date: "2024-04-07",
+      end_date: "2024-04-07",
+    });
+  });
+
   it("lists a relation whose pages are both live", async () => {
     edges[edgeId(1)] = {
       source: "live1",

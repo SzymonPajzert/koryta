@@ -243,6 +243,10 @@ export function getEdges(edgesFromDB: DBEdge[]) {
       // Copied only where set, like nothing above: every other edge would
       // otherwise carry `founder: undefined` into each graph response.
       ...(edge.founder ? { founder: true } : {}),
+      // A mandate that ended early, or a seat taken over from the list.
+      ...(edge.mandate_end ? { mandate_end: edge.mandate_end } : {}),
+      ...(edge.end_reason ? { end_reason: edge.end_reason } : {}),
+      ...(edge.seat_from ? { seat_from: edge.seat_from } : {}),
       // PKW's statements, on the few candidacies that have them, the same way.
       ...(edge.party_member ? { party_member: edge.party_member } : {}),
       ...(edge.member_parties?.length

@@ -5,6 +5,7 @@ import {
   editorFreshCachedEventHandler,
   wantsLatest,
 } from "~~/server/utils/handlers";
+import { shownDates } from "~~/shared/electionDays";
 import { pageIsPublic } from "~~/shared/model";
 import type { Edge, EdgeType, NodeType } from "~~/shared/model";
 
@@ -96,8 +97,7 @@ export default editorFreshCachedEventHandler(async (event) => {
     targetName: nameOf(edge.target),
     sourceType: typeOf(edge.source),
     targetType: typeOf(edge.target),
-    start_date: edge.start_date,
-    end_date: edge.end_date,
+    ...shownDates(edge),
     published: pageIsPublic(edge),
     references: Array.isArray(edge.references) ? edge.references : [],
   }));

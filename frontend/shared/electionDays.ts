@@ -129,6 +129,25 @@ export function candidacyDay(
   return year;
 }
 
+/** The dates a page prints for a stored relation. A candidacy's are its
+ * election's day at both ends; the day the mandate it won ended is not one of
+ * them (`mandateEnd`). */
+export function shownDates(edge: {
+  type?: string;
+  start_date?: string;
+  end_date?: string;
+  position?: string;
+  by_election?: boolean;
+}): { start_date?: string; end_date?: string } {
+  if (edge.type !== "election") {
+    return { start_date: edge.start_date, end_date: edge.end_date };
+  }
+  const day = edge.start_date
+    ? candidacyDay(edge.start_date, edge.position, edge.by_election)
+    : undefined;
+  return { start_date: day, end_date: day };
+}
+
 /** The day the mandate won in a candidacy ended before its term did
  * (`Edge.end_date`), or null where the edge says none did.
  *

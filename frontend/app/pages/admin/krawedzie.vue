@@ -87,7 +87,9 @@
       <template #[`item.dates`]="{ item }">
         <span class="text-caption">
           {{
-            [item.start_date, item.end_date].filter(Boolean).join(" - ") || "-"
+            [...new Set([item.start_date, item.end_date])]
+              .filter(Boolean)
+              .join(" - ") || "-"
           }}</span
         >
       </template>

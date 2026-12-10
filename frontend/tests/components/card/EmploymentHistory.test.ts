@@ -9,6 +9,7 @@ import PartyChip from "../../../app/components/PartyChip.vue";
 import ChipPublicCompany from "../../../app/components/chip/PublicCompany.vue";
 import ChipRelativeDuration from "../../../app/components/chip/RelativeDuration.vue";
 import type { EdgeNode } from "../../../app/composables/edges";
+import { UNKNOWN_END_REASON } from "../../../shared/electionDays";
 
 const vuetify = createVuetify({ components, directives });
 
@@ -627,6 +628,66 @@ describe("EmploymentHistory", () => {
     ]);
 
     expect(wrapper.findComponent(PartyChip).exists()).toBe(false);
+  });
+});
+
+describe("EmploymentHistory, what became of a seat", () => {
+  const seat = (overrides: Record<string, unknown> = {}) =>
+    candidacy({
+      position: "Rada powiatu",
+      start_date: "2018-10-21",
+      end_date: "2018-10-21",
+      elected: true,
+      ...overrides,
+    });
+  /** The line under the row, or nothing where the row has none. */
+  const line = (overrides: Record<string, unknown>) => {
+    const wrapper = mountHistory([seat(overrides)]);
+    const said = wrapper.find('[data-testid="edge-mandate-e1"]');
+    return said.exists() ? said.text().replace(/\s+/g, " ") : undefined;
+  };
+  /** The colour of „Wybrany”, or nothing where the row does not say it. */
+  const won = (overrides: Record<string, unknown>) => {
+    const chip = mountHistory([seat(overrides)])
+      .findAllComponents({ name: "VChip" })
+      .find((each) => each.text() === "Wybrany");
+    return chip && (chip.props("color") ?? "grey");
+  };
+
+  it("says until when it was held and why it ended", () => {
+    const left = {
+      mandate_end: "2019-05-31",
+      end_reason: "zrzeczenie się mandatu",
+    };
+    expect(line(left)).toBe("Mandat do 2019-05-31 zrzeczenie się mandatu");
+    expect(line({ mandate_end: "2019-05-31" })).toBe("Mandat do 2019-05-31");
+    expect(won(left)).toBe("grey");
+    expect(won({})).toBe("success");
+  });
+
+  it("says since when one taken over from the list was held, and not that it was won", () => {
+    const taken = { seat_from: "2023-03-23" };
+    expect(line(taken)).toMatch(/^Mandat od 2023-03-23/);
+    expect(won(taken)).toBeUndefined();
+    expect(
+      line({ ...taken, mandate_end: "2023-06-30", end_reason: "śmierć" }),
+    ).toMatch(/^Mandat 2023-03-23 - 2023-06-30 śmierć/);
+  });
+
+  it("says that it ended where the reason is all anybody gives", () => {
+    const undated = { end_reason: "wybór na burmistrza" };
+    expect(line(undated)).toBe("Mandat wygasł wybór na burmistrza");
+    expect(won(undated)).toBe("grey");
+    // Not even that: the row says nothing of it.
+    expect(line({ end_reason: UNKNOWN_END_REASON })).toBeUndefined();
+    expect(won({ end_reason: UNKNOWN_END_REASON })).toBe("success");
+  });
+
+  it("says nothing on a run nobody marked as won, or on a job", () => {
+    const ended = { mandate_end: "2019-05-31", end_reason: "śmierć" };
+    expect(line({ ...ended, elected: undefined })).toBeUndefined();
+    expect(line({ ...ended, type: "employed" })).toBeUndefined();
+    expect(line({})).toBeUndefined();
   });
 });
 

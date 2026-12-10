@@ -301,6 +301,63 @@ test.describe("Correcting a relation", () => {
     expect(stored).not.toHaveProperty("end_date");
   });
 
+  test("an admin says when and why a mandate ended", async ({ page }) => {
+    test.setTimeout(180_000);
+    await logIn(page, USERS.admin, `/entity/person/${ids.worker}`);
+
+    const candidacy = page
+      .getByTestId("relations-history")
+      .locator(".history-row")
+      .filter({ hasText: `Gmina Poprawiana ${stamp}` });
+    const mandate = page.getByTestId(`edge-mandate-${edges.candidacy}`);
+    const won = page.getByTestId(`edge-elected-${edges.candidacy}`);
+    const dialog = page.getByTestId("edit-relation-dialog");
+    const field = (name: string) =>
+      dialog.getByTestId(`edit-relation-${name}`).locator("input").first();
+    const open = () =>
+      candidacy.getByTestId(`edge-edit-${edges.candidacy}`).click();
+    const save = async () => {
+      await dialog.getByTestId("edit-relation-submit").click();
+      await expect(dialog).toBeHidden({ timeout: 30_000 });
+    };
+
+    await expect(candidacy).toBeVisible({ timeout: 30_000 });
+    await open();
+    await field("elected").check();
+    await save();
+    await expect(won).toBeVisible({ timeout: 30_000 });
+    await expect(mandate).toHaveCount(0);
+
+    // Lost since, which KBW does not publish of a town head.
+    await open();
+    await expect(field("end")).toHaveValue("");
+    await field("end").fill("2025-05-11");
+    await field("end-reason").fill("odwołanie w referendum");
+    await save();
+    await expect(mandate).toHaveText(
+      "Mandat do 2025-05-11 odwołanie w referendum",
+      { timeout: 30_000 },
+    );
+
+    // The year the pipeline knows the candidacy by is as it was.
+    const stored = async () =>
+      (await db.collection("edges").doc(edges.candidacy).get()).data();
+    expect(await stored()).toMatchObject({
+      start_date: "2024-01-01",
+      elected: true,
+      end_date: "2025-05-11",
+      end_reason: "odwołanie w referendum",
+    });
+
+    // Taken off again, it is stored as cleared: the ingest fills in only what
+    // nobody answered.
+    await open();
+    await field("end").fill("");
+    await save();
+    await expect(mandate).toHaveCount(0, { timeout: 30_000 });
+    expect(await stored()).toMatchObject({ end_date: "", end_reason: "" });
+  });
+
   test("a contributor's kind of election waits for a reviewer", async ({
     page,
   }) => {

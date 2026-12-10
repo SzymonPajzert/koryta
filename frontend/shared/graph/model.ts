@@ -91,6 +91,11 @@ export interface Edge {
   by_election?: boolean;
   start_date?: string;
   end_date?: string;
+  /** The mandate a candidacy won or took over; see `Edge` in
+   * shared/model.ts. */
+  mandate_end?: string;
+  end_reason?: string;
+  seat_from?: string;
   /** See `Edge.founder` in shared/model.ts. */
   founder?: boolean;
   /** PKW's statements on a candidacy; see `Edge.party_member` in

@@ -8,6 +8,7 @@ import {
   electionResultKey,
   electionResultOptions,
   mandateEnd,
+  shownDates,
 } from "../../shared/electionDays";
 import { isoDay } from "../../shared/dates";
 import { electionPositions } from "../../shared/misc";
@@ -227,6 +228,26 @@ describe("the result of an election", () => {
       "Wygrali",
       "Przegrali",
     ]);
+  });
+});
+
+describe("shownDates", () => {
+  it("shows a candidacy on its election's day, whenever its mandate ended", () => {
+    expect(
+      shownDates({
+        type: "election",
+        position: "Rada powiatu",
+        start_date: "2024-01-01",
+        end_date: "2024-06-04",
+      }),
+    ).toEqual({ start_date: "2024-04-07", end_date: "2024-04-07" });
+  });
+
+  it("shows any other relation's dates as they are stored", () => {
+    expect(shownDates({ type: "employed", start_date: "2020-01-01" })).toEqual({
+      start_date: "2020-01-01",
+      end_date: undefined,
+    });
   });
 });
 

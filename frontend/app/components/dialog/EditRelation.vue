@@ -25,6 +25,8 @@
           v-model="details"
           :real-type="edge?.type"
           prefix="edit-relation"
+          :taken-over="!!opened.seat_from"
+          :undated-end="undatedEnd"
         />
 
         <v-alert
@@ -118,12 +120,17 @@ const details = ref<RelationDetails>(emptyDetails());
 /** What the form opened with, so that `submit` can tell the dates a reader
  * typed from the ones the row showed. */
 const opened = ref<RelationDetails>(emptyDetails());
+const undatedEnd = computed(
+  () => !!opened.value.end_reason && !opened.value.end_date,
+);
 
 function emptyDetails(): RelationDetails {
   return {
     name: "",
     start_date: "",
     end_date: "",
+    end_reason: "",
+    seat_from: "",
     party: "",
     committee: "",
     position: "",
@@ -141,7 +148,12 @@ function detailsOf(edge: EdgeNode | undefined): RelationDetails {
   return {
     name: edge.name ?? "",
     start_date: edge.start_date ?? "",
-    end_date: edge.end_date ?? "",
+    // A candidacy is served ending on its election's day. The end it stores is
+    // the mandate's.
+    end_date:
+      (edge.type === "election" ? edge.mandate_end : edge.end_date) ?? "",
+    end_reason: edge.end_reason ?? "",
+    seat_from: edge.seat_from ?? "",
     party: edge.party ?? "",
     committee: edge.committee ?? "",
     position: edge.position ?? "",
@@ -175,8 +187,11 @@ const readyToSubmit = computed(
   () =>
     !!props.edge?.id &&
     !saving.value &&
-    relationDateRule(details.value.start_date) === true &&
-    relationDateRule(details.value.end_date) === true,
+    [
+      details.value.start_date,
+      details.value.end_date,
+      details.value.seat_from,
+    ].every((date) => relationDateRule(date) === true),
 );
 
 async function submit() {
@@ -186,21 +201,33 @@ async function submit() {
   // The win and the kind of election only where the form showed them.
   // Anywhere else the win is a `false` nobody saw, sent with every correction
   // of a job title.
-  const { elected, position, start_date, end_date, ...fields } = details.value;
+  const {
+    elected,
+    position,
+    start_date,
+    end_date,
+    end_reason,
+    seat_from,
+    ...fields
+  } = details.value;
   const candidacy = props.edge!.type === "election";
-  // A candidacy's dates are the row's rather than the stored ones: `edgeFromDB`
+  // A candidacy's start is the row's rather than the stored one: `edgeFromDB`
   // in server/utils/fetch.ts turns the year PKW gives („2024-01-01") into that
-  // election's day and makes the end the same day, so the bar has a day to
-  // draw. Sent back as shown, they moved the stored date and added an end date
-  // on every save - two lines in the reviewer's diff that nobody typed, and a
-  // start date the pipeline no longer knows the candidacy by, so its next run
-  // would store the candidacy a second time. They go only once the reader
-  // changes them.
+  // election's day. Sent back as shown, it moved the stored date on every
+  // save: a line in the reviewer's diff that nobody typed, and a start date
+  // the pipeline no longer knows the candidacy by, so its next run would store
+  // the candidacy a second time. So a candidacy's dates go only once the
+  // reader changes them. Why its mandate ended goes off with the day it did.
+  const reason = end_date || undatedEnd.value ? end_reason.trim() : "";
   const dates = {
     ...(!candidacy || start_date !== opened.value.start_date
       ? { start_date }
       : {}),
     ...(!candidacy || end_date !== opened.value.end_date ? { end_date } : {}),
+    ...(candidacy && reason !== opened.value.end_reason
+      ? { end_reason: reason }
+      : {}),
+    ...(seat_from !== opened.value.seat_from ? { seat_from } : {}),
   };
   try {
     const result = await authRequest<EdgeUpdated>("/api/edges/update", {
