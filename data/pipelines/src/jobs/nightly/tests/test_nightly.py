@@ -330,6 +330,21 @@ def test_the_reprocess_rebuilds_all_but_the_slow_sources_and_the_articles(world)
     assert "DISABLE_BACKUP" not in env or env["DISABLE_BACKUP"] != "1"
 
 
+def test_the_reprocess_leaves_the_scoring_models_to_the_scores_step():
+    from analysis.scores import PEOPLE_SCORE_MODELS  # noqa: PLC0415
+
+    assert {model.__name__ for model in PEOPLE_SCORE_MODELS} <= set(night.EXCLUDED)
+
+
+def test_every_excluded_name_is_a_pipeline():
+    # `koryta --exclude` refuses a name it does not know, and the whole
+    # reprocess with it.
+    from pipelines import PIPELINES  # noqa: PLC0415
+
+    names = {pipeline.__name__ for pipeline in PIPELINES}
+    assert set(night.EXCLUDED) - names == set()
+
+
 def test_the_checks_write_nothing_and_the_invariants_read_tonights_export(world):
     night.main([])
 
