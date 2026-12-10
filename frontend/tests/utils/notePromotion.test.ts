@@ -40,6 +40,15 @@ describe("sourcesToPromote", () => {
   it("leaves an entry that is already an article", () => {
     expect(sourcesToPromote([source({ articleNodeId: "a1" })])).toEqual([]);
   });
+
+  it("leaves a page that is no press article", () => {
+    expect(
+      sourcesToPromote([
+        source({ url: "https://bip.example.pl/oswiadczenie.pdf" }),
+        source({ url: " facebook.com/anna " }),
+      ]),
+    ).toEqual([]);
+  });
 });
 
 describe("withArticleIds", () => {
