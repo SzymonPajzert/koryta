@@ -186,4 +186,90 @@ describe("GraphCanvas", () => {
       "Znajomi",
     );
   });
+
+  describe("a pinch", () => {
+    type Finger = [x: number, y: number];
+
+    /** A touch on `target` with `fingers` on the screen. */
+    function touch(target: Element, type: string, fingers: Finger[]) {
+      const touches = fingers.map(([clientX, clientY]) => ({
+        clientX,
+        clientY,
+      }));
+      const event = new Event(type, { bubbles: true });
+      target.dispatchEvent(Object.assign(event, { touches }));
+    }
+
+    /** The canvas, and how many touch moves have got through to it, where the
+     * pan and zoom listens for them. */
+    async function canvas() {
+      const component = await mountSuspended(GraphCanvas, {
+        props: { nodes: twoPeople, edges: [], ready: true },
+        global: { plugins: [vuetify] },
+      });
+      const svg = component.find(".v-ng-canvas").element;
+      let moves = 0;
+      svg.addEventListener("touchmove", () => moves++);
+      return { svg, moves: () => moves };
+    }
+
+    it("zooms when both fingers land on the graph", async () => {
+      const { svg, moves } = await canvas();
+      touch(svg, "touchstart", [[10, 10]]);
+      touch(svg, "touchstart", [
+        [10, 10],
+        [50, 10],
+      ]);
+      touch(svg, "touchmove", [
+        [10, 10],
+        [90, 10],
+      ]);
+      expect(moves()).toBe(1);
+    });
+
+    it("is ignored when the second finger lands outside it", async () => {
+      const { svg, moves } = await canvas();
+      touch(svg, "touchstart", [[10, 10]]);
+      touch(document.body, "touchstart", [
+        [10, 10],
+        [50, 10],
+      ]);
+      touch(svg, "touchmove", [
+        [10, 10],
+        [90, 10],
+      ]);
+      expect(moves()).toBe(0);
+    });
+
+    it("is ignored when both fingers land on the same point", async () => {
+      const { svg, moves } = await canvas();
+      const same: Finger[] = [
+        [10, 10],
+        [10, 10],
+      ];
+      touch(svg, "touchstart", same);
+      touch(svg, "touchmove", same);
+      expect(moves()).toBe(0);
+    });
+
+    it("is not zoomed by the distance of the one before", async () => {
+      const { svg, moves } = await canvas();
+      const apart: Finger[] = [
+        [10, 10],
+        [50, 10],
+      ];
+      touch(svg, "touchstart", apart);
+      touch(svg, "touchend", [[10, 10]]);
+      touch(document.body, "touchstart", apart);
+      touch(svg, "touchmove", apart);
+      expect(moves()).toBe(0);
+    });
+
+    it("leaves a drag by one finger alone", async () => {
+      const { svg, moves } = await canvas();
+      touch(svg, "touchstart", [[10, 10]]);
+      touch(svg, "touchmove", [[20, 10]]);
+      expect(moves()).toBe(1);
+    });
+  });
 });
