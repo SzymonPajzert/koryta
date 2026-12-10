@@ -132,6 +132,8 @@ async function readScan(
       "data.source",
       "data.target",
       "update_user",
+      // For the SDK, which resumes a read that breaks off from it.
+      "update_time",
     )
     .limit(QUEUE_SCAN_CAP)
     .get();

@@ -419,7 +419,9 @@ class Reads {
               .collection("revisions")
               .where("node_id", "==", id)
               .orderBy("update_time", "desc")
-              .select("data.name", "data.type")
+              // `update_time` for the SDK, which resumes a read that breaks
+              // off from it.
+              .select("data.name", "data.type", "update_time")
               .limit(1)
               .get();
             const newest = snapshot.docs[0];

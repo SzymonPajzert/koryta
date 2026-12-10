@@ -6,6 +6,7 @@ import {
   unreadFeedTarget,
   type FeedTargetRef,
 } from "../../../server/utils/feedTargets";
+import { expectResumable } from "../resumable";
 
 type Doc = Record<string, unknown>;
 type Ref = { collection: string; id: string };
@@ -39,15 +40,24 @@ function fakeDb(
   const db = {
     collection: (name: string) => {
       const wheres: unknown[][] = [];
+      const ordered: string[] = [];
+      let selected: string[] | undefined;
       const query = {
         where: (field: string, op: string, value: unknown) => {
           wheres.push([field, op, value]);
           return query;
         },
-        orderBy: () => query,
-        select: () => query,
+        orderBy: (field: string) => {
+          ordered.push(field);
+          return query;
+        },
+        select: (...fields: string[]) => {
+          selected = fields;
+          return query;
+        },
         limit: () => query,
         get: async () => {
+          expectResumable(ordered, selected);
           queries.push({ collection: name, wheres });
           // Only the proposal fallback queries here: the newest revision of
           // one page, which the fixtures hold at most one of.

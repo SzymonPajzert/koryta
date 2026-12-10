@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { countEverything } from "../../../server/utils/declarationOverview";
+import { expectResumable } from "../resumable";
 
 /** A Timestamp double good enough for ranges and `toDate`. */
 const { FakeTimestamp } = vi.hoisted(() => {
@@ -40,6 +41,7 @@ type Query = {
   collection: string;
   filters: Filter[];
   orders: [string, string][];
+  selected?: string[];
   max?: number;
 };
 
@@ -76,9 +78,13 @@ function query(q: Query): Record<string, unknown> {
       query({ ...q, filters: [...q.filters, [field, op, v]] }),
     orderBy: (field: string, dir = "asc") =>
       query({ ...q, orders: [...q.orders, [field, dir]] }),
-    select: () => query(q),
+    select: (...selected: string[]) => query({ ...q, selected }),
     limit: (max: number) => query({ ...q, max }),
-    get: async () => ({ docs: run(q) }),
+    get: async () => {
+      const ordered = q.orders.map(([field]) => field);
+      expectResumable(ordered, q.selected);
+      return { docs: run(q) };
+    },
     count: () => ({
       get: async () => ({ data: () => ({ count: run(q).length }) }),
     }),
