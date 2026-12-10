@@ -268,13 +268,14 @@ for (const {
     // Images below the fold are lazy-loaded, so a fullPage screenshot would
     // otherwise request them mid-capture and keep growing the page height
     // (see /o-nas). Scroll through the page to trigger them, then wait until
-    // they have all settled.
+    // they have all settled. Instantly, because the app scrolls smoothly
+    // (app.vue) and a frame a step would never leave the top.
     await page.evaluate(async () => {
       for (let y = 0; y < document.body.scrollHeight; y += window.innerHeight) {
-        window.scrollTo(0, y);
+        window.scrollTo({ top: y, behavior: "instant" });
         await new Promise((resolve) => requestAnimationFrame(resolve));
       }
-      window.scrollTo(0, 0);
+      window.scrollTo({ top: 0, behavior: "instant" });
     });
     await page.evaluate(() => document.fonts.ready);
     await page
