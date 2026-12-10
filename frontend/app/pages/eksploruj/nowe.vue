@@ -91,15 +91,11 @@
             style="max-width: 170px"
           />
 
-          <v-select
+          <!-- Wide enough for a sector's chip and „Skarb Państwa” beside it. -->
+          <FormCategorySelect
             v-model="filterCategory"
-            :items="availableCategories"
-            label="Typ podmiotu"
-            variant="outlined"
             density="compact"
-            hide-details
-            clearable
-            style="min-width: 200px; max-width: 260px"
+            style="min-width: 200px; max-width: 380px"
           />
 
           <!-- Set by the cards on /pomoc, which is where most readers will
@@ -251,7 +247,6 @@
           disable-focus
           score-with-name
           hide-default-footer
-          :matched-category="filterCategory"
           :no-data-text="noDataText"
           @action:explored="actionExplored = true"
           @action:voted="actionVoted = true"
@@ -316,7 +311,7 @@ import {
 } from "~~/shared/queueTiers";
 import { polishCounting } from "~/composables/polish";
 import { voteMeaning } from "~/composables/votes";
-import { companyCategories } from "~~/shared/companyCategories";
+import { canonicalCategories } from "~~/shared/companyCategories";
 import type { PersonRich } from "~~/shared/model";
 import type { Query } from "~~/server/api/nodes/index.get";
 
@@ -338,16 +333,13 @@ const page = ref(1);
 const showInstructions = useCookie<boolean>("show-explore-new-instructions", {
   default: () => true,
 });
-const availableCategories = companyCategories.map((c) => ({
-  title: c.title,
-  value: c.value,
-}));
-const { setQuery, stringFilter, choiceFilter, numberFilter } = useQueryFilters({
-  // A filter changes who heads the queue, so it drops the person the url
-  // named and the new head takes their place.
-  resetOnChange: ["osoba"],
-});
-const filterCategory = stringFilter("category");
+const { setQuery, stringFilter, arrayFilter, choiceFilter, numberFilter } =
+  useQueryFilters({
+    // A filter changes who heads the queue, so it drops the person the url
+    // named and the new head takes their place.
+    resetOnChange: ["osoba"],
+  });
+const filterCategory = arrayFilter("category", canonicalCategories);
 /** Read from the url and nowhere else - the page has no control for it. It is
  * how /eksploruj/szpitale asks for the people sitting on a hospital board now
  * rather than everybody who ever did, and it only means anything next to a
@@ -591,7 +583,7 @@ const apiQuery = computed(
       sortDesc: "true",
       visibility: "private",
       hideVoted: "no_votes",
-      category: filterCategory.value || undefined,
+      category: filterCategory.value ?? undefined,
       currentlyEmployed:
         (filterCurrentlyEmployed.value as Query["currentlyEmployed"]) ||
         undefined,
@@ -679,11 +671,15 @@ const pending = computed(
     advance.value === "waiting" ||
     (lookupId.value ? lookupPending.value : queuePending.value),
 );
-const noDataText = computed(() =>
-  lookupId.value
-    ? "Tej osoby nie ma już w bazie."
-    : "Brak danych do wyświetlenia. Prawdopodobnie przejrzałeś wszystkie nowe powiązania.",
-);
+const noDataText = computed(() => {
+  if (lookupId.value) return "Tej osoby nie ma już w bazie.";
+  // No company need be in all the categories picked. With somebody in the
+  // queue, the reader has been through them all.
+  if (filterCategory.value && !totalItems.value) {
+    return "Nikt w kolejce nie pasuje do filtrów.";
+  }
+  return "Brak danych do wyświetlenia. Prawdopodobnie przejrzałeś wszystkie nowe powiązania.";
+});
 
 const focusedPerson = computed<PersonRich | undefined>(
   () => tableItems.value[0],

@@ -126,7 +126,10 @@ import { hiddenTargetCount } from "~/utils/hiddenTargets";
 import { useQueryFilters } from "~/composables/queryFilters";
 import { external } from "~~/shared/colors";
 import { parties } from "~~/shared/misc";
-import { isKnownCategory } from "~~/shared/companyCategories";
+import {
+  canonicalCategories,
+  isKnownCategory,
+} from "~~/shared/companyCategories";
 import {
   partyStackCardProps,
   partyStackHeading,
@@ -236,7 +239,7 @@ const filterCompanyTeryt = stringFilter("companyTeryt");
  * it does on the table. Unbound they fell back to the bar's own `defineModel`
  * state, so picking „Szpitale” made the button read „Filtry (1)” while the
  * chart under it was still drawn from an unfiltered query. */
-const filterCategory = stringFilter("category");
+const filterCategory = arrayFilter("category", canonicalCategories);
 const { filterPlace, legacyKrs, availableCompanies } = usePlaceFilter(
   places,
   arrayFilter,
@@ -406,7 +409,7 @@ const apiQuery = computed(
       krs: legacyKrs.value ?? undefined,
       teryt: filterTeryt.value || undefined,
       companyTeryt: filterCompanyTeryt.value || undefined,
-      category: filterCategory.value || undefined,
+      category: filterCategory.value ?? undefined,
       minEmploymentDate: filterMinEmploymentDate.value || undefined,
       minVotes: filterMinVotes.value ?? undefined,
       hideVoted:

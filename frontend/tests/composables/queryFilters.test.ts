@@ -73,6 +73,31 @@ describe("useQueryFilters", () => {
     expect(arrayFilter("krs").value).toEqual(["1", "2"]);
   });
 
+  it("puts a repeatable filter's values in one order, read and written", () => {
+    route.query = { krs: ["2", "1"] };
+    const { arrayFilter } = useQueryFilters();
+    const krs = arrayFilter("krs", (values) => [...values].sort());
+
+    expect(krs.value).toEqual(["1", "2"]);
+
+    krs.value = ["3", "1"];
+    expect(lastQuery()).toEqual({ krs: ["1", "3"] });
+  });
+
+  it("hands out the same list until its values change", () => {
+    route.query = { krs: ["1", "2"] };
+    const { arrayFilter } = useQueryFilters();
+    const krs = arrayFilter("krs");
+    const before = krs.value;
+
+    // Any other parameter: a watcher of the list must not run for it.
+    route.query = { krs: ["1", "2"], page: "2" };
+    expect(krs.value).toBe(before);
+
+    route.query = { krs: ["1", "3"] };
+    expect(krs.value).toEqual(["1", "3"]);
+  });
+
   it("drops the parameters a filter change invalidates", () => {
     route.query = { page: "4", teryt: "1462" };
     const { stringFilter } = useQueryFilters({ resetOnChange: ["page"] });

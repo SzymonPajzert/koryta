@@ -1,6 +1,9 @@
 import { z } from "zod";
 import { getFirestore } from "firebase-admin/firestore";
-import { buildStructuralFilterOps } from "~~/server/utils/nodeFilters";
+import {
+  buildStructuralFilterOps,
+  categoryParam,
+} from "~~/server/utils/nodeFilters";
 import { readMatching } from "~~/server/utils/nodeScan";
 import { logger } from "firebase-functions/logger";
 import {
@@ -17,7 +20,7 @@ const queryValidator = z.object({
   companyTeryt: z.string().optional(),
   krs: z.union([z.string(), z.array(z.string())]).optional(),
   place: z.union([z.string(), z.array(z.string())]).optional(),
-  category: z.string().optional(),
+  category: categoryParam,
   currentlyEmployed: z.enum(["all", "any", "selected"]).optional(),
   minEmploymentDate: z.string().optional(),
   minVotes: z.coerce.number().optional(),

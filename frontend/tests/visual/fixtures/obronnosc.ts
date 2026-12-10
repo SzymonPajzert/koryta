@@ -44,8 +44,16 @@ export async function answerForTheSector(
 
   await page.route(
     (url) => asksFor(url, "/api/nodes", category),
-    async (route) =>
-      route.fulfill({ response: await route.fetch({ url: standIn(route) }) }),
+    async (route) => {
+      const response = await route.fetch({ url: standIn(route) });
+      const answer = (await response.json()) as Record<string, unknown>;
+      // Asked for a place, the api names no category the company is here for.
+      const matchedCategories = { [STAND_IN]: category };
+      await route.fulfill({
+        response,
+        json: { ...answer, matchedCategories },
+      });
+    },
   );
   await page.route(
     (url) => asksFor(url, "/api/stats/progress", category),

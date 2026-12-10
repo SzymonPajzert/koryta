@@ -3,6 +3,8 @@ import handler from "../../../server/api/stats/progress.get";
 
 vi.hoisted(() => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  globalThis.defineCachedFunction = (fn: any) => fn;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
   globalThis.defineCachedEventHandler = (fn: any) => fn;
   globalThis.getValidatedQuery = (async (
     event: { query: unknown },
@@ -11,7 +13,8 @@ vi.hoisted(() => {
 });
 
 // No filters: the type op alone, which is the path that counts.
-vi.mock("~~/server/utils/nodeFilters", () => ({
+vi.mock("~~/server/utils/nodeFilters", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~~/server/utils/nodeFilters")>()),
   buildStructuralFilterOps: async () => ({
     ops: [{}],
     fields: [],

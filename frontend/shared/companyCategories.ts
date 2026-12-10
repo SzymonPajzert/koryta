@@ -172,6 +172,31 @@ export function isRegisterFact(value: string): boolean {
   return isOwner(value) || isStatus(value);
 }
 
+/** `values` once each, in the order the filter lists them, so that one
+ * combination is one url and one cache entry however it was put together.
+ *
+ * Beside a value this list knows, one it does not know is dropped: junk in a
+ * url would otherwise be a list of its own to read. Alone it stays, as the
+ * chip of a company filed under it links to it. */
+export function canonicalCategories(values: readonly string[]): string[] {
+  const known = companyCategoryValues.filter((value) => values.includes(value));
+  return known.length > 0 ? known : values.filter(Boolean).slice(0, 1);
+}
+
+/** Categories picked together, split by what they say of a company: what it
+ * does, who owns it, whether it is being wound up. Any one of a group will do,
+ * and one company has to be in every group: „Energetyka” and „Koleje” with
+ * „Skarb Państwa” are the energy and railway companies the Treasury has a
+ * stake in (decision on 2026-10-28). A value this list does not know counts as
+ * a sector. */
+export function categoryGroups(values: readonly string[]): string[][] {
+  return [
+    values.filter((value) => !isRegisterFact(value)),
+    values.filter(isOwner),
+    values.filter(isStatus),
+  ].filter((group) => group.length > 0);
+}
+
 /** `categories` with its owners and statuses swapped for those in `factsFrom`.
  *
  * The field holds two kinds of fact that answer to different authorities. A

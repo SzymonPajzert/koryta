@@ -48,15 +48,7 @@
         />
       </v-col>
       <v-col cols="12" md="6">
-        <v-select
-          v-model="category"
-          :items="availableCategories"
-          label="Typ podmiotu"
-          variant="outlined"
-          density="comfortable"
-          hide-details
-          clearable
-        />
+        <FormCategorySelect v-model="category" density="comfortable" />
       </v-col>
       <v-col cols="12" md="6">
         <v-select
@@ -286,10 +278,10 @@
 import { mdiInformationOutline } from "@mdi/js";
 import { computed, ref } from "vue";
 import { ink, surface } from "~~/shared/colors";
-import { companyCategories } from "~~/shared/companyCategories";
 import { electionOptions, electionResultOptions } from "~~/shared/electionDays";
 import { partyChipPaint } from "~~/shared/misc";
 import { polishCounting } from "~/composables/polish";
+import FormCategorySelect from "./CategorySelect.vue";
 import FormEksplorujTabelaVerificationFields from "./EksplorujTabelaVerificationFields.vue";
 
 const props = withDefaults(
@@ -330,7 +322,8 @@ const teryt = defineModel<string | null>("teryt");
 const companyTeryt = defineModel<string | null>("companyTeryt");
 /** Selected employers, by place node id. */
 const place = defineModel<string[] | null>("place");
-const category = defineModel<string | null>("category");
+/** What the employer is filed under, by `shared/companyCategories`. */
+const category = defineModel<string[] | null>("category");
 const hideVoted = defineModel<"all" | "no_votes" | "has_votes">("hideVoted");
 const currentlyEmployed = defineModel<"all" | "any" | "selected">(
   "currentlyEmployed",
@@ -349,11 +342,6 @@ const electionLabel = computed(() => {
     ? `Wybory: ${option.title.toLowerCase()}`
     : "Wybory";
 });
-
-const availableCategories = companyCategories.map((c) => ({
-  title: c.title,
-  value: c.value,
-}));
 
 const moreCount = computed(
   () =>
@@ -376,10 +364,11 @@ const basicCount = computed(
   () =>
     [
       set(teryt.value),
-      set(category.value),
       set(currentlyEmployed.value),
       !!election.value?.length,
-    ].filter(Boolean).length,
+    ].filter(Boolean).length +
+    // Each category is a filter of its own, as it is a chip of its own.
+    (category.value?.length ?? 0),
 );
 
 const verificationCount = computed(

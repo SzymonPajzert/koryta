@@ -17,11 +17,11 @@ enableAutoUnmount(afterEach);
 // The route is what the filters and the person on screen are read from, so it
 // is a live object: the router's push and replace write into it, and a test
 // rewrites it to stand for the back button.
-const { route, router, calls, items, queueAnswer, authUser } = vi.hoisted(
-  () => {
+const { route, router, calls, items, queueAnswer, queueTotal, authUser } =
+  vi.hoisted(() => {
     const route = {
       current: null as null | {
-        query: Record<string, string>;
+        query: Record<string, string | string[]>;
         name: string;
         path: string;
         params: Record<string, string>;
@@ -54,14 +54,15 @@ const { route, router, calls, items, queueAnswer, authUser } = vi.hoisted(
       queueAnswer: {
         value: null as null | ((query: Query) => Record<string, unknown>[]),
       },
+      // How many the queue holds, where that is not the rows on hand.
+      queueTotal: { value: null as number | null },
       // Who is signed in, for the controls that only an admin is offered. A
       // hoisted box rather than a fixed mock return, because `vi.mock` is
       // lifted above anything this file defines and the tests need to change
       // it.
       authUser: { value: null as { getIdTokenResult: () => unknown } | null },
     };
-  },
-);
+  });
 
 /** The route every page reads, made reactive on first use: the mocks below
  * are lifted above the imports, so they cannot call `reactive` themselves. */
@@ -124,7 +125,7 @@ async function fakeLists(
         });
         return Promise.resolve({
           tableItems: rows,
-          totalItems: computed(() => rows.value.length),
+          totalItems: computed(() => queueTotal.value ?? rows.value.length),
           pending: ref(false),
           status: ref("success"),
           answeredQuery: computed(() =>
@@ -163,7 +164,7 @@ vi.mock("vuefire", () => ({
   useDocument: vi.fn(() => ref(null)),
 }));
 
-async function mountPage(query: Record<string, string> = {}) {
+async function mountPage(query: Record<string, string | string[]> = {}) {
   currentRoute().query = { ...query };
   calls.clear();
 
@@ -203,6 +204,7 @@ describe("/eksploruj/nowe", () => {
   beforeEach(() => {
     items.value = [];
     queueAnswer.value = null;
+    queueTotal.value = null;
     authUser.value = null;
   });
   afterEach(() => {
@@ -268,6 +270,32 @@ describe("/eksploruj/nowe", () => {
     await mountPage();
 
     expect(currentQuery().queueTier).toBeUndefined();
+  });
+
+  it("takes every category of the url, in the filter's order", async () => {
+    const wrapper = await mountPage({
+      category: ["skarb-panstwa", "energetyka"],
+    });
+
+    expect(currentQuery().category).toEqual(["energetyka", "skarb-panstwa"]);
+    // Some combinations find nobody, where an empty queue without a filter
+    // is one worked through.
+    const noData = () =>
+      wrapper.findComponent({ name: "ExploreTable" }).props("noDataText");
+    expect(noData()).toBe("Nikt w kolejce nie pasuje do filtrów.");
+
+    currentRoute().query = {};
+    await flushPromises();
+    expect(noData()).toContain("przejrzałeś wszystkie nowe powiązania");
+  });
+
+  it("does not blame the category for a queue the reader worked through", async () => {
+    queueTotal.value = 3;
+    const wrapper = await mountPage({ category: "koleje" });
+
+    expect(
+      wrapper.findComponent({ name: "ExploreTable" }).props("noDataText"),
+    ).toContain("przejrzałeś wszystkie nowe powiązania");
   });
 
   it("advances the queue by at least one person", async () => {
