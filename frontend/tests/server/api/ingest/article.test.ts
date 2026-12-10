@@ -175,6 +175,19 @@ describe("POST /api/ingest/article", () => {
     expect(articleWrites()).toHaveLength(1);
   });
 
+  it("stores a page that is no press article, but names nobody in it", async () => {
+    body = {
+      url: "bip.example.pl/oswiadczenie.pdf",
+      name: "T",
+      mentions: ["person-1"],
+    };
+    const result = await handler({} as never);
+
+    expect(result).toMatchObject({ created: true, mentions: [] });
+    expect(articleWrites()).toHaveLength(1);
+    expect(mentionWrites()).toEqual([]);
+  });
+
   it("is idempotent - promoting the same note twice adds nothing", async () => {
     body = {
       url: "https://example.pl/a",

@@ -45,9 +45,9 @@
           {{ source.url }}
         </span>
 
-        <!-- Where the url ended up: every source added to a note becomes an
-             article, and this is the way to the page that holds its tags, its
-             mentions and whatever else we know about it. -->
+        <!-- Where the url ended up: a press article added to a note gets a
+             page here, and this is the way to the page that holds its tags,
+             its mentions and whatever else we know about it. -->
         <NuxtLink
           v-if="source.articleNodeId && !snippetOnly"
           :to="generateEntityUrl('article', source.articleNodeId)"

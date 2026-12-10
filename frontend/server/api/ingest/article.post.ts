@@ -3,6 +3,7 @@ import { getApp } from "firebase-admin/app";
 import { getUser } from "~~/server/utils/auth";
 import { ensureArticleNode } from "~~/server/utils/articles";
 import { addArticleMentions } from "~~/server/utils/articleEdges";
+import { isNonArticleUrl } from "~~/shared/articleUrl";
 import { withHttpScheme } from "~~/shared/url";
 import { z } from "zod";
 
@@ -26,7 +27,8 @@ const articleRequestSchema = z.object({
    * The promotion of a note's source passes the node the note hangs off: a url
    * somebody filed under a person is a claim that the page is about them, and
    * before this the article arrived joined to nothing. Ignored for anything
-   * that is not a person or a company - see `addArticleMentions`.
+   * that is not a person or a company - see `addArticleMentions` - and where
+   * the url is of no press article.
    */
   mentions: z.array(z.string().min(1)).optional(),
 });
@@ -48,7 +50,7 @@ export default defineEventHandler(async (event) => {
     batch,
     user,
     nodeId,
-    body.mentions ?? [],
+    isNonArticleUrl(body.url) ? [] : (body.mentions ?? []),
   );
   await batch.commit();
 
