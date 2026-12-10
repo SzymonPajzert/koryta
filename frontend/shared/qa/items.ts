@@ -319,6 +319,7 @@ export { default as zadania_zwijanie_mapy } from "./items/zadania-zwijanie-mapy"
 export { default as zarobki_2025_na_glownej } from "./items/zarobki-2025-na-glownej";
 export { default as zarobki_trzecia_droga_i_polska_2050_na_mozaice } from "./items/zarobki-trzecia-droga-i-polska-2050-na-mozaice";
 export { default as zatrudnienia_z_rejestru_bez_przegladu } from "./items/zatrudnienia-z-rejestru-bez-przegladu";
+export { default as zatrudnienie_w_urzedzie_regionu } from "./items/zatrudnienie-w-urzedzie-regionu";
 export { default as zespol_qa_i_problemy } from "./items/zespol-qa-i-problemy";
 export { default as zlecenie_czeka_na_kopie_bazy } from "./items/zlecenie-czeka-na-kopie-bazy";
 export { default as zrodla_wykaz_skarbu_panstwa } from "./items/zrodla-wykaz-skarbu-panstwa";
