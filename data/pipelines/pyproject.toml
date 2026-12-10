@@ -289,6 +289,9 @@ max-branches = 15
 "src/stores/storage.py" = ["PLR0402"]
 
 [tool.pytest.ini_options]
+testpaths = ["src"]
+# `downloaded` is the crawl mirror, hundreds of thousands of files.
+norecursedirs = [".*", "downloaded*", "versioned*"]
 markers = [
     "parametrize_skip_if",
     "e2e: needs state this repository does not carry -- versioned/ output from a completed pipeline run, or the production Firestore export read from GCS. Deselected by default; run with `pytest -m e2e <path>`.",
