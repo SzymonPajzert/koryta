@@ -3,9 +3,12 @@ import { asArray } from "~~/shared/model";
 import { OTHER_PARTY } from "~~/shared/misc";
 import { displayRole } from "~~/shared/companyBodies";
 import { isoDay, longDate } from "~~/shared/dates";
+import { companyIdentifiers } from "~~/shared/identifiers";
 import { relationsPlural, type EdgeNode } from "~/composables/edges";
 import { polishCounting } from "~/composables/polish";
 import { isOwnParty } from "~~/shared/partyTags";
+import { townInCompanyName } from "~/utils/companyLocation";
+import { founderNoun } from "~/utils/founders";
 import { partiesOnlyBacked } from "~/utils/partyStatements";
 
 export type EntityNode = Person | Company | Article | Region | Topic;
@@ -37,7 +40,8 @@ export function truncateDescription(
  *
  * `relationCount` is what the page itself is showing, so the description
  * promises what the visitor will actually find. A node with nothing attached to
- * it yet says so by omission rather than advertising "0 powiązań".
+ * it yet says so by omission rather than advertising "0 powiązań". A company
+ * counts its people in `edges` instead.
  *
  * `edges` are those relations as rows, where the caller has them. A person or a
  * company then gets its facts instead of the stock sentence: who sits on the
@@ -46,6 +50,7 @@ export function truncateDescription(
  * quoted the page instead - "Obecny skład" run together into "Zarząd1 osoba.
  * RB. Romuald BosakowskiPO." Names are also what people search for: nearly
  * every search that is not for the site itself is for a person or a company.
+ * A company with nobody to name gets its owner and its register number.
  */
 export function entityDescription(
   entity: EntityNode,
@@ -80,12 +85,22 @@ export function entityDescription(
       );
     }
     case "place": {
-      const facts = compose(oneLine(entity.name), placeClauses(entity, edges));
+      const name = oneLine(entity.name);
+      const facts = compose(name, placeClauses(entity, edges));
       if (facts) return facts;
-      return truncateDescription(
-        relations
-          ? `Kto pracuje i pracował w ${entity.name}? ${relations} z osobami publicznymi, zebrane ze źródeł jawnych.`
-          : `Kto pracuje i pracował w ${entity.name}? Powiązania z osobami publicznymi, zebrane ze źródeł jawnych.`,
+      // Only the rows that name a person: a seat or an owner is none.
+      const people = edges.filter((e) => e.richNode.type === "person").length;
+      if (people) {
+        return truncateDescription(
+          `Kto pracuje i pracował w ${name}? ${people} ${relationsPlural(people)} z osobami publicznymi, zebrane ze źródeł jawnych.`,
+        );
+      }
+      const company = companyClauses(entity, edges);
+      return (
+        compose(name, company) ??
+        // The last of them, the number, where the owner's name is too long.
+        compose(name, company.slice(-1)) ??
+        truncateDescription(`${name} w bazie Koryta.pl.`)
       );
     }
     case "region":
@@ -353,6 +368,66 @@ function placeClauses(company: Company, edges: readonly EdgeNode[]): Clause[] {
     });
   }
   return clauses;
+}
+
+/** A company whose page names nobody: whose it is, what is its own, where it
+ * sits and its number in the register. */
+function companyClauses(
+  company: Company,
+  edges: readonly EdgeNode[],
+): Clause[] {
+  const owns = edges
+    .filter((e) => e.type === "owns")
+    .toSorted((a, b) => a.richNode.name.localeCompare(b.richNode.name, "pl"));
+  const owners = owns.filter((e) => e.target === company.id);
+  const founder = founderNoun(company);
+  const seat = townInCompanyName(company.name)
+    ? undefined
+    : edges.find((e) => e.type === "seat")?.richNode.name;
+  const [number] = companyIdentifiers(company);
+
+  return [
+    company.isPublic && !owners.length
+      ? fact("Instytucja publiczna")
+      : undefined,
+    namesClause(
+      ["Właściciel", "Właściciele"],
+      owners.filter((e) => !e.founder),
+    ),
+    namesClause(
+      [founder, founder === "Fundator" ? "Fundatorzy" : "Założyciele"],
+      owners.filter((e) => e.founder),
+    ),
+    // Not „spółki”: an SPZOZ or a fund is none.
+    namesClause(
+      ["Podmiot zależny", "Podmioty zależne"],
+      owns.filter((e) => e.source === company.id),
+    ),
+    seat ? fact(`Siedziba: ${oneLine(seat)}`) : undefined,
+    number ? fact(`${number.register} ${number.value}`) : undefined,
+  ].filter((clause) => clause !== undefined);
+}
+
+/** The far ends of some rows, each once, headed by the noun for one of them
+ * or for several. */
+function namesClause(
+  [one, many]: [string, string],
+  edges: EdgeNode[],
+): Clause | undefined {
+  const items = onePerNode(edges).map(({ richNode }) =>
+    withParties(richNode.name, (richNode as Person).parties),
+  );
+  if (!items.length) return undefined;
+  return {
+    head: `${items.length === 1 ? one : many}: `,
+    items,
+    rest: (n) => `jeszcze ${n}`,
+  };
+}
+
+/** A sentence with nothing to count off the end of it. */
+function fact(text: string): Clause {
+  return { head: "", items: [text], rest: () => "" };
 }
 
 /** A person: the posts they hold now, where they held one before, and where
