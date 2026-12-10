@@ -73,6 +73,10 @@ import { reportRemaining } from "./remaining";
  *     has none, to take its moved jobs, where the review judged the record
  *     worth keeping on the site before a night gets round to the entry. A
  *     second run finds it by its link and makes no other.
+ *   - `remove_runs`: a namesake's candidacy, removed like a job. Its reason
+ *     starts „Imiennik.”, which the night reads as somebody else's run
+ *     (`is_verdict` in scrapers/koryta/download.py), so it keeps that PKW
+ *     record off the person.
  *
  * And for a page carrying a press-list line about somebody else. The upload of
  * 2026-03-26 gave every page of a listed person's first and last name the
@@ -93,10 +97,11 @@ import { reportRemaining } from "./remaining";
  *     changed it since, so the review is out of date - nor, where it puts a
  *     birth date back, one storing another date than the review saw, nor,
  *     where it takes a description off, one saying anything else now;
- *   - touch a job that has moved, changed company, or carries a revision a
- *     person wrote: a reviewer's own edit outranks this list;
- *   - remove a job again, or write a link or a birth date the page already
- *     has. A second run writes nothing.
+ *   - touch a job or a candidacy that has moved, changed company or region,
+ *     or carries a revision a person wrote: a reviewer's own edit outranks
+ *     this list;
+ *   - remove a job or a candidacy again, or write a link or a birth date the
+ *     page already has. A second run writes nothing.
  *
  * Every write is signed `migration:remove-namesake-jobs` (`isMigrationUid`).
  * Each removed or created relation fires `onEdgeWritten`, which recomputes its
@@ -114,8 +119,9 @@ import { reportRemaining } from "./remaining";
  *   ... --input plan.json --prod                                         # dry run, PRODUCTION
  *   ... --input plan.json --prod --commit                                # apply, PRODUCTION
  *
- * `--page <id>` does that one page, `--limit N` the first N of the plan, and
- * `--verbose` prints what the shared server code logs as it files each write.
+ * `--page <id>` does that one page, `--limit N` the first N of the plan,
+ * `--tiers 1,2` takes off only the candidacies of those tiers, and `--verbose`
+ * prints what the shared server code logs as it files each write.
  */
 
 const AUTHOR = { uid: "migration:remove-namesake-jobs" };
@@ -161,6 +167,22 @@ const mentionRemoval = z.object({
   reason: z.string().trim().min(1),
 });
 
+/** A namesake's candidacy. */
+const runRemoval = z.object({
+  edge: z.string().min(1),
+  /** The region it is filed under, as the review saw it. */
+  target: z.string().min(1),
+  /** For the report, not checked. An office nobody stored is "" or null. */
+  year: z.union([z.string().min(1), z.number()]),
+  office: z.string().nullable(),
+  reason: z
+    .string()
+    .trim()
+    .startsWith("Imiennik.", "a reason starting „Imiennik.”"),
+  /** The plan's own grade of the evidence, for `--tiers`. */
+  tier: z.number().optional(),
+});
+
 export const planSchema = z.object({
   pages: z.array(
     z
@@ -182,6 +204,7 @@ export const planSchema = z.object({
         set_content: z.string().optional(),
         drop_parties: z.array(z.string().min(1)).default([]),
         remove_mentions: z.array(mentionRemoval).default([]),
+        remove_runs: z.array(runRemoval).default([]),
         unpublish: z.boolean().default(false),
       })
       .refine(
@@ -210,6 +233,21 @@ export const planSchema = z.object({
 export type Plan = z.infer<typeof planSchema>;
 export type PageStep = Plan["pages"][number];
 export type NewPage = z.infer<typeof newPage>;
+
+/** The step with only the candidacies of these tiers, or all of them where no
+ * tiers are named. One the plan gives no tier is in none. */
+export function ofTiers(
+  step: PageStep,
+  tiers: readonly number[] | undefined,
+): PageStep {
+  if (!tiers) return step;
+  return {
+    ...step,
+    remove_runs: step.remove_runs.filter(
+      (run) => run.tier !== undefined && tiers.includes(run.tier),
+    ),
+  };
+}
 
 export function registerLink(entry: string): string {
   return `https://rejestr.io/osoby/${entry}`;
@@ -344,7 +382,7 @@ export function checkEdge(
   pageId: string,
   target: string,
   revisions: readonly { update_automatic?: unknown; update_user?: unknown }[],
-  type: "employed" | "mentions" = "employed",
+  type: "employed" | "mentions" | "election" = "employed",
 ): EdgeVerdict {
   if (!stored) return { act: false, done: false, why: "no such relation" };
   if (stored.deleted === true) {
@@ -399,6 +437,7 @@ type Counts = {
   content: number;
   parties: number;
   mentions: number;
+  runs: number;
   hidden: number;
   done: number;
   refused: number;
@@ -453,7 +492,10 @@ async function runPage(
   // Everything the page's step lists, for the count of what a refused page
   // leaves undone.
   const listed =
-    step.remove.length + step.move.length + step.remove_mentions.length;
+    step.remove.length +
+    step.move.length +
+    step.remove_mentions.length +
+    step.remove_runs.length;
   if (!verdict.ok) {
     say(`  SKIP ${title}: ${verdict.why}`);
     counts.refused += listed;
@@ -551,7 +593,11 @@ async function runPage(
     counts.done++;
   }
 
-  for (const item of step.remove_mentions) {
+  /** Takes a listed relation off the page, or reports why it stays. */
+  async function takeOff(
+    item: { edge: string; target: string; reason: string },
+    type: "mentions" | "election",
+  ): Promise<boolean> {
     const edgeRef = db.collection("edges").doc(item.edge);
     const snap = await edgeRef.get();
     const stored = snap.exists ? snap.data() : undefined;
@@ -560,7 +606,7 @@ async function runPage(
       step.page,
       item.target,
       stored ? await edgeRevisions(db, item.edge) : [],
-      "mentions",
+      type,
     );
     if (!check.act) {
       if (check.done) counts.done++;
@@ -568,13 +614,25 @@ async function runPage(
       lines.push(
         `    ${check.done ? "done" : "SKIP"} ${item.edge}: ${check.why}`,
       );
-      continue;
+      return false;
     }
     await removeEdgeInBatch(db, batch, AUTHOR, edgeRef, stored!, item.reason);
     removed.add(item.edge);
     writes++;
+    return true;
+  }
+
+  for (const item of step.remove_mentions) {
+    if (!(await takeOff(item, "mentions"))) continue;
     counts.mentions++;
     lines.push(`    remove the mention ${item.edge}`);
+  }
+
+  for (const item of step.remove_runs) {
+    if (!(await takeOff(item, "election"))) continue;
+    counts.runs++;
+    const run = [item.year, item.office].filter(Boolean).join(" ");
+    lines.push(`    remove the candidacy ${item.edge} (${run})`);
   }
 
   for (const item of step.remove) {
@@ -881,6 +939,11 @@ export async function main(): Promise<void> {
     console.error("--limit takes a positive number of pages.");
     process.exit(2);
   }
+  const tiers = argValue("--tiers")?.split(",").map(Number);
+  if (process.argv.includes("--tiers") && !tiers?.every(Number.isFinite)) {
+    console.error("--tiers takes tier numbers, as 1,2.");
+    process.exit(2);
+  }
 
   if (!isProd) {
     process.env.FIRESTORE_EMULATOR_HOST =
@@ -910,11 +973,17 @@ export async function main(): Promise<void> {
     content: 0,
     parties: 0,
     mentions: 0,
+    runs: 0,
     hidden: 0,
     done: 0,
     refused: 0,
   };
-  for (const step of steps) await runPage(db, step, commit, counts);
+  let leftOut = 0;
+  for (const step of steps) {
+    const picked = ofTiers(step, tiers);
+    leftOut += step.remove_runs.length - picked.remove_runs.length;
+    await runPage(db, picked, commit, counts);
+  }
 
   say(
     `\n${commit ? "Wrote" : "Would write"}: ${counts.link} links, ` +
@@ -922,8 +991,9 @@ export async function main(): Promise<void> {
       `${counts.pages} new pages, ${counts.remove} removals, ` +
       `${counts.move} moves, ${counts.content} descriptions, ` +
       `${counts.parties} party lists, ${counts.mentions} mentions, ` +
-      `${counts.hidden} pages hidden. ` +
-      `Already done: ${counts.done}. Skipped: ${counts.refused}.`,
+      `${counts.runs} candidacies, ${counts.hidden} pages hidden. ` +
+      `Already done: ${counts.done}. Skipped: ${counts.refused}.` +
+      (tiers ? ` Left out by --tiers: ${leftOut}.` : ""),
   );
   if (!commit) {
     reportRemaining({
@@ -935,6 +1005,7 @@ export async function main(): Promise<void> {
       descriptions: counts.content,
       parties: counts.parties,
       mentions: counts.mentions,
+      candidacies: counts.runs,
       hidden: counts.hidden,
     });
     say("\nDry run. Re-run with --commit to apply.");
