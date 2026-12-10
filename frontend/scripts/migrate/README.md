@@ -100,6 +100,11 @@ which `publishPage` then publishes without the namesake's runs. A hold is not
 asked again on its own, so run it after anything that can settle one: a run
 taken off by hand, a crop read from another place.
 
+`reject-superseded-revision-snapshots.ts` rejects the pipelines' pending
+snapshots of a page that a newer revision has replaced. The people import files
+a snapshot of a draft each time it learns something and leaves the last one
+pending, so a count there between runs is expected.
+
 Everything above still applies to these: the dry run reports, a clean run
 writes nothing, and it takes `--prod --commit` to touch production.
 
