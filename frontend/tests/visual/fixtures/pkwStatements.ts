@@ -4,11 +4,14 @@ import { NODE_COLORS } from "../../../shared/graph/nodes";
 import type { Person } from "../../../shared/model";
 
 /** A person whose candidacies carry what PKW says beyond the list: a party
- * that backed a run, a party declared beside another party's list, and an
- * association that backed a run. Shaped like Barbara Ewa Kamińska's page,
- * whose 2018 run for mayor of Opole on the KO list PKW records as backed by
- * PSL, and Jacek Orych's, backed by Mareckie Stowarzyszenie Gospodarcze. The
- * name is made up; the places and PKW's wording are real. */
+ * that backed a run, a party declared beside another party's list, an
+ * association that backed a run, a backer the site files under „Inne”, and
+ * the candidate's own party named again as the backer, on its list and off it.
+ * Shaped like Barbara Ewa Kamińska's page, whose 2018 run for mayor of Opole
+ * on the KO list PKW records as backed by PSL, Jacek Orych's, backed by
+ * Mareckie Stowarzyszenie Gospodarcze, and Hanna Zdanowska's, a member's run
+ * on a committee of their own. The name is made up; the places and PKW's
+ * wording are real. */
 
 /** The seed's published Jan Kowalski, so the page exists before the route
  * handlers dress it in this career. */
@@ -79,6 +82,9 @@ export function statementsGraph(): GraphLayout {
         party: "PO",
         committee: "KKW KOALICJA OBYWATELSKA",
         elected: true,
+        // Says nothing the chip of the list's party does not.
+        supported_by: "Platforma Obywatelska RP",
+        backing_parties: ["PO"],
       }),
       run("visrunmarki2024", "teryt1434", "2024-04-07", {
         position: "Burmistrz",
@@ -103,6 +109,23 @@ export function statementsGraph(): GraphLayout {
         member_parties: ["PO"],
         supported_by: "Polskie Stronnictwo Ludowe",
         backing_parties: ["PSL"],
+      }),
+      run("visrunopole2014", "teryt1661", "2014-11-16", {
+        position: "Rada miasta",
+        party: "Inne",
+        committee: "KOMITET WYBORCZY WYBORCÓW PRZYKŁADOWE JUTRO",
+        supported_by:
+          "popierana przez partię polityczną: Przykładowe Stronnictwo Samorządowe",
+        backing_parties: ["Inne"],
+      }),
+      run("visrunopole2010", "teryt1661", "2010-11-21", {
+        position: "Prezydent",
+        committee: "KWW BARBARY PRZYKŁADOWEJ",
+        // A member of the party that backed the run.
+        party_member: "Platforma Obywatelska RP",
+        member_parties: ["PO"],
+        supported_by: "Platforma Obywatelska RP",
+        backing_parties: ["PO"],
       }),
     ],
     nodeGroups: [],

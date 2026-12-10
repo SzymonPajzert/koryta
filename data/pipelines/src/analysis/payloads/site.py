@@ -29,7 +29,7 @@ import pandas as pd
 
 from entities.company_categories import REGISTER_FACTS
 from scrapers.koryta.download import KorytaEdges, KorytaNodes
-from scrapers.pkw.elections import party_sort_key
+from scrapers.pkw.elections import OTHER_PARTY, party_key, party_sort_key
 from scrapers.stores import Context
 from util.polish import (
     learns_name,
@@ -1045,6 +1045,15 @@ class SiteSnapshot:
             # does that only where the union grows, so the answer is the same.
             if len(parties) > len(stored_parties):
                 learned["parties"] = parties
+
+        # The main party, on the ingest's terms (`mainPartyToLearn`): one of
+        # the page's parties its lists alone do not settle on, never over one
+        # a person chose.
+        offered = field(payload, "mainParty")
+        chosen = data.get("partiesSource") == "manual" and field(data, "mainParty")
+        if offered and not chosen:
+            if main_party_to_learn({**data, **learned}, offered):
+                learned["mainParty"] = offered
         for key in ("content", "wikipedia", "rejestrIo"):
             value = field(payload, key)
             if value:
@@ -1680,6 +1689,59 @@ def _categories_written(stored: dict, categories: list) -> list:
     return [
         c for c in _as_list(stored.get("categories")) if c not in REGISTER_FACTS
     ] + [c for c in categories if c in REGISTER_FACTS]
+
+
+def main_party_of(node: typing.Mapping[str, typing.Any]) -> str | None:
+    """`mainPartyOf` in frontend/shared/mainParty.ts: the stored main party
+    while it is one of the page's parties, else the one its lists leave no
+    choice about - the only named party, then the only named connected one,
+    then „Inne”."""
+    direct = _party_names(node.get("parties"))
+    connected = [
+        party
+        for party in _party_names(node.get("connectedParties"))
+        if party not in direct
+    ]
+    stored = node.get("mainParty")
+    if isinstance(stored, str) and (stored in direct or stored in connected):
+        return stored
+    named = [party for party in direct if party != OTHER_PARTY]
+    if named:
+        return _sole_named(named)
+    named = [party for party in connected if party != OTHER_PARTY]
+    if named:
+        return _sole_named(named)
+    return OTHER_PARTY if direct or connected else None
+
+
+def main_party_to_learn(
+    node: typing.Mapping[str, typing.Any], offered: str | None
+) -> str | None:
+    """`mainPartyToLearn`: the offered main party where storing it says
+    something - one of the page's parties `main_party_of` does not name."""
+    if not offered:
+        return None
+    direct = _party_names(node.get("parties"))
+    if offered not in direct and offered not in _party_names(
+        node.get("connectedParties")
+    ):
+        return None
+    return None if main_party_of(node) == offered else offered
+
+
+def _party_names(value: typing.Any) -> list[str]:
+    return [
+        party for party in _as_list(value) if isinstance(party, str) and party.strip()
+    ]
+
+
+def _sole_named(named: list[str]) -> str | None:
+    """The one party these names stand for, SLD and Nowa Lewica being one."""
+    keys = {party_key(party) for party in named}
+    if len(keys) != 1:
+        return None
+    (key,) = keys
+    return key if key in named else named[0]
 
 
 def _as_list(value: typing.Any) -> list:

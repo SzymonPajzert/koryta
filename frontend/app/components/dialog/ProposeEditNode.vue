@@ -91,6 +91,31 @@
                 clearable
                 class="mb-2"
               />
+              <v-select
+                v-model="editData.connectedParties"
+                :items="connectedOptions"
+                label="Powiązania z partiami"
+                hint="Blade na stronie: przez rodzinę, szefa albo samo poparcie"
+                persistent-hint
+                multiple
+                chips
+                clearable
+                class="mb-2"
+                data-testid="connected-parties"
+              />
+              <!-- Only where there is a choice: a single party is the main one
+                   by itself (`mainPartyOf`). -->
+              <v-select
+                v-if="mainOptions.length > 1"
+                v-model="editData.mainParty"
+                :items="mainOptions"
+                label="Partia główna"
+                hint="Pod nią liczymy osobę na wykresach i mapie"
+                persistent-hint
+                clearable
+                class="mb-2"
+                data-testid="main-party"
+              />
               <v-text-field
                 v-model="editData.birthDate"
                 label="Data urodzenia"
@@ -261,6 +286,11 @@ import { authRequest } from "@/composables/auth";
 import { generateEntityUrl } from "~~/shared/slugs";
 import { parties } from "~~/shared/misc";
 import { asArray, publicSectorKnown, type NodeType } from "~~/shared/model";
+import {
+  partyFieldsFor,
+  partyTags,
+  statedPartyFields,
+} from "~~/shared/partyTags";
 import { companyCategories, isSector } from "~~/shared/companyCategories";
 import { isValidNip, isValidRegon } from "~~/shared/identifiers";
 
@@ -275,6 +305,9 @@ const props = defineProps<{
   /** Hides the built in activator, for callers that open the dialog via `open()`. */
   hideActivator?: boolean;
   skipRedirect?: boolean;
+  /** The person's parties that only a backing PKW recorded ties them to, where
+   * the host knows: pale on the page, so the form lists them with the ties. */
+  onlyBacked?: string[];
 }>();
 
 const emit = defineEmits<{
@@ -371,6 +404,8 @@ const editData = reactive({
   name: "",
   content: "",
   parties: [] as string[],
+  mainParty: "",
+  connectedParties: [] as string[],
   birthDate: "",
   education: "",
   wikipedia: "",
@@ -386,6 +421,30 @@ const editData = reactive({
   sourceURL: "",
   shortName: "",
   description: "",
+});
+
+/** A party held directly is not also a connected one. */
+const connectedOptions = computed(() =>
+  parties.filter((party) => !editData.parties.includes(party)),
+);
+
+/** The main party is one of the person's: direct or connected. */
+const mainOptions = computed(() => [
+  ...new Set([...editData.parties, ...editData.connectedParties]),
+]);
+
+watch(
+  () => editData.parties,
+  (held) => {
+    editData.connectedParties = editData.connectedParties.filter(
+      (party) => !held.includes(party),
+    );
+  },
+);
+watch(mainOptions, (options) => {
+  if (editData.mainParty && !options.includes(editData.mainParty)) {
+    editData.mainParty = "";
+  }
 });
 
 /** An article is identified by its address, so a typo there creates a second
@@ -410,7 +469,14 @@ watch(dialog, (val) => {
   const entity = props.entity ?? {};
   editData.name = entity.name || props.initialName || "";
   editData.content = entity.content || "";
-  editData.parties = Array.isArray(entity.parties) ? [...entity.parties] : [];
+  // The two lists are the page's full and pale tags.
+  const tags = partyTags(entity, props.onlyBacked);
+  editData.parties = tags.filter((tag) => !tag.tie).map((tag) => tag.party);
+  editData.connectedParties = tags
+    .filter((tag) => tag.tie)
+    .map((tag) => tag.party);
+  editData.mainParty =
+    typeof entity.mainParty === "string" ? entity.mainParty : "";
   editData.birthDate = entity.birthDate || "";
   editData.education = entity.education || "";
   editData.wikipedia = entity.wikipedia || "";
@@ -483,7 +549,19 @@ async function submit() {
     }
 
     if (type.value === "person") {
-      body.parties = editData.parties;
+      const fields = partyFieldsFor(
+        props.entity,
+        { full: editData.parties, pale: editData.connectedParties },
+        props.onlyBacked,
+      );
+      // "" clears a stored main party.
+      Object.assign(
+        body,
+        statedPartyFields(props.entity, {
+          ...fields,
+          mainParty: editData.mainParty,
+        }),
+      );
       body.birthDate = editData.birthDate;
       body.education = editData.education;
       body.wikipedia = editData.wikipedia;

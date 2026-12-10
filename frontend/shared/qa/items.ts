@@ -172,6 +172,8 @@ export { default as oswiadczenia_powod_logowania_po_dziesieciu } from "./items/o
 export { default as oswiadczenia_znalezione_osoby } from "./items/oswiadczenia-znalezione-osoby";
 export { default as oswiadczenie_z_data_administratora } from "./items/oswiadczenie-z-data-administratora";
 export { default as panel_mowi_czym_rozni_sie_poprawka_od_zmiany } from "./items/panel-mowi-czym-rozni-sie-poprawka-od-zmiany";
+export { default as partia_glowna } from "./items/partia-glowna";
+export { default as partia_glowna_formularz } from "./items/partia-glowna-formularz";
 export { default as partia_imiennika_w_oknie_publikacji } from "./items/partia-imiennika-w-oknie-publikacji";
 export { default as partia_inne } from "./items/partia-inne";
 export { default as partia_osoby_w_historii_powiazan } from "./items/partia-osoby-w-historii-powiazan";
@@ -192,6 +194,7 @@ export { default as polityka_prywatnosci_zapytania_wyszukiwarki } from "./items/
 export { default as pomiar_tabeli_eksploruj } from "./items/pomiar-tabeli-eksploruj";
 export { default as pomiar_uzycia_strony } from "./items/pomiar-uzycia-strony";
 export { default as poparcie_pkw_na_kandydaturach } from "./items/poparcie-pkw-na-kandydaturach";
+export { default as poparcie_pkw_raz } from "./items/poparcie-pkw-raz";
 export { default as poprawianie_powiazan } from "./items/poprawianie-powiazan";
 export { default as porownanie_rewizji_da_sie_przewinac } from "./items/porownanie-rewizji-da-sie-przewinac";
 export { default as postep_oswiadczen_na_biezaco } from "./items/postep-oswiadczen-na-biezaco";
@@ -280,6 +283,7 @@ export { default as tabela_sortowanie_po_liczbie_faktow } from "./items/tabela-s
 export { default as tabela_starts_at_the_table } from "./items/tabela-starts-at-the-table";
 export { default as tabela_wynik_wyborow } from "./items/tabela-wynik-wyborow";
 export { default as tabela_z_wyszukiwarki_od_razu } from "./items/tabela-z-wyszukiwarki-od-razu";
+export { default as tagi_partii } from "./items/tagi-partii";
 export { default as tansze_liczniki_postepu } from "./items/tansze-liczniki-postepu";
 export { default as telefon_bez_przewijania_w_bok } from "./items/telefon-bez-przewijania-w-bok";
 export { default as typ_wyborow_przy_kandydaturze } from "./items/typ-wyborow-przy-kandydaturze";

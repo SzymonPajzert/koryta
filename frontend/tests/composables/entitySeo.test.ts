@@ -434,6 +434,62 @@ describe("entityDescription for a person, from their rows", () => {
       "w bazie koryciarstwa",
     );
   });
+
+  describe("a party only a PKW backing ties them to", () => {
+    const backed = (fields: Record<string, unknown> = {}) =>
+      edge({
+        type: "election",
+        name: "kandydatura",
+        start_date: "2024-01-01",
+        party: "PO",
+        supported_by:
+          "popierany przez partię polityczną: Polskie Stronnictwo Ludowe",
+        backing_parties: ["PSL"],
+        richNode: { name: "Powiat wołomiński", type: "region" },
+        ...fields,
+      });
+    const kowalski = node({
+      type: "person",
+      name: "Jan Kowalski",
+      parties: ["PO", "PSL"],
+    });
+
+    it("is left out of the parties beside the name", () => {
+      expect(entityDescription(kowalski, 1, [backed()])).toBe(
+        "Jan Kowalski (PO). Starty w wyborach: Powiat wołomiński (2024).",
+      );
+    });
+
+    it("stays once somebody has confirmed it as their own", () => {
+      expect(
+        entityDescription(node({ ...kowalski, confirmedParties: ["PSL"] }), 1, [
+          backed(),
+        ]),
+      ).toContain("Jan Kowalski (PO, PSL).");
+    });
+
+    it("is left out of the stock sentence too", () => {
+      // An undated run gives the description no facts to state.
+      const text = entityDescription(kowalski, 1, [
+        backed({ start_date: undefined }),
+      ]);
+      expect(text).toContain("Jan Kowalski (PO) w bazie");
+    });
+
+    it("stays where a row the reader is shown names it otherwise", () => {
+      expect(
+        entityDescription(kowalski, 2, [
+          backed(),
+          backed({
+            party: "PSL",
+            supported_by: undefined,
+            backing_parties: undefined,
+            start_date: "2023-01-01",
+          }),
+        ]),
+      ).toContain("Jan Kowalski (PO, PSL).");
+    });
+  });
 });
 
 describe("entityOgType", () => {

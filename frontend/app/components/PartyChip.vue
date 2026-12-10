@@ -10,13 +10,38 @@
        screen reader, a copy and paste. Callers put the chip straight after a
        name, and Google's snippet read "Romuald BosakowskiPO". It is never
        drawn: a space at the start of the chip's own line collapses. -->
-  <span class="chip" :class="kind" :style :title>{{ ` ${party}` }}</span>
+  <span
+    class="chip"
+    :class="kind"
+    :style
+    :title
+    v-on="says ? { click: onClick } : {}"
+  >
+    <!-- What the pale fill says, for the same readers. -->
+    <span v-if="tie" class="d-sr-only">{{
+      tie === "backing" ? " poparcie" : " powiązanie"
+    }}</span>
+    {{ ` ${party}` }}
+    <!-- Below: above, on a phone, it lies over the name the chip is by. -->
+    <v-tooltip
+      v-if="says"
+      activator="parent"
+      location="bottom"
+      max-width="280"
+      :open-on-hover="!touch"
+      :open-on-click="touch"
+      data-testid="party-chip-note"
+    >
+      {{ says }}
+    </v-tooltip>
+  </span>
 </template>
 
 <script setup lang="ts">
 import { computed } from "vue";
-import { OTHER_PARTY, partyChipPaint } from "~~/shared/misc";
+import { backingChipPaint, OTHER_PARTY, partyChipPaint } from "~~/shared/misc";
 import { ink } from "~~/shared/colors";
+import { TIE_NOTE } from "~~/shared/partyTags";
 
 const {
   party,
@@ -29,15 +54,27 @@ const {
    * the home page's 2025 pay tab KO wears PO's colours and Trzecia Droga
    * stripes of PSL's and Polska 2050's (`coalitionPartyPaint`). */
   paint?: { background: string; color: string };
-  /** How the person is tied to the party, where it is not the plain way: a
-   * backing PKW recorded is drawn as a frame with the party's colour down its
-   * left edge (decision on 2026-11-17), and says so on hover (`note`). */
-  tie?: "backing";
-  /** What to say on hover in place of the default. */
+  /** How the person is tied to the party, where it is not the plain way. A
+   * full chip is a party of the person's own, one whose list they stood on or
+   * that they belong to; a backing PKW recorded, or a tie through somebody
+   * else (`Person.connectedParties`), is a pale one with the party's colour
+   * down its left edge (decisions on 2026-11-17, 11-28 and 12-10). A backer
+   * that is no party is a small grey chip. */
+  tie?: "backing" | "connected";
+  /** What the chip says when pointed at, focused or tapped. */
   note?: string;
 }>();
 
-const kind = computed(() => (tie === "backing" ? "chip--backing" : undefined));
+const kind = computed(() =>
+  tie
+    ? [`chip--${tie}`, { "chip--backer": !partyChipPaint(party) }]
+    : undefined,
+);
+
+/** What the chip says of itself, where its look alone does not. */
+const says = computed(
+  () => note ?? (tie === "connected" ? TIE_NOTE : undefined),
+);
 
 // The ink used to be a three-name map of the parties that get white text, with
 // a near-black fallback, so Konfederacja's #102440 painted #090707 on navy at
@@ -50,25 +87,29 @@ const kind = computed(() => (tie === "backing" ? "chip--backing" : undefined));
 // rather than being overridden with the string "undefined".
 const style = computed(() => {
   if (paint) return paint;
-  const own = partyChipPaint(party);
-  if (tie !== "backing") return own ?? { color: ink.strong };
-  // The party's own colour as the frame and the stripe, the rest of the fill
-  // left to the surface. „Inne”'s fill is too pale to draw a line in, so its
-  // ink draws it.
-  const line =
-    party === OTHER_PARTY ? own?.color : (own?.backgroundColor ?? ink.strong);
-  return { borderColor: line, color: ink.strong };
+  if (tie) return backingChipPaint(party);
+  return partyChipPaint(party) ?? { color: ink.strong };
 });
 
 /** „Inne” names no party, so the chip says what it stands for to whoever
- * stops on it. Every other chip is its own explanation. */
-const title = computed(
-  () =>
-    note ??
-    (party === OTHER_PARTY
-      ? "Powiązanie polityczne spoza głównych partii"
-      : undefined),
+ * stops on it. Every other chip is its own explanation, or has a `note`. */
+const title = computed(() =>
+  !says.value && party === OTHER_PARTY
+    ? "Powiązanie polityczne spoza głównych partii"
+    : undefined,
 );
+
+/** Whether there is nothing to point with, so that a tap opens the note. The
+ * server draws no note, and need not know. */
+const touch = import.meta.client && matchMedia("(hover: none)").matches;
+
+/** The tap that opens the note must not also follow the link of the row the
+ * chip is in. With a mouse the click is the link's. */
+function onClick(event: MouseEvent) {
+  if (!touch) return;
+  event.preventDefault();
+  event.stopPropagation();
+}
 </script>
 
 <style scoped>
@@ -94,10 +135,32 @@ const title = computed(
 
 /* As tall as a filled chip: the frame takes its width out of the padding, and
    the stripe all but 2px of its own. */
-.chip--backing {
+.chip--backing,
+.chip--connected {
   border: 1.5px solid;
   border-left-width: 6px;
   padding: calc(0.1rem - 1.5px) calc(0.4rem - 1.5px) calc(0.1rem - 1.5px)
     calc(0.4rem - 4px);
+}
+
+/* Smaller than a party's, and on as many lines as it takes: an association's
+   name runs to forty letters, which a phone's row cannot hold on one. */
+.chip--backer {
+  border-width: 0 0 0 5px;
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  padding: 0.1rem 0.4rem 0.1rem calc(0.4rem - 1px);
+  white-space: normal;
+}
+
+.chip[tabindex] {
+  cursor: help;
+}
+
+.chip[tabindex]:focus-visible {
+  outline: 2px solid rgb(var(--v-theme-ink-neutral));
+  outline-offset: 2px;
 }
 </style>

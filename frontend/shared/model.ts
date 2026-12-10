@@ -394,15 +394,35 @@ export const destinationAddText: Record<NodeType, string> = {
 
 export interface Person extends Omit<Node, "type"> {
   type: "person";
+  /** The parties the person is tied to directly: a list they stood on, a
+   * membership they declared, a backing, a party somebody vouched for. */
   parties?: string[];
-  /** Where `parties` came from, so an ingest does not overwrite a human.
+  /** The party the person is counted under and painted in, where they have
+   * more than one: their current or primary tie, one of `parties`, or one of
+   * `connectedParties` for somebody with no named party of their own
+   * (decision on 2026-11-28). Absent where there is nothing to choose; read
+   * it through `mainPartyOf`, which answers for those too. The pipeline fills
+   * it from the newest candidacy that names one of the person's parties
+   * (`main_party` in data/pipelines/src/analysis/payloads/person.py). */
+  mainParty?: string;
+  /** Parties the person is tied to through somebody else - a relative, a
+   * boss, a patron - rather than as a member or a candidate. Never one of
+   * `parties`. Filled in by people only. */
+  connectedParties?: string[];
+  /** Of `parties`, the ones a person confirmed as the person's own where PKW
+   * has only a backing, which would draw them pale. See `partyTags`. */
+  confirmedParties?: string[];
+  /** Where the party fields came from, so an ingest does not overwrite a human.
    *
    * `ingest/person` merges the parties it was handed into the stored ones as a
    * set union, which can only widen - so a reviewer who removed a party had it
    * back within the hour, and there was no way to say "not this one". This is
    * the same escape hatch `isPublicSource` and `categoriesSource` are for
    * companies, and it is set by `/api/revisions/create` whenever a person
-   * proposal states `parties` at all.
+   * proposal states `parties`, `mainParty` or `connectedParties` at all.
+   *
+   * It pins `mainParty` too, except that the import may fill one in on a
+   * pinned page that has none: no person has chosen it there yet.
    *
    * Absent means the pipelines wrote it. Lists a person stated before this
    * marker existed were stamped after the fact by

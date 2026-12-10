@@ -56,7 +56,9 @@ export default defineEventHandler(async (event) => {
   if (removal) {
     dataFields = { ...removal };
   } else {
-    const parsed = schema.safeParse(rawBody);
+    // An edit of a page that is there may leave out any field, its name
+    // included: what it leaves out stays as stored.
+    const parsed = (isNewNode ? schema : schema.partial()).safeParse(rawBody);
     if (!parsed.success) {
       throw createError({
         statusCode: 400,
@@ -127,9 +129,54 @@ export default defineEventHandler(async (event) => {
     // the next run - SLD came back onto a published page 59 minutes after a
     // reviewer took it off. `undefined` rather than truthiness again: an empty
     // array is somebody saying "no party", and it has to pin the field as
-    // firmly as a list does.
-    if (dataFields.parties !== undefined) {
+    // firmly as a list does. The main, the connected and the confirmed
+    // parties are one answer with it, so any of them pins them all.
+    if (
+      dataFields.parties !== undefined ||
+      dataFields.mainParty !== undefined ||
+      dataFields.connectedParties !== undefined ||
+      dataFields.confirmedParties !== undefined
+    ) {
       dataFields.partiesSource = "manual";
+
+      // A party held directly is not also a connected one, and the main party
+      // is one of the two lists.
+      const direct = asArray<string>(
+        (dataFields.parties ?? baseFields.parties) as string[] | undefined,
+      );
+      const connected = [
+        ...new Set(
+          asArray<string>(
+            (dataFields.connectedParties ?? baseFields.connectedParties) as
+              string[] | undefined,
+          ),
+        ),
+      ].filter((party) => !direct.includes(party));
+      if (dataFields.connectedParties !== undefined) {
+        dataFields.connectedParties = connected;
+      }
+      // Confirmed as the person's own, so never a party no longer theirs.
+      const confirmed = asArray<string>(
+        (dataFields.confirmedParties ?? baseFields.confirmedParties) as
+          string[] | undefined,
+      );
+      if (confirmed.length > 0) {
+        dataFields.confirmedParties = confirmed.filter((party) =>
+          direct.includes(party),
+        );
+      }
+      const main = dataFields.mainParty;
+      if (
+        typeof main === "string" &&
+        main !== "" &&
+        !direct.includes(main) &&
+        !connected.includes(main)
+      ) {
+        throw createError({
+          statusCode: 400,
+          message: "Partia główna musi być jedną z partii tej osoby.",
+        });
+      }
     }
 
     // A company's name, on the same terms, so that `ingest/company` does not

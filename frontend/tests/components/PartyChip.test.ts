@@ -1,8 +1,18 @@
-import { describe, it, expect } from "vitest";
+import { afterEach, describe, it, expect, vi } from "vitest";
 import { mount } from "@vue/test-utils";
+import { createVuetify } from "vuetify";
+import * as components from "vuetify/components";
+import * as directives from "vuetify/directives";
 import PartyChip from "../../app/components/PartyChip.vue";
 import { OTHER_PARTY, partyColors } from "../../shared/misc";
-import { AA_TEXT, contrastRatio, ink, surface } from "../../shared/colors";
+import {
+  AA_TEXT,
+  contrastRatio,
+  hexToRgb,
+  ink,
+  relativeLuminance,
+  surface,
+} from "../../shared/colors";
 
 /** The ink the chip settled on. jsdom keeps a hex colour verbatim, which is
  * the form `contrastRatio` takes; the assertion is here so that a colour it
@@ -117,29 +127,127 @@ describe("PartyChip", () => {
     expect(inkOf("Konfederacja")).toBe(surface.white);
   });
 
-  /** A party only a backing PKW recorded ties the person to: the party's
-   * colour as a frame and a stripe, the ink on the surface, and what it is
-   * said on hover. */
-  it("draws a backing as a frame in the party's colour, unfilled", () => {
+  /** A party only a backing PKW recorded ties the person to: its colour thinned
+   * and framed in itself, so that it reads as the same party, less. */
+  it.each(Object.keys(partyColors))(
+    "draws a backing of %s paler than its own chip, in ink that reads",
+    (party) => {
+      const style = backing(party).style;
+
+      expect(style.backgroundColor).toMatch(/^#[0-9a-f]{6}$/i);
+      expect(
+        relativeLuminance(hexToRgb(style.backgroundColor)),
+      ).toBeGreaterThan(relativeLuminance(hexToRgb(fillOf(party))));
+      expect(
+        contrastRatio(style.color, style.backgroundColor),
+      ).toBeGreaterThanOrEqual(AA_TEXT);
+    },
+  );
+
+  it("frames a backing in the party's colour, and „Inne” in its ink", () => {
     const chip = mount(PartyChip, {
-      props: { party: "PSL", tie: "backing", note: "Poparcie kandydatury" },
+      props: { party: "PSL", tie: "backing" },
+    }).get(".chip");
+    expect(chip.classes()).toContain("chip--backing");
+    expect(chip.classes()).not.toContain("chip--backer");
+    expect(backing("PSL").style.borderColor).toBe(partyColors["PSL"]);
+    // Its own grey is too pale to draw a line in.
+    expect(backing(OTHER_PARTY).style.borderColor).toBe(inkOf(OTHER_PARTY));
+  });
+
+  /** A party the person is tied to through somebody else is drawn as a
+   * backing is (decision on 2026-11-28), and its note says which. */
+  it("draws a tie through somebody else as a backing", () => {
+    const wrapper = mount(PartyChip, {
+      props: { party: "SLD", tie: "connected" },
+      global: { plugins: [createVuetify({ components, directives })] },
+    });
+    const style = (wrapper.get(".chip").element as HTMLElement).style;
+
+    expect(wrapper.get(".chip").classes()).toContain("chip--connected");
+    expect(style.cssText).toBe(backing("SLD").style.cssText);
+    expect(wrapper.get(".d-sr-only").text()).toBe("powiązanie");
+    expect(wrapper.findComponent(components.VTooltip).exists()).toBe(true);
+  });
+
+  it("draws a backer that is no party grey, whatever its name", () => {
+    const chip = mount(PartyChip, {
+      props: { party: "Mareckie Stowarzyszenie Gospodarcze", tie: "backing" },
     }).get(".chip");
     const style = (chip.element as HTMLElement).style;
 
-    expect(chip.classes()).toContain("chip--backing");
-    expect(style.backgroundColor).toBe("");
-    expect(style.borderColor).toBe(partyColors["PSL"]);
-    expect(style.color).toBe(ink.strong);
-    expect(chip.attributes("title")).toBe("Poparcie kandydatury");
+    expect(chip.classes()).toContain("chip--backer");
+    expect(style.borderColor).toBe(partyColors[OTHER_PARTY]);
+    expect(
+      contrastRatio(style.color, style.backgroundColor),
+    ).toBeGreaterThanOrEqual(AA_TEXT);
   });
 
-  it("draws a backing of „Inne” in its ink, its fill being too pale", () => {
-    const chip = mount(PartyChip, {
-      props: { party: OTHER_PARTY, tie: "backing" },
-    }).get(".chip");
+  /** A snippet and a screen reader cannot see the fill, so the word it stands
+   * in for stays in the text. */
+  it("keeps the word out of sight, and only on a backing", () => {
+    const chip = mount(PartyChip, { props: { party: "PSL", tie: "backing" } });
+    expect(chip.text()).toMatch(/^poparcie\s+PSL$/);
+    expect(chip.get(".d-sr-only").text()).toBe("poparcie");
 
-    expect((chip.element as HTMLElement).style.borderColor).toBe(
-      inkOf(OTHER_PARTY),
-    );
+    const own = mount(PartyChip, { props: { party: "PSL" } });
+    expect(own.text()).toBe("PSL");
+    expect(own.find(".d-sr-only").exists()).toBe(false);
+  });
+});
+
+/** The chip of a party that only backed somebody. */
+function backing(party: string): HTMLElement {
+  return mount(PartyChip, { props: { party, tie: "backing" } }).get(".chip")
+    .element as HTMLElement;
+}
+
+describe("PartyChip's note", () => {
+  const vuetify = createVuetify({ components, directives });
+  const mountNote = (note?: string) =>
+    mount(PartyChip, {
+      props: { party: "PSL", tie: "backing", note },
+      global: { plugins: [vuetify] },
+    });
+  /** A click on the chip, and whether the link it sits in would follow it. */
+  const click = (note?: string) => {
+    const event = new MouseEvent("click", { bubbles: true, cancelable: true });
+    mountNote(note).get(".chip").element.dispatchEvent(event);
+    return event.defaultPrevented ? "stopped" : "followed";
+  };
+  const touch = (touch: boolean) =>
+    vi.stubGlobal("matchMedia", () => ({ matches: touch }));
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("is a tooltip rather than a title, which a phone never shows", () => {
+    const wrapper = mountNote("Poparcie kandydatury");
+
+    expect(wrapper.getComponent(components.VTooltip).props()).toMatchObject({
+      activator: "parent",
+      openOnHover: true,
+      openOnClick: false,
+    });
+    expect(wrapper.get(".chip").attributes("title")).toBeUndefined();
+    expect(mountNote().findComponent(components.VTooltip).exists()).toBe(false);
+  });
+
+  it("opens on a tap where there is nothing to point with", () => {
+    touch(true);
+    expect(
+      mountNote("Poparcie kandydatury")
+        .getComponent(components.VTooltip)
+        .props(),
+    ).toMatchObject({ openOnHover: false, openOnClick: true });
+  });
+
+  it("keeps a tap from following the row the chip is in, and not a click", () => {
+    touch(true);
+    expect(click("Poparcie kandydatury")).toBe("stopped");
+    expect(click()).toBe("followed");
+    touch(false);
+    expect(click("Poparcie kandydatury")).toBe("followed");
   });
 });
