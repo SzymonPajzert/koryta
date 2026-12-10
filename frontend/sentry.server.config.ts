@@ -42,46 +42,52 @@ const environment =
  * the half that was actually missing. */
 const tracesSampleRate = environment === "autopush" ? 0.005 : 0.05;
 
-/** Requests whose body never goes to Sentry with an error.
- *
- * The SDK attaches up to 10 kB of a request body to every error event by
- * default. These bodies are crops of named people's birth dates in their own
- * hand, and the dates readers typed off them: personal data that is kept out of
- * everything but its own closed collections. */
-const PRIVATE_BODIES = /\/api\/(?:ingest\/declarations|declarations\/)/;
+/** The request headers that go to Sentry. A list of these, because any other
+ * can carry the visitor's address (App Hosting's is `X-Fah-Client-Ip`, which
+ * the SDK does not know for one), a token, or the reader id in `X-Reader-Id`,
+ * all it takes to claim that browser's readings for an account
+ * (`claimAnswers`). */
+const KEPT_HEADERS = [
+  "accept",
+  "content-length",
+  "content-type",
+  "host",
+  "origin",
+  "referer",
+  "user-agent",
+  "x-forwarded-host",
+];
 
-/** Request headers that never go to Sentry, beside the cookies and addresses
- * the SDK leaves out by itself.
- *
- * A reader without an account sends their browser's reader id as
- * `X-Reader-Id` with every request to /api/declarations/, and the id is all
- * it takes to claim that browser's readings for an account (`claimAnswers`).
- * The SDK copies every other header into an error event as it came, and in a
- * sampled transaction it hides only names that look like credentials - auth,
- * token, key, session - which this one does not. */
-const PRIVATE_HEADERS = ["x-reader-id"];
+/** The span attributes an address is in, which the SDK sets whatever it is
+ * asked: `http.client_ip`, `net.peer.ip`, `network.peer.address`. Not
+ * `server.address`, the host of a service the app calls. */
+const ADDRESS = /^(?!server\.).*[._](?:ip|addr|address)$/;
 
-/** An error event or a transaction without `PRIVATE_HEADERS`: gone from the
- * request it carries, and from its spans' `http.request.header.*`
- * attributes, where the SDK writes a header's dashes as underscores. */
-function withoutPrivateHeaders<T extends Event>(event: T): T {
-  const attributes = PRIVATE_HEADERS.map(
-    (name) => `http.request.header.${name.replace(/-/g, "_")}`,
-  );
-  if (event.request?.headers) {
-    event.request.headers = Object.fromEntries(
-      Object.entries(event.request.headers).filter(
-        ([name]) => !PRIVATE_HEADERS.includes(name.toLowerCase()),
+/** A `JSON.stringify` replacer: leaves out of what goes to Sentry who asked,
+ * and what they sent or searched for. */
+function withoutVisitor(key: string, value: unknown): unknown {
+  if (ADDRESS.test(key)) return undefined;
+  // A header among a span's attributes, its dashes as underscores.
+  const header = /^http\.request\.header\.(.+)/.exec(key)?.[1];
+  if (header && !KEPT_HEADERS.includes(header.replaceAll("_", "-"))) {
+    return undefined;
+  }
+  if (key === "request" && value) {
+    const { url, method, query_string, headers } = value as NonNullable<
+      Event["request"]
+    >;
+    return {
+      url,
+      method,
+      query_string,
+      headers: Object.fromEntries(
+        Object.entries(headers ?? {}).filter(([name]) =>
+          KEPT_HEADERS.includes(name),
+        ),
       ),
-    );
+    };
   }
-  for (const span of [event.contexts?.trace, ...(event.spans ?? [])]) {
-    if (!span?.data) continue;
-    span.data = Object.fromEntries(
-      Object.entries(span.data).filter(([key]) => !attributes.includes(key)),
-    );
-  }
-  return event;
+  return withoutTypedText(key, value);
 }
 
 const client = Sentry.init({
@@ -92,14 +98,11 @@ const client = Sentry.init({
 
   tracesSampleRate,
 
+  // The SDK would send up to 10 kB of every request's body: reports, searches,
+  // crops of named people's birth dates in their own hand.
   integrations: [
-    Sentry.httpIntegration({
-      ignoreIncomingRequestBody: (url) => PRIVATE_BODIES.test(url),
-    }),
+    Sentry.httpIntegration({ maxIncomingRequestBodySize: "none" }),
   ],
-
-  beforeSend: (event) => withoutPrivateHeaders(event),
-  beforeSendTransaction: (event) => withoutPrivateHeaders(event),
 
   // Enable logs to be sent to Sentry
   enableLogs: true,
@@ -110,8 +113,5 @@ const client = Sentry.init({
 
 // Errors, transactions, spans and logs all leave in an envelope.
 client?.on("beforeEnvelope", (envelope) => {
-  Object.assign(
-    envelope,
-    JSON.parse(JSON.stringify(envelope, withoutTypedText)),
-  );
+  Object.assign(envelope, JSON.parse(JSON.stringify(envelope, withoutVisitor)));
 });

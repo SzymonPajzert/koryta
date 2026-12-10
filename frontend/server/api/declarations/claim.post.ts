@@ -41,10 +41,9 @@ const CROPS_COMPARED_PER_CLAIM = 10;
  * answers left under it with it.
  *
  * The reader id is the only proof the answers are this reader's, so it never
- * goes to Sentry: not in this body (`PRIVATE_BODIES` in
- * sentry.server.config.ts covers every /api/declarations/ path), nor in the
- * `X-Reader-Id` header the other declaration requests carry it in
- * (`PRIVATE_HEADERS` there). Sent twice, the second claim finds nothing and
+ * goes to Sentry: no request's body does, nor the `X-Reader-Id` header the
+ * other declaration requests carry it in (`KEPT_HEADERS` in
+ * sentry.server.config.ts). Sent twice, the second claim finds nothing and
  * answers 0.
  */
 export default defineEventHandler(async (event) => {

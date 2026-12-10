@@ -71,8 +71,11 @@ const client = Sentry.init({
 
 // Errors, transactions, spans and logs all leave in an envelope.
 client?.on("beforeEnvelope", (envelope) => {
-  Object.assign(
-    envelope,
-    JSON.parse(JSON.stringify(envelope, withoutTypedText)),
-  );
+  const sent = JSON.parse(JSON.stringify(envelope, withoutTypedText));
+  // An interaction's span leaves on its own, and Sentry adds the reader's
+  // address to such a span unless it has one.
+  for (const [{ type }, span] of sent[1]) {
+    if (type === "span") span.data["client.address"] = "0.0.0.0";
+  }
+  Object.assign(envelope, sent);
 });

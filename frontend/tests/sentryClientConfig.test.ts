@@ -201,4 +201,17 @@ describe("sentry.client.config", () => {
       "div.fb-row > span.fb-message",
     ]);
   });
+
+  it("asks Sentry not to work out the reader's address", async () => {
+    const event = await sent({ message: "boom" });
+    expect(event.sdk?.settings?.infer_ip).toBe("never");
+  });
+
+  it("gives an interaction's span an address, which Sentry would add", async () => {
+    expect(
+      await sentAlone("span", span("ui.interaction.click", { page: "/" })),
+    ).toEqual(
+      span("ui.interaction.click", { page: "/", "client.address": "0.0.0.0" }),
+    );
+  });
 });
