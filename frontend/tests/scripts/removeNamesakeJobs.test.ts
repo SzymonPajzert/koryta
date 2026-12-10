@@ -21,6 +21,7 @@ function step(overrides: Partial<PageStep> = {}): PageStep {
     new_pages: [],
     drop_parties: [],
     remove_mentions: [],
+    remove_runs: [],
     unpublish: false,
     ...overrides,
   };
