@@ -5,6 +5,7 @@ import PlaceDetailView from "../../../app/components/place/DetailView.vue";
 import CompanySummary from "../../../app/components/card/CompanySummary.vue";
 import ConnectionList from "../../../app/components/card/ConnectionList.vue";
 import EmploymentHistory from "../../../app/components/card/EmploymentHistory.vue";
+import AddRelationDialog from "../../../app/components/form/AddRelationDialog.vue";
 import { authFetch, useAuthState } from "~/composables/auth";
 import { useEdges, type EdgeNode } from "~/composables/edges";
 import type { EdgeType, Node } from "../../../shared/model";
@@ -112,6 +113,13 @@ describe("place/DetailView", () => {
     // The header says where the company sits, so the seat is no row of the
     // history underneath either.
     expect(page.findComponent(EmploymentHistory).props("edges")).toEqual([]);
+  });
+
+  it("tells the add dialog that the company's page is live", async () => {
+    const page = await mountWith([]);
+    expect(page.findComponent(AddRelationDialog).props("nodePublished")).toBe(
+      true,
+    );
   });
 
   it("prints no location for a company with a gmina owner and no seat", async () => {

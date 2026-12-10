@@ -2,10 +2,20 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { z } from "zod";
 import { getUser } from "~~/server/utils/auth";
-import { createRevisionTransaction } from "~~/server/utils/revisions";
+import {
+  createRevisionTransaction,
+  sameStoredValue,
+} from "~~/server/utils/revisions";
+import { recordAudit } from "~~/server/utils/audit";
+import {
+  edgeRevisions,
+  publishEdgeInBatch,
+  resolveEdgeEndpoints,
+} from "~~/server/utils/edgePublication";
 import { edgeDocumentId } from "~~/server/utils/edges";
-import { edgeTypes } from "~~/shared/model";
-import type { ElectionPosition, ExtractionFact } from "~~/shared/model";
+import { fileApprovedParties } from "~~/server/utils/pageParties";
+import { edgeTypes, pageIsPublic } from "~~/shared/model";
+import type { Edge, ElectionPosition, ExtractionFact } from "~~/shared/model";
 import { factEdgeRule } from "~~/shared/factPromotion";
 import { electionPositions } from "~~/shared/misc";
 
@@ -48,6 +58,9 @@ const bodyValidator = z.object({
    * would pick the far end afresh and could land a second relation beside the
    * first. */
   extraction: z.string().min(1).optional(),
+  /** Puts the relation on the site as it is added, where both its ends are
+   * live. Honoured for an admin only: anybody else's stays a draft. */
+  publish: z.boolean().optional(),
 });
 
 export default defineEventHandler(async (event) => {
@@ -148,6 +161,26 @@ export default defineEventHandler(async (event) => {
   // from it. /api/edges/delete takes an id back out when it removes the edge.
   const promoted = { promotedEdgeIds: FieldValue.arrayUnion(edgeRef.id) };
 
+  // The rule /api/edges/publish refuses by. Here it leaves a draft instead:
+  // the admin typed a relation, and it waits with the page that is not live.
+  const publish =
+    body.publish === true &&
+    user.admin === true &&
+    (
+      await resolveEdgeEndpoints(db, [
+        { id: edgeRef.id, source: body.source, target: body.target },
+      ])
+    ).get(edgeRef.id)?.publishable === true;
+
+  /** What /api/edges/publish does once a relation is live: the parties of a
+   * candidacy join its person's page, and the cached answers go. */
+  const afterPublishing = async (data: object) => {
+    await fileApprovedParties(db, user, [
+      { id: edgeRef.id, data: data as Edge },
+    ]);
+    await useStorage("cache").clear("nitro:handlers");
+  };
+
   // Already there: hand back the id rather than writing over it. A `set`
   // through `createRevisionTransaction` would replace the stored document, and
   // with it whether the relation is published and everything counted on it - so
@@ -162,22 +195,58 @@ export default defineEventHandler(async (event) => {
       return { id: edgeRef.id, created: false, deleted: true };
     }
     if (factRef) await factRef.update(promoted);
+    const stored = existing.data() ?? {};
+    // Only a draft that says all that was typed. Its id leaves out an end date
+    // and the sources, and names the ends it was made with: a split or a merge
+    // moves a relation without changing it.
+    const saysIt = Object.entries(revisionData).every(
+      ([field, value]) =>
+        !value ||
+        (Array.isArray(value) && value.length === 0) ||
+        sameStoredValue(value, stored[field]),
+    );
+    if (publish && saysIt && !pageIsPublic(stored)) {
+      const batch = db.batch();
+      const revisions = await edgeRevisions(db, edgeRef.id);
+      publishEdgeInBatch(db, batch, edgeRef, stored, revisions, user);
+      await batch.commit();
+      await afterPublishing(stored);
+    }
     return { id: edgeRef.id, created: false };
   }
 
   const batch = db.batch();
   if (factRef) batch.update(factRef, promoted);
-  // `published: false` said out loud rather than left off. Both readings hide
+  // `published` said out loud on a draft too, not left off. Both readings hide
   // the relation - `pageIsPublic` wants the flag to be `true` - but Firestore
   // matches no filter against a field a document does not have, so an edge
   // written without it is invisible to `where("published", "==", false)` and
   // would never reach the queue in /admin/krawedzie that is supposed to find
   // it. Same reasoning as /api/revisions/create for a brand new node.
-  createRevisionTransaction(db, batch, user, edgeRef, revisionData, {
-    published: false,
-  });
+  const { revisionRef } = createRevisionTransaction(
+    db,
+    batch,
+    user,
+    edgeRef,
+    revisionData,
+    { approve: publish, published: publish },
+  );
+  if (publish) {
+    recordAudit(
+      db,
+      {
+        action: "publish",
+        collection: "edges",
+        target_id: edgeRef.id,
+        revision_id: revisionRef.id,
+        user: user.uid,
+      },
+      batch,
+    );
+  }
 
   await batch.commit();
+  if (publish) await afterPublishing(revisionData);
 
   return { id: edgeRef.id, created: true };
 });

@@ -4,6 +4,7 @@
 export { default as admin_feedback_queue } from "./items/admin-feedback-queue";
 export { default as admin_feedback_settled_dimmed } from "./items/admin-feedback-settled-dimmed";
 export { default as admin_oswiadczenia_majatkowe } from "./items/admin-oswiadczenia-majatkowe";
+export { default as admin_powiazanie_od_razu } from "./items/admin-powiazanie-od-razu";
 export { default as admin_procesy } from "./items/admin-procesy";
 export { default as admin_procesy_datascience } from "./items/admin-procesy-datascience";
 export { default as admin_procesy_importy } from "./items/admin-procesy-importy";

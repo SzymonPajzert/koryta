@@ -147,6 +147,7 @@
           :node-id="nodeId"
           node-type="place"
           :node-name="company.name"
+          :node-published="subjectPublished"
           :types="addRelationTypes"
           :title="addRelationTitle"
           @added="refreshEdges()"

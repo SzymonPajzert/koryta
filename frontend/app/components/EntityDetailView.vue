@@ -327,6 +327,7 @@
           :node-id="node"
           :node-type="entity.type"
           :node-name="entity.name"
+          :node-published="subjectPublished"
           :types="addRelationTypes"
           :title="addRelationTitle"
           @added="refreshEdges()"

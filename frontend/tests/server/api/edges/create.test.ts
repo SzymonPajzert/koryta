@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import handler from "../../../../server/api/edges/create.post";
+import { recordAudit } from "../../../../server/utils/audit";
+import { getUser } from "../../../../server/utils/auth";
 
 /** Every document, keyed by `collection/id`. */
 let stored: Record<string, Record<string, unknown> | undefined> = {};
@@ -31,7 +33,23 @@ const mockDb = {
     doc: vi.fn((id?: string) =>
       docRef(collection, id ?? `generated-${++generated}`),
     ),
+    where: vi.fn((field: string, _op: string, value: unknown) => ({
+      get: vi.fn(async () => ({
+        docs: Object.entries(stored)
+          .filter(
+            ([path, data]) =>
+              path.startsWith(`${collection}/`) && data?.[field] === value,
+          )
+          .map(([path, data]) => ({
+            id: path.slice(collection.length + 1),
+            data: () => data,
+          })),
+      })),
+    })),
   })),
+  getAll: vi.fn((...refs: ReturnType<typeof docRef>[]) =>
+    Promise.all(refs.map((ref) => ref.get())),
+  ),
   batch: vi.fn(() => ({
     set: vi.fn((ref: { path: string }, data: Record<string, unknown>) => {
       writes.push({ path: ref.path, data });
@@ -64,6 +82,12 @@ vi.mock("../../../../server/utils/auth", () => ({
   getUser: vi.fn().mockResolvedValue({ uid: "reader-uid" }),
 }));
 vi.mock("../../../../server/utils/audit", () => ({ recordAudit: vi.fn() }));
+const { mockFileApprovedParties } = vi.hoisted(() => ({
+  mockFileApprovedParties: vi.fn(async () => [] as string[]),
+}));
+vi.mock("../../../../server/utils/pageParties", () => ({
+  fileApprovedParties: mockFileApprovedParties,
+}));
 
 let body: Record<string, unknown> = {};
 
@@ -74,9 +98,14 @@ vi.hoisted(() => {
   globalThis.defineEventHandler = (fn: any) => fn;
 });
 globalThis.readBody = vi.fn(async () => body);
+const clearCache = vi.fn(async () => {});
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+globalThis.useStorage = (() => ({ clear: clearCache })) as any;
 
 const edgeWrites = () =>
   writes.filter((write) => write.path.startsWith("edges/"));
+const revisionWrites = () =>
+  writes.filter((write) => write.path.startsWith("revisions/"));
 
 describe("POST /api/edges/create", () => {
   beforeEach(() => {
@@ -367,6 +396,193 @@ describe("POST /api/edges/create", () => {
       body = { ...promotion, extraction: undefined };
       await handler({} as never);
 
+      expect(updates).toHaveLength(0);
+    });
+  });
+
+  describe("asked to publish the relation", () => {
+    const ask = {
+      source: "person-1",
+      target: "place-1",
+      type: "employed",
+      name: "prezes",
+      publish: true,
+    };
+
+    function asAdmin(claims: Record<string, boolean> = {}) {
+      vi.mocked(getUser).mockResolvedValueOnce({
+        uid: "admin-uid",
+        admin: true,
+        ...claims,
+      } as never);
+    }
+
+    beforeEach(() => {
+      stored["nodes/person-1"] = { name: "Jan Testowy", published: true };
+      stored["nodes/place-1"] = { name: "Spółka Wodna", published: true };
+    });
+
+    function expectDraft() {
+      expect(edgeWrites()).toHaveLength(1);
+      expect(edgeWrites()[0]!.data).toMatchObject({ published: false });
+      expect(edgeWrites()[0]!.data).not.toHaveProperty("revision_id");
+      expect(revisionWrites()[0]!.data).toMatchObject({ status: "pending" });
+      expect(recordAudit).not.toHaveBeenCalled();
+      expect(mockFileApprovedParties).not.toHaveBeenCalled();
+      expect(clearCache).not.toHaveBeenCalled();
+    }
+
+    it("puts an admin's live, approved in the same write", async () => {
+      asAdmin();
+      body = ask;
+      const { id } = await handler({} as never);
+
+      const [revision] = revisionWrites();
+      expect(revision!.data).toMatchObject({
+        status: "approved",
+        review_user: "admin-uid",
+        node_id: id,
+      });
+      const [edge] = edgeWrites();
+      expect(edge!.data.published).toBe(true);
+      expect((edge!.data.revision_id as { path: string }).path).toBe(
+        revision!.path,
+      );
+      expect(recordAudit).toHaveBeenCalledWith(
+        mockDb,
+        expect.objectContaining({
+          action: "publish",
+          collection: "edges",
+          target_id: id,
+          user: "admin-uid",
+        }),
+        expect.anything(),
+      );
+      expect(clearCache).toHaveBeenCalled();
+    });
+
+    it("puts a trial admin's live too", async () => {
+      asAdmin({ newAdmin: true });
+      body = ask;
+      await handler({} as never);
+
+      expect(edgeWrites()[0]!.data).toMatchObject({ published: true });
+    });
+
+    it("brings a candidacy's parties onto the person's page", async () => {
+      // The data as filed, whichever way it goes live: as it is added, or as
+      // the draft it already was.
+      stored["nodes/region-1"] = { name: "Przykładowo", published: true };
+      const run = {
+        ...ask,
+        target: "region-1",
+        type: "election",
+        name: "kandydatura",
+        party: "PSL",
+        position: "Rada gminy",
+      };
+      asAdmin();
+      body = run;
+      const { id } = await handler({} as never);
+
+      expect(mockFileApprovedParties).toHaveBeenCalledWith(
+        mockDb,
+        expect.objectContaining({ uid: "admin-uid" }),
+        [
+          {
+            id,
+            data: expect.objectContaining({ source: "person-1", party: "PSL" }),
+          },
+        ],
+      );
+
+      mockFileApprovedParties.mockClear();
+      stored[`edges/${id}`] = { ...stored[`edges/${id}`], published: false };
+      asAdmin();
+      await handler({} as never);
+
+      expect(mockFileApprovedParties).toHaveBeenCalledWith(
+        mockDb,
+        expect.objectContaining({ uid: "admin-uid" }),
+        [{ id, data: expect.objectContaining({ party: "PSL" }) }],
+      );
+    });
+
+    it("leaves an admin's a draft when they did not ask", async () => {
+      asAdmin();
+      body = { ...ask, publish: false };
+      await handler({} as never);
+
+      expectDraft();
+    });
+
+    it("leaves a reader's a draft whatever they send", async () => {
+      body = ask;
+      await handler({} as never);
+
+      expectDraft();
+    });
+
+    it.each([
+      ["a draft", { name: "Spółka Wodna", published: false }],
+      ["removed", { name: "Spółka Wodna", published: true, deleted: true }],
+      ["not there", undefined],
+    ])("leaves it a draft when an end is %s", async (_, end) => {
+      stored["nodes/place-1"] = end;
+      asAdmin();
+      body = ask;
+      await handler({} as never);
+
+      expectDraft();
+    });
+
+    it("publishes the draft already stored, as it stands", async () => {
+      body = { ...ask, publish: undefined };
+      const { id } = await handler({} as never);
+      writes = [];
+
+      asAdmin();
+      body = ask;
+      const again = await handler({} as never);
+
+      expect(again).toEqual({ id, created: false });
+      expect(writes).toHaveLength(0);
+      expect(updates).toContainEqual({
+        path: `edges/${id}`,
+        data: expect.objectContaining({ published: true }),
+      });
+    });
+
+    it.each([
+      ["joins another page since a split", { source: "person-2" }, {}],
+      ["lacks the end that was typed", {}, { end_date: "2021-03-01" }],
+      ["lacks the source that was typed", {}, { references: ["article-1"] }],
+    ])("leaves a stored draft one when it %s", async (_, onFile, typed) => {
+      body = { ...ask, publish: undefined };
+      const { id } = await handler({} as never);
+      stored[`edges/${id}`] = { ...stored[`edges/${id}`], ...onFile };
+      updates = [];
+
+      asAdmin();
+      body = { ...ask, ...typed };
+      expect(await handler({} as never)).toEqual({ id, created: false });
+
+      expect(updates).toHaveLength(0);
+      expect(recordAudit).not.toHaveBeenCalled();
+    });
+
+    it("brings no removed relation back", async () => {
+      body = { ...ask, publish: undefined };
+      const { id } = await handler({} as never);
+      stored[`edges/${id}`] = { ...stored[`edges/${id}`], deleted: true };
+      writes = [];
+
+      asAdmin();
+      body = ask;
+      const again = await handler({} as never);
+
+      expect(again).toEqual({ id, created: false, deleted: true });
+      expect(writes).toHaveLength(0);
       expect(updates).toHaveLength(0);
     });
   });

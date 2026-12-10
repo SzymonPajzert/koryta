@@ -1,5 +1,18 @@
 import { test, expect, type Page } from "@playwright/test";
+import { initializeApp, getApps, getApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
 import { logIn, USERS } from "./helpers/auth";
+
+process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+process.env.GCLOUD_PROJECT = "demo-koryta-pl";
+
+const db = () =>
+  getFirestore(
+    getApps().length === 0
+      ? initializeApp({ projectId: "demo-koryta-pl" })
+      : getApp(),
+    "koryta-pl",
+  );
 
 /** Open the composer from a relation section and name the other end.
  *
@@ -130,6 +143,60 @@ test.describe("Add a relation", () => {
     await expect(page.locator("body")).toContainText("prezes zarządu", {
       timeout: 30_000,
     });
+  });
+
+  test("an admin puts one on the site as they add it", async ({ page }) => {
+    test.setTimeout(180_000);
+    // Krzysztof Wójcik (5) and Firma Testowa, both live and not joined by the
+    // seed.
+    await logIn(page, USERS.admin, "/entity/person/5");
+    const dialog = await compose(
+      page,
+      "add-relation-employment",
+      "Firma Testowa",
+    );
+    const publish = dialog.getByTestId("relation-publish").locator("input");
+    await expect(publish).not.toBeChecked();
+    await publish.click({ force: true });
+    await expect(publish).toBeChecked();
+
+    await dialog
+      .getByTestId("add-relation-name")
+      .locator("input")
+      .fill("członek zarządu");
+    const answer = page.waitForResponse("**/api/edges/create");
+    await dialog.getByTestId("add-relation-submit").click();
+    const { id } = (await (await answer).json()) as { id: string };
+    await expect(dialog).toBeHidden({ timeout: 30_000 });
+
+    const row = page
+      .getByTestId("relations-history")
+      .locator(".history-row")
+      .filter({ hasText: "Firma Testowa" });
+    await expect(row).toContainText("członek zarządu", { timeout: 30_000 });
+    await expect(row).not.toContainText("szkic");
+    // Live, and approved by whoever added it.
+    const stored = (await db().collection("edges").doc(id).get()).data()!;
+    expect(stored.published).toBe(true);
+    const revision = await stored.revision_id.get();
+    expect(revision.data()).toMatchObject({ status: "approved" });
+  });
+
+  test("an admin cannot put a relation with a draft on the site", async ({
+    page,
+  }) => {
+    test.setTimeout(180_000);
+    await logIn(page, USERS.admin, "/entity/person/5");
+    const dialog = await compose(
+      page,
+      "add-relation-employment",
+      "Nowa Osoba Testowa",
+    );
+
+    await expect(
+      dialog.getByTestId("relation-publish").locator("input"),
+    ).toBeDisabled();
+    await expect(dialog).toContainText("Jedna ze stron to szkic.");
   });
 
   test("a logged out reader is sent to sign in", async ({ page }) => {

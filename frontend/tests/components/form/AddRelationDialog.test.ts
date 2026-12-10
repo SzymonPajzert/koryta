@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { defineComponent, h } from "vue";
+import { defineComponent, h, ref } from "vue";
 import { mount, flushPromises } from "@vue/test-utils";
 import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
@@ -7,11 +7,17 @@ import * as directives from "vuetify/directives";
 import AddRelationDialog from "../../../app/components/form/AddRelationDialog.vue";
 import type { Link, NodeType } from "~~/shared/model";
 
-const { mockAuthRequest } = vi.hoisted(() => ({ mockAuthRequest: vi.fn() }));
+const { mockAuthRequest, auth } = vi.hoisted(() => ({
+  mockAuthRequest: vi.fn(),
+  auth: { isAdmin: false },
+}));
 
 vi.mock("~/composables/auth", () => ({
   authRequest: mockAuthRequest,
-  useAuthState: () => ({ user: { value: { uid: "u1" } } }),
+  useAuthState: () => ({
+    user: { value: { uid: "u1" } },
+    isAdmin: ref(auth.isAdmin),
+  }),
 }));
 
 const vuetify = createVuetify({ components, directives });
@@ -121,6 +127,7 @@ async function pickKind(wrapper: ReturnType<typeof mountDialog>, kind: string) {
 describe("AddRelationDialog", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    auth.isAdmin = false;
     mockAuthRequest.mockResolvedValue({ id: "edge-new" });
     document.body.innerHTML = "";
   });
@@ -312,5 +319,80 @@ describe("AddRelationDialog", () => {
     await flushPromises();
 
     expect(document.body.textContent).not.toContain("pracował/a w");
+  });
+
+  describe("„Opublikuj od razu”", () => {
+    const publishSwitch = () =>
+      document.querySelector<HTMLInputElement>(
+        '[data-testid="relation-publish"] input',
+      );
+
+    async function flip() {
+      publishSwitch()!.click();
+      await flushPromises();
+    }
+
+    beforeEach(() => {
+      auth.isAdmin = true;
+    });
+
+    it("is an admin's, off, and adds a draft while it is", async () => {
+      const wrapper = mountDialog({ nodePublished: true });
+      await pick(wrapper, { ...orlen, published: true });
+      expect(publishSwitch()!.checked).toBe(false);
+
+      await submit();
+
+      expect(created()).toMatchObject({ publish: false });
+    });
+
+    it("is not there for anybody else", async () => {
+      auth.isAdmin = false;
+      const wrapper = mountDialog({ nodePublished: true });
+      await pick(wrapper, { ...orlen, published: true });
+
+      expect(publishSwitch()).toBeNull();
+    });
+
+    it("puts the relation on the site as it is added", async () => {
+      const wrapper = mountDialog({ nodePublished: true });
+      await pick(wrapper, { ...orlen, published: true });
+      await flip();
+      await submit();
+
+      expect(created()).toMatchObject({ target: "orlen", publish: true });
+    });
+
+    it("goes off and stays off when the page picked is a draft", async () => {
+      const wrapper = mountDialog({ nodePublished: true });
+      await flip();
+      await pick(wrapper, { ...orlen, published: false });
+
+      expect(publishSwitch()!.disabled).toBe(true);
+      expect(document.body.textContent).toContain("Jedna ze stron to szkic.");
+      await submit();
+
+      expect(created()).toMatchObject({ publish: false });
+    });
+
+    it("cannot be turned on from the page of a draft", async () => {
+      mountDialog({ nodePublished: false });
+      await flushPromises();
+
+      expect(publishSwitch()!.disabled).toBe(true);
+    });
+
+    it("is off again every time the dialog opens", async () => {
+      const wrapper = mountDialog({ nodePublished: true });
+      await flip();
+      expect(publishSwitch()!.checked).toBe(true);
+
+      await wrapper.setProps({ modelValue: false });
+      await flushPromises();
+      await wrapper.setProps({ modelValue: true });
+      await flushPromises();
+
+      expect(publishSwitch()!.checked).toBe(false);
+    });
   });
 });

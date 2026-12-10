@@ -101,8 +101,7 @@
         </v-alert>
       </v-card-text>
 
-      <v-card-actions>
-        <v-spacer />
+      <FormRelationActions v-model="publish" :publishable="publishable">
         <v-btn variant="text" :disabled="saving" @click="open = false">
           Anuluj
         </v-btn>
@@ -116,7 +115,7 @@
         >
           Dodaj powiązanie
         </v-btn>
-      </v-card-actions>
+      </FormRelationActions>
     </v-card>
   </v-dialog>
 </template>
@@ -139,6 +138,8 @@ const props = defineProps<{
   nodeId: string;
   nodeType: NodeType;
   nodeName: string;
+  /** Whether that page is live, where the host knows. */
+  nodePublished?: boolean;
   /** What the section this was opened from is about. Everything the page can
    * be joined to, when left out. */
   types?: edgeTypeExt[];
@@ -162,6 +163,11 @@ const choiceIndex = ref<number | undefined>(undefined);
 const saving = ref(false);
 const error = ref<string | null>(null);
 const details = ref<RelationDetails>(emptyDetails());
+const publish = ref(false);
+
+const publishable = computed(
+  () => props.nodePublished !== false && other.value?.published !== false,
+);
 
 function emptyDetails(): RelationDetails {
   return {
@@ -254,6 +260,7 @@ watch(open, (isOpen) => {
   choiceIndex.value = undefined;
   error.value = null;
   details.value = emptyDetails();
+  publish.value = false;
 });
 
 // Picking a different entity can change which verbs apply, and an index into
@@ -289,6 +296,7 @@ async function submit() {
         position: type === "election" ? details.value.position : "",
         elected: type === "election" && details.value.elected,
         references: reference.value ? [reference.value.id] : [],
+        publish: publish.value,
       },
     });
     emit("added");
