@@ -6,6 +6,7 @@ import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
 import PublishNodeDialog from "../../../app/components/admin/PublishNodeDialog.vue";
 import type { NodeRelation } from "~~/server/api/edges/byNode.get";
+import { possibleParties } from "~~/shared/twoPlaces";
 
 const { mockAuthRequest } = vi.hoisted(() => ({ mockAuthRequest: vi.fn() }));
 
@@ -963,6 +964,57 @@ describe("PublishNodeDialog.vue - candidacies in two places", () => {
       "PiS",
     );
     expect(el("publish-clash-parties-local-2002")).toBeNull();
+  });
+
+  it("names the parties of a joint list only the namesake stood on", async () => {
+    // PO is the page's own, PSL and Polska 2050 a Trzecia Droga run's alone.
+    serveRelations(
+      [
+        candidacy("gniezno-2024", "3003", "2024", { parties: ["PO"] }),
+        candidacy("kozienice-2024", "1407", "2024", {
+          position: "Sejmik",
+          parties: possibleParties({
+            type: "election",
+            committee: "KKW TRZECIA DROGA PSL-PL2050 SZYMONA HOŁOWNI",
+          }),
+        }),
+        candidacy("gniezno-2018", "3003", "2018", { parties: ["PO"] }),
+      ],
+      ["PO", "PSL", "Polska 2050"],
+    );
+    wrapper = mountDialog();
+    await open(wrapper);
+
+    expect(
+      el("publish-relation-kozienice-2024")?.textContent.replace(/\s+/g, " "),
+    ).toContain("Sejmik · PSL, Polska 2050 · tu tylko w 2024");
+    expect(
+      el("publish-clash-parties-local-2024")?.textContent.replace(/\s+/g, " "),
+    ).toContain(
+      "Tylko niezaznaczona kandydatura daje partie: PSL i Polska 2050.",
+    );
+  });
+
+  it("leaves out a joint list's party a run of their own gives too", async () => {
+    serveRelations(
+      [
+        candidacy("gniezno-2024", "3003", "2024", { parties: ["PSL"] }),
+        candidacy("kozienice-2024", "1407", "2024", {
+          parties: possibleParties({
+            type: "election",
+            committee: "KKW TRZECIA DROGA PSL-PL2050 SZYMONA HOŁOWNI",
+          }),
+        }),
+      ],
+      ["PSL", "Polska 2050"],
+    );
+    wrapper = mountDialog();
+    await open(wrapper);
+    await click(checkbox("gniezno-2024"));
+
+    expect(
+      el("publish-clash-parties-local-2024")?.textContent.replace(/\s+/g, " "),
+    ).toContain("Tylko niezaznaczona kandydatura daje partię: Polska 2050.");
   });
 
   it("says nothing about parties when no run in two places gives one", async () => {

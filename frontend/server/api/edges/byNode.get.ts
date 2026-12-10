@@ -9,7 +9,7 @@ import {
   resolveEdgeEndpoints,
 } from "~~/server/utils/edgePublication";
 import { approvedRevisionId, pageIsPublic } from "~~/shared/model";
-import { candidacyParties } from "~~/shared/twoPlaces";
+import { possibleParties } from "~~/shared/twoPlaces";
 import type { EdgeType } from "~~/shared/model";
 import { z } from "zod";
 
@@ -34,10 +34,10 @@ export type NodeRelation = {
   /** Whether a candidacy was in a by-election, a contest of its own that the
    * two-places rule leaves out. */
   byElection: boolean;
-  /** The site's parties a candidacy names - its committee's (`party`, which
-   * the pipeline leaves out for a coalition's), and the ones PKW says its
-   * candidate belonged to or was backed by - which the import adds to the
-   * page's. Empty for any other relation. */
+  /** The site's parties a candidacy may have given the page
+   * (`possibleParties`): its committee's, both of a joint list's, and the
+   * ones PKW says its candidate belonged to or was backed by. Empty for any
+   * other relation. */
   parties: string[];
   /** The revision publishing this relation would approve, when it points at
    * none of its own yet: the newest one it already holds. Null when the edge
@@ -142,7 +142,7 @@ export default defineEventHandler(async (event): Promise<NodeRelations> => {
           : null,
       position: typeof edge.position === "string" ? edge.position : null,
       byElection: edge.by_election === true,
-      parties: candidacyParties(edge as unknown as Record<string, unknown>),
+      parties: possibleParties(edge as unknown as Record<string, unknown>),
       revisionToApprove:
         publishCandidateRevision(
           candidates,
