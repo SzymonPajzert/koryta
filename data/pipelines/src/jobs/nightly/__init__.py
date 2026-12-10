@@ -444,6 +444,24 @@ def utc_now() -> datetime:
     return datetime.now(UTC)
 
 
+def cpu_model(path: str = "/proc/cpuinfo") -> str:
+    """The CPU this machine runs on, or "" when it does not say. With its model
+    number: Google's CPUs of different generations share names."""
+    cpu: dict[str, str] = {}
+    try:
+        with open(path, encoding="utf-8") as f:
+            for line in f:
+                key, colon, value = line.partition(":")
+                if not colon:
+                    # The end of the first core's lines; the rest say the same.
+                    break
+                cpu[key.strip()] = value.strip()
+    except OSError:
+        return ""
+    name, model = cpu.get("model name", ""), cpu.get("model", "")
+    return f"{name} (model {model})" if name and model else name
+
+
 @dataclass
 class StepResult:
     name: str
@@ -502,6 +520,9 @@ class NightSummary:
     finished: str = ""
     host: str = ""
     version: str = ""
+    #: What it ran on (`cpu_model`): an e2 VM may get another CPU at each boot,
+    #: which is how to tell whether the slow nights share one.
+    cpu: str = ""
     #: The export the night compared against, and whether it was tonight's.
     export: str = ""
     export_fresh: bool = False
@@ -1074,6 +1095,7 @@ class Night:
             started=warsaw_now().isoformat(timespec="seconds"),
             host=os.uname().nodename,
             version=os.environ.get("KORYTA_VERSION", ""),
+            cpu=cpu_model(),
         )
         self.status = JobRun(JOB, run_id=self.summary.run, unit=UNIT)
         self.results: dict[str, StepResult] = {}
@@ -1118,6 +1140,7 @@ class Night:
         self.selected_names = {step.name for step in steps}
         if self.args.dry_run:
             return self.dry_run(steps)
+        self.log(f"CPU: {self.summary.cpu or 'unknown'}, {os.cpu_count()} vCPUs")
         self.status.start(phase=steps[0].phase if steps else None)
         previous = signal.signal(signal.SIGTERM, self.on_sigterm)
         try:

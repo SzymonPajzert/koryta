@@ -579,7 +579,8 @@ afterwards, without it. Then remove the copy:
 - **How did last night go?** The row "Noc na maszynie koryta-nightly" on
   `/admin/procesy`; the jobs it ran report under their own names. The summary
   and the whole log are in `gs://koryta-pl-sharedcache/jobs/nightly/runs/` and
-  `.../logs/`.
+  `.../logs/`. The summary's `cpu` is what the night ran on: an e2 VM may get
+  another CPU at each boot.
 - **A warning on the night.** An invariant has grown past its budget, inside
   the ten it may grow before it fails and holds the upload; the summary's
   `warnings` name it with its count. Repair the data, or measure the count

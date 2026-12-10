@@ -833,6 +833,50 @@ def test_the_summary_and_the_log_land_in_the_shared_cache(world):
     assert b"night over: succeeded" in world.objects[log]
 
 
+#: An e2 VM's, as Linux words it. The first core's lines are the ones read.
+CPUINFO = """processor\t: 0
+vendor_id\t: GenuineIntel
+cpu family\t: 6
+model\t\t: 79
+model name\t: Intel(R) Xeon(R) CPU @ 2.20GHz
+stepping\t: 0
+
+processor\t: 1
+model\t\t: 80
+model name\t: another
+"""
+
+
+def test_the_cpu_is_named_with_its_model_number(tmp_path):
+    cpuinfo = tmp_path / "cpuinfo"
+    cpuinfo.write_text(CPUINFO)
+    assert night.cpu_model(str(cpuinfo)) == "Intel(R) Xeon(R) CPU @ 2.20GHz (model 79)"
+
+    cpuinfo.write_text("model name\t: Cortex\n")
+    assert night.cpu_model(str(cpuinfo)) == "Cortex"
+
+
+def test_a_machine_that_does_not_name_its_cpu_has_none(tmp_path):
+    cpuinfo = tmp_path / "cpuinfo"
+    assert night.cpu_model(str(cpuinfo)) == ""
+    cpuinfo.write_text("processor\t: 0\nBogoMIPS\t: 243.75\n\n")
+    assert night.cpu_model(str(cpuinfo)) == ""
+
+
+@pytest.mark.parametrize("cpu, said", [("A CPU", b"A CPU"), ("", b"unknown")])
+def test_the_summary_and_the_log_say_which_cpu_the_night_ran_on(
+    world, monkeypatch, cpu, said
+):
+    monkeypatch.setattr(night, "cpu_model", lambda: cpu)
+
+    night.main([])
+
+    assert world.summary()["cpu"] == cpu
+    [log] = [n for n in world.objects if n.startswith(night.LOGS_PREFIX)]
+    first = world.objects[log].splitlines()[0]
+    assert b"[nightly] CPU: " + said + b", " in first
+
+
 # ---------------------------------------------------------------------------
 # The held pipelines, when their code changes
 
