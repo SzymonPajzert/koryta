@@ -1,5 +1,6 @@
 import * as Sentry from "@sentry/nuxt";
 import type { Event } from "@sentry/nuxt";
+import { withoutTypedText } from "./shared/sentry";
 
 /** Only a deployed nitro server reports.
  *
@@ -63,7 +64,7 @@ const PRIVATE_HEADERS = ["x-reader-id"];
 /** An error event or a transaction without `PRIVATE_HEADERS`: gone from the
  * request it carries, and from its spans' `http.request.header.*`
  * attributes, where the SDK writes a header's dashes as underscores. */
-export function withoutPrivateHeaders<T extends Event>(event: T): T {
+function withoutPrivateHeaders<T extends Event>(event: T): T {
   const attributes = PRIVATE_HEADERS.map(
     (name) => `http.request.header.${name.replace(/-/g, "_")}`,
   );
@@ -83,7 +84,7 @@ export function withoutPrivateHeaders<T extends Event>(event: T): T {
   return event;
 }
 
-Sentry.init({
+const client = Sentry.init({
   enabled,
   environment,
 
@@ -105,4 +106,12 @@ Sentry.init({
 
   // Setting this option to true will print useful information to the console while you're setting up Sentry.
   debug: false,
+});
+
+// Errors, transactions, spans and logs all leave in an envelope.
+client?.on("beforeEnvelope", (envelope) => {
+  Object.assign(
+    envelope,
+    JSON.parse(JSON.stringify(envelope, withoutTypedText)),
+  );
 });
