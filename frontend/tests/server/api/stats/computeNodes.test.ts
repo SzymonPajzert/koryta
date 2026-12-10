@@ -618,6 +618,10 @@ describe("POST /api/stats/computeNodes", () => {
         ties: ["mzbm"],
       },
     });
+    // Which seats were given up since, a reason with no day beside it too.
+    expect(selected.get("edges")).toEqual(
+      expect.arrayContaining(["end_date", "end_reason"]),
+    );
     // Nothing to say, and nothing stored to say it.
     expect(written.nobody).toBeUndefined();
     expect(written.mzbm).toBeUndefined();

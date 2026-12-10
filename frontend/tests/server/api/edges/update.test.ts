@@ -297,6 +297,33 @@ describe("api/edges/update", () => {
       expect(edgeWrite()).toMatchObject({ elected: true });
     });
 
+    it("records when and why the mandate ended", async () => {
+      const ending = {
+        end_date: "2025-05-11",
+        end_reason: "odwołanie w referendum",
+      };
+      request({ edge_id: "e1", ...ending });
+      await handler({} as never);
+
+      expect(edgeWrite()).toMatchObject(ending);
+    });
+
+    it("stores what somebody cleared of a mandate as cleared", async () => {
+      // "" is what keeps the ingest from writing it back (`cleared` in
+      // server/utils/edges.ts); a dropped key would read as nobody's answer.
+      stored["edges/e1"] = {
+        ...stored["edges/e1"],
+        end_date: "2025-05-11",
+        end_reason: "śmierć",
+        seat_from: "2024-09-16",
+      };
+      const none = { end_date: "", end_reason: "", seat_from: "" };
+      request({ edge_id: "e1", ...none });
+      await handler({} as never);
+
+      expect(edgeWrite()).toMatchObject(none);
+    });
+
     it("takes a win back without recording a defeat", async () => {
       // An unticked box is "nobody said", not "lost" - see `elected` in
       // shared/api.ts. Storing `false` would read as a claim about a named

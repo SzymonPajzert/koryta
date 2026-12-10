@@ -49,6 +49,7 @@ const bodyValidator = z.object({
     )
     .optional(),
   elected: z.boolean().optional(),
+  end_reason: z.string().optional(),
   term: z.string().optional(),
   by_election: z.boolean().optional(),
   update_automatic: z.boolean().optional(),
@@ -91,6 +92,12 @@ export default defineEventHandler(async (event) => {
     // only on a candidacy: the dialog keeps a ticked box across a change of
     // mind, so a win can arrive riding on the employment picked after it.
     elected: body.type === "election" && body.elected === true ? true : null,
+    // Why the mandate ended, only with the day it did: the form asks for it
+    // beside that day and nowhere else.
+    end_reason:
+      body.type === "election" && body.end_date
+        ? body.end_reason?.trim() || null
+        : null,
     term: body.term || "",
     by_election: !!body.by_election,
     update_automatic: body.update_automatic || undefined,

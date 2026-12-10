@@ -738,6 +738,8 @@ export const edgeEditSchema = z.object({
   content: z.string().optional(),
   start_date: relationDate,
   end_date: relationDate,
+  end_reason: z.string().optional(),
+  seat_from: relationDate,
   party: z.string().optional(),
   committee: z.string().optional(),
   position: z.enum(electionPositionValues).optional(),
@@ -751,6 +753,8 @@ export const edgeEditSchema = z.object({
     | "content"
     | "start_date"
     | "end_date"
+    | "end_reason"
+    | "seat_from"
     | "party"
     | "committee"
     | "position"

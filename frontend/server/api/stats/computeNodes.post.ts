@@ -82,6 +82,7 @@ const FIELDS = {
     "name",
     "start_date",
     "end_date",
+    "end_reason",
     "position",
     "elected",
     "by_election",

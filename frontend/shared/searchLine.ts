@@ -40,6 +40,7 @@ import {
   candidacyElection,
   electionOptions,
   electionResultKey,
+  mandateEnd,
   type ElectionKey,
 } from "./electionDays";
 
@@ -56,6 +57,8 @@ export type LineEdge = {
   position?: string | null;
   start_date?: string | null;
   end_date?: string | null;
+  /** Why the mandate of a candidacy ended before its term did. */
+  end_reason?: string | null;
   elected?: boolean | null;
   by_election?: boolean | null;
   deleted?: boolean;
@@ -217,8 +220,8 @@ function lineTown(
  * nothing where no tie says anything.
  *
  * Which tie, in this order:
- * 1. a seat won in the newest election of its kind - the office they hold now,
- *    which is what most readers know a politician by;
+ * 1. a seat won in the newest election of its kind and not given up since -
+ *    the office they hold now, which is what most readers know a politician by;
  * 2. a post held now, by the teaser's rule (`mostRecentPost`);
  * 3. the latest of the rest by its year: a seat won earlier, a post that has
  *    ended, a run that won nothing. A run with no recorded win is not called
@@ -333,13 +336,24 @@ export function personSearchLine(
   }
 
   const won = runs.filter((run) => run.elected === true);
+  /** Whether the mandate a run won has ended since: on a day gone by, or on
+   * one nobody gives, which leaves the reason alone. */
+  const ended = (run: LineEdge) => {
+    const end = mandateEnd(
+      run.end_date,
+      run.start_date,
+      run.position,
+      run.by_election,
+    );
+    return end ? (spellDate(end) ?? today) < today : !!run.end_reason;
+  };
   const seatNow = won.find((run) => {
     const key = candidacyElection(
       run.start_date,
       run.position,
       run.by_election,
     );
-    return key !== null && LATEST_ELECTIONS.has(key);
+    return key !== null && LATEST_ELECTIONS.has(key) && !ended(run);
   });
   if (seatNow) return runLine(seatNow);
 

@@ -110,11 +110,13 @@
           >
             {{ committeeOf(edge) }}
           </span>
+          <!-- Green while the seat was held to the end of its term, or still
+               is; grey once the row below says it was not. -->
           <v-chip
             v-if="wonSeat(edge)"
             size="x-small"
-            color="success"
-            variant="flat"
+            :color="leftEarly(edge) ? undefined : 'success'"
+            :variant="leftEarly(edge) ? 'tonal' : 'flat'"
             :data-testid="`edge-elected-${edge.id}`"
           >
             Wybrany
@@ -152,6 +154,23 @@
             class="d-md-none text-caption text-medium-emphasis"
           >
             {{ ` ${relationPeriodLabel(edge.start_date, edge.end_date)}` }}
+          </span>
+        </div>
+
+        <!-- What became of the seat the run came to. Leading spaces for a
+             reader of the text, as in the dates above. -->
+        <div
+          v-for="mandate in mandateOf(edge)"
+          :key="mandate.days"
+          class="history-row__rail"
+          :data-testid="`edge-mandate-${edge.id}`"
+        >
+          <span class="history-row__rail-label">{{ mandate.label }}</span>
+          <span v-if="mandate.days" class="history-row__rail-name">
+            {{ ` ${mandate.days}` }}
+          </span>
+          <span v-if="mandate.reason" class="history-row__rail-gap">
+            {{ ` ${mandate.reason}` }}
           </span>
         </div>
 
@@ -247,6 +266,7 @@ import {
 import { entityIcon } from "~/utils/entityIcon";
 import { relationPeriodLabel } from "~/utils/relationPeriod";
 import { displayRole } from "~~/shared/companyBodies";
+import { UNKNOWN_END_REASON } from "~~/shared/electionDays";
 import type { Company } from "~~/shared/model";
 import { withoutRedundantRoleless } from "~~/shared/rolelessSpells";
 import { placeClashes, type PlaceClash } from "~~/shared/twoPlaces";
@@ -476,7 +496,8 @@ function committeeOf(edge: EdgeNode): string | undefined {
   return edge.committee;
 }
 
-/** Whether PKW recorded this candidacy as winning the mandate.
+/** Whether PKW recorded this candidacy as winning the mandate. One taken over
+ * from the list later is `elected` too, and not won (`mandateOf`).
  *
  * Only a win renders. `elected` is stored as a bare boolean, and `false` is
  * what `useEdgeEdit` writes for every box a contributor left unticked, so it
@@ -488,7 +509,35 @@ function committeeOf(edge: EdgeNode): string | undefined {
  * relation a person has, and only a candidacy can be won.
  */
 function wonSeat(edge: EdgeNode): boolean {
-  return edge.type === "election" && edge.elected === true;
+  return edge.type === "election" && edge.elected === true && !edge.seat_from;
+}
+
+/** Why the mandate ended before its term did, where anybody says. */
+function endReason(edge: EdgeNode): string | undefined {
+  return edge.end_reason === UNKNOWN_END_REASON ? undefined : edge.end_reason;
+}
+
+/** Whether the row says that the seat was not held to the end of its term. */
+function leftEarly(edge: EdgeNode): boolean {
+  return !!(edge.mandate_end || endReason(edge));
+}
+
+/** The mandate a candidacy came to, where it did not run from the vote to the
+ * end of the term: its holder took it over from the list, or was out of it
+ * early. Nought or one of them, for the template's `v-for`. */
+function mandateOf(edge: EdgeNode) {
+  if (edge.type !== "election" || edge.elected !== true) return [];
+  const { seat_from: from, mandate_end: to } = edge;
+  const reason = endReason(edge);
+  if (!from && !to && !reason) return [];
+  const until = to ? "Mandat do" : "Mandat wygasł";
+  return [
+    {
+      label: from ? (to ? "Mandat" : "Mandat od") : until,
+      days: [from, to].filter(Boolean).join(" - "),
+      reason,
+    },
+  ];
 }
 
 /** Whether the edge asserts a period at all.
@@ -540,6 +589,43 @@ function partiesOf(edge: EdgeNode): ListedChip[] {
    fights the border above. */
 .history-row :deep(.v-list-item__overlay) {
   display: none;
+}
+
+/* ---- what became of the seat ---- */
+
+/* An annotation on the row rather than a line in it: the rail says this hangs
+   off the place and office above, and keeps it out of the way of the duration
+   bar beside them. */
+.history-row__rail {
+  align-items: center;
+  border-left: 2px solid rgb(var(--v-theme-primary));
+  color: rgba(var(--v-theme-on-surface), 0.72);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: 0.75rem;
+  gap: 4px;
+  line-height: 1.45;
+  margin-top: 7px;
+  padding-left: 9px;
+}
+
+.history-row__rail-label {
+  color: rgba(var(--v-theme-on-surface), 0.6);
+}
+
+.history-row__rail-name {
+  color: rgba(var(--v-theme-on-surface), 0.87);
+  font-weight: 600;
+}
+
+.history-row__rail-gap {
+  background: rgba(var(--v-theme-on-surface), 0.06);
+  border-radius: 6px;
+  color: rgba(var(--v-theme-on-surface), 0.7);
+  font-size: 0.6875rem;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+  padding: 0 6px;
 }
 
 /* ---- what PKW says beyond the list ---- */

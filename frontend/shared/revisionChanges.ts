@@ -141,6 +141,8 @@ export const revisionFieldLabels: Record<string, string> = {
   committee: "komitet",
   references: "źródła",
   elected: "wybrany",
+  end_reason: "powód końca mandatu",
+  seat_from: "mandat od",
   term: "kadencja",
   by_election: "wybory uzupełniające",
   // PKW's statements on a candidacy, which only the ingest writes

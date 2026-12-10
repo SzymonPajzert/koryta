@@ -19,7 +19,10 @@ export function edgeSentence(
   edge: EdgeNode | undefined,
 ): string {
   if (!edge) return "";
-  const period = [edge.start_date, edge.end_date].filter(Boolean).join(" - ");
+  // A candidacy starts and ends on its election's day.
+  const period = [...new Set([edge.start_date, edge.end_date])]
+    .filter(Boolean)
+    .join(" - ");
   return [`${subject ?? ""} - ${edge.label} - ${edge.richNode.name}`, period]
     .filter(Boolean)
     .join(" · ");

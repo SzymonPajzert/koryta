@@ -8,7 +8,7 @@ import {
   type Topic,
   pageIsPublic,
 } from "~~/shared/model";
-import { candidacyDay, mandateEnd } from "~~/shared/electionDays";
+import { mandateEnd, shownDates } from "~~/shared/electionDays";
 import { isWojewodztwoMarker } from "~~/shared/teryt";
 import { getFirestore, Filter } from "firebase-admin/firestore";
 import { z } from "zod";
@@ -243,7 +243,7 @@ function edgeFromDB(doc: FirebaseFirestore.QueryDocumentSnapshot): Edge {
   }
 
   // A candidacy is stored under its election's year; the page shows the day.
-  // It ends that day too, unless the mandate it won ended later.
+  // The day the mandate it won ended is a date of its own.
   if (data.type === "election") {
     const ended = mandateEnd(
       data.end_date,
@@ -251,14 +251,7 @@ function edgeFromDB(doc: FirebaseFirestore.QueryDocumentSnapshot): Edge {
       data.position,
       data.by_election,
     );
-    if (typeof data.start_date === "string" && data.start_date) {
-      data.start_date = candidacyDay(
-        data.start_date,
-        data.position,
-        data.by_election,
-      );
-    }
-    data["end_date"] = ended ?? data["start_date"];
+    Object.assign(data, shownDates(data), ended ? { mandate_end: ended } : {});
   }
 
   return {

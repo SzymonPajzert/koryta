@@ -337,6 +337,157 @@ describe("DialogEditRelation", () => {
     });
   });
 
+  describe("the mandate a candidacy won", () => {
+    const won = (overrides: Partial<EdgeNode> = {}) =>
+      candidacy({
+        position: "Burmistrz",
+        start_date: "2024-04-07",
+        end_date: "2024-04-07",
+        elected: true,
+        ...overrides,
+      });
+    const label = (id: string) =>
+      byTestId(id).querySelector("label")?.textContent;
+    const value = (id: string) => byTestId(id).querySelector("input")!.value;
+    const reasonShown = () =>
+      !!document.querySelector('[data-testid="edit-relation-end-reason"]');
+
+    async function type(id: string, text: string) {
+      const input = byTestId(id).querySelector("input")!;
+      input.value = text;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await flushPromises();
+    }
+
+    it("opens with no end where none is stored, not on the election's day", async () => {
+      mountDialog({ edge: won() });
+      await flushPromises();
+
+      expect(label("edit-relation-end")).toBe("Mandat do");
+      expect(value("edit-relation-end")).toBe("");
+      expect(reasonShown()).toBe(false);
+    });
+
+    it("opens on the day the mandate ended and why", async () => {
+      mountDialog({
+        edge: won({
+          mandate_end: "2025-05-11",
+          end_reason: "odwołanie w referendum",
+        }),
+      });
+      await flushPromises();
+
+      expect(value("edit-relation-end")).toBe("2025-05-11");
+      expect(value("edit-relation-end-reason")).toBe("odwołanie w referendum");
+    });
+
+    it("sends the day and the reason somebody typed", async () => {
+      mountDialog({ edge: won() });
+      await flushPromises();
+      await type("edit-relation-end", "2025-05-11");
+      await type("edit-relation-end-reason", " odwołanie w referendum ");
+      await submit();
+
+      expect(sent()).toMatchObject({
+        edge_id: "e2",
+        end_date: "2025-05-11",
+        end_reason: "odwołanie w referendum",
+      });
+      expect(sent()).not.toHaveProperty("start_date");
+    });
+
+    it("takes the reason off with the day", async () => {
+      mountDialog({
+        edge: won({
+          mandate_end: "2025-05-11",
+          end_reason: "odwołanie w referendum",
+        }),
+      });
+      await flushPromises();
+      await type("edit-relation-end", "");
+      expect(reasonShown()).toBe(false);
+      await submit();
+
+      expect(sent()).toMatchObject({ end_date: "", end_reason: "" });
+    });
+
+    it("has the reason of an end stored without a day, to date or take off", async () => {
+      const undated = { edge: won({ end_reason: "nieznany" }) };
+      mountDialog(undated);
+      await flushPromises();
+      expect(value("edit-relation-end-reason")).toBe("nieznany");
+      await submit();
+      expect(sent()).not.toHaveProperty("end_reason");
+      expect(sent()).not.toHaveProperty("end_date");
+
+      mockAuthRequest.mockClear();
+      document.body.innerHTML = "";
+      mountDialog(undated);
+      await flushPromises();
+      await type("edit-relation-end", "2025-05-11");
+      await type("edit-relation-end-reason", "śmierć");
+      await submit();
+      expect(sent()).toMatchObject({
+        end_date: "2025-05-11",
+        end_reason: "śmierć",
+      });
+
+      mockAuthRequest.mockClear();
+      document.body.innerHTML = "";
+      mountDialog(undated);
+      await flushPromises();
+      await type("edit-relation-end-reason", "");
+      await submit();
+      expect(sent()).toMatchObject({ end_reason: "" });
+      expect(sent()).not.toHaveProperty("end_date");
+    });
+
+    it("sends no reason typed beside a day that was taken off again", async () => {
+      mountDialog({ edge: won() });
+      await flushPromises();
+      await type("edit-relation-end", "2025-05-11");
+      await type("edit-relation-end-reason", "śmierć");
+      await type("edit-relation-end", "");
+      await submit();
+
+      expect(sent()).not.toHaveProperty("end_reason");
+      expect(sent()).not.toHaveProperty("end_date");
+    });
+
+    it("clears the day a seat was taken over, on a row that has one", async () => {
+      const field = "edit-relation-seat-from";
+      mountDialog({ edge: won() });
+      await flushPromises();
+      expect(document.querySelector(`[data-testid="${field}"]`)).toBeNull();
+
+      document.body.innerHTML = "";
+      mountDialog({ edge: won({ seat_from: "2024-09-16" }) });
+      await flushPromises();
+      expect(label(field)).toBe("Mandat od");
+      expect(value(field)).toBe("2024-09-16");
+      await submit();
+      expect(sent()).not.toHaveProperty("seat_from");
+
+      mockAuthRequest.mockClear();
+      document.body.innerHTML = "";
+      mountDialog({ edge: won({ seat_from: "2024-09-16" }) });
+      await flushPromises();
+      await type(field, "");
+      await submit();
+      expect(sent()).toMatchObject({ edge_id: "e2", seat_from: "" });
+    });
+
+    it("is not asked of a job, whose last day is „Do”", async () => {
+      mountDialog({ edge: employment({ end_date: "2024-05-31" }) });
+      await flushPromises();
+
+      expect(label("edit-relation-end")).toBe("Do");
+      expect(reasonShown()).toBe(false);
+      await submit();
+      expect(sent()).not.toHaveProperty("end_reason");
+    });
+  });
+
   it("reports whether the change went live or into the queue", async () => {
     mockAuthRequest.mockResolvedValue({
       edge_id: "e1",

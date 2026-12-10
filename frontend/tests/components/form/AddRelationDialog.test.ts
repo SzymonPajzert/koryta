@@ -262,6 +262,33 @@ describe("AddRelationDialog", () => {
     expect(created()).toMatchObject({ type: "employed", position: "" });
   });
 
+  it("records when and why a mandate ended, and no reason on a job picked after it", async () => {
+    const wrapper = mountDialog();
+    await pick(wrapper, { id: "krakow", type: "region", name: "Kraków" });
+    const type = async (id: string, text: string) => {
+      const input = document
+        .querySelector(`[data-testid="${id}"]`)!
+        .querySelector("input")!;
+      input.value = text;
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+      await flushPromises();
+    };
+    await type("add-relation-end", "2025-05-11");
+    await type("add-relation-end-reason", "odwołanie w referendum");
+    await submit();
+    expect(created()).toMatchObject({
+      type: "election",
+      end_date: "2025-05-11",
+      end_reason: "odwołanie w referendum",
+    });
+
+    // A job picked after it keeps the day, which it has too, and no reason.
+    mockAuthRequest.mockClear();
+    await pick(wrapper, orlen);
+    await submit();
+    expect(created()).toMatchObject({ type: "employed", end_reason: "" });
+  });
+
   it("says so when nothing can join the two", async () => {
     const wrapper = mountDialog({ nodeType: "region", nodeName: "Mazowsze" });
     await pick(wrapper, { id: "r2", type: "region", name: "Podlasie" });

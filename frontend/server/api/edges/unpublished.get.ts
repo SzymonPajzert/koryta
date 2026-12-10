@@ -2,6 +2,7 @@ import { getFirestore, FieldPath } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { requireAdmin } from "~~/server/utils/auth";
 import { resolveEdgeEndpoints } from "~~/server/utils/edgePublication";
+import { shownDates } from "~~/shared/electionDays";
 import type { Edge, EdgeType } from "~~/shared/model";
 import { z } from "zod";
 
@@ -102,6 +103,7 @@ export default defineEventHandler(async (event): Promise<UnpublishedEdges> => {
 
       const state = endpoints.get(edge.id);
       if (state?.publishable !== true) continue;
+      const dates = shownDates(edge);
       rows.push({
         id: edge.id,
         type: edge.type,
@@ -110,8 +112,8 @@ export default defineEventHandler(async (event): Promise<UnpublishedEdges> => {
         sourceName: state.sourceName,
         targetId: edge.target,
         targetName: state.targetName,
-        start_date: edge.start_date ?? null,
-        end_date: edge.end_date ?? null,
+        start_date: dates.start_date ?? null,
+        end_date: dates.end_date ?? null,
       });
       if (rows.length >= query.limit) break;
     }

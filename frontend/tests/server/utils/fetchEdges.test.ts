@@ -54,7 +54,7 @@ describe("a candidacy as the pages read it", () => {
     });
   });
 
-  it("ends on the day the mandate it won ended", async () => {
+  it("keeps the day the mandate it won ended apart from its own", async () => {
     storing([
       {
         ...candidacy,
@@ -67,7 +67,8 @@ describe("a candidacy as the pages read it", () => {
 
     expect(edge).toMatchObject({
       start_date: "2024-04-07",
-      end_date: "2024-06-04",
+      end_date: "2024-04-07",
+      mandate_end: "2024-06-04",
       end_reason: "zrzeczenie się mandatu",
     });
   });
@@ -91,6 +92,21 @@ describe("a candidacy as the pages read it", () => {
       ["2024-04-07", "2024-04-07"],
       ["2023-10-15", "2023-10-15"],
     ]);
+    expect(edges.some((edge) => edge.mandate_end)).toBe(false);
+  });
+
+  it("keeps why a seat ended where the day is the vote's, or nobody's", async () => {
+    // A councillor elected town head in the first round, by KBW's own dates.
+    const end_reason = "wybór na burmistrza";
+    storing([
+      { ...candidacy, end_date: "2024-04-07", end_reason },
+      { ...candidacy, end_reason },
+    ]);
+
+    for (const edge of await fetchEdges()) {
+      expect(edge).toMatchObject({ end_date: "2024-04-07", end_reason });
+      expect(edge.mandate_end).toBeUndefined();
+    }
   });
 
   it("leaves a job's end as it was stored", async () => {

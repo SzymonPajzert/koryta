@@ -41,6 +41,11 @@ export type EdgeNode = {
   committee?: string;
   position?: ElectionPosition;
   elected?: boolean;
+  /** The mandate a candidacy won or took over: the day it ended early and
+   * why, and the day a seat was taken over from the list. See `Edge`. */
+  mandate_end?: string;
+  end_reason?: string;
+  seat_from?: string;
   term?: string;
   by_election?: boolean;
   /** An `owns` edge from whoever set the other end up, not from a shareholder.

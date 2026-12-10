@@ -1,6 +1,6 @@
 <template>
   <v-row dense>
-    <v-col cols="12" :md="wantsDates ? 6 : 12">
+    <v-col cols="12" :md="wantsDates && !takenOver ? 6 : 12">
       <v-text-field
         v-model="details.name"
         :label="nameLabel"
@@ -11,7 +11,8 @@
       />
     </v-col>
     <template v-if="wantsDates">
-      <v-col cols="6" md="3">
+      <!-- A seat taken over has three dates: a row of their own. -->
+      <v-col cols="6" :md="takenOver ? 4 : 3">
         <v-text-field
           v-model="details.start_date"
           label="Od"
@@ -22,15 +23,36 @@
           :data-testid="`${prefix}-start`"
         />
       </v-col>
-      <v-col cols="6" md="3">
+      <v-col v-if="takenOver" cols="6" md="4">
+        <v-text-field
+          v-model="details.seat_from"
+          label="Mandat od"
+          placeholder="RRRR-MM-DD"
+          density="compact"
+          hide-details="auto"
+          :rules="[relationDateRule]"
+          :data-testid="`${prefix}-seat-from`"
+        />
+      </v-col>
+      <v-col cols="6" :md="takenOver ? 4 : 3">
         <v-text-field
           v-model="details.end_date"
-          label="Do"
+          :label="wantsElection ? 'Mandat do' : 'Do'"
           placeholder="RRRR-MM-DD"
           density="compact"
           hide-details="auto"
           :rules="[relationDateRule]"
           :data-testid="`${prefix}-end`"
+        />
+      </v-col>
+      <v-col v-if="wantsElection && (details.end_date || undatedEnd)" cols="12">
+        <v-text-field
+          v-model="details.end_reason"
+          label="Powód"
+          placeholder="np. odwołanie w referendum"
+          density="compact"
+          hide-details
+          :data-testid="`${prefix}-end-reason`"
         />
       </v-col>
     </template>
@@ -110,7 +132,12 @@ import { relationDateRule } from "~/utils/relationDate";
 export type RelationDetails = {
   name: string;
   start_date: string;
+  /** A job's last day; of a candidacy, the day the mandate it won ended
+   * before its term did, and `end_reason` why. */
   end_date: string;
+  end_reason: string;
+  /** Of a candidacy, the day its seat was taken over from the list. */
+  seat_from: string;
   party: string;
   committee: string;
   /** Which election a candidacy was for, stored in the edge's `position`.
@@ -148,6 +175,11 @@ const props = defineProps<{
   /** An example role that fits where the post was held better than the
    * default, which is a company's. */
   rolePlaceholder?: string;
+  /** What the relation says already of the mandate a candidacy came to, for a
+   * reader to correct or clear: that the seat was taken over from the list, or
+   * that it ended on a day nobody gives. */
+  takenOver?: boolean;
+  undatedEnd?: boolean;
 }>();
 
 const details = defineModel<RelationDetails>({ required: true });

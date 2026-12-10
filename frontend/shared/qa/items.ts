@@ -127,6 +127,7 @@ export { default as kolejka_mowi_co_oznacza_glos } from "./items/kolejka-mowi-co
 export { default as kolejka_strona_osoby } from "./items/kolejka-strona-osoby";
 export { default as komentarz_nie_kasuje_oceny_faktu } from "./items/komentarz-nie-kasuje-oceny-faktu";
 export { default as komisja_rewizyjna_zamiast_rady_nadzorczej } from "./items/komisja-rewizyjna-zamiast-rady-nadzorczej";
+export { default as koniec_mandatu } from "./items/koniec-mandatu";
 export { default as koryta_2026_w_liczbach } from "./items/koryta-2026-w-liczbach";
 export { default as krotsze_id_rewizji } from "./items/krotsze-id-rewizji";
 export { default as krotsze_wiersze_powiazan_na_telefonie } from "./items/krotsze-wiersze-powiazan-na-telefonie";

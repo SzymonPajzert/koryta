@@ -247,9 +247,11 @@ export interface Edge extends PageBase<EdgeType> {
   label?: string; // a derivative of name, see graph/model.ts
   target: string;
   start_date?: string;
-  /** On a candidacy: the day the mandate it won ended before its term did,
-   * read through `mandateEnd`. */
+  /** On a stored candidacy: the day the mandate it won ended before its term
+   * did, read through `mandateEnd`. Served, that day is `mandate_end`, and a
+   * candidacy ends on its election's day (`edgeFromDB`). */
   end_date?: string;
+  mandate_end?: string;
   references?: string[];
   party?: string;
   committee?: string;

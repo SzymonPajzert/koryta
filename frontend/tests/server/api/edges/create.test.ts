@@ -244,6 +244,29 @@ describe("POST /api/edges/create", () => {
     expect(edgeWrites()[0]?.data).not.toHaveProperty("elected");
   });
 
+  it("keeps why a mandate ended with the day it did, on a candidacy only", async () => {
+    const reasonOf = async (fields: Record<string, unknown>) => {
+      writes = [];
+      body = {
+        source: "person-1",
+        target: "region-1",
+        end_reason: " odwołanie w referendum ",
+        ...fields,
+      };
+      await handler({} as never);
+      return edgeWrites()[0]?.data.end_reason;
+    };
+
+    const end_date = "2025-05-11";
+    expect(await reasonOf({ type: "election", end_date })).toBe(
+      "odwołanie w referendum",
+    );
+    expect(
+      await reasonOf({ type: "election", start_date: "2024-01-01" }),
+    ).toBeUndefined();
+    expect(await reasonOf({ type: "employed", end_date })).toBeUndefined();
+  });
+
   it("keeps the cited article on the relation", async () => {
     body = {
       source: "person-1",

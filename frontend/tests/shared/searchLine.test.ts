@@ -140,6 +140,32 @@ describe("personSearchLine", () => {
     ).toMatchObject({ where: "powiat mielecki", what: "Rada miasta" });
   });
 
+  it("names a post held now ahead of a seat given up since", () => {
+    const seat = run("seat", { elected: true });
+    const lineOf = (end_date: string) =>
+      personSearchLine([{ ...seat, end_date }, post("board")], targets, TODAY);
+
+    expect(lineOf("2024-10-31")).toMatchObject({
+      what: "MIEJSKI ZARZĄD BUDYNKÓW MIESZKALNYCH",
+    });
+    // A mandate that ends later is held still, and the vote day the edit form
+    // saved as an end is no mandate's.
+    expect(lineOf("2027-01-01")).toMatchObject({ what: "Rada miasta" });
+    expect(lineOf("2024-04-07")).toMatchObject({ what: "Rada miasta" });
+    // KBW gives no day for some ends, and only a reason comes with them.
+    expect(
+      personSearchLine(
+        [{ ...seat, end_reason: "zrzeczenie się mandatu" }, post("board")],
+        targets,
+        TODAY,
+      ),
+    ).toMatchObject({ what: "MIEJSKI ZARZĄD BUDYNKÓW MIESZKALNYCH" });
+    // With no post held, the seat is still the latest thing to say.
+    expect(
+      personSearchLine([{ ...seat, end_date: "2024-10-31" }], targets, TODAY),
+    ).toMatchObject({ what: "Rada miasta", when: "2024" });
+  });
+
   it("names a post held now ahead of a seat from an earlier term", () => {
     const line = personSearchLine(
       [

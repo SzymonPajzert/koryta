@@ -303,6 +303,26 @@ describe("graph utils", () => {
     });
   });
 
+  it("hands over the mandate a candidacy came to, and nothing where there is none", () => {
+    const run = {
+      id: "run",
+      type: "election",
+      source: "p",
+      target: "teryt1465",
+      elected: true,
+    } as const;
+    const mandate = {
+      mandate_end: "2015-03-23",
+      end_reason: "zrzeczenie się mandatu",
+      seat_from: "2015-01-19",
+    };
+
+    expect(getEdges([{ ...run, ...mandate }])[0]).toMatchObject(mandate);
+    for (const field of Object.keys(mandate)) {
+      expect(getEdges([run])[0]).not.toHaveProperty(field);
+    }
+  });
+
   describe("a founder's edge", () => {
     const owns: DBEdge = {
       id: "o1",
