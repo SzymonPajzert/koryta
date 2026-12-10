@@ -750,14 +750,18 @@ class SiteSnapshot:
                 self.articles.setdefault(str(node["sourceURL"]), node_id)
 
         self.edges: dict[tuple, list[dict]] = {}
-        #: Each person's candidacies wherever they were filed, for the one
-        #: lookup that is not by pair: `_misfiled_candidacy`.
+        #: Each person's candidacies wherever they were filed, and each
+        #: company's seats, for the two lookups that are not by pair:
+        #: `_misfiled_candidacy` and `_seat_elsewhere`.
         self.candidacies: dict[str, list[dict]] = defaultdict(list)
+        self.seats: dict[str, list[dict]] = defaultdict(list)
         for edge in _records(edges):
             pair = (edge.get("source"), edge.get("target"), edge.get("type"))
             self.edges.setdefault(pair, []).append(edge)
             if edge.get("type") == "election":
                 self.candidacies[str(edge.get("source"))].append(edge)
+            elif edge.get("type") == "seat":
+                self.seats[str(edge.get("target"))].append(edge)
         for siblings in [*self.edges.values(), *self.candidacies.values()]:
             # The ingest sorts its candidates by document id, so that which of
             # several indistinguishable candidacies gets matched is arbitrary
@@ -1333,15 +1337,12 @@ class SiteSnapshot:
         See `findSeatFromAnotherRegion`. A seat an admin has removed is not a
         competing claim - it is one they have already ruled on.
         """
-        for pair, siblings in self.edges.items():
-            if pair[1] != company_id or pair[2] != "seat":
+        for stored in self.seats.get(company_id, []):
+            if stored.get("deleted") is True:
                 continue
-            for stored in siblings:
-                if stored.get("deleted") is True:
-                    continue
-                source = stored.get("source")
-                if source and source != region_id:
-                    return str(source)
+            source = stored.get("source")
+            if source and source != region_id:
+                return str(source)
         return None
 
     def _region_by_teryt(self, teryt: str) -> str | None:
