@@ -375,6 +375,51 @@ describe("api/revisions/create, place edits", () => {
     });
   });
 
+  it("confirms only a party the person has, and drops one that goes", async () => {
+    vi.mocked(baseNodeFields).mockResolvedValueOnce({
+      type: "person",
+      name: "Barbara Przykładowa",
+      parties: ["PO", "PSL"],
+      confirmedParties: ["PSL"],
+    });
+    mockReadBody.mockResolvedValue({
+      node_id: "przykladowa",
+      name: "Barbara Przykładowa",
+      parties: ["PO"],
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await handler({} as any);
+
+    expect(writtenRevision().data).toMatchObject({
+      parties: ["PO"],
+      confirmedParties: [],
+      partiesSource: "manual",
+    });
+  });
+
+  it("keeps the name of a page an edit does not mention", async () => {
+    vi.mocked(baseNodeFields).mockResolvedValueOnce({
+      type: "person",
+      name: "Barbara Przykładowa",
+      parties: ["PO", "PSL"],
+    });
+    mockReadBody.mockResolvedValue({
+      node_id: "przykladowa",
+      parties: ["PO"],
+      connectedParties: ["PSL"],
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await handler({} as any);
+
+    expect(writtenRevision().data).toMatchObject({
+      name: "Barbara Przykładowa",
+      parties: ["PO"],
+      connectedParties: ["PSL"],
+    });
+  });
+
   it("does not claim a person set parties they never mentioned", async () => {
     vi.mocked(baseNodeFields).mockResolvedValueOnce({
       type: "person",

@@ -9,7 +9,7 @@ export default {
     "Otwórz /eksploruj/autograf/partie-w-czasie: osoba z dwiema partiami nie dzieli się już na pół, jeśli ma partię główną.",
     "Otwórz stronę osoby, która startowała z list PiS, a potem Trzeciej Drogi: pierwsza stoi PSL.",
     "W tabeli, w wyszukiwarce i w „Obecnym składzie” spółki przy takiej osobie jest tylko partia główna.",
-    "Partia, z którą ktoś jest powiązany przez inną osobę, np. żonę lub szefa, ma ramkę z paskiem jak poparcie; najechanie mówi, że to powiązanie.",
+    "Partia, z którą ktoś jest powiązany przez inną osobę, np. żonę lub szefa, jest blada jak poparcie; najechanie mówi, że to powiązanie.",
   ],
   link: "/eksploruj/autograf/partie-w-czasie",
   area: "public",
