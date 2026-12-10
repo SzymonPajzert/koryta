@@ -62,6 +62,7 @@ async function exercise() {
 
   await db.collection(collection).where("type", "==", "person").get();
   await db.collection(collection).orderBy("type").offset(2).limit(1).get();
+  for await (const read of db.collection(collection).stream()) void read;
   await doc("a").get();
   await db.getAll(doc("b"), doc("c"));
   await db.collection(collection).where("type", "==", "person").count().get();
@@ -89,6 +90,7 @@ const expected: [string, (e: Entry) => boolean][] = [
     "an offset query billed for the documents it skipped",
     (e) => e.func === "query.get" && e.size === 1 && e.billed === 3,
   ],
+  ["a streamed query", (e) => e.func === "query.stream" && e.size === 5],
   ["doc.get", (e) => e.func === "doc.get" && e.size === 1],
   ["getAll of several documents", (e) => e.func === "getAll" && e.size === 2],
   [
