@@ -81,7 +81,7 @@ describe("/eksploruj", () => {
       { href: "/eksploruj/staz", heading: true },
       { href: "/eksploruj/szpitale", heading: true },
       { href: "/eksploruj/statystyki", heading: true },
-      { href: "/eksploruj/autograf", heading: true },
+      { href: "/eksploruj/autograf/spolki-partie", heading: true },
       { href: "/tematy", heading: true },
       { href: "/zrodla", heading: true },
     ]);

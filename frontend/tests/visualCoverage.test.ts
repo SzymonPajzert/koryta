@@ -21,8 +21,6 @@ const root = fileURLToPath(new URL("..", import.meta.url));
 /** Pages that draw nothing of their own: each sends the reader on before it
  * renders, so its screenshot would be of wherever it sends them. */
 const redirectOnly: Record<string, string> = {
-  "eksploruj/autograf/index":
-    "replaces itself with /eksploruj/autograf/spolki-partie",
   "admin/rewizje/kolejka": "a route redirect to /admin/rewizje#kolejka",
   "admin/rewizje-krawedzi": "a route redirect to /admin/rewizje#powiazania",
 };
