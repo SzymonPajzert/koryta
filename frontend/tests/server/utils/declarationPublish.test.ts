@@ -1907,6 +1907,36 @@ describe("publishing a queued page", () => {
       });
     });
 
+    it("take both parties of a joint list only they stood on", async () => {
+      await queuedWith(
+        { parties: ["PO", "PSL", "Polska 2050"] },
+        { party: "PO" },
+      );
+      candidacy("kowalska-namesake", "kowalska", {
+        target: "teryt0401",
+        committee: "KKW TRZECIA DROGA PSL-PL2050 SZYMONA HOŁOWNI",
+      });
+
+      expect((await drain()).published).toEqual(["kowalska"]);
+
+      expect(read("nodes/kowalska")!.parties).toEqual(["PO"]);
+    });
+
+    it("leave the parties of a joint list she stood on", async () => {
+      await queuedWith(
+        { parties: ["PSL", "Polska 2050"] },
+        { committee: "KKW TRZECIA DROGA PSL-PL2050 SZYMONA HOŁOWNI" },
+      );
+      candidacy("kowalska-namesake", "kowalska", {
+        target: "teryt0401",
+        party: "PSL",
+      });
+
+      expect((await drain()).published).toEqual(["kowalska"]);
+
+      expect(read("nodes/kowalska")!.parties).toEqual(["PSL", "Polska 2050"]);
+    });
+
     it("leave „Inne” where their party was the page's only one", async () => {
       await queuedWith({ parties: ["PiS"] });
       candidacy("kowalska-namesake", "kowalska", {

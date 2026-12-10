@@ -531,6 +531,21 @@ describe("api/edges/byNode", () => {
     expect(relations["job"]!.parties).toEqual([]);
   });
 
+  it("names both parties of a joint list, whose edge names neither", async () => {
+    stored["nodes/teryt3003"] = publishedNode("Powiat gnieźnieński");
+    stored["edges/trzecia-droga"] = {
+      source: "node-1",
+      target: "teryt3003",
+      type: "election",
+      start_date: "2024-01-01",
+      committee: "KKW TRZECIA DROGA PSL-PL2050 SZYMONA HOŁOWNI",
+    };
+
+    const relations = byId(await callHandler());
+
+    expect(relations["trzecia-droga"]!.parties).toEqual(["PSL", "Polska 2050"]);
+  });
+
   it("returns the page's parties as stored", async () => {
     stored["nodes/node-1"] = {
       name: "Jan Kowalski",
