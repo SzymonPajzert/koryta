@@ -1504,7 +1504,7 @@ async function pageCheck(
   if (
     revisions.some(
       (revision) =>
-        revision.status === "rejected" &&
+        turnedDown(revision) &&
         (revision.data as DocumentData | undefined)?.deleted !== true,
     )
   ) {
@@ -1545,6 +1545,14 @@ async function pageCheck(
   return {
     approve: approvedRevisionId(page.revision_id) === newest.id ? null : newest,
   };
+}
+
+/** Whether a person rejected the revision. A migration's rejection closes a
+ * snapshot a newer one replaced, which says nothing against the page. */
+function turnedDown(revision: Revision): boolean {
+  return (
+    revision.status === "rejected" && !isAutomatedUid(revision.review_user)
+  );
 }
 
 /** The page's own rows of the audit log. */
@@ -1688,7 +1696,7 @@ function dateCameWithEntry(
     .filter((revision) => {
       const data = revision.data as DocumentData | undefined;
       return (
-        revision.status !== "rejected" &&
+        !turnedDown(revision) &&
         data?.deleted !== true &&
         birthDateOf(data) === born
       );

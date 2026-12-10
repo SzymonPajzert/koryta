@@ -1789,6 +1789,26 @@ describe("publishing a queued page", () => {
     expect(result.published).toEqual(["kowalska"]);
   });
 
+  it("is not held for an old snapshot a migration rejected", async () => {
+    await queued();
+    put("revisions/rev-kowalska-old", {
+      ...revision("kowalska", "nodes", {
+        type: "person",
+        name: "Anna Kowalska",
+      }),
+      update_time: "2026-09-01T02:00:00.000Z",
+      status: "rejected",
+      review_user: "migration:reject-superseded-revision-snapshots",
+    });
+
+    const result = await drain();
+
+    expect(result.published).toEqual(["kowalska"]);
+    expect(read("declarationPublications/kowalska")).toMatchObject({
+      approvedRevision: "rev-kowalska",
+    });
+  });
+
   it("is not held for a namesake's run a reviewer rejected", async () => {
     await queued();
     candidacy("kowalska-namesake", "kowalska", { target: "teryt0401" });
@@ -2130,6 +2150,26 @@ describe("publishing a queued page", () => {
     it("holds them where it came with another entry", async () => {
       await linked();
       first({}, { rejestrIo: "https://rejestr.io/osoby/999" });
+
+      await drain();
+
+      expect(read("edges/kowalska-job")!.published).toBe(false);
+      expect(read("declarationPublications/kowalska")).toMatchObject({
+        edges: {
+          held: [{ id: "kowalska-job", reason: "date_not_from_entry" }],
+        },
+      });
+    });
+
+    it("holds them still once a migration has rejected that revision", async () => {
+      await linked();
+      first(
+        {
+          status: "rejected",
+          review_user: "migration:reject-superseded-revision-snapshots",
+        },
+        { rejestrIo: "https://rejestr.io/osoby/999" },
+      );
 
       await drain();
 
