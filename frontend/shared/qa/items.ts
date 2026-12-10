@@ -82,6 +82,7 @@ export { default as home_recent_employments } from "./items/home-recent-employme
 export { default as home_timeline_panel } from "./items/home-timeline-panel";
 export { default as imiennik_wszystkie_lata_w_jego_miejscu } from "./items/imiennik-wszystkie-lata-w-jego-miejscu";
 export { default as import_nie_podmienia_wpisu_rejestru } from "./items/import-nie-podmienia-wpisu-rejestru";
+export { default as import_nie_zmienia_linku_do_wikipedii } from "./items/import-nie-zmienia-linku-do-wikipedii";
 export { default as import_osob_bez_brakujacej_firmy } from "./items/import-osob-bez-brakujacej-firmy";
 export { default as import_pomija_strone_z_inna_data_urodzenia } from "./items/import-pomija-strone-z-inna-data-urodzenia";
 export { default as import_poprawia_koniec_zapisany_przez_import } from "./items/import-poprawia-koniec-zapisany-przez-import";
