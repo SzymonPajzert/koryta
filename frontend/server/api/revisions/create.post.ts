@@ -218,6 +218,17 @@ export default defineEventHandler(async (event): Promise<RevisionCreated> => {
     ) {
       dataFields.nameSource = "manual";
     }
+
+    // A person's or a company's Wikipedia link, so that neither ingest puts
+    // the article the pipelines matched back over it. Only when it changes,
+    // as with the name: the form sends the link back with every edit. Taking
+    // it off is a change too.
+    if (
+      dataFields.wikipedia !== undefined &&
+      dataFields.wikipedia !== (baseFields.wikipedia || "")
+    ) {
+      dataFields.wikipediaSource = "manual";
+    }
   }
 
   // User-submitted fields override the base node fields. Sanitized here rather

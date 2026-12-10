@@ -111,8 +111,8 @@ export const companyRequestSchema = z.object({
   /** The company's own article on pl.wikipedia.org - see `Company.wikipedia`.
    *
    * Written whenever a payload carries one, on the terms a person's link is
-   * (`updatedPerson` in `server/api/ingest/person.post.ts`); absent leaves the
-   * stored link alone, which may be one a reader added. */
+   * (`updatedPerson` in `server/api/ingest/person.post.ts`), so never over one
+   * a person set; absent leaves the stored link alone. */
   wikipedia: z.string().optional(),
 });
 
