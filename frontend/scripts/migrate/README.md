@@ -106,6 +106,11 @@ line with the rule the site keeps as relations are settled
 party only runs taken off as somebody else's named is not. Run it once the
 release that keeps lists so is live; a second run finds nothing.
 
+`reject-superseded-revision-snapshots.ts` rejects the pipelines' pending
+snapshots of a page that a newer revision has replaced. The people import files
+a snapshot of a draft each time it learns something and leaves the last one
+pending, so a count there between runs is expected.
+
 `restore-removed-edges.ts` is a tool of another kind: it puts back relations
 that were removed, by id, because nothing else undoes a removal. It takes the
 ids as arguments or `--ids-file`, and `--reason` for the `restore` row it files
