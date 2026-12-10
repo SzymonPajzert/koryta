@@ -166,6 +166,46 @@ describe("GET /api/nodes/[id]/mentions", () => {
     expect((await call()).mentions).toEqual([]);
   });
 
+  it("leaves out a page that is no press article, for a signed-in reader too", async () => {
+    nodes["article-1"] = article("a", {
+      sourceURL: "https://bip.example.pl/oswiadczenie.pdf",
+    });
+    edges.m1 = {
+      source: "person-1",
+      target: "article-1",
+      type: "mentions",
+      published: true,
+    };
+    edges.m2 = { ...edges.m1, target: "article-2" };
+    // Cited as a relation's source, too.
+    edges.e1 = {
+      source: "person-1",
+      target: "place-1",
+      type: "employed",
+      published: true,
+      references: ["article-1"],
+    };
+
+    const ids = async () => (await call()).mentions.map((m) => m.nodeId);
+    expect(await ids()).toEqual(["article-2"]);
+    latest = true;
+    expect(await ids()).toEqual(["article-2"]);
+  });
+
+  it("keeps an article stored without its address", async () => {
+    nodes["article-1"] = article("a", { sourceURL: undefined });
+    edges.m1 = {
+      source: "person-1",
+      target: "article-1",
+      type: "mentions",
+      published: true,
+    };
+
+    expect((await call()).mentions).toMatchObject([
+      { nodeId: "article-1", sourceURL: null },
+    ]);
+  });
+
   it("skips a deleted edge", async () => {
     edges.m1 = {
       source: "person-1",
@@ -344,15 +384,14 @@ describe("GET /api/nodes/[id]/mentions", () => {
     });
 
     it("keeps pages apart that only share a title", async () => {
-      // How three different Facebook pages are stored.
-      nodes["article-1"] = article("Facebook", {
-        sourceURL: "https://www.facebook.com/jan.przykladowy",
+      nodes["article-1"] = article("Aktualności", {
+        sourceURL: "https://gazeta.example.pl/aktualnosci",
       });
-      nodes["article-2"] = article("Facebook", {
-        sourceURL: "https://www.facebook.com/profile.php?id=100000000000001",
+      nodes["article-2"] = article("Aktualności", {
+        sourceURL: "https://gazeta.example.pl/artykul.php?id=1001",
       });
-      nodes["article-3"] = article("Facebook", {
-        sourceURL: "https://www.facebook.com/profile.php?id=100000000000002",
+      nodes["article-3"] = article("Aktualności", {
+        sourceURL: "https://gazeta.example.pl/artykul.php?id=1002",
       });
       for (const id of ["article-1", "article-2", "article-3"]) {
         edges[`m-${id}`] = mentioning(id);

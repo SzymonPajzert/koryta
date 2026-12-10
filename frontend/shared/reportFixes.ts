@@ -30,6 +30,11 @@ export type ReportFix = {
 export const REPORT_FIXES: ReportFix[] = [
   {
     change:
+      "BIP, Facebook, LinkedIn i inne strony, które nie są artykułami, nie pokazują się w „Artykułach, które o tym wspominają”, a dopisane do notatki zostają w niej samym linkiem. Plik z wyrażeniami się do tego nie nadaje: pasuje do 254 z 723 artykułów w bazie i nie zna wyborcza.pl.",
+    fixes: ["YgnQa7XXaWQDWuL8BZi2"],
+  },
+  {
+    change:
       "Strona scalona z inną nie zajmuje już miejsca w kolejce osób do sprawdzenia, więc kolejka najłatwiejszego poziomu po głosach nie ma pustych stron. Działa od najbliższego nocnego przeliczenia statystyk.",
     fixes: ["crR0DWk9Y1gTfy0vp2Mg"],
     link: "/eksploruj/nowe?tier=1&order=votes",
