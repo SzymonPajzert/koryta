@@ -9,6 +9,7 @@ import {
   clearQueueScans,
   forgetQueued,
 } from "../../../../server/utils/queueScan";
+import { expectResumable } from "../../resumable";
 
 type Data = Record<string, unknown>;
 
@@ -62,12 +63,18 @@ function matches(data: Data, field: string, op: string, value: unknown) {
 
 /** A query over `docs`, recorded so a test can assert the clause and applied
  * for real so it also sees the rows that clause would return. */
-function queryOver(docs: Snapshot[]) {
+function queryOver(
+  docs: Snapshot[],
+  ordered: string[] = [],
+  selected?: string[],
+) {
   return {
     where(field: string, op: string, value: unknown) {
       mockWhere(field, op, value);
       return queryOver(
         docs.filter((doc) => matches(doc.data() ?? {}, field, op, value)),
+        ordered,
+        selected,
       );
     },
     orderBy(field: string, direction: "asc" | "desc") {
@@ -75,25 +82,32 @@ function queryOver(docs: Snapshot[]) {
       const sorted = [...docs].sort((a, b) =>
         String(b.get(field) ?? "").localeCompare(String(a.get(field) ?? "")),
       );
-      return queryOver(direction === "desc" ? sorted : sorted.reverse());
+      return queryOver(
+        direction === "desc" ? sorted : sorted.reverse(),
+        [...ordered, field],
+        selected,
+      );
     },
     offset(count: number) {
       mockOffset(count);
-      return queryOver(docs.slice(count));
+      return queryOver(docs.slice(count), ordered, selected);
     },
     limit(count: number) {
       mockLimit(count);
-      return queryOver(docs.slice(0, count));
+      return queryOver(docs.slice(0, count), ordered, selected);
     },
     /** A field mask. The fake keeps whole documents either way. */
     select(...fields: string[]) {
       mockSelect(...fields);
-      return queryOver(docs);
+      return queryOver(docs, ordered, fields);
     },
     count: () => ({
       get: async () => ({ data: () => ({ count: docs.length }) }),
     }),
-    get: async () => ({ docs, size: docs.length, empty: docs.length === 0 }),
+    get: async () => {
+      expectResumable(ordered, selected);
+      return { docs, size: docs.length, empty: docs.length === 0 };
+    },
   };
 }
 
@@ -944,6 +958,7 @@ describe("api/revisions/queue", () => {
         "data.source",
         "data.target",
         "update_user",
+        "update_time",
       );
       expect(result.flagOnly).toBe(true);
     });
