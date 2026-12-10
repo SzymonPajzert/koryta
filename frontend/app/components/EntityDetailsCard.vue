@@ -30,40 +30,33 @@
         :node-name="entity?.name"
         @published="emit('published')"
       />
-      <!-- The main party first, in whichever chip its tie takes, and no
-           bigger than the rest (decision on 2026-11-28), then the rest of the
-           person's own. -->
-      <PartyChip
-        v-if="mainChip"
-        :party="mainChip.party"
-        :tie="mainChip.tie"
-        :note="
-          mainChip.tie === 'backing' ? backingNote(mainChip.party) : undefined
-        "
-        data-testid="main-party"
-      />
-      <PartyChip v-for="party in listedParties" :key="party" :party="party" />
-      <!-- A party only a backing ties the person to comes after the rest, in
-           the backing's chip, as the candidacy row draws it (decision on
-           2026-11-11: it counts, and looks a bit different). No label, as the
-           parties have none; the chip says what it is when pointed at,
-           focused or tapped (decisions on 2026-11-17 and 2026-12-10). -->
-      <PartyChip
-        v-for="party in backedParties"
-        :key="party"
-        :party="party"
-        tie="backing"
-        :note="backingNote(party)"
-        tabindex="0"
-      />
-      <!-- Last, the parties the person is tied to through somebody else, in
-           the backing's chip; the hover says which (decision on 2026-11-28). -->
-      <PartyChip
-        v-for="party in connectedParties"
-        :key="`connected-${party}`"
-        :party="party"
-        tie="connected"
-        data-testid="connected-party"
+      <!-- The main party first and no bigger than the rest (decision on
+           2026-11-28), the pale ones last, with no label: a pale one says what
+           it is when pointed at, focused or tapped (decisions on 2026-11-17
+           and 2026-12-10). Signed in, each is a menu that corrects it. -->
+      <template v-for="{ party, tie } in tags" :key="party">
+        <PartyTagMenu
+          v-if="canEditTags"
+          :party
+          :tie
+          :note="tieNote(party, tie)"
+          :disabled="saving"
+          @set="(own) => set(party, own)"
+          @remove="remove(party)"
+        />
+        <PartyChip
+          v-else
+          :party
+          :tie
+          :note="tieNote(party, tie)"
+          :tabindex="tie ? 0 : undefined"
+        />
+      </template>
+      <PartyTagAdd
+        v-if="canEditTags"
+        :held="tags.map((tag) => tag.party)"
+        :disabled="saving"
+        @add="(party) => set(party, true)"
       />
       <v-spacer />
       <!-- One row of controls, in the order they escalate: the two an admin
@@ -123,6 +116,7 @@
         <DialogProposeEditNode
           v-if="entity && type === 'person'"
           :entity="entity"
+          :only-backed="onlyBacked"
         />
         <ButtonVoteNumber
           v-if="entity"
@@ -134,6 +128,9 @@
         />
       </div>
     </v-card-title>
+    <v-snackbar v-model="tagErrorShown" color="error" :timeout="6000">
+      {{ error }}
+    </v-snackbar>
     <template #append> </template>
     <v-card-text class="px-0 pt-2">
       <!-- Above everything the page says about the person, because while the
@@ -242,7 +239,8 @@ import type {
   PersonRich,
 } from "~~/shared/model";
 import { companyIdentifiers } from "~~/shared/identifiers";
-import { mainPartyOf, partyTies } from "~~/shared/mainParty";
+import { TIE_NOTE, type PartyTag } from "~~/shared/partyTags";
+import { usePartyTagEdit } from "~/composables/partyTagEdit";
 
 const props = withDefaults(
   defineProps<{
@@ -261,39 +259,11 @@ const props = withDefaults(
   { extraLocations: undefined, backed: undefined },
 );
 
-const ties = computed(() => partyTies(personEntity.value));
-const mainParty = computed(() => mainPartyOf(personEntity.value));
-/** The main party and the chip its tie takes. */
-const mainChip = computed(() => {
-  const party = mainParty.value;
-  if (!party) return undefined;
-  if (ties.value.connected.includes(party))
-    return { party, tie: "connected" as const };
-  return {
-    party,
-    tie: props.backed?.[party] ? ("backing" as const) : undefined,
-  };
-});
-const notMain = (party: string) => party !== mainParty.value;
-const listedParties = computed(() =>
-  ties.value.direct.filter((party) => !props.backed?.[party] && notMain(party)),
-);
-const backedParties = computed(() =>
-  ties.value.direct.filter((party) => props.backed?.[party] && notMain(party)),
-);
-const connectedParties = computed(() => ties.value.connected.filter(notMain));
-
-function backingNote(party: string): string | undefined {
-  const years = props.backed?.[party];
-  return years?.length
-    ? `Poparcie kandydatury w wyborach ${years.join(", ")} (PKW)`
-    : undefined;
-}
-
 /** The page went live from the badge above. The card holds no data of its own
  * - the entity is handed to it - so the only thing it can do is say so.
- * `voted` passes the vote pill's on, for the queue that ticks a step off on it. */
-const emit = defineEmits<{ published: []; voted: [] }>();
+ * `voted` passes the vote pill's on, for the queue that ticks a step off on it.
+ * `applied` is an edit that went live, which the page reads back. */
+const emit = defineEmits<{ published: []; voted: []; applied: [] }>();
 
 const { user, isAdmin } = useAuthState();
 
@@ -316,6 +286,29 @@ const region = computed(() =>
 const personEntity = computed(() =>
   props.type === "person" ? (props.entity as Person) : undefined,
 );
+
+const onlyBacked = computed(() => Object.keys(props.backed ?? {}));
+const { tags, saving, error, set, remove } = usePartyTagEdit(
+  () => personEntity.value,
+  () => onlyBacked.value,
+  () => emit("applied"),
+);
+const canEditTags = computed(() => !!user.value && !!props.entity.id);
+const tagErrorShown = computed({
+  get: () => error.value !== "",
+  set: (shown) => {
+    if (!shown) error.value = "";
+  },
+});
+
+/** Why a party's tag is pale: PKW's word for it where it has one. */
+function tieNote(party: string, tie: PartyTag["tie"]): string | undefined {
+  if (!tie) return undefined;
+  const years = props.backed?.[party];
+  return years?.length
+    ? `Poparcie kandydatury w wyborach ${years.join(", ")} (PKW)`
+    : TIE_NOTE;
+}
 
 /** The node as the search menu wants it. A page loads a plain `Person`, whose
  * extra rich fields are simply absent - `usePersonSearch` reads them
