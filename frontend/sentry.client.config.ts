@@ -54,6 +54,13 @@ Sentry.init({
    * production issues on /eksploruj/tabela. */
   ignoreErrors: [/__firefox__/, /window\.ethereum/],
 
+  /** The spans of the scripts, styles and images a page loads: 190 of a page
+   * load's 213. LCP and CLS are measurements of the page load, not spans.
+   *
+   * Not `ignoreResourceSpans`: that is an option of the browser tracing, which
+   * the Nuxt module adds by itself. */
+  ignoreSpans: [{ op: /^resource\./ }],
+
   // Enable logs to be sent to Sentry
   enableLogs: true,
 
