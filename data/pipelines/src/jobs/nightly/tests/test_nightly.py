@@ -24,7 +24,7 @@ pytest_plugins = ["pytester"]
 INVARIANTS_CONFTEST = Path(__file__).parents[3] / "tests/pipelines/conftest.py"
 
 # The 02:00 Warsaw export, in UTC as its folder is named; the night starts at
-# 02:30 Warsaw, half an hour later.
+# 02:15 Warsaw, a quarter of an hour later.
 FRESH = "2026-10-04T00:00:04.120Z"
 STALE = "2026-10-03T00:00:04.120Z"
 #: What the processes would answer, by the entry point's name.

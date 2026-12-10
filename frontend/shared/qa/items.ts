@@ -200,6 +200,7 @@ export { default as powiazania_na_stronie_rewizji } from "./items/powiazania-na-
 export { default as poziomy_trudnosci_kolejki } from "./items/poziomy-trudnosci-kolejki";
 export { default as procesy_import_liczy_nowe_zatrudnienia } from "./items/procesy-import-liczy-nowe-zatrudnienia";
 export { default as procesy_kroki_nocy_w_harmonogramie } from "./items/procesy-kroki-nocy-w-harmonogramie";
+export { default as procesy_noc_od_0215 } from "./items/procesy-noc-od-0215";
 export { default as procesy_odpisy_krokiem_nocy } from "./items/procesy-odpisy-krokiem-nocy";
 export { default as profil_niezweryfikowany_dla_niezalogowanych } from "./items/profil-niezweryfikowany-dla-niezalogowanych";
 export { default as profil_osoby_mozliwe_powiazania } from "./items/profil-osoby-mozliwe-powiazania";

@@ -541,7 +541,7 @@ describe("/admin/procesy", () => {
     expect(row.get("[data-health-detail]").text()).toBe(
       "Trwa od 04:30 - odpisy.",
     );
-    expect(row.get("[data-row-next]").text()).toBe("następne: 3.10, 02:30");
+    expect(row.get("[data-row-next]").text()).toBe("następne: 3.10, 02:15");
 
     await row.get("[data-row-toggle]").trigger("click");
     const runs = row.findAll("[data-run]").map((r) => r.attributes("data-run"));
@@ -557,7 +557,7 @@ describe("/admin/procesy", () => {
     expect(old.get("[data-run-chip]").text()).toBe("niedokończony");
     expect(old.get("[data-run-stop-reason]").text()).toBe("powód: deadline");
     expect(old.get("[data-run-exit]").text()).toBe("kod wyjścia 75");
-    expect(row.text()).toContain("codziennie o 02:30 czasu warszawskiego");
+    expect(row.text()).toContain("codziennie o 02:15 czasu warszawskiego");
     expect(row.text()).not.toContain("jeszcze nie uruchomiony");
   });
 

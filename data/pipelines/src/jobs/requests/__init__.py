@@ -32,9 +32,8 @@ there, told which export that was (`--export`), so the job takes the one the
 worker waited for even if midnight comes between. Nor is the VM kept up for
 it: with nothing it can run for `--idle-minutes`, the worker asks for the VM
 off as after a run, and the instance schedule's 02:15 boot for the night,
-after the export, starts it again. A run that waited goes then, before the
-02:30 night, which waits for it: the runs asked for from 2026-10-06 to 10-11
-took 0.3 to 5.6 minutes each, and night.sh waits up to thirty.
+after the export, starts it again. The night takes the lock at once, so a run
+that waited goes when it is over.
 
 A run whose job ended without saying so - it crashed first, or could not reach
 the ops database - is ended here, by the job's exit code; one this host was
@@ -548,13 +547,19 @@ def parser() -> argparse.ArgumentParser:
         "for today's export - write this file and exit; poweroff.sh switches "
         "the VM off when it finds it.",
     )
-    parser.add_argument("--idle-minutes", type=float, default=10)
+    parser.add_argument(
+        "--idle-minutes",
+        type=float,
+        default=3,
+        help="--watch: how long with nothing to run is idle. Default: %(default)s.",
+    )
     parser.add_argument(
         "--keep-up",
         type=window,
         default="01:45-02:45",
         help="Warsaw HH:MM-HH:MM in which the VM is never switched off: the "
-        "schedule boots it at 02:15 for the 02:30 night. Default: %(default)s.",
+        "schedule boots it for the night at 02:15, or up to 15 minutes late. "
+        "Default: %(default)s.",
     )
     parser.add_argument("--refresh", default="none")
     parser.add_argument("--max-minutes", type=float, default=60)

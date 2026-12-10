@@ -1,21 +1,22 @@
-# Starts the night run at 02:30 Warsaw, half an hour after the Firestore
-# export - on the VM the instance schedule has just booted (at 02:15), or on
-# one somebody left running, which is then powered off afterwards as on any
+# Starts the night run at 02:15 Warsaw, a quarter of an hour after the
+# Firestore export: when the instance schedule boots the VM, also at 02:15, or
+# on one somebody left running, which is then powered off afterwards as on any
 # other night (unless /etc/koryta/stay-up).
 #
-# Persistent: a boot after 02:30 - the schedule may start the VM up to 15
-# minutes late - catches up at once. A boot much later (somebody starting the
-# VM at noon after a missed night) catches up too, and night.sh then refuses to
-# run outside the night window.
+# Persistent: the boot ends after 02:15 - and the schedule may start the VM up
+# to 15 minutes late - so every night is a start caught up with. A boot much
+# later (somebody starting the VM at noon after a missed night) catches up too,
+# and night.sh then refuses to run outside the night window.
 #
-# On the last Sunday of March 02:30 does not exist: the schedule boots the VM
-# at 03:15 then, and the night starts at 03:30.
+# On the last Sunday of March 02:15 does not exist and systemd skips it: the
+# second line starts that night, for which the schedule boots the VM at 03:15.
 
 [Unit]
-Description=Start the koryta night run at 02:30 Warsaw
+Description=Start the koryta night run at 02:15 Warsaw
 
 [Timer]
-OnCalendar=*-*-* 02:30:00 Europe/Warsaw
+OnCalendar=*-*-* 02:15:00 Europe/Warsaw
+OnCalendar=Sun *-03-25..31 03:15:00 Europe/Warsaw
 Persistent=true
 
 [Install]

@@ -82,13 +82,14 @@ elif [[ "$running_ref" != "$ref" ]]; then
   echo "!! The nights run KORYTA_REF=$running_ref, not $ref: edit $env_file if they should run $ref too."
 fi
 
-for unit in koryta-nightly.service koryta-nightly.timer koryta-requests.service; do
+for unit in koryta-nightly.service koryta-nightly.timer koryta-requests.service \
+  koryta-idle.service koryta-idle.timer; do
   install -m 0644 "$repo/data/nightly/$unit" "/etc/systemd/system/$unit"
 done
 systemctl daemon-reload
-# The timer, not the service: the service has no [Install] and runs only when
-# the timer (or somebody) starts it.
-systemctl enable --now koryta-nightly.timer
+# The timers, not the services: those have no [Install] and run only when their
+# timer (or somebody) starts them.
+systemctl enable --now koryta-nightly.timer koryta-idle.timer
 # The requests worker starts at every boot - the site boots the VM for it. Not
 # started here yet: the venv below has to have its entry point first.
 systemctl enable koryta-requests.service
@@ -102,5 +103,5 @@ as_user "cd $repo/data/compressor && /usr/local/go/bin/go build -o /var/lib/kory
 # new code.
 systemctl restart koryta-requests.service
 
-systemctl list-timers koryta-nightly.timer --no-pager
-echo "Done. The night runs at 02:30 Warsaw - see data/nightly/README.md for the first one."
+systemctl list-timers koryta-nightly.timer koryta-idle.timer --no-pager
+echo "Done. The night runs at 02:15 Warsaw - see data/nightly/README.md for the first one."

@@ -1,0 +1,11 @@
+# Looks every five minutes whether the VM can be powered off (idle.sh).
+
+[Unit]
+Description=koryta: look whether the VM can be powered off
+
+[Timer]
+OnBootSec=5min
+OnUnitActiveSec=5min
+
+[Install]
+WantedBy=timers.target

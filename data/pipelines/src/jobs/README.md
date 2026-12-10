@@ -111,7 +111,7 @@ rejestr.io's for every company where the odpis is the newer of the two, on the w
 1. A step that fails holds only the steps that depend on it; the people and the scores wait for tonight's export, a reprocess that succeeded and checks with nothing newly failing. The companies step and the company updates after the people run only when the people may - skipped, not held, when they may not - and hold nothing back
 1. Writes its summary to the shared cache (`jobs/nightly/runs/`) and its log beside it (`jobs/nightly/logs/`)
 
-Started by a systemd timer on the VM at 02:30, after the export - see [data/nightly/README.md](../../../nightly/README.md).
+Started by a systemd timer on the VM at 02:15, after the export - see [data/nightly/README.md](../../../nightly/README.md).
 
 ## people_import
 1. Refuses to start (failed) unless the newest finished export - what `--on-koryta` and `--only-changed` compare with - was taken today at 02:00 or later: compared with yesterday's, it would send again what last night's run sent and create again the pages it created. The night says which export its export step took (`--export`), and the run takes that one or a newer in place of the rule, so the two never disagree. A copy of that export on disk not built from it (`KorytaNodes`, `KorytaEdges`) - cached under today's name before two, or the morning's after an export taken by hand since - is rebuilt, `--refresh none` or not
@@ -189,7 +189,7 @@ Runs nightly as the step after the people on the koryta-nightly VM, so a new hir
 1. Leaves them queued until today's export is done - the job refuses an older one (`jobs.nightly.export_refusal`) - and says so on each (`waitingFor: "export"`, and while a night holds the lock `"night"`), its heartbeat written every five minutes
 1. Runs each as `koryta_people_import --request <id> --refresh none --export <the export it waited for>`, under the night's lock
 1. Ends a run whose job could not say how it ended, by the job's exit code
-1. `--watch`: once it has run something - or found every queued run waiting for the export, which the night's 02:15 boot comes back for - and nothing more comes for ten minutes, asks for the VM to be switched off
+1. `--watch`: once it has run something - or found every queued run waiting for the export, which the night's 02:15 boot comes back for - and nothing more comes for three minutes, asks for the VM to be switched off
 
 Started at every boot of the koryta-nightly VM, which the site starts for a request - see [data/nightly/README.md](../../../nightly/README.md).
 By hand, against the emulator or wherever there are outputs to read: `koryta_job_requests --once`.

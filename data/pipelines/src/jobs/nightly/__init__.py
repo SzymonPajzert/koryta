@@ -1,6 +1,6 @@
 """The whole night on the koryta-nightly VM, one step after another.
 
-    koryta_nightly                    # what data/nightly/night.sh runs at 02:30
+    koryta_nightly                    # what data/nightly/night.sh runs at 02:15
     koryta_nightly --dry-run          # every step's command; runs nothing
     koryta_nightly --only people      # one step; repeatable
     koryta_nightly --skip krs_odpis   # all but this one; repeatable
@@ -203,7 +203,7 @@ reader of a day's export take the newest one there, and the invariants, which
 read every collection, are held. Never the site's scheduled export forced by
 hand: it reads every document, 608,019 on 2026-11-19.
 
-The night starts at 02:30 Warsaw, after the export and after midnight UTC, so
+The night starts at 02:15 Warsaw, after the export and after midnight UTC, so
 the compressor - which archives up to yesterday in UTC - takes the whole
 previous day even as the first step (`data/compressor`).
 
@@ -1283,7 +1283,7 @@ class Night:
         """Wait for tonight's export: the newest finished one, taken within
         --export-max-age hours of the night's start, or today at `EXPORT_HOUR`
         or later - what the upload jobs take on their own (`export_refusal`).
-        The night at 02:30 takes the 02:00 export either way; one run by hand
+        The night at 02:15 takes the 02:00 export either way; one run by hand
         in the afternoon takes the morning's, rather than wait for tomorrow's
         and hold the people."""
         oldest = min(

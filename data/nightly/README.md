@@ -8,16 +8,16 @@ when nobody is still editing, and compares tonight's people with that copy:
 | ----------- | ------------------------------------------------------------------------------------------------------ |
 | 02:00       | `scheduledFirestoreExport` copies the site to `gs://koryta-pl-crawled/hostname=koryta.pl/date=<UTC>/` |
 | 02:15       | the instance schedule boots `koryta-nightly` (up to 15 minutes late, the docs say)                     |
-| 02:30       | `koryta-nightly.timer` starts `koryta-nightly.service`: `night.sh`, then `koryta_nightly`              |
-| ~04:30      | `declarations`: the site counts the declarations in people from predator's newest facts                |
-| ~04:30      | `compute_nodes`: autopush recounts every page's stats, the search lines among them                     |
-| ~04:30      | the night is over; `poweroff.sh` switches the VM off                                                   |
+| at the boot | `koryta-nightly.timer` starts `koryta-nightly.service`: `night.sh`, then `koryta_nightly`              |
+| ~06:00      | `declarations`: the site counts the declarations in people from predator's newest facts                |
+| ~06:00      | `compute_nodes`: autopush recounts every page's stats, the search lines among them                     |
+| ~06:00      | the night is over; `poweroff.sh` switches the VM off                                                   |
 | 06:30       | `--stop-by`: no step but `compress` and `tidy` starts after this                                       |
 | 07:00       | the instance schedule stops the VM, if a night hung                                                    |
 
 The night is over before the working morning (decision on 2026-11-20). On
 the last Sunday of March the clocks skip
-02:00-03:00: the VM boots at 03:15 and the night starts at 03:30, after an
+02:00-03:00: the VM boots and the night starts at 03:15, after an
 export Cloud Scheduler may run at 03:00 or skip (a skipped one holds that
 night's people). In October the hour repeats and the export may run twice.
 
@@ -420,9 +420,8 @@ At every boot `koryta-requests.service` (`requests.sh`) runs
   people with it and refuses an older one. A run asked for between midnight
   and the export stays queued, its card on /admin/procesy saying it waits for
   the export, and goes once the export's `.overall_export_metadata` is there,
-  with that export's stamp (`--export`) - at the 02:15 boot at the latest,
-  before the night, which waits for it (the runs asked for from 2026-10-06 to
-  10-11 took 0.3-5.6 minutes);
+  with that export's stamp (`--export`) - on a VM that is up then, or after
+  the night, which takes the lock first at the 02:15 boot;
 - takes `/var/lib/koryta-nightly/lock` for each run, as `night.sh` does for a
   night: a run waits for a night to finish, and a night started during a run
   waits for it (up to `KORYTA_LOCK_WAIT`, 30 min) instead of giving up;
@@ -430,24 +429,34 @@ At every boot `koryta-requests.service` (`requests.sh`) runs
   `poweroff.sh` leaves the VM up (as it does while one is queued) and the
   worker switches it off itself;
 - once it has run something - or found every queued run waiting for the
-  export - and nothing more comes for 10 minutes, writes
+  export - and nothing more comes for 3 minutes, writes
   `poweroff-requested` and exits, and `poweroff.sh requests` switches the VM
   off - never between 01:45 and 02:45 (the night is about to start), never
   while somebody is logged in or a night holds the lock, never with
   `/etc/koryta/stay-up`. A VM booted by hand, where it has run nothing and
-  nothing waits, stays up as before;
+  nothing waits, it leaves to `idle.sh` (below);
 - ends a run its job could not end (a crash, the ops database out of reach) by
   the job's exit code, and at start a run this host was doing when it went down.
 
 Until the site may start the VM (task `grant-site-starts-nightly-vm`), a
 request waits for the next night: the 02:15 boot starts the worker too, which
-runs the queue once the export is done, or once the night lets go of the
-lock if it has taken it first.
+runs the queue once the night lets go of the lock.
 
 By hand on the VM: `journalctl -u koryta-requests -f`;
 `sudo systemctl stop koryta-requests` keeps it from claiming anything.
 `KORYTA_REQUESTS_ARGS` in `/etc/koryta/nightly.env` passes flags, e.g.
 `--idle-minutes 30`.
+
+## When nothing needs the VM
+
+`koryta-idle.timer` runs `idle.sh` every five minutes: once nothing has needed
+the VM for half an hour, it is switched off. What needs it:
+
+- a night, the scheduled one or one by hand (`koryta-nightly*.service`, or
+  whoever holds the lock), or a run asked for on the site;
+- somebody logged in, or a program they left running over SSH;
+- the hours from 01:45 to 06:30, when the night itself switches the VM off;
+- `/etc/koryta/stay-up`.
 
 ## Setting it up
 
@@ -493,6 +502,7 @@ and Secret Manager.
    sudo systemd-run --unit=koryta-nightly-manual --uid=koryta --gid=koryta \
      --property=EnvironmentFile=/etc/koryta/nightly.env \
      --property=StateDirectory=koryta-nightly \
+     --property='ExecStopPost=+/home/koryta/koryta/data/nightly/idle.sh now' \
      /home/koryta/koryta/data/nightly/night.sh --force --people-dry-run
    journalctl -u koryta-nightly-manual -f   # Ctrl-C leaves the night running
    ```
@@ -501,6 +511,11 @@ and Secret Manager.
    connection does not end it. (Not `--pty`: a hangup on its terminal would
    kill the night, which handles only SIGTERM.) To start it again after it
    ended, `sudo systemctl reset-failed koryta-nightly-manual` first.
+
+   The `ExecStopPost` switches the VM off when the run is over, or, if somebody
+   is still logged in, half an hour after they leave. With
+   `night.sh --force --stay-up ...` it is always the half hour, and with
+   `sudo touch /etc/koryta/stay-up` neither.
 
    Then read the summary, and the log for the people step's plan
    ("Planned by tier", "The first 100 by tier"):
@@ -513,8 +528,9 @@ and Secret Manager.
    nights that build and count them and send none, put
    `KORYTA_NIGHTLY_ARGS=--people-dry-run` in `/etc/koryta/nightly.env`.
 
-Stop the VM afterwards, or leave it: the schedule boots it at 02:15 either
-way, and the timer runs the night on a VM that is already up too.
+Stop the VM afterwards, or leave it: `idle.sh` switches it off, the schedule
+boots it at 02:15 either way, and the timer runs the night on a VM that is
+already up too.
 
 ## The export a run by hand reads
 
@@ -547,6 +563,7 @@ and notes:
 sudo systemd-run --unit=koryta-nightly-manual --uid=koryta --gid=koryta \
   --property=EnvironmentFile=/etc/koryta/nightly.env \
   --property=StateDirectory=koryta-nightly \
+  --property='ExecStopPost=+/home/koryta/koryta/data/nightly/idle.sh now' \
   --setenv=KORYTA_EXPORT_PREFIX=hand-exports \
   /home/koryta/koryta/data/nightly/night.sh --force --only export \
     --only companies --only people --only company_updates
@@ -574,7 +591,7 @@ afterwards, without it. Then remove the copy:
   was measured on. Nothing is held or warned for it. A lag allowance
   (`within_budget(count, RECOMPUTE_LAG, allowance=True)`, the few nodes a
   sweep can be behind) is not a budget and is never listed.
-- **Log in during a night.** `sudo touch /etc/koryta/stay-up` before 02:30 and
+- **Log in during a night.** `sudo touch /etc/koryta/stay-up` before 02:15 and
   the VM stays up afterwards; remove it, or the VM runs - and bills - until
   the schedule's 07:00 stop. A boot outside the night window runs no night -
   only the requests worker, which does what is queued (above).
@@ -658,11 +675,13 @@ shared cache grows by the night's backups as `main`; how long it keeps them is
 | ------------------------- | ------------------------------------------------------------------------------- |
 | `create-vm.sh`            | the GCP side, once: service account, grants, secrets, VM, schedule              |
 | `setup-vm.sh`             | the VM side, idempotent: packages, user, uv, Go, checkout, `/etc/koryta`, units |
-| `koryta-nightly.timer`    | 02:30 Warsaw; catches up a missed start after boot                              |
+| `koryta-nightly.timer`    | 02:15 Warsaw; catches up a missed start after boot                              |
 | `koryta-nightly.service`  | runs `night.sh` as `koryta`, then `poweroff.sh` as root                         |
 | `night.sh`                | night window, lock, checkout, venv, compressor, secrets, then `koryta_nightly`  |
 | `hand-export.sh`          | an export of a few collections, for a run by hand                               |
 | `koryta-requests.service` | at every boot: `requests.sh`, the worker for runs asked for on the site         |
 | `requests.sh`             | the web key, then `koryta_job_requests --watch`                                 |
 | `poweroff.sh`             | powers off after a night or an idle worker, unless `/etc/koryta/stay-up`        |
+| `koryta-idle.timer`       | every five minutes: `koryta-idle.service`, which runs `idle.sh` as root         |
+| `idle.sh`                 | powers off once nothing has needed the VM for half an hour, or after a hand run |
 | `nightly.env.example`     | `/etc/koryta/nightly.env`'s first version                                       |
