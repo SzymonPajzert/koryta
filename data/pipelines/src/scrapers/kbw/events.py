@@ -12,6 +12,7 @@ from dataclasses import dataclass, replace
 from datetime import date
 
 from scrapers.kbw.decisions import (
+    OTHER_OFFICE,
     filled_by,
     is_table,
     names_apart,
@@ -245,7 +246,11 @@ def merge(events: Iterable[Event]) -> list[Change]:
             group, key=lambda e: (e.day is None, DAY_KINDS.index(e.day_kind))
         )
         best = ranked[0]
-        reason = next((e.reason for e in ranked if e.reason), None)
+        # One that names the office before one that does not.
+        reasons = sorted(
+            (e.reason for e in ranked if e.reason), key=lambda r: r == OTHER_OFFICE
+        )
+        reason = reasons[0] if reasons else None
         out.append(
             Change(
                 candidacy=best.candidacy,

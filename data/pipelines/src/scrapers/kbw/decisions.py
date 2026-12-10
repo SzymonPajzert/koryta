@@ -43,6 +43,11 @@ _FILLED_BY = re.compile(
 #: Pana Jana Kowalskiego”: the next on the list, who let the seat pass.
 _WAIVED = re.compile(r"\bpierwszenstwa do (obsadzeni|objeci)\w* mandat\w* przez")
 
+#: An election to another office, where nothing says which.
+OTHER_OFFICE = "wybór na inny urząd"
+#: „wyboru na burmistrza”, „na stanowisko burmistrza”; a scan's „wyborunaburmistrza”.
+_ELECTED = r"wyb(?:or\w*|ran\w*) ?na ?(?:(?:stanowisko|urzad) ?)?"
+
 #: The reasons, as the site words them, after what the decisions write.
 #: The verb forms the takeover decisions use - „nie zrzekł się
 #: pierwszeństwa”, „nie utracił prawa wybieralności” - are left out on
@@ -51,10 +56,12 @@ REASONS: tuple[tuple[re.Pattern[str], str], ...] = (
     # Not „zrzeczenia się pierwszeństwa”, of the next on the list.
     (re.compile(r"\bzrzeczeni(?!\w* sie pierwsz)"), "zrzeczenie się mandatu"),
     (re.compile(r"\b(smierc|smierci|smiercia|zgon|zmarl)"), "śmierć"),
-    (
-        re.compile(r"\b(wybor\w*|wybran\w*|wyboru) na (wojta|burmistrza|prezydenta)"),
-        "wybór na wójta, burmistrza lub prezydenta miasta",
-    ),
+    # The act says „wybór na wójta” of all three, so the wójt comes last.
+    (re.compile(_ELECTED + "prezydenta"), "wybór na prezydenta miasta"),
+    (re.compile(_ELECTED + "burmistrza"), "wybór na burmistrza"),
+    # Warsaw's table has one cell for the three: „wójta /burmistrza / prezydenta”.
+    (re.compile(_ELECTED + "wojta burmistrza"), OTHER_OFFICE),
+    (re.compile(_ELECTED + "wojta"), "wybór na wójta"),
     (
         re.compile(r"\bparlamentu europejskiego"),
         "wybór na posła do Parlamentu Europejskiego",
@@ -99,7 +106,7 @@ _POINTS = {
     "3": "odmowa złożenia ślubowania",
     "4": "zrzeczenie się mandatu",
     "5": "naruszenie zakazu łączenia mandatu z funkcją lub działalnością",
-    "6": "wybór na inny urząd",
+    "6": OTHER_OFFICE,
     "7": "niezłożenie oświadczenia majątkowego",
 }
 

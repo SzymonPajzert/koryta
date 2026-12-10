@@ -142,7 +142,7 @@ def test_a_heading_that_lists_every_council():
     assert decision.term == 2018
     # The council is the one in the singular, the reason the clause's.
     assert decision.council == {"Rada powiatu"}
-    assert decision.reason == "wybór na wójta, burmistrza lub prezydenta miasta"
+    assert decision.reason == "wybór na prezydenta miasta"
 
 
 @pytest.mark.parametrize(
@@ -236,8 +236,19 @@ def test_reasons():
         assert reason_of(f"z powodu wyboru {words}") == "wybór na posła"
     assert reason_of("z powodu objęcia mandatu posła") == "objęcie mandatu posła"
     assert reason_of("wskutek śmierci") == "śmierć"
-    assert reason_of("w związku z wyborem na Burmistrza Miasta Jawor") == (
-        "wybór na wójta, burmistrza lub prezydenta miasta"
+    for words in (
+        "w związku z wyborem na Burmistrza Miasta Jawor",
+        "z powodu wyboru na stanowisko Burmistrza",
+        "wskutek wyborunaburmistrza",
+    ):
+        assert reason_of(words) == "wybór na burmistrza"
+    # The act's word beside the decision's own.
+    assert reason_of("wybór na wójta (art. 383), wyboru na Prezydenta Radomia") == (
+        "wybór na prezydenta miasta"
+    )
+    # One cell of Warsaw's table for all three offices.
+    assert reason_of("wybór na wójta /burmistrza / prezydenta miasta") == (
+        "wybór na inny urząd"
     )
     assert reason_of("w związku z uprawomocnieniem się wyroku Sądu Rejonowego") == (
         "utrata prawa wybieralności"
