@@ -308,6 +308,7 @@ export { default as wyszukiwania_jak_sie_koncza } from "./items/wyszukiwania-jak
 export { default as wyszukiwania_podpowiedz_udzialy } from "./items/wyszukiwania-podpowiedz-udzialy";
 export { default as wyszukiwarka_drugi_czlon_nazwiska } from "./items/wyszukiwarka-drugi-czlon-nazwiska";
 export { default as wyszukiwarka_kategorie } from "./items/wyszukiwarka-kategorie";
+export { default as wyszukiwarka_kliknieta_od_razu } from "./items/wyszukiwarka-kliknieta-od-razu";
 export { default as wyszukiwarka_kolejnosc_wedlug_liczby_osob } from "./items/wyszukiwarka-kolejnosc-wedlug-liczby-osob";
 export { default as wyszukiwarka_linia_pod_osoba } from "./items/wyszukiwarka-linia-pod-osoba";
 export { default as wyszukiwarka_nazwa_w_cudzyslowie } from "./items/wyszukiwarka-nazwa-w-cudzyslowie";
