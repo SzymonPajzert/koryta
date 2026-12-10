@@ -467,6 +467,14 @@ export default defineNuxtConfig({
     // somewhere, which is what a reader arriving on "lista" is after.
     "/lista": { redirect: { to: "/", statusCode: 301 } },
 
+    // The visualisations have no front page, so this opens the first of them.
+    // `no-store` keeps the 301 out of browsers, which would hold on to it
+    // after the target changes.
+    "/eksploruj/autograf": {
+      redirect: { to: "/eksploruj/autograf/spolki-partie", statusCode: 301 },
+      headers: { "cache-control": "no-store" },
+    },
+
     // A short link to hand out, on a poster or in a post: koryta.pl/start is
     // easier to say and to type than /oswiadczenia. 302 rather than 301,
     // because a browser keeps a 301 for good, and /start should be free to

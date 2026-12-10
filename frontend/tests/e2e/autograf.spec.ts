@@ -55,4 +55,18 @@ test.describe("Autograf", () => {
     release();
     await expect(chart).toBeVisible({ timeout: 30_000 });
   });
+
+  test("is redirected to on the server, with the filters of the link", async ({
+    request,
+  }) => {
+    const response = await request.get("/eksploruj/autograf?teryt=1261", {
+      maxRedirects: 0,
+    });
+
+    expect(response.status()).toBe(301);
+    expect(response.headers()["location"]).toBe(
+      "/eksploruj/autograf/spolki-partie?teryt=1261",
+    );
+    expect(response.headers()["cache-control"]).toBe("no-store");
+  });
 });
