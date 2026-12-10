@@ -344,6 +344,7 @@ export { default as zarobki_2025_na_glownej } from "./items/zarobki-2025-na-glow
 export { default as zarobki_poprawiona_lista } from "./items/zarobki-poprawiona-lista";
 export { default as zarobki_trzecia_droga_i_polska_2050_na_mozaice } from "./items/zarobki-trzecia-droga-i-polska-2050-na-mozaice";
 export { default as zatrudnienia_z_rejestru_bez_przegladu } from "./items/zatrudnienia-z-rejestru-bez-przegladu";
+export { default as zatrudnienie_zapisane_dwa_razy } from "./items/zatrudnienie-zapisane-dwa-razy";
 export { default as zespol_qa_i_problemy } from "./items/zespol-qa-i-problemy";
 export { default as zlecenie_czeka_na_kopie_bazy } from "./items/zlecenie-czeka-na-kopie-bazy";
 export { default as zmiany_na_stanowisku_po_wczytaniu } from "./items/zmiany-na-stanowisku-po-wczytaniu";
