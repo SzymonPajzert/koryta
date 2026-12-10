@@ -82,6 +82,7 @@ export { default as import_nie_podmienia_wpisu_rejestru } from "./items/import-n
 export { default as import_osob_bez_brakujacej_firmy } from "./items/import-osob-bez-brakujacej-firmy";
 export { default as import_pomija_strone_z_inna_data_urodzenia } from "./items/import-pomija-strone-z-inna-data-urodzenia";
 export { default as import_zapisuje_koniec_zatrudnienia } from "./items/import-zapisuje-koniec-zatrudnienia";
+export { default as info_bubble_opens_on_a_tap } from "./items/info-bubble-opens-on-a-tap";
 export { default as ingest_bez_pustych_rewizji } from "./items/ingest-bez-pustych-rewizji";
 export { default as inne_dla_kandydatow_z_posada } from "./items/inne-dla-kandydatow-z-posada";
 export { default as instytucja_ma_wlasna_strone } from "./items/instytucja-ma-wlasna-strone";

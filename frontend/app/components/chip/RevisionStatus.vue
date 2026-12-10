@@ -12,7 +12,8 @@
         activator="parent"
         location="bottom"
         max-width="280"
-        open-on-click
+        :open-on-hover="canHover"
+        :open-on-click="!canHover"
       >
         {{ proposalStatusHints[status] }}
       </v-tooltip>
@@ -32,7 +33,8 @@
         activator="parent"
         location="bottom"
         max-width="280"
-        open-on-click
+        :open-on-hover="canHover"
+        :open-on-click="!canHover"
       >
         {{ derivedHint }}
       </v-tooltip>
@@ -48,6 +50,7 @@
  * the reviewer reads `Zastąpiona` has been misled by a rendering difference.
  */
 import { mdiHelpCircleOutline } from "@mdi/js";
+import { useMediaQuery } from "@vueuse/core";
 import { computed } from "vue";
 import { revisionStatusIcons } from "~/utils/revisionStatus";
 import {
@@ -71,8 +74,11 @@ const icon = computed(() => revisionStatusIcons[props.status]);
 
 /** A status nobody recorded is a reading of the data, and a reviewer deciding
  * on it should know which of the two they have. The marker itself is visible
- * text and both tooltips open on tap as well as hover, so the explanation is
- * not stranded on a device without a pointer. */
+ * text and both tooltips open on a tap where nothing hovers, so the
+ * explanation is not stranded on a device without a pointer. */
 const derivedHint =
   "Status odczytany z wpisu (rewizja sprzed wprowadzenia recenzji).";
+
+/** One or the other, as in `InfoBubble`: a tap sends both. */
+const canHover = useMediaQuery("(hover: hover)");
 </script>
