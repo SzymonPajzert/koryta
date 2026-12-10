@@ -1,11 +1,13 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 // TODO remove this and fix the typing
 
+import { FieldPath } from "firebase-admin/firestore";
 import { applyPartiesFilter, fetchNodes } from "~~/server/utils/fetch";
 import { ARRAY_ANY_LIMIT } from "~~/server/utils/nodeScan";
 import { asArray, pageIsPublic } from "~~/shared/model";
 import {
   isInWojewodztwo,
+  isPowiatTeryt,
   isWojewodztwoMarker,
   isWojewodztwoTeryt,
   WOJEWODZTWO_MARKER,
@@ -255,7 +257,9 @@ export async function buildStructuralFilterOps(
     // back as the regions inside it, so a row still names its powiat or gmina.
     const regionIds = isWojewodztwoTeryt(query.teryt)
       ? [`${WOJEWODZTWO_MARKER}${query.teryt}`]
-      : await resolveRegionIds(db, query.teryt);
+      : isPowiatTeryt(query.teryt)
+        ? await powiatRegionIds(db, query.teryt)
+        : await resolveRegionIds(db, query.teryt);
     if (regionIds.length === 0) {
       return result(true);
     }
@@ -390,6 +394,25 @@ async function resolveRegionIds(
     .limit(1)
     .get();
   return regions.empty ? [] : [regions.docs[0]!.id];
+}
+
+/** A powiat and its gminy, whose people the home map counts together (decision
+ * on 2026-11-18). Not for `companyTeryt`: until `placesInRegions` reads seats
+ * alone, that would list the companies a gmina owns elsewhere as seated here. */
+async function powiatRegionIds(
+  db: FirebaseFirestore.Firestore,
+  teryt: string,
+): Promise<string[]> {
+  // By their ids, `teryt<code>`, which needs no composite index. The ids
+  // alone: a city's document lists every company seated in it.
+  const regions = await db
+    .collection("nodes")
+    .where("type", "==", "region")
+    .where(FieldPath.documentId(), ">=", `teryt${teryt}`)
+    .where(FieldPath.documentId(), "<", `teryt${teryt}:`)
+    .select()
+    .get();
+  return regions.docs.map((doc) => doc.id);
 }
 
 function intersectAll(sets: string[][]): string[] {

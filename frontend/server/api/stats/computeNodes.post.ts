@@ -24,6 +24,7 @@ import { bodyIsPaidPost } from "~~/shared/companyBodies";
 import { getEdges, getNodesNoStats, getNodeGroups } from "~~/shared/graph/util";
 import { partyColors } from "~~/shared/misc";
 import {
+  countGminyInPowiaty,
   isPowiat,
   partyCounts,
   regionStat,
@@ -458,6 +459,7 @@ export default defineEventHandler(async (event) => {
       targetCounts[target]!.add(edge.source);
     }
   }
+  countGminyInPowiaty(targetCounts, regionsMap);
 
   // Throttled as Firestore asks, 500 writes a second to start with: the
   // updates go in id order, so each stretch of them lands on one key range.

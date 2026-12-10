@@ -1,5 +1,6 @@
 import { describe, it, expect } from "vitest";
 import {
+  isPowiatTeryt,
   isWojewodztwoTeryt,
   wojewodztwoOf,
   isInWojewodztwo,
@@ -44,6 +45,15 @@ describe("isWojewodztwoMarker", () => {
     expect(isWojewodztwoMarker("woj:14")).toBe(true);
     expect(isWojewodztwoMarker("teryt14")).toBe(false);
     expect(isWojewodztwoMarker(14)).toBe(false);
+  });
+});
+
+describe("isPowiatTeryt", () => {
+  it("accepts four digit codes only", () => {
+    expect(isPowiatTeryt("1465")).toBe(true);
+    expect(isPowiatTeryt("14")).toBe(false);
+    expect(isPowiatTeryt("1465011")).toBe(false);
+    expect(isPowiatTeryt("")).toBe(false);
   });
 });
 

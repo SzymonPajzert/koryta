@@ -33,6 +33,10 @@ export function isWojewodztwoTeryt(teryt: string): boolean {
   return /^\d{2}$/.test(teryt);
 }
 
+export function isPowiatTeryt(teryt: string): boolean {
+  return /^\d{4}$/.test(teryt);
+}
+
 /** The województwo a code belongs to, or null if it is not a TERYT code. */
 export function wojewodztwoOf(teryt: string): string | null {
   return /^\d{2,}$/.test(teryt) ? teryt.slice(0, 2) : null;

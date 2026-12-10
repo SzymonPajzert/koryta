@@ -23,6 +23,10 @@ const { mockFetchNodes, mockGet, mockWhere, mockCollection } = vi.hoisted(
   },
 );
 
+vi.mock("firebase-admin/firestore", () => ({
+  FieldPath: { documentId: () => "__name__" },
+}));
+
 vi.mock("~~/server/utils/fetch", () => ({
   fetchNodes: mockFetchNodes,
   applyPartiesFilter: (q: unknown) => q,
@@ -48,6 +52,7 @@ const locationEdges = [
   { source: "teryt1425", target: "szpitalRadom", type: "owns" },
   { source: "teryt1465", target: "wodociagiWarszawa", type: "owns" },
   { source: "teryt1261", target: "szpitalKrakow", type: "owns" },
+  { source: "teryt1465011", target: "sanatoriumZakopane", type: "owns" },
   // Region hierarchy edges share the collection and must be ignored.
   { source: "teryt14", target: "teryt1465", type: "owns" },
   // A seat an admin has taken off the graph through /api/edges/delete. The
@@ -78,6 +83,7 @@ function mockDb({
       return query;
     };
     query.limit = () => query;
+    query.select = () => query;
     query.get = () => {
       mockGet(name, clauses);
       if (name === "edges") {
@@ -88,7 +94,19 @@ function mockDb({
           .map((e) => ({ data: () => e }));
         return Promise.resolve({ docs, empty: docs.length === 0 });
       }
-      // `nodes`: either an exact region lookup or companies by KRS.
+      // `nodes`: a range of region ids, an exact region lookup or companies
+      // by KRS.
+      const range = clauses.filter((c) => c.field === "__name__");
+      if (range.length > 0) {
+        const docs = Object.keys(regions)
+          .filter((id) =>
+            range.every(({ op, value }) =>
+              op === ">=" ? id >= (value as string) : id < (value as string),
+            ),
+          )
+          .map((id) => ({ id }));
+        return Promise.resolve({ docs, empty: docs.length === 0 });
+      }
       if (clauses.some((c) => c.field === "teryt")) {
         return Promise.resolve(
           regionByTeryt
@@ -166,25 +184,48 @@ describe("buildStructuralFilterOps, teryt filter", () => {
     ]);
   });
 
-  it("keeps a powiat code exact, without pulling in the whole województwo", async () => {
-    mockDb({ regionByTeryt: "teryt1425" });
-
+  it("takes a powiat with its gminy, as the home map counts it, and nothing else of the województwo", async () => {
     const { ops, empty } = await buildStructuralFilterOps(
       db,
-      { teryt: "1425" },
+      { teryt: "1465" },
       "approved",
     );
     expect(empty).toBe(false);
-    expect(mockWhere).toHaveBeenCalledWith("teryt", "==", "1425");
-    // The exact lookup must not fall back to reading every region.
+    expect(ops[0]!.applyFs(stubQuery())).toEqual({
+      field: "stats.edges.approved.targetNodeIds",
+      op: "array-contains-any",
+      value: ["teryt1465", "teryt1465011"],
+    });
+    // The lookup must not fall back to reading every region.
     expect(mockFetchNodes).not.toHaveBeenCalled();
 
     const nodes = [
-      tied("radom", ["teryt1425"]),
+      tied("warszawa", ["teryt1465"]),
+      tied("srodmiescie", ["teryt1465011"]),
       tied("sejmik", ["teryt14"]),
+      tied("radom", ["teryt1425"]),
+    ];
+    expect(ops[0]!.applyMem(nodes).map((n) => n.id)).toEqual([
+      "warszawa",
+      "srodmiescie",
+    ]);
+  });
+
+  it("keeps a gmina code exact, without the powiat around it", async () => {
+    mockDb({ regionByTeryt: "teryt1465011" });
+
+    const { ops } = await buildStructuralFilterOps(
+      db,
+      { teryt: "1465011" },
+      "approved",
+    );
+    expect(mockWhere).toHaveBeenCalledWith("teryt", "==", "1465011");
+
+    const nodes = [
+      tied("srodmiescie", ["teryt1465011"]),
       tied("warszawa", ["teryt1465"]),
     ];
-    expect(ops[0]!.applyMem(nodes).map((n) => n.id)).toEqual(["radom"]);
+    expect(ops[0]!.applyMem(nodes).map((n) => n.id)).toEqual(["srodmiescie"]);
   });
 
   it("reports an empty result set for an unknown powiat", async () => {
@@ -354,6 +395,20 @@ describe("buildStructuralFilterOps, company level filters", () => {
       "warszawa",
       "radom",
     ]);
+  });
+
+  it("does not seat in a powiat the company its gmina owns elsewhere", async () => {
+    mockDb({ regionByTeryt: "teryt1465" });
+    const { ops } = await buildStructuralFilterOps(
+      db,
+      { companyTeryt: "1465" },
+      "approved",
+    );
+    const nodes = [
+      worker("warszawa", ["szpitalWarszawa"]),
+      worker("zakopane", ["sanatoriumZakopane"]),
+    ];
+    expect(ops[0]!.applyMem(nodes).map((n) => n.id)).toEqual(["warszawa"]);
   });
 
   it("ignores the region hierarchy edges sharing the edges collection", async () => {
@@ -681,7 +736,7 @@ describe("what the company and region filters resolved to", () => {
   });
 
   it("adds the regions a region filter covers after them", async () => {
-    mockDb({ regionByTeryt: "teryt1261" });
+    mockDb();
     const { targetIds } = await buildStructuralFilterOps(
       db,
       { category: "wodociagi", teryt: "1261" },

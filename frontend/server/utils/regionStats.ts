@@ -1,5 +1,6 @@
 import type { Person, Region } from "~~/shared/model";
 import { canonicalParty, paintedParty } from "~~/shared/misc";
+import { isPowiatTeryt, powiatOf } from "~~/shared/teryt";
 
 /**
  * The map on the home page needs one number per powiat. Reading it off the
@@ -18,6 +19,7 @@ export interface RegionStat {
   id: string;
   teryt?: string;
   name?: string;
+  /** A powiat's with those of its gminy. */
   people: number;
   /** A powiat's people by the party each is drawn in (`paintedParty`, SLD
    * under Nowa Lewica). Those with no party are `people` minus the sum.
@@ -50,7 +52,28 @@ export function regionStat(
 
 /** A powiat, as the home map draws it: four digits of teryt. */
 export function isPowiat(region: Partial<Region>): boolean {
-  return region.teryt?.length === 4;
+  return isPowiatTeryt(region.teryt ?? "");
+}
+
+/** Adds the people of every gmina to its powiat's, which is as fine as the
+ * home map goes (decision on 2026-11-18). `people` holds each node's people by
+ * its id, and is changed in place. */
+export function countGminyInPowiaty(
+  people: Record<string, Set<string>>,
+  regions: Record<string, Partial<Region>>,
+): void {
+  const powiaty = new Map<string, string>();
+  for (const [id, region] of Object.entries(regions)) {
+    if (isPowiat(region)) powiaty.set(region.teryt!, id);
+  }
+  for (const [id, region] of Object.entries(regions)) {
+    const gmina = people[id];
+    if (!gmina || isPowiat(region)) continue;
+    const powiat = powiaty.get(powiatOf(region.teryt ?? "") ?? "");
+    if (!powiat) continue;
+    const all = (people[powiat] ??= new Set());
+    for (const person of gmina) all.add(person);
+  }
 }
 
 /** How many of these people are drawn in each party. */

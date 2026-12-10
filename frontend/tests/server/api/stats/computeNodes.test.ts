@@ -375,6 +375,73 @@ describe("POST /api/stats/computeNodes", () => {
     });
   });
 
+  /** The home map draws powiaty and nothing finer, and the list beside it takes
+   * a powiat with its gminy (`powiatRegionIds`): the two counts are one. */
+  it("counts a gmina's people in its powiat too, each once, and no further up", async () => {
+    const region = (id: string) => ({
+      id,
+      data: () => ({ type: "region", name: id, teryt: id.slice(5) }),
+    });
+    const edge = (type: string, source: string, target: string) => ({
+      data: () => ({ type, source, target, published: true }),
+    });
+    collections.nodes = [
+      ...["gminny", "oba", "powiatowy", "sam"].map((id) => ({
+        id,
+        data: () => ({
+          type: "person",
+          name: id,
+          parties: ["PSL"],
+          published: true,
+        }),
+      })),
+      ...[
+        "teryt18",
+        "teryt1811",
+        "teryt1811011",
+        // A powiat with nobody of its own.
+        "teryt1812",
+        "teryt1812023",
+        // A gmina whose powiat has no node.
+        "teryt1899011",
+      ].map(region),
+      ...["wodociagi", "starostwo", "szkola"].map((id) => ({
+        id,
+        data: () => ({ type: "place", name: id }),
+      })),
+    ];
+    collections.edges = [
+      edge("owns", "teryt1811011", "wodociagi"),
+      edge("owns", "teryt1899011", "wodociagi"),
+      edge("seat", "teryt1811", "starostwo"),
+      edge("seat", "teryt1812023", "szkola"),
+      edge("employed", "gminny", "wodociagi"),
+      edge("employed", "oba", "wodociagi"),
+      edge("employed", "oba", "starostwo"),
+      edge("employed", "powiatowy", "starostwo"),
+      edge("employed", "sam", "szkola"),
+    ];
+
+    await handler({} as never);
+
+    const rows: { id: string; people: number; parties?: unknown }[] =
+      statsDocSet.mock.calls[0]![0].regions;
+    expect(rows.map((row) => [row.id, row.people, row.parties])).toEqual([
+      ["teryt18", 0, undefined],
+      ["teryt1811", 3, { PSL: 3 }],
+      ["teryt1811011", 2, undefined],
+      ["teryt1812", 1, { PSL: 1 }],
+      ["teryt1812023", 1, undefined],
+      ["teryt1899011", 2, undefined],
+    ]);
+    // Each region's document holds what its row does.
+    expect(writtenBy((data) => data.stats.people)).toMatchObject({
+      teryt1811: 3,
+      teryt1811011: 2,
+      teryt1812: 1,
+    });
+  });
+
   /** The search box lists its parties and categories by how many people each
    * finds, as the table would for a logged out reader (decision on
    * 2026-11-28): counted from the stats written here, for no reads. */
