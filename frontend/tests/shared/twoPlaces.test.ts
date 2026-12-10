@@ -4,6 +4,7 @@ import {
   partiesOnlyFrom,
   placeClashes,
   placesAgree,
+  possibleParties,
   regionTeryt,
   runsElsewhere,
   yearsInPlace,
@@ -403,6 +404,50 @@ describe("candidacyParties", () => {
 
   it("reads nothing off another relation", () => {
     expect(candidacyParties({ type: "employed", party: "PSL" })).toEqual([]);
+  });
+});
+
+describe("possibleParties", () => {
+  it.each([
+    ["KKW TRZECIA DROGA PSL-PL2050 SZYMONA HOŁOWNI", ["PSL", "Polska 2050"]],
+    // Lower case and loosely spaced, as another year's file may have it.
+    [" Kkw Trzecia  Droga psl-pl2050 Szymona Hołowni", ["PSL", "Polska 2050"]],
+    [
+      "KOALICYJNY KW PLATFORMA OBYWATELSKA - PRAWO I SPRAWIEDLIWOŚĆ",
+      ["PO", "PiS"],
+    ],
+    [
+      "KWW KONFEDERACJA I BEZPARTYJNI SAMORZĄDOWCY",
+      ["Konfederacja", "Bezpartyjni Samorządowcy"],
+    ],
+    // A local list that borrows the name is nobody's.
+    ["KWW PSL TRZECIA DROGA", []],
+    ["KWW CONSTRUCTOR", []],
+    ["constructor", []],
+  ])("reads the joint list of %s", (committee, parties) => {
+    expect(possibleParties({ type: "election", committee })).toEqual(parties);
+  });
+
+  it("adds a joint list's parties to the ones the run names, each once", () => {
+    expect(
+      possibleParties({
+        type: "election",
+        committee: "KKW TRZECIA DROGA PSL-PL2050 SZYMONA HOŁOWNI",
+        backing_parties: ["Polska 2050"],
+      }),
+    ).toEqual(["Polska 2050", "PSL"]);
+  });
+
+  it("reads what any other candidacy names, and nothing off a job", () => {
+    expect(
+      possibleParties({ type: "election", party: "PiS", committee: null }),
+    ).toEqual(["PiS"]);
+    expect(
+      possibleParties({
+        type: "employed",
+        committee: "KKW TRZECIA DROGA PSL-PL2050 SZYMONA HOŁOWNI",
+      }),
+    ).toEqual([]);
   });
 });
 
