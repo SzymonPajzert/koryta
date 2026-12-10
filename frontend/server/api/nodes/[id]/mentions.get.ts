@@ -5,6 +5,7 @@ import {
   wantsLatest,
 } from "~~/server/utils/handlers";
 import { fetchEdgesForNode } from "~~/server/utils/edgePublication";
+import { isNonArticleUrl } from "~~/shared/articleUrl";
 import { asArray, pageIsPublic } from "~~/shared/model";
 import { normalizeUrl, normalizeUrlIgnoringPage } from "~~/shared/url";
 
@@ -50,6 +51,9 @@ export type NodeMentions = { mentions: NodeMention[] };
  * among them, and their references go into the one `getAll` below. Only this
  * app writes `references`, by hand, so that is a few documents a page, not a
  * pipeline's worth.
+ *
+ * Pages that are no press article - BIP, Facebook, a register - are article
+ * nodes too, and are left out: see `isNonArticleUrl`.
  */
 export default editorFreshCachedEventHandler(async (event) => {
   const id = getRouterParam(event, "id");
@@ -98,11 +102,14 @@ export default editorFreshCachedEventHandler(async (event) => {
     // A draft article is not something to show the public even when the edge
     // saying it is live.
     if (!includeDrafts && !pageIsPublic(node)) continue;
+    const sourceURL =
+      typeof node.sourceURL === "string" ? node.sourceURL : null;
+    if (sourceURL && isNonArticleUrl(sourceURL)) continue;
     mentions.push({
       edgeId: edge.id,
       nodeId,
       name: typeof node.name === "string" ? node.name : null,
-      sourceURL: typeof node.sourceURL === "string" ? node.sourceURL : null,
+      sourceURL,
       publishedDate: toIsoDate(node.publishedDate),
       published: pageIsPublic(edge),
     });
