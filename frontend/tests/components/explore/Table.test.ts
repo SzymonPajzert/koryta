@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
-import { mdiShieldOutline } from "@mdi/js";
+import { mdiBus, mdiShieldOutline } from "@mdi/js";
 import { nextTick } from "vue";
 import ExploreTable from "../../../app/components/explore/Table.vue";
 import PartyChip from "../../../app/components/PartyChip.vue";
@@ -1105,16 +1105,28 @@ describe("ExploreTable's matched companies", () => {
     expect(chips(wrapper)[1]!.classes()).not.toContain("company-matched");
   });
 
-  it("gives it the sector's icon, the one the filter bar's chip has", async () => {
+  it("gives each its category's icon, the one the filter bar's chip has", async () => {
     const wrapper = await mountTable({
-      items: [employee({ matchedCompanies: ["MESKO (Skarżysko-Kamienna)"] })],
-      matchedCategory: "obronnosc",
+      items: [
+        employee({
+          matchedCompanies: ["MESKO (Skarżysko-Kamienna)", "MPK KIELCE"],
+          matchedCategories: {
+            "MESKO (Skarżysko-Kamienna)": "obronnosc",
+            "MPK KIELCE": "komunikacja-miejska",
+          },
+        }),
+      ],
     });
-    const [matched, other] = chips(wrapper);
-    expect(matched!.find(".v-chip__prepend svg path").attributes("d")).toBe(
-      mdiShieldOutline,
-    );
-    expect(other!.find(".v-chip__prepend").exists()).toBe(false);
+    const icons = chips(wrapper).map((chip) => {
+      const icon = chip.find(".v-chip__prepend svg path");
+      return icon.exists() ? icon.attributes("d") : undefined;
+    });
+    expect(names(wrapper)).toEqual([
+      "MPK KIELCE",
+      "MESKO (Skarżysko-Kamienna)",
+      "ZIELEŃ KIELCE",
+    ]);
+    expect(icons).toEqual([mdiBus, mdiShieldOutline, undefined]);
   });
 
   it("says why it is marked, for a screen reader", async () => {
@@ -1132,9 +1144,11 @@ describe("ExploreTable's matched companies", () => {
         employee({
           matchedCompanies: [],
           matchedThrough: ["POLSKA GRUPA ZBROJENIOWA (Radom)"],
+          matchedCategories: {
+            "POLSKA GRUPA ZBROJENIOWA (Radom)": "obronnosc",
+          },
         }),
       ],
-      matchedCategory: "obronnosc",
     });
     const group = chips(wrapper)[0]!;
     expect(group.attributes("data-match")).toBe("owner");
@@ -1146,15 +1160,15 @@ describe("ExploreTable's matched companies", () => {
     expect(group.find(".v-chip__prepend").exists()).toBe(true);
   });
 
-  it("marks a company seated in the region without the sector's icon", async () => {
+  it("marks a company seated in the region without a category's icon", async () => {
     const wrapper = await mountTable({
       items: [
         employee({
           matchedCompanies: [],
           seatedInMatchedRegion: ["MPK KIELCE"],
+          matchedCategories: { "MESKO (Skarżysko-Kamienna)": "obronnosc" },
         }),
       ],
-      matchedCategory: "obronnosc",
     });
     const seated = chips(wrapper)[0]!;
     expect(flat(seated.get(".company-name").text())).toBe("MPK KIELCE");

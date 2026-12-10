@@ -96,6 +96,58 @@ test.describe("Explore query parameters", () => {
     expect(new URL(page.url()).searchParams.get("sortBy")).toBe("factsCount");
   });
 
+  /** Each choice in „Typ podmiotu” is a read of the people it finds, so what
+   * is ticked waits for the list to close, and is then one request with the
+   * categories in one order. */
+  test("asks once for the categories ticked, when their list closes", async ({
+    page,
+  }) => {
+    test.setTimeout(120000);
+    await page.goto("/eksploruj/tabela?category=koleje", {
+      waitUntil: "domcontentloaded",
+    });
+    const table = page.locator(".table-card");
+    await expect(table).toBeVisible({ timeout: 60000 });
+    await expect(table).not.toContainText("Ładowanie...", { timeout: 30000 });
+
+    const asked: string[][] = [];
+    page.on("request", (request) => {
+      const { pathname, searchParams } = new URL(request.url());
+      if (pathname === "/api/nodes" && searchParams.get("type") === "person") {
+        asked.push(searchParams.getAll("category"));
+      }
+    });
+    const categories = () =>
+      new URL(page.url()).searchParams.getAll("category");
+
+    await page.getByRole("button", { name: /^Filtry/ }).click();
+    await page.locator(".v-select", { hasText: "Typ podmiotu" }).click();
+    const list = page.getByRole("listbox");
+    for (const name of ["Skarb Państwa", "Energetyka"]) {
+      await list.getByRole("option", { name }).click();
+      await expect(
+        list.getByRole("option", { name, selected: true }),
+      ).toBeVisible();
+    }
+    expect(categories()).toEqual(["koleje"]);
+    expect(asked).toEqual([]);
+
+    // A click beside the list closes it, and does nothing to what is there:
+    // `force`, as the list's scrim is over the button and takes the click.
+    await page
+      .getByRole("button", { name: "Wyczyść wszystkie", exact: true })
+      .click({ force: true });
+    await expect(list).toBeHidden();
+    const ticked = ["energetyka", "koleje", "skarb-panstwa"];
+    await expect.poll(categories).toEqual(ticked);
+    await expect.poll(() => asked).toEqual([ticked]);
+
+    // The x on a chip takes off that category alone, and at once.
+    await page.keyboard.press("Escape");
+    await page.getByRole("button", { name: "Usuń filtr: Koleje" }).click();
+    await expect.poll(categories).toEqual(["energetyka", "skarb-panstwa"]);
+  });
+
   test("keeps the filter in the url and drops it when cleared", async ({
     page,
   }) => {

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { enableAutoUnmount } from "@vue/test-utils";
+import { mdiBankOutline, mdiFlashOutline } from "@mdi/js";
 import { nextTick } from "vue";
 import Filters from "../../../app/components/form/EksplorujTabelaFilters.vue";
 import FilterPanel from "../../../app/components/form/EksplorujTabelaFilterPanel.vue";
@@ -122,7 +123,7 @@ describe("the table's query bar", () => {
   it("names every filter on the rail, in Polish and in full", async () => {
     const wrapper = await mount({
       teryt: "teryt14",
-      category: "szpitale",
+      category: ["szpitale"],
       minVotes: 5,
     });
 
@@ -143,7 +144,7 @@ describe("the table's query bar", () => {
   });
 
   it("clears one filter from its chip, and only that one", async () => {
-    const wrapper = await mount({ teryt: "teryt14", category: "szpitale" });
+    const wrapper = await mount({ teryt: "teryt14", category: ["szpitale"] });
 
     const region = railChips(wrapper).find((chip) =>
       chip.text().includes("Mazowieckie"),
@@ -160,11 +161,33 @@ describe("the table's query bar", () => {
     expect(wrapper.emitted("update:category")).toBeUndefined();
   });
 
+  it("draws each category as a chip of its own, and clears it alone", async () => {
+    const wrapper = await mount({ category: ["energetyka", "skarb-panstwa"] });
+
+    const chips = railChips(wrapper);
+    expect(chips.map((chip) => chip.text())).toEqual([
+      "Energetyka",
+      "Skarb Państwa",
+    ]);
+    expect(
+      chips.map((chip) =>
+        chip.get(".v-chip__prepend svg path").attributes("d"),
+      ),
+    ).toEqual([mdiFlashOutline, mdiBankOutline]);
+    // As many as there are chips, or the two would disagree.
+    expect(toggle(wrapper).text()).toBe("Filtry (2)");
+
+    await chips[0]!.get(".v-chip__close").trigger("click");
+    expect(wrapper.emitted("update:category")?.[0]).toEqual([
+      ["skarb-panstwa"],
+    ]);
+  });
+
   /** Ten filters are ten writable computeds over `route.query`, and ten writes
    * in one tick would each start from the same url with the last one winning.
    * The page clears them in a single write; the bar only asks. */
   it("asks the page to clear everything at once", async () => {
-    const wrapper = await mount({ teryt: "teryt14", category: "szpitale" });
+    const wrapper = await mount({ teryt: "teryt14", category: ["szpitale"] });
 
     await buttonNamed(wrapper, "Wyczyść")!.trigger("click");
 
@@ -177,7 +200,7 @@ describe("the table's query bar", () => {
     const wrapper = await mount({ teryt: "teryt14" });
     expect(buttonNamed(wrapper, "Wyczyść")).toBeUndefined();
 
-    await wrapper.setProps({ category: "szpitale" });
+    await wrapper.setProps({ category: ["szpitale"] });
     expect(buttonNamed(wrapper, "Wyczyść")).toBeDefined();
   });
 
@@ -271,7 +294,7 @@ describe("the table's query bar", () => {
     const wrapper = await mount({
       showVisibility: false,
       visibility: "private",
-      category: "szpitale",
+      category: ["szpitale"],
     });
 
     const chips = railChips(wrapper);
@@ -471,7 +494,7 @@ const EVERY_FILTER = {
   place: ["company-1"],
   teryt: "teryt14",
   companyTeryt: "teryt14",
-  category: "szpitale",
+  category: ["szpitale"],
   party: ["PiS"],
   currentlyEmployed: "any",
   visibility: "private",
@@ -633,7 +656,7 @@ describe("the filter panel's groups", () => {
   it("counts what is set in each group beside its heading", async () => {
     const wrapper = await mount({
       teryt: "teryt14",
-      category: "szpitale",
+      category: ["szpitale"],
       currentlyEmployed: "any",
       visibility: "private",
       // Zero is a filter and the strictest one there is: the api turns

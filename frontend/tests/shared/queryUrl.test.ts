@@ -93,6 +93,12 @@ describe("shareUrl", () => {
     );
   });
 
+  it("orders the categories the same way whatever order they arrive in", () => {
+    expect(shareUrl({ category: ["skarb-panstwa", "energetyka"] })).toBe(
+      "/eksploruj/tabela?category=energetyka&category=skarb-panstwa",
+    );
+  });
+
   it("keeps the path alone when nothing is filtered", () => {
     expect(shareUrl({ page: 2, visibility: "all" }, "https://koryta.pl")).toBe(
       "https://koryta.pl/eksploruj/tabela",
@@ -134,6 +140,18 @@ describe("queryChips", () => {
       ["teryt", "Region: Kraków"],
       ["category", "Szpitale"],
       ["currentlyEmployed", "Teraz w publicznej spółce"],
+    ]);
+  });
+
+  it("gives each category a chip of its own, in the list's order", () => {
+    const chips = queryChips({
+      category: ["skarb-panstwa", "koleje", "energetyka"],
+    });
+
+    expect(chips.map((chip) => [chip.value, chip.label])).toEqual([
+      ["energetyka", "Energetyka"],
+      ["koleje", "Koleje"],
+      ["skarb-panstwa", "Skarb Państwa"],
     ]);
   });
 
@@ -259,6 +277,15 @@ describe("describeQuery", () => {
         lookup,
       ),
     ).toBe("Szpitale · Kraków · bez ocenionych");
+  });
+
+  it("tells the sectors, any of which will do, from what narrows them", () => {
+    expect(
+      describeQuery({ category: ["skarb-panstwa", "koleje", "energetyka"] }),
+    ).toBe("Energetyka lub Koleje · Skarb Państwa");
+    expect(
+      describeQuery({ category: ["szpitale", "w-likwidacji", "w-upadlosci"] }),
+    ).toBe("Szpitale · W likwidacji lub W upadłości");
   });
 
   it("says so when nothing is filtered", () => {

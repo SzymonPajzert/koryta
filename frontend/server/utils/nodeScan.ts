@@ -4,9 +4,12 @@ import type { NodeFilterOp } from "~~/server/utils/nodeFilters";
 /** Values Firestore takes in one array-contains-any. */
 export const ARRAY_ANY_LIMIT = 30;
 
-/** Chunked queries above which one read of the base set costs less. A sector
- * has at most 1,254 companies (szpitale, 42 chunks, on the 2026-11-23 export). */
-const MAX_CHUNKS = 60;
+/** Chunked queries above which one read of the base set costs less, as a person
+ * tied to companies in several chunks is read once for each. On the 2026-12-10
+ * export hospitals and waterworks together are 2,355 companies, 79 chunks:
+ * 17,465 people read where the base set is 30,764, and 3,618 of 4,717 for a
+ * guest. Near 100 chunks a guest's read costs the same either way. */
+const MAX_CHUNKS = 100;
 /** Chunked queries in flight at once. */
 const CHUNK_CONCURRENCY = 8;
 /** A read at least this big is logged, with what put it in memory. */

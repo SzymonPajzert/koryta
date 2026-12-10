@@ -204,7 +204,7 @@ describe("AutografPage", () => {
     });
 
     expect(currentQuery()).toMatchObject({
-      category: "szpitale",
+      category: ["szpitale"],
       minEmploymentDate: "2020-01-01",
       minVotes: 5,
       teryt: "teryt14",

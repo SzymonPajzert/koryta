@@ -4,11 +4,11 @@ import { expect, type Locator, type Page } from "@playwright/test";
  *
  * The menu is as wide as the widest option its virtual list has rendered, and
  * which options those are depends on timing. The „Typ podmiotu” menu comes out
- * 288.8 px wide with „Przychodnie i opieka ambulatoryjna” out of the list and
- * 290.1 px with it in, so a shot of the whole box was 289 px on one run and
- * 291 px on the next. Every option shown ends inside this strip, and the strip
- * stops before the menu's rounded corner. */
-const STRIP = 284;
+ * 316.8 px wide with „Przychodnie i opieka ambulatoryjna” out of the list and
+ * 318.1 px with it in, so a shot of the whole box would be a pixel or two wider
+ * on one run than on the next. Every option shown ends inside this strip, and
+ * the strip stops before the menu's rounded corner. */
+const STRIP = 312;
 
 /** Shoots the open menu `menu` (its listbox) as a fixed-width strip. */
 export async function expectSelectMenuShot(

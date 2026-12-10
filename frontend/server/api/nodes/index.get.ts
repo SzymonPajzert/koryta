@@ -12,6 +12,7 @@ import {
 } from "~~/server/utils/fetch";
 import {
   buildStructuralFilterOps,
+  categoryParam,
   matchedTargets,
   placeNames,
   type NodeFilterOp,
@@ -44,7 +45,7 @@ const queryValidator = z.object({
   companyTeryt: z.string().optional(),
   krs: z.union([z.string(), z.array(z.string())]).optional(),
   place: z.union([z.string(), z.array(z.string())]).optional(),
-  category: z.string().optional(),
+  category: categoryParam,
   visibility: z.enum(["public", "private"]).optional(),
   hideVoted: z.enum(["all", "no_votes", "has_votes"]).optional(),
   currentlyEmployed: z.enum(["all", "any", "selected"]).optional(),
@@ -439,11 +440,8 @@ export default defineEventHandler(async (event) => {
     const db = getFirestore("koryta-pl");
 
     const edgeScope = user ? "all" : "approved";
-    const { ops, empty, targetIds } = await buildStructuralFilterOps(
-      db,
-      query,
-      edgeScope,
-    );
+    const { ops, empty, targetIds, categoryByPlace } =
+      await buildStructuralFilterOps(db, query, edgeScope);
     if (empty) {
       return { nodes: {}, total: 0 };
     }
@@ -520,6 +518,8 @@ export default defineEventHandler(async (event) => {
     // can mark them, and the names of the companies among them, for a row
     // that reached one only through the company it works for. Present but
     // empty means the filters are set and nothing the rows hold matched them.
+    // With a category, also the one each of those companies is here for,
+    // which is the icon it gets in the row.
     if (targetIds) {
       const matched = matchedTargets(
         nodesArray,
@@ -527,15 +527,19 @@ export default defineEventHandler(async (event) => {
         edgeScope,
         query.currentlyEmployed,
       );
+      const matchedIds = [...new Set(Object.values(matched).flat())];
       return {
         nodes: nodesRecord,
         total,
         matched,
-        matchedPlaces: await placeNames(
-          db,
-          Object.values(matched).flat(),
-          !!user,
-        ),
+        matchedPlaces: await placeNames(db, matchedIds, !!user),
+        matchedCategories:
+          categoryByPlace &&
+          Object.fromEntries(
+            matchedIds
+              .filter((id) => id in categoryByPlace)
+              .map((id) => [id, categoryByPlace[id]]),
+          ),
       };
     }
 

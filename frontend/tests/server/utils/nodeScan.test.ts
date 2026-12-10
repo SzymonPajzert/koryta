@@ -208,7 +208,7 @@ describe("readMatching, a wide op", () => {
 
     const read = await readMatching(
       db,
-      [typeOp, wideOp(regions(61 * 30)), approvedOp],
+      [typeOp, wideOp(regions(101 * 30)), approvedOp],
       { label: "test" },
     );
 

@@ -403,6 +403,93 @@ describe("buildStructuralFilterOps, company level filters", () => {
     expect(ops[0]!.applyMem(nodes).map((n) => n.id)).toEqual(["atMazHospital"]);
   });
 
+  describe("with several categories", () => {
+    beforeEach(() => {
+      mockFetchNodes.mockImplementation(() =>
+        Promise.resolve({
+          elektrownia: { categories: ["energetyka"] },
+          pge: { categories: ["energetyka", "skarb-panstwa"] },
+          pkp: { categories: ["koleje", "skarb-panstwa"] },
+          lot: { categories: ["skarb-panstwa"] },
+          // As an ingest inside another list leaves it.
+          wars: {
+            categories: { 0: "koleje", 1: "skarb-panstwa", 2: "w-likwidacji" },
+          },
+          syndyk: { categories: ["energetyka", "w-upadlosci"] },
+        }),
+      );
+    });
+
+    const found = async (category: string | string[]) => {
+      const built = await buildStructuralFilterOps(
+        db,
+        { category },
+        "approved",
+      );
+      return { ...built, targetIds: built.targetIds?.sort() };
+    };
+
+    it("takes a company in any of the sectors", async () => {
+      const { targetIds, ops } = await found(["koleje", "energetyka"]);
+      expect(targetIds).toEqual([
+        "elektrownia",
+        "pge",
+        "pkp",
+        "syndyk",
+        "wars",
+      ]);
+      expect(ops).toHaveLength(1);
+    });
+
+    it("takes the Treasury's alone, with a sector", async () => {
+      expect((await found(["energetyka", "skarb-panstwa"])).targetIds).toEqual([
+        "pge",
+      ]);
+      expect(
+        (await found(["energetyka", "koleje", "skarb-panstwa"])).targetIds,
+      ).toEqual(["pge", "pkp", "wars"]);
+    });
+
+    it("takes those being wound up alone, either way", async () => {
+      expect(
+        (await found(["energetyka", "koleje", "w-likwidacji", "w-upadlosci"]))
+          .targetIds,
+      ).toEqual(["syndyk", "wars"]);
+    });
+
+    it("asks it of one company: not a sector here and the owner there", async () => {
+      const { ops } = await found(["energetyka", "skarb-panstwa"]);
+      expect(
+        ops[0]!
+          .applyMem([
+            worker("both", ["pge"]),
+            worker("apart", ["elektrownia", "lot"]),
+          ])
+          .map((n) => n.id),
+      ).toEqual(["both"]);
+    });
+
+    it("finds nobody where no company is in all of them", async () => {
+      expect((await found(["szpitale", "skarb-panstwa"])).empty).toBe(true);
+    });
+
+    it("says which of them each company is here for, a sector first", async () => {
+      const { categoryByPlace } = await found([
+        "skarb-panstwa",
+        "koleje",
+        "energetyka",
+      ]);
+      expect(categoryByPlace).toMatchObject({
+        pge: "energetyka",
+        pkp: "koleje",
+        wars: "koleje",
+      });
+      expect((await found("skarb-panstwa")).categoryByPlace).toMatchObject({
+        pge: "skarb-panstwa",
+      });
+    });
+  });
+
   it("filters by place node id, without going to the register", async () => {
     // The identifier a ministry or an urząd can be named by: it has no KRS
     // number, so the register lookup would find nothing to filter on.
