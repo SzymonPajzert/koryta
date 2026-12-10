@@ -1,4 +1,5 @@
 import collections
+import functools
 import re
 import sys
 import typing
@@ -14,24 +15,31 @@ from pipelines import PeoplePayloads
 from util.polish import format_person_name
 
 
-@pytest.fixture
+@pytest.fixture(scope="module")
 def ctx():
     return setup_context()[0]
 
 
-@pytest.fixture
-def outputs_df(ctx, request):
-    # TODO the params should be handled by the pipeline migration
-    if request.param == "":
-        with patch.object(sys, "argv", ["koryta", "PeoplePayloads", "--all"]):
-            pipeline = PeoplePayloads()
-            return pipeline.read_or_process(ctx)
+@pytest.fixture(scope="module")
+def payloads_of(ctx):
+    """The payloads of a region, or of everybody for "". A build takes
+    minutes, so each is built once and shared: a test must not change it.
+    `outputs_df` cannot be module-scoped instead: pytest-fast-first mixes its
+    params, and each change of one would build again."""
 
-    with patch.object(
-        sys, "argv", ["koryta", "PeoplePayloads", "--region", request.param]
-    ):
-        pipeline = PeoplePayloads()
-        return pipeline.read_or_process(ctx)
+    @functools.cache
+    def build(region: str):
+        query = ["--region", region] if region else ["--all"]
+        # TODO the params should be handled by the pipeline migration
+        with patch.object(sys, "argv", ["koryta", "PeoplePayloads", *query]):
+            return PeoplePayloads().read_or_process(ctx)
+
+    return build
+
+
+@pytest.fixture
+def outputs_df(payloads_of, request):
+    return payloads_of(request.param)
 
 
 @pytest.fixture
@@ -171,18 +179,9 @@ class EveryPayload:
 
 
 @pytest.fixture(scope="module")
-def every_payload() -> EveryPayload:
-    """Every payload `--all` builds, read once by each check below.
-
-    Only what the checks find is kept. The pipeline is volatile, so
-    `outputs_df` builds it again for test_expected_wikipedia and
-    test_election_year_counts later in the module, and the payloads held
-    beside each of those builds would add about 0.7 GB to the tests step's
-    peak.
-    """
-    with patch.object(sys, "argv", ["koryta", "PeoplePayloads", "--all"]):
-        df = PeoplePayloads().read_or_process(setup_context()[0])
-    payloads = df.to_dict(orient="records")
+def every_payload(payloads_of) -> EveryPayload:
+    """What the checks below find in every payload `--all` builds."""
+    payloads = payloads_of("").to_dict(orient="records")
     return EveryPayload(
         len(payloads),
         spells_stated_twice(payloads),

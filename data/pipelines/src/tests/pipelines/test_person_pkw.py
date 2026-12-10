@@ -85,13 +85,13 @@ def test_check_no_nulls(column, df):
     ],
 )
 def test_check_no_whitespaces(column, df):
-    for row in df.to_dict(orient="records"):
-        value = row[column]
+    # The one column, not a dict of every row: there are two million.
+    for i, value in enumerate(df[column]):
         if value is None:
             continue
         if not isinstance(value, str):
             value = str(value)
-        assert value.strip() == value, f"whitespaces in {row}"
+        assert value.strip() == value, f"whitespaces in {df.iloc[i].to_dict()}"
 
 
 #: The województwo of each European district's seat - see `european_districts`.
