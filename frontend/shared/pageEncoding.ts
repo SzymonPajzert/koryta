@@ -166,6 +166,12 @@ function encodingFromBom(bytes: Uint8Array): string | undefined {
   return undefined;
 }
 
+/** The markup `encodingInHead` reads, matched in the order the page has it, so
+ * that a comment hides whatever is inside it: comments, `<meta>` tags and the
+ * end of the head. A comment left open runs to the end, as in a browser. */
+const HEAD_MARKUP =
+  /<!(?=--)[\s\S]*?(?:-->|$)|<meta\b[^>]*>|<\/head\s*>|<body[\s>]/gi;
+
 /** The charset a `<meta>` in the page's head declares, in either of the two
  * forms there are: `<meta charset="utf-8">`, and the older
  * `<meta http-equiv="Content-Type" content="text/html; charset=iso-8859-2">`,
@@ -175,13 +181,12 @@ function encodingFromBom(bytes: Uint8Array): string | undefined {
  * every encoding this can find, reads as itself whatever the page turns out to
  * be in. */
 function encodingInHead(bytes: Uint8Array): string | undefined {
-  let head = new TextDecoder("latin1").decode(bytes.subarray(0, HEAD_BYTES));
-  const end = head.search(/<\/head\s*>|<body[\s>]/i);
-  if (end >= 0) head = head.slice(0, end);
-  // A tag commented out declares nothing.
-  head = head.replace(/<!--[\s\S]*?-->/g, "");
+  const head = new TextDecoder("latin1").decode(bytes.subarray(0, HEAD_BYTES));
 
-  for (const [tag] of head.matchAll(/<meta\b[^>]*>/gi)) {
+  for (const [tag] of head.matchAll(HEAD_MARKUP)) {
+    // A tag commented out declares nothing.
+    if (tag.startsWith("<!--")) continue;
+    if (!/^<meta/i.test(tag)) break; // the end of the head
     const label = /\bcharset\s*=\s*["']?\s*([^\s"'/>;]+)/i.exec(tag)?.[1];
     const encoding = encodingNamed(label);
     if (!encoding) continue;

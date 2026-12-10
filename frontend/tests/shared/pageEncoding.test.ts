@@ -215,6 +215,28 @@ describe("decodePage", () => {
     });
   });
 
+  it("reads no <meta> from a comment left open", () => {
+    const page = bytes(
+      '<html><head><!-- <meta charset="windows-1250"><title>Radni s\xb1</title></head></html>',
+    );
+
+    expect(decodePage(page, "text/html")).toMatchObject({
+      encoding: "iso-8859-2",
+      source: "guess",
+    });
+  });
+
+  it("reads a <meta> past a comment that mentions the end of the head", () => {
+    const page = bytes(
+      '<html><head><!-- </head><body> --><!--><meta charset="windows-1250"><title>Radni s\xb9</title></head></html>',
+    );
+
+    expect(decodePage(page, "text/html")).toMatchObject({
+      encoding: "windows-1250",
+      source: "meta",
+    });
+  });
+
   it("takes a <meta> that claims UTF-16 as UTF-8", () => {
     // Its head was just read one byte to a character, so it is not UTF-16.
     const page = new TextEncoder().encode(
