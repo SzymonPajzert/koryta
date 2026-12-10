@@ -150,6 +150,7 @@ export { default as opinie_kolejka } from "./items/opinie-kolejka";
 export { default as opinie_linijki_i_problemy_qa } from "./items/opinie-linijki-i-problemy-qa";
 export { default as opinie_poprawki_z_qa } from "./items/opinie-poprawki-z-qa";
 export { default as opinie_zgloszenie_z_linku_podswietlone } from "./items/opinie-zgloszenie-z-linku-podswietlone";
+export { default as opis_spolki_bez_osob } from "./items/opis-spolki-bez-osob";
 export { default as opis_w_wyszukiwarce } from "./items/opis-w-wyszukiwarce";
 export { default as opisy_powiazan_naprawde_sie_rysuja } from "./items/opisy-powiazan-naprawde-sie-rysuja";
 export { default as opublikuj_z_kolejki_w_aktywnosci } from "./items/opublikuj-z-kolejki-w-aktywnosci";
