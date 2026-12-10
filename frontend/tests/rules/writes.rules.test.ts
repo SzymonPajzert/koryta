@@ -184,8 +184,8 @@ describe("notes", () => {
 });
 
 describe("votes", () => {
-  /** What `castVote`, `castVoteOnce` and `saveCommentOnce` in
-   * app/composables/votes.ts write: always a merge. */
+  /** What `castVote` and `castVoteOnce` in app/composables/votes.ts write:
+   * always a merge. */
   const vote = (db: Firestore, id: string, data: Record<string, unknown>) =>
     setDoc(doc(db, "votes", id), data, { merge: true });
 
@@ -209,7 +209,13 @@ describe("votes", () => {
     await vote(reader, "person_reader", onPerson({ interesting: 5 }));
     await vote(reader, "person_reader", onPerson({ quality: -5 }));
     await vote(reader, "person_reader", {
-      ...onPerson({}),
+      ...onPerson({ correct: 1 }),
+      comment: "Zarząd od 2016",
+    });
+
+    const stored = await getDoc(doc(reader, "votes/person_reader"));
+    expect(stored.data()).toMatchObject({
+      categoryVotes: { interesting: 5, quality: -5, correct: 1 },
       comment: "Zarząd od 2016",
     });
   });
