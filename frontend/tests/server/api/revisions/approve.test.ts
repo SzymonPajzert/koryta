@@ -1,6 +1,11 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { requireAdmin } from "../../../../server/utils/auth";
 import { afterHandPublication } from "../../../../server/utils/declarationDecisions";
+import {
+  applyNodeMerge,
+  countDispositions,
+  planEdgeMoves,
+} from "../../../../server/utils/merge";
 import { notifyRevisionReviewed } from "../../../../server/utils/revisionNotifications";
 import handler from "../../../../server/api/revisions/approve.post";
 
@@ -112,8 +117,8 @@ function requestApproval(extra: Record<string, unknown> = {}) {
 /** A pending edge revision on `edge-1`, plus the edge it describes.
  *
  * The stored edge defaults to the revision's own data because that is the usual
- * case - the proposal changes a detail, not an end. Tests that check the moment
- * an end moves pass the two separately.
+ * case. Tests of an edge that has changed since the revision was filed pass the
+ * two separately.
  */
 function storeEdgeRevision(
   data: Record<string, unknown>,
@@ -526,14 +531,12 @@ describe("api/revisions/approve", () => {
       expect(result.published).toBe(false);
     });
 
-    it("refuses a revision that moves a live relation onto a hidden page", async () => {
-      // The revision is itself what breaks the rule: both stored ends are live,
-      // and only the snapshot about to be written points at a draft. Checking
-      // what is stored rather than what is being written would let this one
-      // through.
+    it("asks about the pages the relation joins, not the ones its revision names", async () => {
+      // Moved onto node-c since the revision was filed, and approving it
+      // leaves it there.
       storeEdgeRevision(
-        { source: "node-a", target: "node-c" },
-        { source: "node-a", target: "node-b", published: true },
+        { source: "node-a", target: "node-b" },
+        { source: "node-a", target: "node-c", published: true },
       );
       stored["nodes/node-a"] = { name: "Anna Nowak", published: true };
       stored["nodes/node-b"] = { name: "Bogdan Lis", published: true };
@@ -561,6 +564,71 @@ describe("api/revisions/approve", () => {
 
       expect(result.published).toBe(true);
       expect(mockGetAll).not.toHaveBeenCalled();
+    });
+  });
+
+  describe("a relation moved off a page merged away", () => {
+    const filed = {
+      source: "duplicate",
+      target: "company",
+      type: "employed",
+      name: "Prezes zarządu",
+    };
+
+    /** Merges `duplicate` into `survivor` the way /api/nodes/merge does, with
+     * `edge-1` on the duplicate and `rev-1` filed against it before that. */
+    function mergePages() {
+      stored["nodes/duplicate"] = { name: "Jan Nowak", published: true };
+      stored["nodes/survivor"] = { name: "Jan Adam Nowak", published: true };
+      stored["nodes/company"] = { name: "Wodociągi", published: true };
+      storeEdgeRevision(filed, {
+        ...filed,
+        name: "Członek zarządu",
+        published: true,
+      });
+
+      const edges = planEdgeMoves(
+        [{ id: "edge-1", data: () => stored["edges/edge-1"] }] as never,
+        [],
+        "duplicate",
+        "survivor",
+      );
+      const batch = {
+        set: vi.fn(),
+        update: (ref: { path: string }, fields: Record<string, unknown>) => {
+          stored[ref.path] = { ...stored[ref.path], ...fields };
+        },
+      };
+      applyNodeMerge(
+        mockDb as never,
+        batch as never,
+        { uid: "admin-uid" },
+        {
+          duplicate_id: "duplicate",
+          survivor_id: "survivor",
+          edges,
+          counts: countDispositions(edges),
+          votes: [],
+          carried: {},
+        },
+        "ta sama osoba",
+        new Map([["edge-1", stored["edges/edge-1"]!]]),
+      );
+    }
+
+    it("stays on the survivor when a revision from before is approved", async () => {
+      mergePages();
+      expect(stored["edges/edge-1"]).toMatchObject({ source: "survivor" });
+
+      const result = await handler({} as never);
+
+      expect(writtenTarget()).toMatchObject({
+        source: "survivor",
+        target: "company",
+        name: "Prezes zarządu",
+      });
+      // Live throughout: the page it left is gone, and does not hold it back.
+      expect(result).toMatchObject({ id: "edge-1", published: true });
     });
   });
 
