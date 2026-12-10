@@ -1,3 +1,5 @@
+import { AsyncResource } from "node:async_hooks";
+import type { Readable } from "node:stream";
 import { logger } from "firebase-functions/logger";
 
 // Firestore access used to be logged by hand, from the two helpers in
@@ -11,6 +13,7 @@ import { logger } from "firebase-functions/logger";
 //
 //   Query.get                 collection().get(), any where()/limit() query,
 //                             and collection group queries
+//   Query.stream              the same queries, a document at a time
 //   Firestore.getAll          db.getAll(), and DocumentReference.get(), which
 //                             is implemented in terms of it
 //   AggregateQuery.get        the .count().get() calls
@@ -26,8 +29,8 @@ import { logger } from "firebase-functions/logger";
 // ESM shim hands back undefined for each one - which would leave the patch
 // silently doing nothing, the exact failure this code exists to end.
 //
-// Not covered: Query.stream(), BulkWriter and listDocuments/listCollections.
-// Nothing on the server uses them; add them here if that changes.
+// Not covered: BulkWriter, which /api/stats/computeNodes writes with, and
+// listDocuments/listCollections, which nothing on the server uses.
 //
 // scripts/check-firestore-logging.ts exercises all of it against the emulator.
 
@@ -238,6 +241,45 @@ export function instrumentFirestore(db: FirebaseFirestore.Firestore): string[] {
               return snapshot;
             },
           );
+        },
+    ),
+  );
+
+  record(
+    "query.stream",
+    patch(
+      queryProto,
+      "stream",
+      (original) =>
+        function (this: unknown, ...args: unknown[]) {
+          const elapsed = timer();
+          const stream = original.apply(this, args) as Readable;
+          // Counted on the way into the stream. A "data" listener would count
+          // too, and set the documents flowing before anybody reads them.
+          let size = 0;
+          const push = stream.push.bind(stream);
+          stream.push = (doc: unknown, encoding) => {
+            if (doc !== null) size++;
+            return push(doc, encoding);
+          };
+          // "close" comes once, whether the stream was read to its end, broke
+          // off or was left. Bound to the request that asked: by then another
+          // may be running.
+          stream.once(
+            "close",
+            AsyncResource.bind(() => {
+              const described = describeQuery(this);
+              emit({
+                func: "query.stream",
+                kind: "read",
+                size,
+                billed: size + (described.offset ?? 0),
+                durationMs: elapsed(),
+                ...described,
+              });
+            }),
+          );
+          return stream;
         },
     ),
   );
