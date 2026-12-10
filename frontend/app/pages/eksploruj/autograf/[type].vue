@@ -282,10 +282,12 @@ useSeoMeta({
     isPartyStack.value
       ? partyStackHeading(partyStackCategory.value)
       : "Eksploruj - Wizualizacje",
+  // A text for both views: left undefined, it takes the site's own description
+  // off the page.
   description: () =>
     isPartyStack.value
       ? "Ile osób z każdej partii było w danym miesiącu na stanowisku."
-      : undefined,
+      : "Ile osób w każdej firmie ma powiązania polityczne i z którymi partiami.",
   twitterCard: "summary_large_image",
 });
 
