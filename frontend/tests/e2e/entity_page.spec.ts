@@ -87,6 +87,39 @@ test.describe("Entity page", () => {
     });
   });
 
+  test("a region with no page is a 404 that still opens the table", async ({
+    page,
+  }) => {
+    // Redirected, Google kept the region's url as the page's own, with nothing
+    // to show for it: robots.txt keeps a crawler out of the table.
+    const response = await page.goto(
+      "/region/wojewodztwo-pomorskie-teryt22?party=PO",
+      { waitUntil: "domcontentloaded" },
+    );
+    expect(response?.status()).toBe(404);
+
+    await expect(page).toHaveURL(/\/eksploruj\/tabela\?party=PO&teryt=22$/, {
+      timeout: 30_000,
+    });
+    await expect(page.locator(".v-data-table")).toBeVisible({
+      timeout: 30_000,
+    });
+  });
+
+  test("the /entity url of such a region ends at the same 404", async ({
+    request,
+  }) => {
+    const moved = await request.get("/entity/region/teryt22", {
+      maxRedirects: 0,
+    });
+
+    expect(moved.status()).toBe(301);
+    const region = moved.headers()["location"]!;
+    expect(region).toBe("/region/wojewodztwo-pomorskie-teryt22");
+    const answer = await request.get(region, { maxRedirects: 0 });
+    expect(answer.status()).toBe(404);
+  });
+
   test("a link that kept the full stop of its sentence opens the page", async ({
     page,
   }) => {

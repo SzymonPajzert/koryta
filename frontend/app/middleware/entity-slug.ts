@@ -1,5 +1,9 @@
 import type { Node, NodeType } from "~~/shared/model";
-import { generateEntityUrl, generateNodeUrl } from "~~/shared/slugs";
+import {
+  generateEntityUrl,
+  generateNodeUrl,
+  isNodePageUrl,
+} from "~~/shared/slugs";
 import { nodeUrlLocation, redirectToNodeUrl } from "~/composables/slugRedirect";
 
 /** Sends /entity/:type/:id on to the readable url for that node.
@@ -27,10 +31,13 @@ export default defineNuxtRouteMiddleware(async (to) => {
   }
 
   // Straight to where the node lives, not to the readable url of the type the
-  // link happened to name: a region went /entity/ -> /region/ -> the table, two
-  // redirects into a page robots.txt keeps Google out of.
-  const seoUrl =
+  // link happened to name. Except for a region with no page: on the server it
+  // goes to its readable url, which answers that with a 404.
+  let seoUrl =
     generateNodeUrl(node) ?? generateEntityUrl(destination, id, node.name);
+  if (import.meta.server && !isNodePageUrl(seoUrl)) {
+    seoUrl = generateEntityUrl(node.type, id, node.name);
+  }
   if (to.path === seoUrl) return;
 
   // A push, not a replace, and that is what makes the back button work.

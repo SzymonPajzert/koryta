@@ -1,8 +1,10 @@
 <template>
+  <!-- Nothing: the browser is on its way to the table. -->
+  <div v-if="tableUrl" />
   <!-- An article has a page of its own. `EntityDetailView` could not serve it:
        every section it renders for an article reads the local graph, which
        drops any edge with an article on either end. -->
-  <ArticleDetailView v-if="type === 'article'" :key="id" :node-id="id" />
+  <ArticleDetailView v-else-if="type === 'article'" :key="id" :node-id="id" />
   <!-- A company gets its own view for the same reason an article does: every
        section it wants - the register entry, who sits there now, who they took
        over from - is about a place, and none of them means anything on a
@@ -16,6 +18,7 @@ import {
   parseEntityUrlSlug,
   slugPrefixToNodeType,
   generateNodeUrl,
+  isNodePageUrl,
   mayBeMangledId,
   seoTypes,
   type SeoType,
@@ -34,6 +37,9 @@ const route = useRoute();
 const { id } = parseEntityUrlSlug(route.params.slug as string);
 const type = slugPrefixToNodeType(route.params.seoType as SeoType) as NodeType;
 
+/** The table filtered to a region, which has no page of its own yet. */
+let tableUrl: string | undefined;
+
 // Self-healing check
 const { data, status } = await authFetch<{ node: Node }>(`/api/nodes/${id}`);
 
@@ -42,7 +48,14 @@ if (status.value === "success" && data.value?.node?.name) {
   // A node type with no canonical url of its own stays where it is. Without the
   // guard the undefined fell through to navigateTo and redirected the visitor to
   // the site root, which is where every article link in the sitemap used to land.
-  if (expectedUrl && route.path !== expectedUrl) {
+  if (expectedUrl && !isNodePageUrl(expectedUrl)) {
+    tableUrl = nodeUrlLocation(expectedUrl, route);
+    // A 404 for a crawler: robots.txt keeps it out of the table, so a url
+    // redirected there stays in Google as a result it cannot describe. The
+    // browser still takes the reader to the table.
+    if (import.meta.server) setResponseStatus(useRequestEvent()!, 404);
+    else await navigateTo(tableUrl, { replace: true });
+  } else if (expectedUrl && route.path !== expectedUrl) {
     if (import.meta.server) {
       await redirectToNodeUrl(expectedUrl, route);
     } else {
