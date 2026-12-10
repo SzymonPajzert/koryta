@@ -237,6 +237,7 @@ export { default as spolka_nie_wypisana_dwa_razy } from "./items/spolka-nie-wypi
 export { default as spolki_skarbu_panstwa_maja_wlasciciela } from "./items/spolki-skarbu-panstwa-maja-wlasciciela";
 export { default as stanowiska_chmurka_w_kolejnosci_linii } from "./items/stanowiska-chmurka-w-kolejnosci-linii";
 export { default as stanowiska_trzecia_zakladka } from "./items/stanowiska-trzecia-zakladka";
+export { default as stara_rewizja_nie_przenosi_powiazania } from "./items/stara-rewizja-nie-przenosi-powiazania";
 export { default as stare_adresy_przenosza_na_stale } from "./items/stare-adresy-przenosza-na-stale";
 export { default as start_kampania_w_plausible } from "./items/start-kampania-w-plausible";
 export { default as statystyki_bez_migracji } from "./items/statystyki-bez-migracji";
