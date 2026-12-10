@@ -692,7 +692,7 @@ export type ClaimedAnswers = {
  * Holding the reader id is the only proof that the answers are this
  * person's, and that is enough. The id is 122 random bits, kept in the one
  * browser that made it and sent only to this site (never to Sentry: see
- * `PRIVATE_HEADERS` in sentry.server.config.ts), so it is not guessed; and
+ * `KEPT_HEADERS` in sentry.server.config.ts), so it is not guessed; and
  * what it unlocks is answers that never had a say. Somebody who did get hold
  * of one could only file a stranger's readings under their own account, one
  * answer a crop, which that account could give by reading the crops itself.

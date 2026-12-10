@@ -6,6 +6,7 @@ import "../../sentry.server.config";
 const sentry = vi.hoisted(() => ({
   client: undefined as ServerRuntimeClient | undefined,
   sent: [] as unknown[],
+  httpIntegration: vi.fn((_options: object) => ({ name: "Http" })),
 }));
 // Hoisted above the import, so the config starts this client: the SDK's own,
 // with a transport that keeps what it would put on the wire.
@@ -13,7 +14,7 @@ vi.mock("@sentry/nuxt", async () => {
   const { ServerRuntimeClient } =
     await vi.importActual<typeof import("@sentry/core")>("@sentry/core");
   return {
-    httpIntegration: () => ({ name: "Http" }),
+    httpIntegration: sentry.httpIntegration,
     init: (options: object) =>
       (sentry.client = new ServerRuntimeClient({
         ...options,
@@ -32,6 +33,9 @@ vi.mock("@sentry/nuxt", async () => {
 });
 
 const READER = "0f8fad5b-d9cb-469f-a165-70867728950e";
+// Made up, from the ranges kept for examples.
+const IPV4 = "203.0.113.7";
+const IPV6 = "2001:db8::7";
 
 /** The event the configured client puts on the wire. */
 async function sent(event: Event): Promise<Event> {
@@ -85,6 +89,57 @@ describe("sentry.server.config", () => {
     expect(event.contexts?.trace?.data).toEqual({
       "http.request.header.user_agent": "Firefox",
     });
+  });
+
+  it("sends an error without the visitor's address", async () => {
+    const event = await sent({
+      user: { id: "uid", ip_address: IPV4 },
+      request: {
+        url: "https://koryta.pl/osoba/jan-kowalski-1",
+        cookies: { seen_from: IPV4 },
+        headers: {
+          "x-forwarded-for": `${IPV4}, 198.51.100.23`,
+          "x-fah-client-ip": IPV4,
+          "X-Real-IP": IPV6,
+          forwarded: `for="[${IPV6}]";proto=https`,
+          cookie: `seen_from=${IPV4}`,
+          // A name nobody has used yet.
+          "x-new-proxy": IPV4,
+          "user-agent": "Firefox",
+          "x-forwarded-host": "koryta.pl",
+        },
+      },
+    });
+
+    expect(event.user).toEqual({ id: "uid" });
+    expect(event.request).toEqual({
+      url: "https://koryta.pl/osoba/jan-kowalski-1",
+      headers: { "user-agent": "Firefox", "x-forwarded-host": "koryta.pl" },
+    });
+  });
+
+  it("sends a transaction without it either", async () => {
+    const kept = {
+      "http.method": "GET",
+      "http.user_agent": "Firefox",
+      "server.address": "firestore.googleapis.com",
+    };
+    const event = await sent(
+      transaction({
+        "http.client_ip": IPV4,
+        "client.address": IPV4,
+        "net.peer.ip": IPV4,
+        "net.sock.peer.addr": IPV6,
+        "network.peer.address": IPV6,
+        "http.request.header.x_fah_client_ip": IPV4,
+        "http.request.header.x_new_proxy": IPV4,
+        "http.request.header.cookie.seen_from": IPV4,
+        ...kept,
+      }),
+    );
+
+    expect(event.contexts?.trace?.data).toEqual(kept);
+    expect(event.spans?.[0]?.data).toEqual(kept);
   });
 
   it("sends an error without the search that caused it, with the rest of what it says", async () => {
@@ -143,8 +198,19 @@ describe("sentry.server.config", () => {
     expect(JSON.stringify(event)).not.toContain("kowalski");
   });
 
+  it("sends no body of a request", async () => {
+    expect(sentry.httpIntegration).toHaveBeenCalledWith({
+      maxIncomingRequestBodySize: "none",
+    });
+    const event = await sent({
+      request: { method: "POST", data: '{"message":"Proszę usunąć mnie"}' },
+    });
+    expect(event.request).toEqual({ method: "POST", headers: {} });
+  });
+
   it("leaves an event with no request alone", async () => {
-    const event = await sent({ message: "boom" });
+    // As the SDK has a trace that no request started.
+    const event = await sent({ message: "boom", request: undefined });
     expect(event.message).toBe("boom");
     expect(event).not.toHaveProperty("request");
   });
