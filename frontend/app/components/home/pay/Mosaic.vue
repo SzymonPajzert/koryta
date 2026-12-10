@@ -248,7 +248,7 @@ function place(box: Placed) {
 /** A surname as it may break: after the hyphen of a double one. */
 function surnameParts(row: PayRow): string[] {
   const surname = row.person.name.trim().split(/\s+/).at(-1) ?? "";
-  return surname.split(/(?<=-)/);
+  return surname.match(/[^-]*-|[^-]+/g) ?? [surname];
 }
 
 /** „2,4 mln”, „944 tys.”, with „ok.” in front of an estimate: a tile has no
