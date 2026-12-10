@@ -39,6 +39,22 @@ describe("rowMatches", () => {
     });
   });
 
+  it("says which category each company is here for, by its name", () => {
+    const row = rowMatches(
+      [job("mesko", "MESKO"), job("mpk", "MPK KIELCE")],
+      new Set(["mesko", "pgz"]),
+      {
+        ...options,
+        matchedPlaces: { mesko: "MESKO", pgz: "PGZ" },
+        categories: { mesko: "obronnosc", pgz: "skarb-panstwa", mpk: "koleje" },
+      },
+    );
+    expect(row.matchedCategories).toEqual({
+      MESKO: "obronnosc",
+      PGZ: "skarb-panstwa",
+    });
+  });
+
   it("says an empty list, not nothing, when none of them matched", () => {
     const row = rowMatches([job("mpk", "MPK KIELCE")], new Set(), options);
     expect(row.matchedCompanies).toEqual([]);

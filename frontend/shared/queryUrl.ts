@@ -20,7 +20,11 @@
  * thing only the page can resolve, so they arrive as `lookup`.
  */
 
-import { categoryTitle } from "./companyCategories";
+import {
+  canonicalCategories,
+  categoryGroups,
+  categoryTitle,
+} from "./companyCategories";
 import { longDate } from "./dates";
 import { electionName, electionResultOptions } from "./electionDays";
 
@@ -176,6 +180,9 @@ export interface QueryChip {
   /** The parameter this chip stands for, and the filter control to open when
    * its body is clicked. */
   key: ShareKey;
+  /** The one value of the parameter this chip stands for, where each value has
+   * a chip. Its x drops that value alone. */
+  value?: string;
   /** Chip text. Never shortened here: the rail wraps rather than scrolls, so
    * there is room, and a clipped label is a filter the reader cannot check. */
   label: string;
@@ -313,10 +320,12 @@ export function queryChips(
     });
   }
 
-  const category = values(query.category)[0];
-  if (category !== undefined) {
+  // A chip for each category, with its own icon (decision on 2026-10-28),
+  // where several parties or elections share one.
+  for (const category of canonicalCategories(values(query.category))) {
     chips.push({
       key: "category",
+      value: category,
       label: categoryTitle(category),
       short: categoryTitle(category),
       admin: false,
@@ -474,6 +483,9 @@ const SENTENCE_ORDER: readonly ShareKey[] = [
   "minVotes",
 ];
 
+/** „Energetyka, Koleje lub Odpady”. */
+const ANY_OF = new Intl.ListFormat("pl", { type: "disjunction" });
+
 /** The query as one line of Polish: „Szpitale · Kraków · tylko szkice · wg
  * wyniku”.
  *
@@ -493,9 +505,18 @@ export function describeQuery(
   const byKey = new Map(
     queryChips(query, lookup).map((chip) => [chip.key, chip.short]),
   );
+  // „Energetyka lub Koleje · Skarb Państwa”: any one of the sectors, and the
+  // dot that narrows between every other two.
+  const categories = categoryGroups(
+    canonicalCategories(values(query.category)),
+  ).map((group) => ANY_OF.format(group.map(categoryTitle)));
 
   const words: string[] = [];
   for (const key of SENTENCE_ORDER) {
+    if (key === "category") {
+      words.push(...categories);
+      continue;
+    }
     const word = byKey.get(key);
     if (word !== undefined) words.push(word);
   }
@@ -529,7 +550,8 @@ export function shareQuery(
     // nothing.
     if (key === "sortDesc" && values(query.sortBy).length === 0) continue;
 
-    const kept = values(query[key]).filter((value) => value !== NEUTRAL[key]);
+    const all = values(query[key]).filter((value) => value !== NEUTRAL[key]);
+    const kept = key === "category" ? canonicalCategories(all) : all;
     if (kept.length === 0) continue;
     shared[key] = kept.length === 1 ? kept[0]! : kept;
   }

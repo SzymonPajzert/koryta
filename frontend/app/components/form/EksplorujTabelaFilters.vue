@@ -165,7 +165,7 @@
              it, so the pair cannot be split up later. -->
         <v-chip
           v-for="chip in railChips"
-          :key="chip.key"
+          :key="`${chip.key}:${chip.value ?? ''}`"
           size="small"
           variant="flat"
           border
@@ -488,7 +488,8 @@ const teryt = defineModel<string | null>("teryt");
 const companyTeryt = defineModel<string | null>("companyTeryt");
 /** Selected employers, by place node id. */
 const place = defineModel<string[] | null>("place");
-const category = defineModel<string | null>("category");
+/** What the employer is filed under, by `shared/companyCategories`. */
+const category = defineModel<string[] | null>("category");
 const hideVoted = defineModel<"all" | "no_votes" | "has_votes">("hideVoted");
 const currentlyEmployed = defineModel<"all" | "any" | "selected">(
   "currentlyEmployed",
@@ -636,7 +637,7 @@ function chipLook(chip: QueryChip): ChipLook {
   if (chip.key === "category") {
     return {
       surface: CHIP_SURFACES.category!,
-      icon: categoryIcon(category.value),
+      icon: categoryIcon(chip.value),
     };
   }
   // „Tylko szkice” in the same amber the table's `szkic` badge uses, and
@@ -721,8 +722,8 @@ const workRowFilters = computed(() =>
 /** How many filters are narrowing the table right now. On the button because a
  * panel that is quietly filtering behind a closed door is worse than no panel:
  * the reader sees a short list and no reason for it. Counted from the chips so
- * that the number and the rail can never disagree - one chip per filter, which
- * is why `place` with three employers counts once. */
+ * that the number and the rail can never disagree: `place` with three
+ * employers is one chip and counts once, and two categories are two. */
 const filtersLabel = computed(() =>
   chips.value.length ? `Filtry (${chips.value.length})` : "Filtry",
 );
@@ -809,9 +810,11 @@ function clearChip(chip: QueryChip) {
       case "companyTeryt":
         companyTeryt.value = null;
         break;
-      case "category":
-        category.value = null;
+      case "category": {
+        const rest = category.value?.filter((value) => value !== chip.value);
+        category.value = rest?.length ? rest : null;
         break;
+      }
       case "party":
         party.value = null;
         break;
@@ -865,10 +868,14 @@ function clearAll() {
 /* The rail takes the room the fixed-width controls leave and wraps inside it.
    `min-width: 0` because a flex item's default `min-width: auto` is its
    content, which would make a long chip push the count and the sort button off
-   the bar instead of moving itself to the next line. */
+   the bar instead of moving itself to the next line.
+
+   The padding keeps wrapped chips off the bar's edges. One line of them, with
+   it, is still within the bar's 44px. */
 .tabela-query-bar__rail {
   flex: 1 1 0;
   min-width: 0;
+  padding-block: 8px;
 }
 
 /* Same width whatever the number is, so the count does not shove the sort
@@ -901,6 +908,10 @@ function clearAll() {
   .tabela-query-bar__rail {
     flex-basis: 100%;
     order: 1;
+    padding-top: 0;
+  }
+  .tabela-query-bar__rail:not(:has(.v-chip)) {
+    padding-bottom: 0;
   }
   .tabela-query-bar__count {
     min-width: 0;

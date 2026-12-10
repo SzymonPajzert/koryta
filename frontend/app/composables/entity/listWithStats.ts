@@ -77,6 +77,7 @@ export async function useListWithStats(
         total?: number;
         matched?: Record<string, string[]>;
         matchedPlaces?: Record<string, string>;
+        matchedCategories?: Record<string, string>;
       }>("/api/nodes", {
         query: asked,
         headers,
@@ -124,6 +125,7 @@ export async function useListWithStats(
         subgraphNodes: sNodes,
         matched: nodesRes.matched,
         matchedPlaces: nodesRes.matchedPlaces ?? {},
+        matchedCategories: nodesRes.matchedCategories,
         // Read with the answer rather than off `apiQuery` later, which moves
         // the moment a filter does - before the rows it describes are back.
         currentOnly: asked.currentlyEmployed === "selected",
@@ -253,6 +255,7 @@ export async function useListWithStats(
         ...rowMatches(employments, hits, {
           seats: seats.value,
           matchedPlaces,
+          categories: pageData.value?.matchedCategories,
           currentOnly,
         }),
         elections,

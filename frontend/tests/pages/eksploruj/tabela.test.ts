@@ -19,7 +19,7 @@ const vuetify = createVuetify({ components, directives });
 // file defines.
 const { routeQuery, lastQuery, authUser, routerPush, placePages } = vi.hoisted(
   () => ({
-    routeQuery: { value: {} as Record<string, string> },
+    routeQuery: { value: {} as Record<string, string | string[]> },
     lastQuery: { value: null as { value: Query } | null },
     authUser: { value: null as { getIdTokenResult: () => unknown } | null },
     routerPush: vi.fn(),
@@ -134,7 +134,7 @@ vi.mock("vuefire", () => ({
   useDocument: vi.fn(() => ref(null)),
 }));
 
-async function mountPage(query: Record<string, string> = {}) {
+async function mountPage(query: Record<string, string | string[]> = {}) {
   routeQuery.value = query;
   lastQuery.value = null;
 
@@ -350,6 +350,11 @@ describe("/eksploruj/tabela's columns", () => {
 
     await mountPage({ electionResult: "won" });
     expect(currentQuery().electionResult).toBeUndefined();
+  });
+
+  it("asks for every category of the link, in the filter's order", async () => {
+    await mountPage({ category: ["skarb-panstwa", "energetyka"] });
+    expect(currentQuery().category).toEqual(["energetyka", "skarb-panstwa"]);
   });
 
   /** Two models written in one tick both start from the url as it was, and

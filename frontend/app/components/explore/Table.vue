@@ -276,7 +276,7 @@
                     class="mb-1 text-truncate d-flex company-chip"
                     :class="chipClasses(employer)"
                     variant="outlined"
-                    :prepend-icon="chipIcon(employer)"
+                    :prepend-icon="chipIcon(item, employer)"
                     :data-match="employer.match"
                   >
                     <span class="company-name">
@@ -613,9 +613,6 @@ const props = withDefaults(
     /** The result the page asks for alongside them, so a row marks the run
      * that won or lost rather than every run of that election. */
     matchedResult?: "all" | "won" | "lost";
-    /** The sector the page is filtered by, so a company it matched can carry
-     * the icon the sector's chip has in the filter bar. */
-    matchedCategory?: string | null;
   }>(),
   {
     page: 1,
@@ -644,7 +641,6 @@ const props = withDefaults(
     company: undefined,
     matchedElections: null,
     matchedResult: "all",
-    matchedCategory: null,
   },
 );
 
@@ -707,15 +703,14 @@ function chipClasses(chip: CompanyChip) {
     : "bg-surface-sage company-matched";
 }
 
-/** The sector's own icon, the one its chip in the filter bar has, on a company
- * in the sector: one the company filters let through, or one above an
- * employer. A company only seated in the region is not in the sector for
- * being there, so it carries none. */
-function chipIcon(chip: CompanyChip) {
-  if (!props.matchedCategory) return undefined;
-  return chip.match === "company" || chip.match === "owner"
-    ? categoryIcon(props.matchedCategory)
-    : undefined;
+/** The icon of the category a company is here for, the one that category's
+ * chip has in the filter bar: on a company the company filters let through,
+ * or one above an employer. A company only seated in the region is not in the
+ * category for being there, so it carries none. */
+function chipIcon(item: PersonRich, chip: CompanyChip) {
+  if (chip.match !== "company" && chip.match !== "owner") return undefined;
+  const category = item.matchedCategories?.[chip.name];
+  return category ? categoryIcon(category) : undefined;
 }
 
 const emit = defineEmits<{

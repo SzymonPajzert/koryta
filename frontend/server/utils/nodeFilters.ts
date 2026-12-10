@@ -3,6 +3,10 @@
 
 import { applyPartiesFilter, fetchNodes } from "~~/server/utils/fetch";
 import { ARRAY_ANY_LIMIT } from "~~/server/utils/nodeScan";
+import {
+  canonicalCategories,
+  categoryGroups,
+} from "~~/shared/companyCategories";
 import { asArray, pageIsPublic } from "~~/shared/model";
 import {
   isInWojewodztwo,
@@ -11,6 +15,7 @@ import {
   WOJEWODZTWO_MARKER,
 } from "~~/shared/teryt";
 import { electionResultKey, type ElectionResult } from "~~/shared/electionDays";
+import { z } from "zod";
 
 // Still exported from here, which is where every caller and half the comments
 // in the repo look for it. The definition moved to `shared/model` so that a
@@ -57,7 +62,9 @@ export type StructuralQuery = {
   /** Employer, by place node id. The identifier the table filters on: an
    * institution without a KRS number - a ministry, an urząd - has no other one. */
   place?: string | string[];
-  category?: string;
+  /** What the employer is filed under, by `shared/companyCategories`. Several
+   * combine the way `categoryGroups` says. */
+  category?: string | string[];
   currentlyEmployed?: "all" | "any" | "selected";
   minEmploymentDate?: string;
   minVotes?: number;
@@ -77,6 +84,13 @@ function toArray(value: string | string[] | undefined): string[] {
   if (!value) return [];
   return Array.isArray(value) ? value : [value];
 }
+
+/** `?category=`, once or repeated, as one list in one order: a person list
+ * kept in memory is kept under its query. */
+export const categoryParam = z
+  .union([z.string(), z.array(z.string())])
+  .transform((value) => canonicalCategories(toArray(value)))
+  .optional();
 
 function edgeTargetsField(
   edgeScope: "all" | "approved",
@@ -122,7 +136,9 @@ function memOnly(applyMem: NodeFilterOp["applyMem"]): NodeFilterOp {
  * other filters. `fields` is the union of what the ops read, for callers that
  * project their query - see `NodeFilterOp.fields`. `targetIds` are the place
  * and region ids the company and region filters resolved to, absent when
- * neither is set - see `matchedTargets`.
+ * neither is set - see `matchedTargets`. `categoryByPlace` says which of the
+ * categories asked for each company is filed under, the first in the filter's
+ * order, so a sector rather than its owner; absent without a category.
  */
 export async function buildStructuralFilterOps(
   db: FirebaseFirestore.Firestore,
@@ -133,16 +149,19 @@ export async function buildStructuralFilterOps(
   fields: string[];
   empty: boolean;
   targetIds?: string[];
+  categoryByPlace?: Record<string, string>;
 }> {
   const ops: NodeFilterOp[] = [];
   // Every id a `targetNodesOp` below was handed. Place and region node ids
   // cannot collide, so the two filters share one list.
   let targetIds: string[] | undefined;
+  let categoryByPlace: Record<string, string> | undefined;
   const result = (empty: boolean) => ({
     ops,
     fields: [...new Set(ops.flatMap((op) => op.fields ?? []))],
     empty,
     targetIds,
+    categoryByPlace,
   });
   // Firestore allows only one array-contains/array-contains-any clause per
   // query, so once one op uses it, later array ops must run in memory.
@@ -214,18 +233,27 @@ export async function buildStructuralFilterOps(
     placeIdSets.push([...placeIds]);
   }
 
-  if (query.category) {
+  const categories = canonicalCategories(toArray(query.category));
+  if (categories.length > 0) {
     // Category -> place ids is resolved in memory from the cached place list:
     // `categories` on place nodes may be stored sanitized (as an object), so
     // it cannot be queried with array-contains.
-    const places = await fetchNodes("place");
-    placeIdSets.push(
-      Object.entries(places)
-        .filter(([, place]) =>
-          asArray<string>(place.categories).includes(query.category!),
-        )
-        .map(([id]) => id),
+    const places = Object.entries(await fetchNodes("place")).map(
+      ([id, place]) => ({ id, filed: asArray<string>(place.categories) }),
     );
+    // A set to a group, so that one company has to be in all of them.
+    for (const group of categoryGroups(categories)) {
+      placeIdSets.push(
+        places
+          .filter(({ filed }) => group.some((value) => filed.includes(value)))
+          .map(({ id }) => id),
+      );
+    }
+    categoryByPlace = {};
+    for (const { id, filed } of places) {
+      const first = categories.find((value) => filed.includes(value));
+      if (first) categoryByPlace[id] = first;
+    }
   }
 
   if (query.companyTeryt) {

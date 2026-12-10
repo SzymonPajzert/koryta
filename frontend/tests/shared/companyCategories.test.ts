@@ -1,8 +1,10 @@
 import { describe, it, expect } from "vitest";
 import {
+  canonicalCategories,
   companyCategories,
   companyCategoryValues,
   categoryFilterUrl,
+  categoryGroups,
   categoryMatchesQuery,
   categoryTitle,
   isKnownCategory,
@@ -76,6 +78,61 @@ describe("categoryTitle", () => {
     // category this build has never heard of. Showing the raw value beats an
     // empty chip: it is visible that something needs adding here.
     expect(categoryTitle("lotniska")).toBe("lotniska");
+  });
+});
+
+describe("canonicalCategories", () => {
+  it("is the same list whichever way the values were picked", () => {
+    const list = ["energetyka", "koleje", "skarb-panstwa"];
+    expect(
+      canonicalCategories(["skarb-panstwa", "koleje", "energetyka"]),
+    ).toEqual(list);
+    expect(
+      canonicalCategories(["koleje", "skarb-panstwa", "energetyka", "koleje"]),
+    ).toEqual(list);
+  });
+
+  it("keeps a value the site does not know only where it is alone", () => {
+    // The chip of a company the pipelines filed under it leads here.
+    expect(canonicalCategories(["lotniska"])).toEqual(["lotniska"]);
+    // Beside others it is junk, and would be a list of its own to read.
+    expect(canonicalCategories(["lotniska", "", "w-upadlosci"])).toEqual([
+      "w-upadlosci",
+    ]);
+    expect(canonicalCategories(["", "lotniska", "porty"])).toEqual([
+      "lotniska",
+    ]);
+  });
+
+  it("has nothing for a bare parameter", () => {
+    expect(canonicalCategories([""])).toEqual([]);
+  });
+});
+
+describe("categoryGroups", () => {
+  it("keeps the sectors, the owner and the statuses apart", () => {
+    expect(
+      categoryGroups([
+        "energetyka",
+        "koleje",
+        "skarb-panstwa",
+        "w-likwidacji",
+        "w-upadlosci",
+      ]),
+    ).toEqual([
+      ["energetyka", "koleje"],
+      ["skarb-panstwa"],
+      ["w-likwidacji", "w-upadlosci"],
+    ]);
+  });
+
+  it("has no group for what was not picked", () => {
+    expect(categoryGroups(["skarb-panstwa"])).toEqual([["skarb-panstwa"]]);
+    expect(categoryGroups([])).toEqual([]);
+  });
+
+  it("counts a value the site does not know as a sector", () => {
+    expect(categoryGroups(["lotniska"])).toEqual([["lotniska"]]);
   });
 });
 

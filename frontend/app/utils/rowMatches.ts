@@ -15,6 +15,9 @@ export type RowMatchOptions = {
   seats?: Record<string, PlaceRegion>;
   /** What to call the places among `hits` - the api's `matchedPlaces`. */
   matchedPlaces: Record<string, string>;
+  /** Which of the categories the page is filtered by each place among `hits`
+   * is filed under - the api's `matchedCategories`. */
+  categories?: Record<string, string>;
   /** The page asks for posts held now (`currentlyEmployed=selected`). */
   currentOnly: boolean;
 };
@@ -35,10 +38,13 @@ export type RowMatchOptions = {
 export function rowMatches(
   employments: RowEmployment[],
   hits: ReadonlySet<string> | undefined,
-  { seats, matchedPlaces, currentOnly }: RowMatchOptions,
+  { seats, matchedPlaces, categories = {}, currentOnly }: RowMatchOptions,
 ): Pick<
   PersonRich,
-  "matchedCompanies" | "seatedInMatchedRegion" | "matchedThrough"
+  | "matchedCompanies"
+  | "seatedInMatchedRegion"
+  | "matchedThrough"
+  | "matchedCategories"
 > {
   if (!hits) return {};
 
@@ -64,10 +70,20 @@ export function rowMatches(
           .filter((name): name is string => !!name)
       : [];
 
+  const names = [
+    ...Object.entries(matchedPlaces),
+    ...employments.map(({ placeId, name }) => [placeId, name] as const),
+  ].filter(([id]) => hits.has(id) && id in categories);
+
   return {
     matchedCompanies: [...matched],
     // Two employers can share a name, and the row draws one chip for both.
     seatedInMatchedRegion: [...seated].filter((name) => !matched.has(name)),
     matchedThrough: through,
+    ...(names.length > 0 && {
+      matchedCategories: Object.fromEntries(
+        names.map(([id, name]) => [name, categories[id]!]),
+      ),
+    }),
   };
 }

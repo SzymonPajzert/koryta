@@ -493,6 +493,9 @@ export type PersonRich = Person & {
    * ones above an employer of theirs, which the filters fold in through
    * ownership. Empty where a company of their own matched. */
   matchedThrough?: string[];
+  /** Which category the page is filtered by each of those companies is filed
+   * under, by its name: the icon on its chip. Absent without such a filter. */
+  matchedCategories?: Record<string, string>;
 };
 
 /** A node identified on the graph, carrying the extra fields a person has when

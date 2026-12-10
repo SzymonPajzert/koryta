@@ -31,6 +31,11 @@ const { db, personQueries, regions, companies } = vi.hoisted(() => {
     (_, i) => `teryt14${String(i).padStart(2, "0")}`,
   );
   const companies = Array.from({ length: 35 }, (_, i) => `company${i}`);
+  // Twenty in one sector and fifteen in another, two of them the Treasury's.
+  const categoriesOf = (i: number) => [
+    i < 20 ? "energetyka" : "koleje",
+    ...(i === 3 || i === 34 ? ["skarb-panstwa"] : []),
+  ];
   // As computeEdgeStats writes them: the regions, then their województwo.
   const withMarkers = (ids: string[]) =>
     ids.some((id) => id.startsWith("teryt14")) ? [...ids, "woj:14"] : ids;
@@ -54,6 +59,10 @@ const { db, personQueries, regions, companies } = vi.hoisted(() => {
     ...regions.map((id) => ({
       id,
       data: { type: "region", teryt: id.slice(5), name: id },
+    })),
+    ...companies.map((id, i) => ({
+      id,
+      data: { type: "place", name: id, categories: categoriesOf(i) },
     })),
     person("anna", [regions[0]!, companies[0]!], true),
     person("bartosz", [regions[34]!, companies[34]!], true),
@@ -165,6 +174,7 @@ type Listed = {
   nodes: Record<string, { id: string }>;
   total: number;
   matched?: Record<string, string[]>;
+  matchedCategories?: Record<string, string>;
 };
 
 async function list(query: Record<string, string>, signedIn = false) {
@@ -295,5 +305,46 @@ describe("GET /api/nodes for more companies than one query takes", () => {
       "draft",
     ]);
     expect(Object.keys(second.nodes)).toEqual(Object.keys(first.nodes));
+  });
+});
+
+describe("GET /api/nodes for several categories", () => {
+  const combined = (category: string[], page = "1") =>
+    list({ type: "person", category, limit: "2", page } as never);
+
+  it("reads a combination once, whichever way its url spells it", async () => {
+    personQueries.length = 0;
+    const first = await combined(["koleje", "energetyka"]);
+    expect(Object.keys(first.nodes)).toEqual(["anna", "bartosz"]);
+    expect(first.total).toBe(3);
+    // 35 companies in the two sectors: two chunks of the people tied to them.
+    expect(personQueries).toHaveLength(2);
+
+    const next = await combined(["energetyka", "junk", "koleje"], "2");
+    expect(Object.keys(next.nodes)).toEqual(["celina"]);
+    expect(personQueries).toHaveLength(2);
+  });
+
+  it("lets Firestore page the few companies a sector and the Treasury share", async () => {
+    personQueries.length = 0;
+    const listed = await combined(["skarb-panstwa", "energetyka"]);
+    expect(Object.keys(listed.nodes)).toEqual(["celina"]);
+    expect(personQueries).toHaveLength(1);
+    expect(personQueries[0]).toContainEqual({
+      field: "stats.edges.approved.targetNodeIds",
+      op: "array-contains-any",
+      value: ["company3"],
+    });
+    // Filed under both, it wears the sector's icon.
+    expect(listed.matchedCategories).toEqual({ company3: "energetyka" });
+  });
+
+  it("reads nobody where no company is in all of them", async () => {
+    personQueries.length = 0;
+    expect(await combined(["szpitale", "skarb-panstwa"])).toEqual({
+      nodes: {},
+      total: 0,
+    });
+    expect(personQueries).toHaveLength(0);
   });
 });

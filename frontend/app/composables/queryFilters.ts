@@ -18,13 +18,14 @@ function isEmpty(value: QueryValue): boolean {
   return Array.isArray(value) && value.length === 0;
 }
 
+function sameValues(a: readonly string[], b: readonly string[]): boolean {
+  return a.length === b.length && a.every((value, i) => value === b[i]);
+}
+
 export function sameQuery(a: LocationQuery, b: LocationQuery): boolean {
   const keys = new Set([...Object.keys(a), ...Object.keys(b)]);
   for (const key of keys) {
-    const left = readAll(a[key]);
-    const right = readAll(b[key]);
-    if (left.length !== right.length) return false;
-    if (left.some((value, index) => value !== right[index])) return false;
+    if (!sameValues(readAll(a[key]), readAll(b[key]))) return false;
   }
   return true;
 }
@@ -88,14 +89,27 @@ export function useQueryFilters(options: { resetOnChange?: string[] } = {}) {
     });
   }
 
-  /** A repeatable filter, absent from the url when empty. */
-  function arrayFilter(key: string): WritableComputedRef<string[] | null> {
-    return computed({
-      get: () => {
-        const values = [...new Set(readAll(route.query[key]))];
-        return values.length > 0 ? values : null;
+  /** A repeatable filter, absent from the url when empty.
+   *
+   * `inOrder` puts its values in one order, read and written, so that the
+   * same choice is the same url whichever way it was made.
+   *
+   * The list read is the one read before for as long as it holds the same
+   * values. A fresh one every time the url changes would set off whatever
+   * watches the filter - a new fetch of the rows, the page going back to the
+   * first - on a change of any other parameter. */
+  function arrayFilter(
+    key: string,
+    inOrder: (values: string[]) => string[] = (values) => values,
+  ): WritableComputedRef<string[] | null> {
+    return computed<string[] | null>({
+      get: (before) => {
+        const values = inOrder([...new Set(readAll(route.query[key]))]);
+        if (values.length === 0) return null;
+        return before && sameValues(before, values) ? before : values;
       },
-      set: (value) => void setQuery({ [key]: value }, { reset: true }),
+      set: (value) =>
+        void setQuery({ [key]: value && inOrder(value) }, { reset: true }),
     });
   }
 

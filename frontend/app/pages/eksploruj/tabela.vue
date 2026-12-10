@@ -82,7 +82,6 @@
           :draft-with-name="!!user"
           :matched-elections="filterElection"
           :matched-result="filterElectionResult"
-          :matched-category="filterCategory"
           @focus="focusPerson"
         />
       </v-card>
@@ -174,6 +173,7 @@ import { useListWithStats } from "~/composables/entity/listWithStats";
 import { hiddenTargetCount } from "~/utils/hiddenTargets";
 import { useQueryFilters } from "~/composables/queryFilters";
 import { external } from "~~/shared/colors";
+import { canonicalCategories } from "~~/shared/companyCategories";
 import { parties } from "~~/shared/misc";
 import { regionFilterOptions } from "~~/shared/teryt";
 import type { Person, PersonRich } from "~~/shared/model";
@@ -439,7 +439,7 @@ const {
   companiesLoading,
   loadCompanies,
 } = usePlaceFilterOnDemand(arrayFilter, setQuery);
-const filterCategory = stringFilter("category");
+const filterCategory = arrayFilter("category", canonicalCategories);
 const filterCurrentlyEmployed = choiceFilter<"all" | "any" | "selected">(
   "currentlyEmployed",
   "all",
@@ -542,7 +542,7 @@ const apiQuery = computed(
       krs: legacyKrs.value ?? undefined,
       teryt: filterTeryt.value || undefined,
       companyTeryt: filterCompanyTeryt.value || undefined,
-      category: filterCategory.value || undefined,
+      category: filterCategory.value ?? undefined,
       hideVoted:
         filterHideVoted.value !== "all" ? filterHideVoted.value : undefined,
       currentlyEmployed:

@@ -68,6 +68,7 @@ export { default as fakty_tylko_dla_zalogowanych } from "./items/fakty-tylko-dla
 export { default as feedback_button } from "./items/feedback-button";
 export { default as feedback_from_qa } from "./items/feedback-from-qa";
 export { default as filtr_kategoria_koleje } from "./items/filtr-kategoria-koleje";
+export { default as filtr_kilka_kategorii } from "./items/filtr-kilka-kategorii";
 export { default as filtr_typu_faktow_na_stronie_osoby } from "./items/filtr-typu-faktow-na-stronie-osoby";
 export { default as firma_z_wikipedii } from "./items/firma-z-wikipedii";
 export { default as formularz_spolki_branze_bez_skarbu_panstwa } from "./items/formularz-spolki-branze-bez-skarbu-panstwa";

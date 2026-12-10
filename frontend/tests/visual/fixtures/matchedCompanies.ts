@@ -22,15 +22,19 @@ const OWNER = {
 /** Answers the table's requests for the sector the way ./obronnosc.ts does -
  * with the stand-in company's people, as the server gives them, its `matched`
  * included - and then gives every one of them the two other employers, and
- * moves one of them to a company above their employer. */
-export async function answerWithMatches(page: Page) {
-  await answerForTheSector(page, { queue: false });
+ * moves one of them to a company above their employer.
+ *
+ * `standIn` is the category the stand-in company is there for, where the page
+ * is filtered by several: the first of them in the url. The company above is
+ * always the defence sector's. */
+export async function answerWithMatches(page: Page, standIn = SECTOR) {
+  await answerForTheSector(page, { queue: false, category: standIn });
 
   // Registered after ./obronnosc.ts's own, so Playwright runs it first.
   await page.route(
     (url) =>
       url.pathname === "/api/nodes" &&
-      url.searchParams.get("category") === SECTOR,
+      url.searchParams.get("category") === standIn,
     async (route) => {
       const url = new URL(route.request().url());
       url.searchParams.delete("category");
@@ -46,6 +50,7 @@ export async function answerWithMatches(page: Page) {
           ...answer,
           matched: { ...answer.matched, [THROUGH]: [OWNER.id] },
           matchedPlaces: { ...answer.matchedPlaces, [OWNER.id]: OWNER.name },
+          matchedCategories: { [STAND_IN]: standIn, [OWNER.id]: SECTOR },
         },
       });
     },
