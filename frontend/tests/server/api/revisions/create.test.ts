@@ -834,6 +834,48 @@ describe("api/revisions/create, an admin's own edit", () => {
     expect(nodeWrite()).toMatchObject({ description: "" });
   });
 
+  it("keeps what the edit does not mention, the name included", async () => {
+    given({
+      type: "place",
+      name: "Firma Testowa",
+      regonNumber: "000331501",
+      isPublic: true,
+      published: true,
+      revision_id: "revisions/before",
+    });
+    asAdmin();
+    mockReadBody.mockResolvedValue({
+      node_id: "bb",
+      content: "Spółka miejska",
+      apply: true,
+    });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result = await handler({} as any);
+
+    expect(result).toMatchObject({ applied: true });
+    expect(nodeWrite()).toMatchObject({
+      name: "Firma Testowa",
+      regonNumber: "000331501",
+      isPublic: true,
+      content: "Spółka miejska",
+    });
+    expect(nodeWrite()).not.toHaveProperty("nameSource");
+    expect(nodeWrite()).not.toHaveProperty("isPublicSource");
+  });
+
+  it("does not let an edit take the name away", async () => {
+    given(bielsko());
+    asAdmin();
+    mockReadBody.mockResolvedValue({ node_id: "bb", name: "", apply: true });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    await expect(handler({} as any)).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(mockCommit).not.toHaveBeenCalled();
+  });
+
   it("keeps a draft a draft", async () => {
     // Rewording a topic nobody has published yet is not publishing it.
     given({ ...bielsko(), published: false, revision_id: undefined });

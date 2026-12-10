@@ -379,6 +379,18 @@ const identifierRule =
  * would gain a blank field it never had. */
 const identifierFields = ["krsNumber", "regonNumber", "nipNumber"] as const;
 
+const formState = () =>
+  Object.fromEntries(
+    Object.entries(editData).map(([field, value]) => [
+      field,
+      JSON.stringify(value),
+    ]),
+  );
+
+/** The form as it opened. That need not be the stored page: a signed in reader
+ * is given its newest revision, approved or not. */
+let prefilled = formState();
+
 watch(dialog, (val) => {
   if (!val) return;
   // Prefill from the edited entity, or from `initialName` when proposing a new one
@@ -407,6 +419,7 @@ watch(dialog, (val) => {
   editData.sourceURL = entity.sourceURL || "";
   editData.shortName = entity.shortName || "";
   editData.description = entity.description || "";
+  prefilled = formState();
 });
 
 async function submit() {
@@ -420,7 +433,7 @@ async function submit() {
   error.value = null;
 
   try {
-    const body: Record<string, unknown> = {
+    let body: Record<string, unknown> = {
       name: editData.name,
       content: editData.content,
     };
@@ -474,7 +487,13 @@ async function submit() {
     }
 
     if (applies.value) {
-      body.apply = true;
+      // Only what the admin changed, since nobody compares the rest with the
+      // page before it goes live. The server keeps what it is not sent.
+      const state = formState();
+      const changed = Object.entries(body).filter(
+        ([field]) => !(field in state) || state[field] !== prefilled[field],
+      );
+      body = { ...Object.fromEntries(changed), apply: true };
     }
 
     const response = await authRequest<RevisionCreated>(

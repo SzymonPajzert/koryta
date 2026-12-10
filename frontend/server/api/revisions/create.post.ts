@@ -81,7 +81,9 @@ export default defineEventHandler(async (event): Promise<RevisionCreated> => {
   if (removal) {
     dataFields = { ...removal };
   } else {
-    const parsed = schema.safeParse(rawBody);
+    // An applied edit states only what it changes: a field it leaves out, the
+    // name included, stays as stored.
+    const parsed = (wantsApply ? schema.partial() : schema).safeParse(rawBody);
     if (!parsed.success) {
       throw createError({
         statusCode: 400,

@@ -150,6 +150,47 @@ describe("DialogProposeEditNode, whether a change waits for review", () => {
     expect(wrapper.emitted("submitted")).toEqual([["rev-2", false, true]]);
   });
 
+  it("applies only what the admin changed, not the rest of the form", async () => {
+    // What fills the form may be somebody's unreviewed proposal, or a copy of
+    // the page older than the last save.
+    answers({ applied: true });
+    const wrapper = await mount({
+      entity: { ...person(), parties: ["PSL"], education: "prawnik" },
+      canApply: true,
+      skipRedirect: true,
+    });
+    await open(wrapper);
+
+    await type("Treść (opcjonalnie)", "Radny miasta");
+    await type("Wykształcenie", "");
+    await click("Zapisz zmianę");
+
+    expect(sent()).toEqual({
+      node_id: "p1",
+      content: "Radny miasta",
+      education: "",
+      apply: true,
+    });
+  });
+
+  it("proposes the whole form, for a reviewer to compare with the page", async () => {
+    const wrapper = await mount({
+      entity: { ...person(), parties: ["PSL"], education: "prawnik" },
+      skipRedirect: true,
+    });
+    await open(wrapper);
+
+    await type("Treść (opcjonalnie)", "Radny miasta");
+    await click("Zaproponuj");
+
+    expect(sent()).toMatchObject({
+      name: "Jan Kowalski",
+      content: "Radny miasta",
+      parties: ["PSL"],
+      education: "prawnik",
+    });
+  });
+
   it("does not send an applied edit off to preview itself", async () => {
     // `?revisionId=` renders a page as a proposal would leave it. An applied
     // edit has left it that way already, so a host that forgot `skipRedirect`
