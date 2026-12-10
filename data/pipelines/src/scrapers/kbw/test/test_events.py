@@ -1,6 +1,7 @@
 from dataclasses import replace
 from datetime import date
 
+from scrapers.kbw.decisions import OTHER_OFFICE
 from scrapers.kbw.events import Event, decision_events, merge, row_events
 from scrapers.kbw.match import Candidacy, Places, Pool, boilerplate
 from scrapers.kbw.tables import table_rows
@@ -483,3 +484,6 @@ def test_merge_keeps_the_most_precise_day_and_any_reason():
         "wybór na posła",
     )
     assert change.sources == ("list", "page", "pdf")
+    # The one that names the office, before the most precise.
+    (change,) = merge([events[0], replace(events[1], reason=OTHER_OFFICE)])
+    assert (change.day_kind, change.reason) == ("effective", "wybór na posła")
