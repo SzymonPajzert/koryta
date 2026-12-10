@@ -124,8 +124,9 @@
           :entity="entity"
           :type="type"
           :extra-locations="searchLocations"
-          :backed="backedParties"
+          :backed="backed"
           @published="refreshNode()"
+          @applied="refreshNode()"
           @voted="emit('voted')"
         />
         <!-- Above the history the reader came for, the one ask on the page,
@@ -499,7 +500,7 @@ import { withoutRedundantRoleless } from "~~/shared/rolelessSpells";
 import { personPageCardProps } from "~/composables/personCard";
 import { predecessorsByEdge } from "~/utils/succession";
 import { employmentTowns } from "~/utils/companyLocation";
-import { backingYears, partiesOnlyBacked } from "~/utils/partyStatements";
+import { backedParties } from "~/utils/partyStatements";
 import CommentsSection from "@/components/comment/CommentsSection.vue";
 import FormAddRelationDialog from "~/components/form/AddRelationDialog.vue";
 import type { edgeTypeExt } from "~/composables/useEdgeTypes";
@@ -706,17 +707,12 @@ const searchLocations = computed(() => [
   ...employmentTowns(edges.value),
 ]);
 
-/** The person's parties that only a backing PKW recorded ties them to, with
- * its years: the header draws those apart from the rest. */
-const backedParties = computed(() => {
-  // The person's own candidacies run from them to a region: `targets`.
-  const candidacies = targets.value.filter((e) => e.type === "election");
-  const backed: Record<string, string[]> = {};
-  for (const party of partiesOnlyBacked(candidacies)) {
-    backed[party] = backingYears(candidacies, party);
-  }
-  return backed;
-});
+/** The person's parties that only a backing PKW recorded ties them to: the
+ * header draws those apart from the rest. Their own candidacies run from them
+ * to a region: `targets`. */
+const backed = computed(() =>
+  backedParties(targets.value, { live: subjectPublished.value }),
+);
 
 const owners = computed(() => {
   return sources.value.filter((e) => e.type === "owns");
