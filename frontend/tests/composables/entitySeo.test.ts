@@ -460,6 +460,14 @@ describe("entityDescription for a person, from their rows", () => {
       );
     });
 
+    it("stays once somebody has confirmed it as their own", () => {
+      expect(
+        entityDescription(node({ ...kowalski, confirmedParties: ["PSL"] }), 1, [
+          backed(),
+        ]),
+      ).toContain("Jan Kowalski (PO, PSL).");
+    });
+
     it("is left out of the stock sentence too", () => {
       // An undated run gives the description no facts to state.
       const text = entityDescription(kowalski, 1, [

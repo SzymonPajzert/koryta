@@ -95,7 +95,7 @@
                 v-model="editData.connectedParties"
                 :items="connectedOptions"
                 label="Powiązania z partiami"
-                hint="Przez inną osobę, np. rodzinę lub szefa"
+                hint="Blade na stronie: przez rodzinę, szefa albo samo poparcie"
                 persistent-hint
                 multiple
                 chips
@@ -286,6 +286,11 @@ import { authRequest } from "@/composables/auth";
 import { generateEntityUrl } from "~~/shared/slugs";
 import { parties } from "~~/shared/misc";
 import { asArray, publicSectorKnown, type NodeType } from "~~/shared/model";
+import {
+  partyFieldsFor,
+  partyTags,
+  statedPartyFields,
+} from "~~/shared/partyTags";
 import { companyCategories, isSector } from "~~/shared/companyCategories";
 import { isValidNip, isValidRegon } from "~~/shared/identifiers";
 
@@ -300,6 +305,9 @@ const props = defineProps<{
   /** Hides the built in activator, for callers that open the dialog via `open()`. */
   hideActivator?: boolean;
   skipRedirect?: boolean;
+  /** The person's parties that only a backing PKW recorded ties them to, where
+   * the host knows: pale on the page, so the form lists them with the ties. */
+  onlyBacked?: string[];
 }>();
 
 const emit = defineEmits<{
@@ -461,8 +469,12 @@ watch(dialog, (val) => {
   const entity = props.entity ?? {};
   editData.name = entity.name || props.initialName || "";
   editData.content = entity.content || "";
-  editData.parties = Array.isArray(entity.parties) ? [...entity.parties] : [];
-  editData.connectedParties = asArray<string>(entity.connectedParties);
+  // The two lists are the page's full and pale tags.
+  const tags = partyTags(entity, props.onlyBacked);
+  editData.parties = tags.filter((tag) => !tag.tie).map((tag) => tag.party);
+  editData.connectedParties = tags
+    .filter((tag) => tag.tie)
+    .map((tag) => tag.party);
   editData.mainParty =
     typeof entity.mainParty === "string" ? entity.mainParty : "";
   editData.birthDate = entity.birthDate || "";
@@ -537,18 +549,19 @@ async function submit() {
     }
 
     if (type.value === "person") {
-      body.parties = editData.parties;
-      // Stated only where there is something to say, so that a form nobody
-      // touched files no change; "" clears a stored one.
-      const connected = editData.connectedParties.filter(
-        (party) => !editData.parties.includes(party),
+      const fields = partyFieldsFor(
+        props.entity,
+        { full: editData.parties, pale: editData.connectedParties },
+        props.onlyBacked,
       );
-      if (connected.length || asArray(props.entity?.connectedParties).length) {
-        body.connectedParties = connected;
-      }
-      if (editData.mainParty || props.entity?.mainParty) {
-        body.mainParty = editData.mainParty;
-      }
+      // "" clears a stored main party.
+      Object.assign(
+        body,
+        statedPartyFields(props.entity, {
+          ...fields,
+          mainParty: editData.mainParty,
+        }),
+      );
       body.birthDate = editData.birthDate;
       body.education = editData.education;
       body.wikipedia = editData.wikipedia;

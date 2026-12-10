@@ -90,6 +90,7 @@ export const revisionFieldLabels: Record<string, string> = {
   parties: "partie",
   mainParty: "partia główna",
   connectedParties: "powiązania z partiami",
+  confirmedParties: "potwierdzone partie",
   birthDate: "data urodzenia",
   education: "wykształcenie",
   wikipedia: "Wikipedia",
