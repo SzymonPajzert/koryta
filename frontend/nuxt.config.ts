@@ -440,6 +440,13 @@ export default defineNuxtConfig({
     // these. `/plik` alone needs nothing - it is a 404.
     "/eksploruj/tabela": { robots: false },
     "/profil": { robots: false },
+    // Signed-in only: anybody else, Google's renderer included, is sent on to
+    // /login. Said here because `robots: false` in a page's `definePageMeta`
+    // has no effect: the module reads it after Nitro has taken its config.
+    "/eksploruj/nowe": { robots: false },
+    "/oswiadczenia/znalezione": { robots: false },
+    "/qa": { robots: false },
+    "/rozszerzenie": { robots: false },
     // The social cards, which robots.txt leaves open for the link-preview bots.
     "/_og/**": { robots: false },
 
