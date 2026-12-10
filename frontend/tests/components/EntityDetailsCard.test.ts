@@ -4,6 +4,7 @@ import { flushPromises } from "@vue/test-utils";
 import { computed, nextTick, ref } from "vue";
 import * as firestore from "firebase/firestore";
 import EntityDetailsCard from "../../app/components/EntityDetailsCard.vue";
+import PartyChip from "../../app/components/PartyChip.vue";
 import {
   anonymousRequest,
   authRequest,
@@ -293,16 +294,16 @@ describe("EntityDetailsCard", () => {
         backed: { PSL: ["2018"] },
       },
     });
-    const chips = wrapper.get(".v-card-title").findAll(".chip");
+    const chips = wrapper.findAllComponents(PartyChip);
 
-    expect(chips.map((chip) => chip.text())).toEqual(["PO", "PSL"]);
-    expect(chips[0]!.classes()).not.toContain("chip--backing");
-    expect(chips[1]!.classes()).toContain("chip--backing");
-    expect(chips[1]!.attributes("title")).toBe(
+    expect(chips.map((chip) => chip.props("party"))).toEqual(["PO", "PSL"]);
+    expect(chips[0]!.props("tie")).toBeUndefined();
+    expect(chips[1]!.props("tie")).toBe("backing");
+    expect(chips[1]!.props("note")).toBe(
       "Poparcie kandydatury w wyborach 2018 (PKW)",
     );
-    // No label, as the parties have none.
-    expect(wrapper.get(".v-card-title").text()).not.toContain("poparcie");
+    // Reached by the keyboard, for its note.
+    expect(chips[1]!.get(".chip").attributes("tabindex")).toBe("0");
   });
 
   it("marks an unpublished page as a draft, and says nothing on a live one", async () => {
