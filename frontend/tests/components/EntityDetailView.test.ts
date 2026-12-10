@@ -9,6 +9,7 @@ import PersonChanges from "../../app/components/succession/PersonChanges.vue";
 import PersonTeaser from "../../app/components/card/PersonTeaser.vue";
 import PersonReadingAsk from "../../app/components/person/ReadingAsk.vue";
 import EntityDetailsCard from "../../app/components/EntityDetailsCard.vue";
+import AddRelationDialog from "../../app/components/form/AddRelationDialog.vue";
 import { authFetch, authRequest } from "~/composables/auth";
 
 /** Who is reading. Signed in unless a test says otherwise, so the notes on a
@@ -78,11 +79,12 @@ async function mountFor(
   status = "success",
   node = "n1",
   route?: string,
+  published = false,
 ) {
   vi.mocked(authFetch).mockReturnValue({
     data: ref(
       status === "success"
-        ? { node: { id: node, type, name: "Jan Kowalski" } }
+        ? { node: { id: node, type, name: "Jan Kowalski", published } }
         : null,
     ),
     status: ref(status),
@@ -366,5 +368,23 @@ describe("EntityDetailView, an admin's edit of the person", () => {
 
     expect(refresh).toHaveBeenCalledTimes(1);
     expect(view.vm.$route.query.revisionId).toBeUndefined();
+  });
+});
+
+describe("EntityDetailView, adding a relation", () => {
+  it("tells the dialog whether the page is live", async () => {
+    // An admin can publish a relation as they add it only between live pages.
+    for (const published of [true, false]) {
+      const view = await mountFor(
+        "person",
+        "success",
+        `dodaj-${published}`,
+        undefined,
+        published,
+      );
+      expect(view.findComponent(AddRelationDialog).props("nodePublished")).toBe(
+        published,
+      );
+    }
   });
 });

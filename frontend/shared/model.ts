@@ -804,6 +804,8 @@ export interface Link<T extends NodeType> {
   type: T;
   id: string;
   name: string;
+  /** Whether the page is live, where whoever made the link knows. */
+  published?: boolean;
 }
 
 export interface Comment {

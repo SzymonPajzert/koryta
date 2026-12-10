@@ -116,8 +116,7 @@
         </v-alert>
       </v-card-text>
 
-      <v-card-actions>
-        <v-spacer />
+      <FormRelationActions v-model="publish" :publishable="publishable">
         <v-btn variant="text" :disabled="saving" @click="open = false">
           Anuluj
         </v-btn>
@@ -131,7 +130,7 @@
         >
           Dodaj powiązanie
         </v-btn>
-      </v-card-actions>
+      </FormRelationActions>
     </v-card>
   </v-dialog>
 </template>
@@ -178,6 +177,11 @@ const choiceIndex = ref<number | undefined>(undefined);
 const saving = ref(false);
 const error = ref<string | null>(null);
 const details = ref({ name: "", start_date: "", end_date: "" });
+const publish = ref(false);
+
+const publishable = computed(
+  () => from.value?.published !== false && to.value?.published !== false,
+);
 
 const choices = computed(() =>
   from.value && to.value ? relationChoices(from.value.type, to.value.type) : [],
@@ -231,6 +235,7 @@ watch(open, (isOpen) => {
   choiceIndex.value = undefined;
   error.value = null;
   details.value = { name: "", start_date: "", end_date: "" };
+  publish.value = false;
 });
 
 // Either end changing can change which verbs apply, and an index into the old
@@ -259,6 +264,7 @@ async function submit() {
         start_date: details.value.start_date,
         end_date: details.value.end_date,
         references: [props.articleId],
+        publish: publish.value,
       },
     });
     emit("added");

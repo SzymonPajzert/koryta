@@ -186,6 +186,7 @@ async function loadListed(kind: NodeType) {
             // call a nameless article by.
             name:
               (node.name ?? "").trim() || node.shortName?.trim() || url || id,
+            published: node.visibility,
             ...(url ? { url } : {}),
           };
         }),
@@ -217,6 +218,7 @@ async function search_(term: string) {
         type: node.type as NodeType,
         id: node.id,
         name: node.name,
+        published: node.published,
       }));
   } catch (e) {
     // A search that fails should offer nothing rather than spin forever.
@@ -330,6 +332,8 @@ function onCreated(id: string) {
     type: pendingCreateType.value,
     id,
     name: pendingCreateName.value,
+    // A proposed entry is a draft until an administrator publishes it.
+    published: false,
   };
   results.value = [created];
   // A listed kind is not searched, so a freshly created one is only findable

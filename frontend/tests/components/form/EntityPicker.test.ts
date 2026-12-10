@@ -8,6 +8,7 @@ import { getQuery } from "h3";
 import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
+import ProposeEditNode from "../../../app/components/dialog/ProposeEditNode.vue";
 import EntityPicker from "../../../app/components/form/EntityPicker.vue";
 
 const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }));
@@ -15,7 +16,12 @@ const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }));
 (globalThis as any).$fetch = mockFetch;
 
 /** What the two endpoints answer with, set per test by `respondWith`. */
-let searched: { id: string; name: string; type: string }[] = [];
+let searched: {
+  id: string;
+  name: string;
+  type: string;
+  published?: boolean;
+}[] = [];
 type ListedNode = {
   /** Nullable on purpose: six articles on koryta.pl carry no headline and one
    * of them has no `name` field at all. */
@@ -140,6 +146,31 @@ describe("EntityPicker", () => {
     await searchFor(wrapper, "Nowy Region");
 
     expect(addEntries()).toEqual([]);
+  });
+
+  it("says of whatever is picked whether its page is live", async () => {
+    // An admin's switch to publish a relation at once asks this of both ends.
+    searched = [
+      { id: "p1", name: "Jan Testowy", type: "person", published: true },
+    ];
+    listedNodes = { "topic-1": { name: "Jan i reszta", visibility: true } };
+    const wrapper = mountPicker(["person", "topic"]);
+    await wrapper.find("input").trigger("focus");
+    await searchFor(wrapper, "Jan");
+
+    expect(
+      wrapper.getComponent(components.VAutocomplete).props("items"),
+    ).toEqual([
+      expect.objectContaining({ id: "p1", published: true }),
+      expect.objectContaining({ id: "topic-1", published: true }),
+    ]);
+
+    // A page proposed from here waits for a review.
+    wrapper.getComponent(ProposeEditNode).vm.$emit("created", "new-1");
+    await flushPromises();
+    expect(wrapper.emitted("update:modelValue")!.at(-1)).toEqual([
+      expect.objectContaining({ id: "new-1", published: false }),
+    ]);
   });
 
   describe("kinds that are listed rather than searched", () => {
