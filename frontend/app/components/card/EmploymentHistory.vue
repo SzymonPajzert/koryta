@@ -71,52 +71,31 @@
                rows, whose far end is a place. -->
           <PartyChip v-for="party in partiesOf(edge)" :key="party" :party />
           <PartyChip v-if="partyOf(edge)" :party="partyOf(edge)!" />
-          <!-- What PKW says of the candidate's ties beyond the list: who backed
-               the run, and a party they declared. Before the committee's name,
-               beside the list's party, because it says more than the name of a
-               voters' committee does (decision on 2026-11-17).
-               A backing party is the backing chip alone, which says what it is
-               on hover, as the list's party has no label either (decision on
-               2026-11-17). A backer named by its name - no party, or one under
-               „Inne” - keeps the word: its name beside the committee's would
-               read as one. What the row already says is not said again; see
-               `backingOf`. -->
+          <!-- What PKW says of the candidate's ties beyond the list: a party
+               they declared, and who backed the run. Before the committee's
+               name, beside the list's party, because it says more than the
+               name of a voters' committee does (decision on 2026-11-17).
+               Chips without a word: one of the candidate's own party is full,
+               a backer's is pale or grey, and each party is drawn once, at its
+               closest (decision on 2026-12-10). See `backingOf`. -->
           <span
             v-if="pkw.get(edge)"
             class="statements"
             :data-testid="`edge-statements-${edge.id}`"
           >
-            <span v-if="pkw.get(edge)!.backing" class="statement">
-              <span
-                v-if="pkw.get(edge)!.backing!.name"
-                class="statement__label"
-              >
-                poparcie
-              </span>
-              <PartyChip
-                v-for="party in pkw.get(edge)!.backing!.parties"
-                :key="party"
-                :party
-                tie="backing"
-                :note="`Poparcie kandydatury (PKW: ${pkw.get(edge)!.backing!.said})`"
-              />
-              <span
-                v-if="pkw.get(edge)!.backing!.name"
-                class="statement__name"
-                :title="`PKW: ${pkw.get(edge)!.backing!.said}`"
-              >
-                {{ pkw.get(edge)!.backing!.name }}
-              </span>
-            </span>
-            <span v-if="pkw.get(edge)!.members.length" class="statement">
-              <span class="statement__label">członek</span>
-              <PartyChip
-                v-for="party in pkw.get(edge)!.members"
-                :key="party"
-                :party
-                :note="`PKW: ${edge.party_member}`"
-              />
-            </span>
+            <PartyChip
+              v-for="party in pkw.get(edge)!.members"
+              :key="party"
+              :party
+              :note="`PKW: ${edge.party_member}`"
+            />
+            <PartyChip
+              v-for="backer in backersOf(edge)"
+              :key="`poparcie-${backer}`"
+              :party="backer"
+              tie="backing"
+              :note="`Poparcie kandydatury (PKW: ${pkw.get(edge)!.backing!.said})`"
+            />
           </span>
           <!-- `text-break`: PKW joins coalition names with a dot and no space
                („PLATFORMA.NOWOCZESNA”), a word a phone's column cannot hold. -->
@@ -441,6 +420,13 @@ const pkw = computed(() => {
   return byRow;
 });
 
+/** Who backed the run, as the row's chips name them. */
+function backersOf(edge: EdgeNode): string[] {
+  const backing = pkw.value.get(edge)?.backing;
+  if (!backing) return [];
+  return backing.name ? [backing.name] : backing.parties;
+}
+
 /** The clash each candidacy row takes part in, where it puts its person in a
  * second place of one election - see shared/twoPlaces.ts. Over every row, the
  * published and the drafts alike: a signed in reader is handed both, and
@@ -668,46 +654,12 @@ function predecessorOf(edge: EdgeNode): Predecessor[] {
 
 /* ---- what PKW says beyond the list ---- */
 
-/* The statements as one item of the meta line, and inside it a run of text
-   rather than a row of boxes: a backer's name of eighty letters wraps word by
-   word beside its label, where a flex row put the label on a line of its
-   own. */
+/* One item of the meta line, spaced inside as the line is. */
 .statements {
-  /* As `text-caption` beside it: a wrapped name read as two. */
-  line-height: 1.25rem;
-}
-
-.statements > *,
-.statement > * {
-  vertical-align: middle;
-}
-
-.statement + .statement {
-  margin-left: 8px;
-}
-
-.statement > .chip {
-  line-height: 1.5;
-  margin-right: 4px;
-}
-
-.statement__label {
-  color: rgba(var(--v-theme-on-surface), 0.6);
-  font-size: 0.75rem;
-}
-
-.statement > .statement__label {
-  margin-right: 4px;
-}
-
-/* PKW has written a backer as one 44-letter word
-   („PlatformaObywatelskaRzeczypospolitejPolskiej”), which a phone row has to
-   break somewhere. */
-.statement__name {
-  color: rgba(var(--v-theme-on-surface), 0.87);
-  font-size: 0.75rem;
-  font-weight: 600;
-  overflow-wrap: anywhere;
+  align-items: center;
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 
 /* ---- on a phone ---- */

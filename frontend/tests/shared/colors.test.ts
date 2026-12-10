@@ -7,6 +7,7 @@ import {
   hexToRgb,
   ink,
   meetsAaText,
+  overWhite,
   readableInkOn,
   relativeLuminance,
   role,
@@ -39,6 +40,14 @@ describe("relativeLuminance", () => {
     // 12.92 instead of taking the power. Getting this branch wrong shifts
     // every dark colour and would let a too-light ink pass.
     expect(relativeLuminance([10, 10, 10])).toBeCloseTo(10 / 255 / 12.92, 12);
+  });
+});
+
+describe("overWhite", () => {
+  it("thins a colour towards white, as a solid one", () => {
+    expect(overWhite("#000000", 0.25)).toBe("#bfbfbf");
+    expect(overWhite("#a8c79f", 1)).toBe("#a8c79f");
+    expect(overWhite("#a8c79f", 0)).toBe("#ffffff");
   });
 });
 
