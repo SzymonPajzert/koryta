@@ -206,7 +206,7 @@ const ways = computed<Way[]>(() => {
     },
     {
       key: "autograf",
-      to: "/eksploruj/autograf",
+      to: "/eksploruj/autograf/spolki-partie",
       icon: mdiChartDonut,
       title: "Autograf",
       description:
