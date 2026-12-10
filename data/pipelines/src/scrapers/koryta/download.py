@@ -608,6 +608,8 @@ NODE_FIELDS = [
     "partiesSource",
     "content",
     "wikipedia",
+    # As `partiesSource`, for the Wikipedia link of a person or a company.
+    "wikipediaSource",
     "rejestrIo",
     # Filled in once and never rewritten (`updatedPerson`), so a payload
     # carrying one teaches the node nothing when it has a date already. Left

@@ -416,6 +416,12 @@ export interface Person extends Omit<Node, "type"> {
    * levels holds both. Filled in by hand where somebody knows it. */
   education?: string;
   wikipedia?: string;
+  /** Where `wikipedia` came from, so an ingest does not overwrite a human.
+   *
+   * Set by `/api/revisions/create` when a proposal changes the link or takes
+   * it off, and on a page a person creates with one. Absent means the
+   * pipelines wrote it, or a person did before the marker existed. */
+  wikipediaSource?: "manual";
   rejestrIo?: string;
   /** Profile on ktomaco.pl, another public registry of company connections. */
   ktomaco?: string;
@@ -506,8 +512,10 @@ export interface Company extends Omit<Node, "type"> {
    * The pipelines fill it in where an article gives the company's KRS number
    * and agrees about its name - see `wiki_article_for` in
    * `data/pipelines/src/analysis/interesting.py` - and a reader can add or
-   * correct it from the page. */
+   * correct it from the page, which the pipelines then leave alone. */
   wikipedia?: string;
+  /** As `Person.wikipediaSource`. */
+  wikipediaSource?: "manual";
   // TODO populate this field
   location?: string;
   /** PKD codes from KRS, e.g. "86.10.Z" */

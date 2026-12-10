@@ -1899,6 +1899,63 @@ describe("api/ingest/person", () => {
       );
     });
 
+    it.each([
+      ["a person set", "https://pl.wikipedia.org/wiki/Test_(polityk)"],
+      ["a person took off", ""],
+    ])("leaves a Wikipedia link %s alone", async (_, stored) => {
+      personExists({
+        name: "Test Person",
+        type: "person",
+        parties: ["PO"],
+        wikipedia: stored,
+        wikipediaSource: "manual",
+      });
+      mockReadBody.mockResolvedValue({
+        name: "Test Person",
+        parties: ["PO"],
+        wikipedia: "https://pl.wikipedia.org/wiki/Test",
+        companies: [],
+        elections: [],
+      });
+
+      const result = await handler({} as any);
+
+      expect(createRevisionTransaction).not.toHaveBeenCalled();
+      expect(result).toMatchObject({ person: "unchanged" });
+    });
+
+    it("keeps the mark and the link when it writes another field", async () => {
+      personExists({
+        name: "Test Person",
+        type: "person",
+        parties: ["PO"],
+        wikipedia: "https://pl.wikipedia.org/wiki/Test_(polityk)",
+        wikipediaSource: "manual",
+      });
+      mockReadBody.mockResolvedValue({
+        name: "Test Person",
+        parties: ["SLD"],
+        wikipedia: "https://pl.wikipedia.org/wiki/Test",
+        companies: [],
+        elections: [],
+      });
+
+      await handler({} as any);
+
+      expect(createRevisionTransaction).toHaveBeenCalledWith(
+        mockDb,
+        expect.anything(),
+        expect.objectContaining({ uid: "test-user-id" }),
+        expect.anything(),
+        expect.objectContaining({
+          parties: ["PO", "SLD"],
+          wikipedia: "https://pl.wikipedia.org/wiki/Test_(polityk)",
+          wikipediaSource: "manual",
+        }),
+        expect.objectContaining({ automatic: true }),
+      );
+    });
+
     it("writes in the middle name the register knows and the page left out", async () => {
       // The pipeline used to name a page with the shortest spelling the
       // register had, and nothing wrote the rest in afterwards: 492 pages were

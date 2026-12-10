@@ -33,9 +33,9 @@ export interface RevisionChange {
  *
  * Three groups. The structural ones say what the document *is* rather than what
  * it claims - an edge restates its own endpoints in every revision - and
- * `isPublicSource`, `categoriesSource`, `partiesSource` and
- * `paidSeatsSource` are bookkeeping `/api/revisions/create` writes alongside
- * `isPublic`, `categories`, `parties` and `paidSeats`.
+ * `isPublicSource`, `categoriesSource`, `partiesSource`, `paidSeatsSource`
+ * and `wikipediaSource` are bookkeeping `/api/revisions/create` writes
+ * alongside `isPublic`, `categories`, `parties`, `paidSeats` and `wikipedia`.
  * Removal is rendered as its own thing, not as `deleted: — → tak`, so both of
  * its fields are dropped too.
  *
@@ -59,6 +59,7 @@ export const skippedChangeFields = new Set([
   "categoriesSource",
   "partiesSource",
   "paidSeatsSource",
+  "wikipediaSource",
   "deleted",
   "delete_reason",
   "stats",

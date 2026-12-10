@@ -326,17 +326,26 @@ def test_a_list_a_person_stated_does_not_stop_the_rest_being_learned():
 
 
 @pytest.mark.parametrize(
-    ("marker", "expected"),
+    ("marker", "sent"),
+    [
+        ("partiesSource", {"parties": ["PiS", "PSL"]}),
+        ("wikipediaSource", {"wikipedia": "https://pl.wikipedia.org/wiki/Jan"}),
+    ],
+)
+@pytest.mark.parametrize(
+    ("value", "expected"),
     [("manual", []), (None, [PERSON_FIELDS])],
 )
-def test_the_marker_survives_the_trip_through_the_export(tmp_path, marker, expected):
+def test_the_marker_survives_the_trip_through_the_export(
+    tmp_path, marker, sent, value, expected
+):
     """What `SiteSnapshot` reads is `KorytaNodes`' output, narrowed to
     `NODE_FIELDS` and read back off disk with its dtypes. Leave the column out
     of `NODE_FIELDS` and the marker never arrives, so every pinned person is a
     change again; and the people without it, the column empty, must read as
     unpinned rather than trip over a NaN.
     """
-    stored = nodes(person={"partiesSource": marker} if marker else {})
+    stored = nodes(person={marker: value} if value else {})
     path = tmp_path / "koryta_nodes.jsonl"
     stored.reindex(columns=KorytaNodes.fields).to_json(
         path, orient="records", lines=True
@@ -345,7 +354,7 @@ def test_the_marker_survives_the_trip_through_the_export(tmp_path, marker, expec
 
     snapshot = SiteSnapshot(read, edges())
 
-    assert snapshot.changes(payload(parties=["PiS", "PSL"])) == expected
+    assert snapshot.changes(payload(**sent)) == expected
 
 
 def test_a_rejestr_io_link_the_node_lacks_is_kept():
@@ -389,6 +398,17 @@ def test_an_empty_content_is_not_a_change():
     snapshot = SiteSnapshot(nodes(), edges())
 
     assert snapshot.changes(payload(content="")) == []
+
+
+@pytest.mark.parametrize("stored", ["https://pl.wikipedia.org/wiki/Jan_(poseł)", ""])
+def test_a_wikipedia_link_a_person_set_or_took_off_is_not_replaced(stored):
+    """`wikipediaSource: "manual"` and `updatedPerson` leaves the link alone."""
+    sent = payload(wikipedia="https://pl.wikipedia.org/wiki/Jan")
+    by_hand = nodes(person={"wikipedia": stored, "wikipediaSource": "manual"})
+    by_pipeline = nodes(person={"wikipedia": stored})
+
+    assert SiteSnapshot(by_hand, edges()).changes(sent) == []
+    assert SiteSnapshot(by_pipeline, edges()).changes(sent) == [PERSON_FIELDS]
 
 
 def test_a_link_the_pipeline_does_not_have_is_not_a_change():
