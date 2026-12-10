@@ -190,6 +190,26 @@ export function nodeOwnedFields(
   return owned;
 }
 
+/** The pages a relation joins once a revision saying `data` is approved over
+ * it: the ones it joins now.
+ *
+ * A revision is about what a relation says. Which pages it joins can change
+ * without one - a merge and a split re-point it in place - and the revisions
+ * filed before that go on naming the page it left.
+ */
+export function relationEnds(
+  stored: Record<string, unknown>,
+  data: unknown,
+): Partial<Pick<Edge, "source" | "target">> {
+  const stated = (data ?? {}) as Record<string, unknown>;
+  const ends: Partial<Pick<Edge, "source" | "target">> = {};
+  for (const end of ["source", "target"] as const) {
+    const node = stored[end] ?? stated[end];
+    if (typeof node === "string") ends[end] = node;
+  }
+  return ends;
+}
+
 /** The counters a node has to carry before anything can find it, for a node
  * whose counters nothing has computed yet.
  *
@@ -537,7 +557,8 @@ export async function nodeRevisions(
  * can be *un*-approved by approving an older one. Everything the node owns
  * rather than the revision (`published`, and the counters the triggers
  * maintain) is carried across by hand, because the write is a `set` and would
- * otherwise drop them.
+ * otherwise drop them. So are the pages a relation joins (`relationEnds`):
+ * approving a revision never moves one.
  *
  * `publish` overrides the target's current visibility; left out, approving a
  * revision never changes who can see the page. When it does change it, the
@@ -572,6 +593,9 @@ export async function applyRevision(
   const targetData: Record<string, unknown> = {
     ...(revision.data as Record<string, unknown>),
     ...nodeOwnedFields(stored),
+    ...(targetRef.parent.id === "edges"
+      ? relationEnds(stored, revision.data)
+      : {}),
     revision_id: revisionRef,
   };
 
