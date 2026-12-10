@@ -1307,12 +1307,6 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
-    id: "ezeVaUNQ98KOs4GM4lXf", name: "Jacek Kominek", party: "PSL",
-    seats: [
-      { krs: "0001107561", role: "rada nadzorcza", start: "2024-05-28", pay: 22909, basis: "szacunek" },
-    ],
-  },
-  {
     id: "Y8gTXSyyrGgnYzqb7CB3", name: "Karina Czyżewska", party: "Polska 2050", rz: 93,
     seats: [
       { krs: "0001065303", role: "rada nadzorcza", start: "2024-11-22", pay: 22909, basis: "szacunek" },
