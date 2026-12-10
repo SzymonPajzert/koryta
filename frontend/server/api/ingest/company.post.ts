@@ -139,10 +139,11 @@ export default defineEventHandler(async (event) => {
   // The company's own Wikipedia article, as the pipelines matched it by KRS
   // number - `wiki_article_for` in data/pipelines/src/analysis/interesting.py.
   // On the terms a person's link is (`updatedPerson` in ingest/person.post.ts):
-  // written whenever a payload has one, and left alone when it has not, which
-  // keeps a link a reader added to a company the pipelines found no article
-  // for.
-  if (body.wikipedia) revisionData.wikipedia = body.wikipedia;
+  // written whenever a payload has one, but not over a link a person set or
+  // took off.
+  if (body.wikipedia && revisionData.wikipediaSource !== "manual") {
+    revisionData.wikipedia = body.wikipedia;
+  }
   // A human answer wins. KRS cannot see who owns a spółka akcyjna, so the
   // scrapers' `false` is "no evidence" rather than "privately owned", and
   // re-running an ingest must not undo somebody who knew better.

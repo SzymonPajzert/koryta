@@ -109,6 +109,7 @@ describe("revisionChanges", () => {
         source: "nodes/a",
         target: "nodes/b",
         isPublicSource: "uid-2",
+        wikipediaSource: "manual",
         deleted: true,
         delete_reason: "duplikat",
         name: "Jan Nowak",

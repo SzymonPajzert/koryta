@@ -254,6 +254,14 @@ class TestTheNode:
             == []
         )
 
+    @pytest.mark.parametrize(
+        "stored", ["https://pl.wikipedia.org/wiki/SKM_Trójmiasto", ""]
+    )
+    def test_a_wikipedia_link_a_person_set_or_took_off_is_not_replaced(self, stored):
+        sent = payload(wikipedia="https://pl.wikipedia.org/wiki/SKM_(inna)")
+        by_hand = nodes(company={"wikipedia": stored, "wikipediaSource": "manual"})
+        assert changes(sent, node_rows=by_hand) == []
+
     def test_a_payload_with_no_article_leaves_a_stored_link_alone(self):
         # A reader can link an article the pipelines never matched.
         link = "https://pl.wikipedia.org/wiki/SKM_Trójmiasto"

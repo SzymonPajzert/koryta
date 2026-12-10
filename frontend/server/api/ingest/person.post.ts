@@ -358,7 +358,10 @@ function updatedPerson(
   }
 
   if (body.content) learned.content = body.content;
-  if (body.wikipedia) learned.wikipedia = body.wikipedia;
+  // Not over a link a person set or took off.
+  if (body.wikipedia && stored.wikipediaSource !== "manual") {
+    learned.wikipedia = body.wikipedia;
+  }
   // Over no link, or over this entry spelled another way: a page linking
   // another entry is refused before it gets here (`refuseAnotherEntry`).
   if (body.rejestrIo) learned.rejestrIo = body.rejestrIo;
