@@ -138,8 +138,8 @@ number=$(g projects describe "$project" --format='value(projectNumber)')
 g projects add-iam-policy-binding "$project" \
   --member="serviceAccount:service-$number@compute-system.iam.gserviceaccount.com" \
   --role=roles/compute.instanceAdmin.v1 --condition=None >/dev/null
-# The night follows the 02:00 Firestore export. A start may begin up to 15
-# minutes late (the docs), so 02:15 is running by 02:30. The VM powers itself
+# The night follows the 02:00 Firestore export, done by 02:06. A start may
+# begin up to 15 minutes late (the docs). The VM powers itself
 # off when the night is over; the 07:00 stop only catches a night that hung.
 # A rerun moves an existing schedule to these times.
 if g compute resource-policies describe "$schedule" --region="$region" >/dev/null 2>&1; then
@@ -169,5 +169,5 @@ done
 attached && echo "$schedule is attached to $vm."
 
 # The VM is running now. After setup-vm.sh, stop it (or let it be): the
-# schedule boots it at 02:15 and the timer runs the night at 02:30 either way.
+# schedule boots it at 02:15 and the timer runs the night then either way.
 echo "Created. Next: setup-vm.sh (see the top of this file), then the README's first night."

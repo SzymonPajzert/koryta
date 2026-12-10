@@ -1,0 +1,14 @@
+# Powers the koryta-nightly VM off once nothing has needed it for half an
+# hour, whoever started it. koryta-idle.timer starts it every five minutes.
+#
+# Installed by setup-vm.sh. After changing this file run setup-vm.sh again:
+# systemd reads its own copy, not the checkout's.
+
+[Unit]
+Description=koryta: power the VM off if nothing has needed it for half an hour
+Documentation=https://github.com/SzymonPajzert/koryta/blob/main/data/nightly/README.md
+
+[Service]
+Type=oneshot
+# As root: powering off needs it.
+ExecStart=/home/koryta/koryta/data/nightly/idle.sh

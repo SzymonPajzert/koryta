@@ -469,6 +469,10 @@ def watch(
     return flag, clock
 
 
+def test_three_minutes_with_nothing_to_run_are_idle():
+    assert parser().parse_args(["--watch"]).idle_minutes == 3
+
+
 def test_after_its_runs_and_ten_idle_minutes_it_asks_for_the_vm_off(queue, tmp_path):
     flag, clock = watch(queue, tmp_path)
 
@@ -522,8 +526,8 @@ def test_the_vm_stays_up_while_somebody_is_logged_in(queue, tmp_path):
 
 
 def test_the_vm_stays_up_for_the_night_about_to_start(queue, tmp_path):
-    # Done at 02:00 in Warsaw, after the schedule's 02:15 start had nothing to
-    # start: switched off before 02:30, the VM would miss the night.
+    # Done at 02:00 in Warsaw: the schedule's 02:15 start finds the VM up, and
+    # switched off after it, the VM would miss the night.
     flag, clock = watch(queue, tmp_path, at=datetime(2026, 10, 6, 0, 0, tzinfo=UTC))
 
     assert flag.exists()

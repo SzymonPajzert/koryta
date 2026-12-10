@@ -1,15 +1,16 @@
 #!/usr/bin/env bash
-# koryta-nightly.service's ExecStart (koryta-nightly.timer starts it at 02:30,
-# half an hour after the 02:00 Firestore export).
+# koryta-nightly.service's ExecStart (koryta-nightly.timer starts it at 02:15,
+# a quarter of an hour after the 02:00 Firestore export).
 # Checks that it is night, brings the checkout and its environment up to date,
 # and hands over to koryta_nightly (data/pipelines/src/jobs/nightly), which
 # runs the night's steps.
 #
 #   night.sh                    the scheduled run: only inside the night
 #                               window, and the VM powers off when it is over
-#   night.sh --force [ARGS...]  a run by hand, at any time, never powering
-#                               off; ARGS go to koryta_nightly, e.g.
-#                               --only people, or --dry-run
+#   night.sh --force [--stay-up] [ARGS...]
+#                               a run by hand, at any time; ARGS go to
+#                               koryta_nightly, e.g. --only people, or
+#                               --dry-run
 #
 # By hand, the way the service runs it - a service of its own, which a dropped
 # SSH connection does not end (`--pty` would: koryta_nightly handles only
@@ -17,8 +18,12 @@
 #   sudo systemd-run --unit=koryta-nightly-manual --uid=koryta --gid=koryta \
 #     --property=EnvironmentFile=/etc/koryta/nightly.env \
 #     --property=StateDirectory=koryta-nightly \
+#     --property='ExecStopPost=+/home/koryta/koryta/data/nightly/idle.sh now' \
 #     /home/koryta/koryta/data/nightly/night.sh --force
 #   journalctl -u koryta-nightly-manual -f
+#
+# The ExecStopPost powers the VM off when the run is over, and after --stay-up
+# leaves it to koryta-idle.timer (idle.sh).
 set -euo pipefail
 
 # bash reads a script while it runs it, and the checkout below can rewrite
@@ -30,9 +35,14 @@ if [[ "${KORYTA_BOOT_COPY:-}" != 1 ]]; then
 fi
 
 force=0
+stay_up=0
 if [[ "${1:-}" == "--force" ]]; then
   force=1
   shift
+  if [[ "${1:-}" == "--stay-up" ]]; then
+    stay_up=1
+    shift
+  fi
 fi
 
 repo=${KORYTA_REPO:-/home/koryta/koryta}
@@ -42,9 +52,9 @@ state=${STATE_DIRECTORY:-/var/lib/koryta-nightly}
 export TZ=Europe/Warsaw
 export PATH="$HOME/.local/bin:/usr/local/go/bin:$PATH"
 
-# 01:00-06:00 by default. The timer catches up on a missed 02:30 at the next
+# 01:00-06:00 by default. The timer catches up on a missed 02:15 at the next
 # boot, so a start outside the window is somebody booting the VM to look at
-# it: run nothing, and leave it up.
+# it: run nothing, and leave it to idle.sh.
 in_night_window() {
   local now=$((10#$1)) from=$((10#${KORYTA_NIGHT_FROM:-0100})) until=$((10#${KORYTA_NIGHT_UNTIL:-0600}))
   if ((from <= until)); then
@@ -63,6 +73,11 @@ if ((force == 0)); then
   # From here on poweroff.sh switches the VM off when the unit stops, however
   # this script ends - a failed update included.
   touch "$state/poweroff-requested"
+elif ((stay_up)); then
+  # For idle.sh, the run's ExecStopPost.
+  touch "$state/stay-up-once"
+else
+  rm -f "$state/stay-up-once"
 fi
 
 # Shared with the requests worker (koryta-requests.service), which holds it for
@@ -74,6 +89,9 @@ if ! flock --nonblock 9; then
   echo "$state/lock is held - a run asked for on the site, or another night; waiting"
   if ! flock --wait "${KORYTA_LOCK_WAIT:-1800}" 9; then
     echo "Still held after ${KORYTA_LOCK_WAIT:-1800} s; not starting."
+    # A night leaves the VM up for the run that holds it; idle.sh switches it
+    # off. A run by hand leaves what that run asked for.
+    ((force)) || rm -f "$state/poweroff-requested"
     exit 1
   fi
 fi

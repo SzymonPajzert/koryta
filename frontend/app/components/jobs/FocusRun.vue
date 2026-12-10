@@ -91,8 +91,8 @@
              is what the person who asked needs to know, not the start. -->
         <template v-if="run.waitingFor === 'export' && !stalled">
           Paczki porównuje się z dzisiejszą kopią bazy, która powstaje o 02:00.
-          Zlecenie ruszy, gdy będzie gotowa; maszyna do tego czasu się wyłącza i
-          wraca o 02:15, na noc.
+          Maszyna do tego czasu się wyłącza i wraca o 02:15, na noc; zlecenie
+          ruszy po niej.
         </template>
         <template v-else-if="run.waitingFor === 'night' && !stalled">
           Maszynę zajmuje teraz noc - zlecenie ruszy zaraz po niej.
@@ -107,7 +107,7 @@
         </template>
         <template v-else>
           Strona nie uruchamia maszyny sama - zlecenie zrobi najbliższa noc
-          (04:30).
+          (02:15).
         </template>
         <!-- Only where the site starts the VM at all: with dispatch off,
              asking again would start nothing either. Nor for a run the

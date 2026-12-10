@@ -11,7 +11,7 @@
  * - `triggered`: one run per request - a page captured by the extension and
  *   read by the extractor, or a one-off import someone starts by hand. No
  *   clock is waiting for it, so it fails by breaking or by getting stuck.
- * - `scheduled`: a run at a set time - the night on the VM at 02:30. Fails by
+ * - `scheduled`: a run at a set time - the night on the VM at 02:15. Fails by
  *   breaking, or silently by never starting, which only a clock can notice.
  * - `ongoing`: a long run that drains a queue - the article crawl. Fails by
  *   going quiet while still claiming to run.
@@ -440,8 +440,8 @@ export const JOBS: readonly JobDefinition[] = [
     tasks: ["grant-site-starts-nightly-vm", "install-koryta-requests-worker"],
     notes: [
       "Porównuje paczki z porannym eksportem bazy: wysyła tylko to, co zmieniłoby stronę, i nie zgaduje po samym nazwisku, gdy dwie osoby się nie odróżniają.",
-      "Zlecenie sprzed porannego eksportu (północ-02:00) czeka na niego w kolejce: maszyna się wyłącza, a robi je po 02:15, gdy włącza się na noc.",
-      "Maszyna wyłącza się sama 10 minut po ostatniej wysyłce - chyba że ktoś jest zalogowany albo zaraz zacznie się noc.",
+      "Zlecenie sprzed porannego eksportu (północ-02:00) czeka na niego w kolejce: maszyna się wyłącza, włącza o 02:15 na noc i robi je po niej.",
+      "Maszyna wyłącza się sama 3 minuty po ostatniej wysyłce - chyba że ktoś jest zalogowany albo zaraz zacznie się noc.",
     ],
   },
   {
@@ -454,7 +454,7 @@ export const JOBS: readonly JobDefinition[] = [
     runsOn:
       "VM koryta-nightly (europe-central2): harmonogram włącza ją o 02:15, a po pracy sama się wyłącza - data/nightly",
     command: "koryta_nightly",
-    schedule: { dailyAt: "02:30", timeZone: WARSAW },
+    schedule: { dailyAt: "02:15", timeZone: WARSAW },
     // Przeliczenie potoków to jeden krok do dwóch i pół godziny, w którym noc
     // nie daje znaku życia.
     heartbeatMinutes: 160,
@@ -474,7 +474,7 @@ export const JOBS: readonly JobDefinition[] = [
     runsOn:
       "Krok nocy na VM koryta-nightly (koryta_nightly), zaraz po kopii bazy z 02:00",
     command: "koryta_scrape_krs_free --max-minutes=60",
-    schedule: { dailyAt: "02:30", timeZone: WARSAW },
+    schedule: { dailyAt: "02:15", timeZone: WARSAW },
     heartbeatMinutes: 15,
     graceMinutes: 60,
     tasks: ["create-nightly-vm"],
@@ -491,7 +491,7 @@ export const JOBS: readonly JobDefinition[] = [
     runsOn:
       "Krok nocy na VM koryta-nightly (koryta_nightly), po odpisach, a przed przeliczeniem potoków; ręcznie cała kolejka, z pytaniem przed każdym zakupem",
     command: "koryta_scrape_krs_paid --scope fallback --max-calls 50",
-    schedule: { dailyAt: "02:30", timeZone: WARSAW },
+    schedule: { dailyAt: "02:15", timeZone: WARSAW },
     heartbeatMinutes: 15,
     // Rusza po bezpłatnym KRS i odpisach, zwykle kwadrans po starcie nocy.
     graceMinutes: 90,
@@ -514,7 +514,7 @@ export const JOBS: readonly JobDefinition[] = [
     runsOn:
       "Krok nocy na VM koryta-nightly (koryta_nightly), po przeglądzie rejestru; ręcznie jeden crawler na adres IP",
     command: "koryta_krs_odpis --graph --changed-since <dzień>",
-    schedule: { dailyAt: "02:30", timeZone: WARSAW },
+    schedule: { dailyAt: "02:15", timeZone: WARSAW },
     heartbeatMinutes: 15,
     // Rusza po bezpłatnym KRS i przeglądzie rejestru, zwykle kwadrans po
     // starcie nocy.
@@ -533,7 +533,7 @@ export const JOBS: readonly JobDefinition[] = [
       "Nowe spółki: krok nocy na VM koryta-nightly (koryta_nightly), po bezpłatnym KRS. Zaległości: predator o 23:00 (timer koryta-register-backlog)",
     command:
       "koryta_krs_register_owners --new-registrations --reads 0 --max-minutes 25",
-    schedule: { dailyAt: "02:30", timeZone: WARSAW },
+    schedule: { dailyAt: "02:15", timeZone: WARSAW },
     heartbeatMinutes: 15,
     // Rusza po bezpłatnym KRS, który ma na siebie godzinę.
     graceMinutes: 90,
@@ -550,7 +550,7 @@ export const JOBS: readonly JobDefinition[] = [
     title: "Kompresja lustra KRS",
     summary:
       "Pakuje nowe odpowiedzi rejestr.io i api-krs z archiwum crawla do koryta-pl-compressed; potoki czytają te hosty tylko z lustra.",
-    runsOn: "Pierwszy krok nocy na VM koryta-nightly (koryta_nightly), o 02:30",
+    runsOn: "Pierwszy krok nocy na VM koryta-nightly (koryta_nightly), o 02:15",
     command:
       "go run ./cmd/compressor -incremental -hostname rejestr.io (i -hostname api-krs.ms.gov.pl)",
     scheduleNote:
@@ -581,7 +581,7 @@ export const JOBS: readonly JobDefinition[] = [
     graceMinutes: 60,
     probe: "firestoreExport",
     notes: [
-      "Noc na VM rusza o 02:30 i porównuje osoby właśnie z tą kopią, więc czeka, aż eksport się skończy.",
+      "Noc na VM rusza o 02:15 i porównuje osoby właśnie z tą kopią, więc czeka, aż eksport się skończy.",
       "Stan bierze się z pliku .overall_export_metadata, który eksport zapisuje na końcu.",
     ],
   },

@@ -224,7 +224,7 @@ function dispatchText(run: JobRun): string {
   // was started, and is off again until the night when it waits for the
   // export - "się uruchamia" would promise minutes.
   if (run.waitingFor === "export") {
-    return "Czeka na dzisiejszą kopię bazy - ruszy, gdy będzie gotowa, najpóźniej po 04:15.";
+    return "Czeka na dzisiejszą kopię bazy - ruszy zaraz po nocy.";
   }
   if (run.waitingFor === "night") {
     return "Maszynę zajmuje teraz noc - ruszy zaraz po niej.";

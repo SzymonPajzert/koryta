@@ -1,6 +1,6 @@
 # The night run on the koryta-nightly VM, started by koryta-nightly.timer at
-# 02:30 Warsaw. The instance schedule boots the VM at 02:15 for it; when the
-# night is over, ExecStopPost powers the VM off again, whatever the run ended
+# 02:15 Warsaw, when the instance schedule boots the VM for it; when the night
+# is over, ExecStopPost powers the VM off again, whatever the run ended
 # with.
 #
 # Installed by setup-vm.sh. After changing this file run setup-vm.sh again
@@ -26,9 +26,9 @@ ExecStart=/home/koryta/koryta/data/nightly/night.sh
 # Root ("+"), since powering off needs it. Runs after ExecStart however that
 # ended, and powers off only when night.sh asked it to (a night run).
 ExecStopPost=+/home/koryta/koryta/data/nightly/poweroff.sh
-# koryta_nightly stops its own steps long before this. This is for a hang the
+# koryta_nightly stops its own steps at 06:30. This, at 06:45, is for a hang the
 # steps' timeouts cannot see; the instance schedule's 07:00 stop is the last line.
-TimeoutStartSec=4h
+TimeoutStartSec=4h30min
 # A stop - the schedule's, or a shutdown - reaches every step. The KRS scrape
 # and the people import finish the item in hand on SIGTERM and write their
 # summaries; give them the time to.
