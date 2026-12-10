@@ -34,14 +34,15 @@
       <!-- A party only a backing ties the person to comes after the rest, in
            the backing's chip, as the candidacy row draws it (decision on
            2026-11-11: it counts, and looks a bit different). No label, as the
-           parties have none; the chip says what it is on hover (decision on
-           2026-11-17). -->
+           parties have none; the chip says what it is when pointed at,
+           focused or tapped (decisions on 2026-11-17 and 2026-12-10). -->
       <PartyChip
         v-for="party in backedParties"
         :key="party"
         :party="party"
         tie="backing"
         :note="backingNote(party)"
+        tabindex="0"
       />
       <v-spacer />
       <!-- One row of controls, in the order they escalate: the two an admin

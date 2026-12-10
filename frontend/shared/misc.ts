@@ -1,6 +1,6 @@
 import type { Article, ElectionPosition } from "./model";
 import { asArray } from "./model";
-import { readableInkOn } from "./colors";
+import { ink, overWhite, readableInkOn } from "./colors";
 
 /** „Inne”: a political tie we found that is not to one of the parties named
  * below - a small party, a local one, a list outside the national ones. Stored
@@ -169,6 +169,30 @@ export function partyChipPaint(
   return fill
     ? { backgroundColor: fill, color: readableInkOn(fill) }
     : undefined;
+}
+
+/** How the chip of a party that only backed somebody is painted: the party's
+ * colour at a quarter strength, framed in the colour itself (decision on
+ * 2026-12-10). „Inne” is framed in its ink, its grey being too pale to draw a
+ * line in. A backer that is no party of the site's is greyer still. */
+export function backingChipPaint(party: string): {
+  backgroundColor: string;
+  borderColor: string;
+  color: string;
+} {
+  const own = partyChipPaint(party);
+  if (!own) {
+    return {
+      backgroundColor: overWhite(OTHER_PARTY_CHIP.backgroundColor, 0.5),
+      borderColor: partyColors[OTHER_PARTY]!,
+      color: OTHER_PARTY_CHIP.color,
+    };
+  }
+  return {
+    backgroundColor: overWhite(own.backgroundColor, 0.24),
+    borderColor: party === OTHER_PARTY ? own.color : own.backgroundColor,
+    color: ink.strong,
+  };
 }
 
 /** The party whose colour a person is drawn in - on the graph, where the dot's

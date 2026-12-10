@@ -519,20 +519,17 @@ describe("EmploymentHistory", () => {
     ]);
 
     const chips = wrapper.findAllComponents(PartyChip);
-    expect(chips.map((chip) => chip.text())).toEqual(["PO", "PSL"]);
-    const backing = chips[1]!.get(".chip");
-    expect(backing.classes()).toContain("chip--backing");
-    expect(backing.attributes("title")).toBe(
+    expect(chips.map((chip) => chip.props("party"))).toEqual(["PO", "PSL"]);
+    expect(chips[1]!.props("tie")).toBe("backing");
+    expect(chips[1]!.props("note")).toBe(
       "Poparcie kandydatury (PKW: popierana przez partię polityczną: Polskie Stronnictwo Ludowe)",
     );
-    // No word before the chip, as the list's party has none.
-    expect(wrapper.text()).not.toContain("poparcie");
     expect(wrapper.text().indexOf("PSL")).toBeLessThan(
       wrapper.text().indexOf("KKW KOALICJA OBYWATELSKA"),
     );
   });
 
-  it("names a backer that is no party, after „poparcie”", () => {
+  it("names a backer that is no party in a chip of its own", () => {
     const wrapper = mountHistory([
       candidacy({
         committee: "KWW BURMISTRZA JACKA ORYCHA",
@@ -541,10 +538,27 @@ describe("EmploymentHistory", () => {
       }),
     ]);
 
-    expect(wrapper.text()).toContain(
-      "poparcie Mareckie Stowarzyszenie Gospodarcze",
-    );
-    expect(wrapper.findComponent(PartyChip).exists()).toBe(false);
+    const chips = wrapper.findAllComponents(PartyChip);
+    expect(chips.map((chip) => chip.props("party"))).toEqual([
+      "Mareckie Stowarzyszenie Gospodarcze",
+    ]);
+    expect(chips[0]!.get(".chip").classes()).toContain("chip--backer");
+  });
+
+  it("draws a party once where the candidate belongs to it and it backed them", () => {
+    const wrapper = mountHistory([
+      candidacy({
+        committee: "KWW JANA PRZYKŁADOWEGO",
+        party_member: "Platforma Obywatelska RP",
+        member_parties: ["PO"],
+        supported_by: "Platforma Obywatelska RP",
+        backing_parties: ["PO"],
+      }),
+    ]);
+
+    const chips = wrapper.findAllComponents(PartyChip);
+    expect(chips.map((chip) => chip.props("party"))).toEqual(["PO"]);
+    expect(chips[0]!.props("tie")).toBeUndefined();
   });
 
   it("draws the list's own party once where the backing repeats it", () => {
@@ -575,11 +589,11 @@ describe("EmploymentHistory", () => {
     ]);
 
     const chips = wrapper.findAllComponents(PartyChip);
-    expect(chips.map((chip) => chip.text())).toEqual(["PO", "PSL"]);
-    expect(chips[1]!.get(".chip").classes()).toContain("chip--backing");
+    expect(chips.map((chip) => chip.props("party"))).toEqual(["PO", "PSL"]);
+    expect(chips[1]!.props("tie")).toBe("backing");
   });
 
-  it("names a backer filed under „Inne” after „poparcie”, with no second chip", () => {
+  it("names a backer filed under „Inne” instead of a second „Inne”", () => {
     const wrapper = mountHistory([
       candidacy({
         party: "Inne",
@@ -590,12 +604,14 @@ describe("EmploymentHistory", () => {
     ]);
 
     const chips = wrapper.findAllComponents(PartyChip);
-    expect(chips.map((chip) => chip.text())).toEqual(["Inne"]);
-    expect(chips[0]!.get(".chip").classes()).not.toContain("chip--backing");
-    const statements = wrapper.get('[data-testid="edge-statements-e1"]');
-    expect(statements.text()).toBe("poparcie Ruch Przykładowy");
-    expect(statements.get(".statement__name").attributes("title")).toBe(
-      "PKW: popierana przez partię polityczną: Ruch Przykładowy",
+    expect(chips.map((chip) => chip.props("party"))).toEqual([
+      "Inne",
+      "Ruch Przykładowy",
+    ]);
+    expect(chips[0]!.props("tie")).toBeUndefined();
+    expect(chips[1]!.props("tie")).toBe("backing");
+    expect(chips[1]!.props("note")).toBe(
+      "Poparcie kandydatury (PKW: popierana przez partię polityczną: Ruch Przykładowy)",
     );
   });
 
@@ -623,10 +639,14 @@ describe("EmploymentHistory", () => {
       }),
     ]);
 
-    expect(wrapper.text()).toContain("członek");
+    // As full as the list's party, and with no word before it.
     const chips = wrapper.findAllComponents(PartyChip);
     expect(chips.map((chip) => chip.text())).toEqual(["PO", "Nowoczesna"]);
-    expect(chips[1]!.get(".chip").classes()).not.toContain("chip--backing");
+    expect(chips[1]!.props("tie")).toBeUndefined();
+    expect(chips[1]!.props("note")).toBe(
+      "PKW: członek partii politycznej: Nowoczesna",
+    );
+    expect(wrapper.text()).not.toContain("członek");
   });
 
   it("says nothing of a membership in the list's own party, or of none", () => {
