@@ -78,6 +78,39 @@ describe("backingOf", () => {
     ).toBeUndefined();
   });
 
+  it("says nothing where the candidate belongs to the party that backed them", () => {
+    // A mayor on a committee of their own, as their party's member.
+    expect(
+      backingOf(
+        run({
+          party_member: "członek partii politycznej: Platforma Obywatelska RP",
+          member_parties: ["PO"],
+          supported_by: "Platforma Obywatelska RP",
+          backing_parties: ["PO"],
+        }),
+      ),
+    ).toBeUndefined();
+    // Not a member, says the same cell: the backing is all there is.
+    expect(
+      backingOf(
+        run({
+          party_member: "nie należy do partii politycznej, popierany przez PO",
+          member_parties: ["PO"],
+          supported_by: "PO",
+          backing_parties: ["PO"],
+        }),
+      ),
+    ).toMatchObject({ parties: ["PO"] });
+  });
+
+  it.each([
+    "Nie zgłoszono przynależności do partii",
+    "Nie należy do żadnej partii",
+    "pop. przez: brak oznaczenia",
+  ])("says nothing of a backer's cell that names nobody: %s", (said) => {
+    expect(backingOf(run({ supported_by: said }))).toBeUndefined();
+  });
+
   it("keeps a party the list does not name, less the one it does", () => {
     expect(
       backingOf(
@@ -126,6 +159,14 @@ describe("backingOf", () => {
         run({
           committee: 'KOMITET WYBORCZY "NASZ REGION"',
           supported_by: "Komitet Wyborczy Nasz Region",
+        }),
+      ),
+    ).toBeUndefined();
+    expect(
+      backingOf(
+        run({
+          committee: "Komitet Wyborczy Wyborców Jana Przykładowego",
+          supported_by: "KWW JANA PRZYKŁADOWEGO",
         }),
       ),
     ).toBeUndefined();

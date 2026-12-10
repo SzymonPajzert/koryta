@@ -19,17 +19,20 @@ type Statements = {
  * of them - an association, a local committee, or a party the site files
  * under „Inne”, which says there is one and not which.
  *
- * Undefined where PKW says nothing new: nothing at all, the list's own party
- * (a PO list backed by PO), or the committee's own name again. */
+ * Undefined where PKW says nothing new: nothing at all, only parties the row
+ * draws in full already (a PO list or a PO member, backed by PO), or the
+ * committee's own name again. */
 export function backingOf(
   edge: Statements,
 ): { parties: string[]; name?: string; said: string } | undefined {
   if (edge.type !== "election" || !edge.supported_by) return undefined;
   const said = edge.supported_by;
+  if (NOBODY.test(backerName(said))) return undefined;
   const listed = asArray<string>(edge.backing_parties);
-  // „Inne” on the list and „Inne” in the backing need not be one party.
+  const own = [edge.party, ...membershipOf(edge)];
+  // „Inne” on the row and „Inne” in the backing need not be one party.
   const parties = listed.filter(
-    (party) => party === OTHER_PARTY || party !== edge.party,
+    (party) => party === OTHER_PARTY || !own.includes(party),
   );
   if (listed.length && !parties.length) return undefined;
   if (parties.some((party) => party !== OTHER_PARTY)) {
@@ -42,13 +45,21 @@ export function backingOf(
   return { parties: [], name, said };
 }
 
+/** What PKW's files write in the backer's column for nobody: „Nie zgłoszono
+ * przynależności do partii”, „pop. przez: brak oznaczenia”. */
+const NOBODY = /^(?:nie zgłoszono|nie należy|brak)\b/i;
+
 /** A committee's name as PKW's files spell it one way or another: „KOMITET
- * WYBORCZY "NASZ REGION"” and „Komitet Wyborczy Nasz Region” are one. */
+ * WYBORCZY "NASZ REGION"” and „Komitet Wyborczy Nasz Region” are one, and
+ * so are „KWW Jana Kowalskiego” and the words it stands for. */
 function folded(name: string): string {
   return name
     .toLocaleLowerCase("pl")
     .replace(/[\s"„”']+/g, " ")
-    .trim();
+    .trim()
+    .replace(/^kww /, "komitet wyborczy wyborców ")
+    .replace(/^kkw /, "koalicyjny komitet wyborczy ")
+    .replace(/^kw /, "komitet wyborczy ");
 }
 
 /** The parties a candidate declared they belong to, less the one the row

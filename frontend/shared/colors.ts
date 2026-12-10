@@ -87,6 +87,17 @@ export function contrastRatio(fg: Hex, bg: Hex): number {
   return (lighter + 0.05) / (darker + 0.05);
 }
 
+/** The colour at `share` of its strength over white, as a solid one: a
+ * translucent fill would measure differently on every surface. */
+export function overWhite(hex: Hex, share: number): Hex {
+  const channels = hexToRgb(hex).map((channel) =>
+    Math.round(255 - (255 - channel) * share)
+      .toString(16)
+      .padStart(2, "0"),
+  );
+  return `#${channels.join("")}`;
+}
+
 /** WCAG AA for body text (and for icons carrying meaning). */
 export const AA_TEXT = 4.5;
 
