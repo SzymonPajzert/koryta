@@ -299,4 +299,25 @@ describe("AutografPage", () => {
       expect(options.enabled?.()).toBe(false);
     }
   });
+
+  it.each([
+    [
+      "spolki-partie",
+      "Ile osób w każdej firmie ma powiązania polityczne i z którymi partiami.",
+    ],
+    [
+      "partie-w-czasie",
+      "Ile osób z każdej partii było w danym miesiącu na stanowisku.",
+    ],
+  ])("tells a search result what %s shows", async (type, description) => {
+    await mountPage({}, type);
+
+    await vi.waitFor(() =>
+      expect(
+        document.head
+          .querySelector('meta[name="description"]')
+          ?.getAttribute("content"),
+      ).toBe(description),
+    );
+  });
 });
