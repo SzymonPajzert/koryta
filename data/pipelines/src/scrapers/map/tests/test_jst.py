@@ -51,6 +51,10 @@ def index() -> JstIndex:
         ("04", "18", "13", "2", "Włocławek"),
         ("08", "61", None, None, "Gorzów Wielkopolski"),
         ("08", "61", "01", "1", "Gorzów Wielkopolski"),
+        # A town, the villages round it, and a gmina its first word reads as
+        ("08", "04", "01", "1", "Nowa Sól"),
+        ("08", "04", "05", "2", "Nowa Sól"),
+        ("04", "14", "06", "3", "Nowe"),
     ]
     return JstIndex.from_terc(
         pd.DataFrame(rows, columns=["WOJ", "POW", "GMI", "RODZ", "NAZWA"])
@@ -191,6 +195,10 @@ class TestResolve(unittest.TestCase):
     def test_the_rodz_from_the_prefix_breaks_the_tie(self):
         self.assertEqual(self.index.resolve("GMINA MIEJSKA KOŁOBRZEG"), "3208011")
         self.assertEqual(self.index.resolve("GMINA WIEJSKA KOŁOBRZEG"), "3208022")
+
+    def test_nowa_sol_miasto_is_the_town_and_not_gmina_nowe(self):
+        # Off an odpis pełny: Tygodnik Krąg, KRS 0000367681
+        self.assertEqual(self.index.resolve("GMINA NOWA SÓL-MIASTO"), "0804011")
 
     def test_skarb_panstwa_never_gets_a_teryt_code(self):
         # Giving the Treasury a code would put it in the running for a company's
