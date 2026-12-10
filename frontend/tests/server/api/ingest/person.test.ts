@@ -3980,6 +3980,85 @@ describe("api/ingest/person, jobs from the register entry a published page links
         keptEnd(await handler({} as any));
       });
     });
+
+    describe("stored twice", () => {
+      it("ends the copy still open beside one already ended", async () => {
+        store.edges!.seat = {
+          ...seat,
+          end_date: "2026-08-25",
+          published: true,
+        };
+        store.edges!["seat-twin"] = { ...seat, published: true };
+        closedSeat();
+
+        const result = await handler({} as any);
+
+        expect(writtenOnto("seat")).toEqual([]);
+        const [call, ...more] = writtenOnto("seat-twin");
+        expect(more).toEqual([]);
+        expect(call?.[4]).toEqual({ ...seat, end_date: "2026-08-25" });
+        expect(call?.[5]).toMatchObject({ approve: true });
+        expect(newSeat()).toBeUndefined();
+        expect(result).not.toHaveProperty("droppedChanges");
+      });
+
+      it("ends both copies where both are open, and leaves a draft a draft", async () => {
+        store.edges!.seat = { ...seat, published: true };
+        store.edges!["seat-twin"] = { ...seat, published: false };
+        closedSeat();
+
+        await handler({} as any);
+
+        expect(writtenOnto("seat")).toHaveLength(1);
+        const [call] = writtenOnto("seat-twin");
+        expect(call?.[4]).toEqual({ ...seat, end_date: "2026-08-25" });
+        expect(call?.[5]).toMatchObject({ approve: false });
+      });
+
+      it("writes each copy once where the payload repeats the job", async () => {
+        store.edges!.seat = { ...seat, published: true };
+        store.edges!["seat-twin"] = { ...seat, published: true };
+        const row = {
+          krs: "0000023302",
+          role: "Rada Nadzorcza",
+          start: "2026-02-09",
+          end: "2026-08-25",
+        };
+        payload({ companies: [row, row] });
+
+        await handler({} as any);
+
+        expect(writtenOnto("seat")).toHaveLength(1);
+        expect(writtenOnto("seat-twin")).toHaveLength(1);
+      });
+
+      it("ends the live copy, not the removed one before it", async () => {
+        store.edges!.seat = { ...seat, deleted: true };
+        store.edges!["seat-twin"] = { ...seat, published: true };
+        closedSeat();
+
+        const result = await handler({} as any);
+
+        expect(writtenOnto("seat")).toEqual([]);
+        expect(writtenOnto("seat-twin")).toHaveLength(1);
+        expect(result).not.toHaveProperty("droppedChanges");
+      });
+
+      it("leaves a removed copy open, and says nothing of it", async () => {
+        store.edges!.seat = {
+          ...seat,
+          end_date: "2026-08-25",
+          published: true,
+        };
+        store.edges!["seat-twin"] = { ...seat, deleted: true };
+        closedSeat();
+
+        const result = await handler({} as any);
+
+        expect(writtenOnto("seat-twin")).toEqual([]);
+        expect(result).not.toHaveProperty("droppedChanges");
+      });
+    });
   });
 
   describe("what the answer says it did with each row", () => {
