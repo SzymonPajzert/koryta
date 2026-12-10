@@ -148,7 +148,7 @@ class Implied:
 
         seat = None
         for source, stored in self.into[(node_id, "seat")]:
-            if stored.get("deleted") is not True:
+            if stored.get("deleted") != 1:
                 seat = self.teryt_of.get(source)
                 break
 

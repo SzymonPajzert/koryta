@@ -18,6 +18,7 @@ from analysis.payloads.site import (
     EDGE_SEMANTICS,
     ENDED_EMPLOYMENT,
     ENRICHED_CANDIDACY,
+    NEW_SEAT,
     SiteSnapshot,
 )
 from entities.composite import Person
@@ -140,6 +141,38 @@ def test_a_stored_result_is_read_as_the_ingest_reads_it(tmp_path, elected, expec
 
 
 COMPANY = {"id": "place-1", "type": "place", "name": "KARR", "krsNumber": "0000073772"}
+STORED_SEAT = {
+    "id": "edge-seat-1",
+    "type": "seat",
+    "source": "teryt1261",
+    "target": "place-1",
+}
+
+
+@pytest.mark.parametrize(
+    ("stored", "expected"),
+    [
+        # In another region: the ingest leaves it, so the register's is no news.
+        ({}, []),
+        # Removed: no competing claim, and `deleted` reads back 1.0.
+        ({"deleted": True}, [NEW_SEAT]),
+        # Another company's, which says nothing about this one.
+        ({"target": "place-2"}, [NEW_SEAT]),
+    ],
+)
+def test_a_stored_seat_is_read_as_the_ingest_reads_it(tmp_path, stored, expected):
+    edges = through_the_export(
+        [dict(STORED_SEAT, **stored), OTHER_EDGE], KorytaEdges, tmp_path
+    )
+    company = dict(COMPANY, revision_id="rev-1")
+    nodes = through_the_export([company, REGION], KorytaNodes, tmp_path)
+
+    snapshot = SiteSnapshot(nodes, edges)
+
+    seated = {"krs": "0000073772", "name": "KARR", "teryt_code": "1465"}
+    assert snapshot.company_changes(seated) == expected
+
+
 STORED_JOB = {
     "id": "edge-employed-1",
     "type": "employed",

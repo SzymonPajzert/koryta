@@ -1338,7 +1338,7 @@ class SiteSnapshot:
         competing claim - it is one they have already ruled on.
         """
         for stored in self.seats.get(company_id, []):
-            if stored.get("deleted") is True:
+            if stored.get("deleted") == 1:
                 continue
             source = stored.get("source")
             if source and source != region_id:
