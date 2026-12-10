@@ -15,7 +15,7 @@ from scrapers.krs.odpis_people import print_rows
 from scrapers.map.teryt import Teryt
 from scrapers.stores import Context, LocalFile, Pipeline
 
-pd.set_option("display.max_rows", None)
+# Not display.max_rows: a failed test's traceback would format every row.
 pd.set_option("display.max_columns", None)
 pd.set_option("display.width", None)
 
