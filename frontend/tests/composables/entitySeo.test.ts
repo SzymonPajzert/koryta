@@ -113,10 +113,10 @@ describe("entityDescription", () => {
     expect(text).toContain("Jan Kowalski");
   });
 
-  it("asks the question a company page answers", () => {
+  it("promises no people on a company page with no rows", () => {
     expect(
       entityDescription(node({ type: "place", name: "Orlen S.A." }), 12),
-    ).toContain("Kto pracuje i pracował w Orlen S.A.?");
+    ).toBe("Orlen S.A. w bazie Koryta.pl.");
   });
 
   it("describes a region by its name", () => {
@@ -280,14 +280,119 @@ describe("entityDescription for a company, from its rows", () => {
     );
   });
 
-  it("falls back to the question when no row names a person", () => {
-    const owner = edge({
-      type: "owns",
-      richNode: { name: "Gmina Łódź", type: "region" },
+  it("counts only people where a long name leaves room for none of them", () => {
+    const long = node({
+      type: "place",
+      name: `${"WOJEWÓDZKI SZPITAL ".repeat(5)}W ŁODZI`,
     });
-    expect(entityDescription(bionanopark, 1, [owner])).toContain(
-      "Kto pracuje i pracował w BIONANOPARK (Łódź)?",
+    const seat = edge({
+      type: "seat",
+      richNode: { name: "Łódź", type: "region" },
+    });
+    const posts = [bosakowski, fronczak].map((post) =>
+      edge({ ...post, richNode: person(`Jan ${"Nowak-".repeat(10)}Nowak`) }),
     );
+    const text = entityDescription(long, 3, [...posts, seat]);
+    expect(text).toMatch(/^Kto pracuje i pracował w /);
+    expect(text).toContain("2 powiązania");
+  });
+});
+
+describe("entityDescription for a company with nobody to name", () => {
+  const place = (name: string, extra: Record<string, unknown> = {}) =>
+    node({ id: "x", type: "place", name, krsNumber: "0000047341", ...extra });
+  const owner = (name: string, extra: Record<string, unknown> = {}) =>
+    edge({
+      type: "owns",
+      source: name,
+      target: "x",
+      richNode: company(name),
+      ...extra,
+    });
+  const owned = (name: string) =>
+    edge({ type: "owns", source: "x", target: name, richNode: company(name) });
+  const seat = (town: string) =>
+    edge({
+      type: "seat",
+      source: town,
+      target: "x",
+      richNode: { id: town, name: town, type: "region" },
+    });
+
+  it("says who owns it and its register number", () => {
+    expect(
+      entityDescription(place("GDN AIRPORT SERVICES (Gdańsk)"), 2, [
+        owner('PRZEDSIĘBIORSTWO PAŃSTWOWE "PORTY LOTNICZE" (Warszawa)'),
+        seat("Gdańsk"),
+      ]),
+    ).toBe(
+      'GDN AIRPORT SERVICES (Gdańsk). Właściciel: PRZEDSIĘBIORSTWO PAŃSTWOWE "PORTY LOTNICZE" (Warszawa). KRS 0000047341.',
+    );
+  });
+
+  it("does not count its seat as a tie to anybody", () => {
+    expect(
+      entityDescription(place("MAŁOPOLSKI CECH ZDUNÓW (Kraków)"), 1, [
+        seat("Kraków"),
+      ]),
+    ).toBe("MAŁOPOLSKI CECH ZDUNÓW (Kraków). KRS 0000047341.");
+  });
+
+  it("says where it sits when its name does not", () => {
+    expect(
+      entityDescription(place("SZPITAL POWIATOWY"), 1, [seat("Wałbrzych")]),
+    ).toBe("SZPITAL POWIATOWY. Siedziba: Wałbrzych. KRS 0000047341.");
+  });
+
+  it("calls it public where there is no owner to say so", () => {
+    const hospital = place("SZPITAL (Łódź)", { isPublic: true });
+    expect(entityDescription(hospital)).toBe(
+      "SZPITAL (Łódź). Instytucja publiczna. KRS 0000047341.",
+    );
+    expect(entityDescription(hospital, 1, [owner("Gmina Łódź")])).toBe(
+      "SZPITAL (Łódź). Właściciel: Gmina Łódź. KRS 0000047341.",
+    );
+  });
+
+  it("names each owner once, and what it owns after them", () => {
+    expect(
+      entityDescription(place("SPÓŁKA (Łódź)"), 4, [
+        owner("ŻURAW (Gdynia)"),
+        owner("Gmina Łódź"),
+        owner("Gmina Łódź"),
+        owned("CÓRKA (Łódź)"),
+      ]),
+    ).toBe(
+      "SPÓŁKA (Łódź). Właściciele: Gmina Łódź, ŻURAW (Gdynia). Podmiot zależny: CÓRKA (Łódź). KRS 0000047341.",
+    );
+  });
+
+  it("counts the owners there is no room to name", () => {
+    expect(
+      entityDescription(
+        place("SPÓŁKA (Łódź)"),
+        4,
+        ["A", "B", "C", "D"].map((letter) => owner(letter.repeat(40))),
+      ),
+    ).toBe(
+      `SPÓŁKA (Łódź). Właściciele: ${"A".repeat(40)}, ${"B".repeat(40)} i jeszcze 2. KRS 0000047341.`,
+    );
+  });
+
+  it("calls whoever set a foundation up its founder", () => {
+    expect(
+      entityDescription(
+        place("FUNDACJA ZOO (Kraków)", { legalForm: "FUNDACJA" }),
+        1,
+        [owner("Gmina Kraków", { founder: true })],
+      ),
+    ).toBe("FUNDACJA ZOO (Kraków). Fundator: Gmina Kraków. KRS 0000047341.");
+  });
+
+  it("keeps the register number where the owner's name does not fit", () => {
+    expect(
+      entityDescription(place("SPÓŁKA (Łódź)"), 1, [owner("A".repeat(140))]),
+    ).toBe("SPÓŁKA (Łódź). KRS 0000047341.");
   });
 });
 
