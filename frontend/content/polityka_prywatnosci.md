@@ -32,7 +32,7 @@ Podstawa prawna: Prawnie uzasadniony interes Administratora (art. 6 ust. 1 lit. 
 
 ### W celach analitycznych i statystycznych:
 
-Jakie dane? Adres IP, dane o przeglądarce, systemie operacyjnym, przybliżona lokalizacja, dane z plików cookies.
+Jakie dane? Adres IP, dane o przeglądarce, systemie operacyjnym, przybliżona lokalizacja.
 
 Cel: Lepsze zrozumienie, w jaki sposób użytkownicy korzystają z naszego Serwisu, co pozwala nam go ulepszać.
 
@@ -84,13 +84,25 @@ Przysługują Ci następujące prawa:
 
 - Prawo do wniesienia skargi: Jeśli uważasz, że przetwarzamy Twoje dane niezgodnie z prawem, możesz wnieść skargę do Prezesa Urzędu Ochrony Danych Osobowych (UODO).
 
-## 6. Informacja o plikach Cookies
+## 6. Pliki cookies i dane w przeglądarce
 
-Serwis wykorzystuje pliki cookies (ciasteczka), czyli niewielkie informacje tekstowe, przechowywane na urządzeniu końcowym użytkownika (np. komputerze, tablecie, smartfonie).
+Plausible, nasze narzędzie analityczne, nie używa plików cookies i niczego nie zapisuje w Twojej przeglądarce. Serwis zapisuje w niej:
 
-Pliki cookies wykorzystywane są w celach statystycznych, analitycznych oraz w celu zapewnienia prawidłowego działania Serwisu.
+- Sesję logowania, do wylogowania. Obsługuje ją Firebase, usługa Google.
 
-Użytkownik może w każdej chwili skonfigurować swoją przeglądarkę internetową tak, aby uniemożliwić przechowywanie plików cookies. Może to jednak spowodować utrudnienia w korzystaniu z Serwisu.
+- Losowy identyfikator, pod którym przechowujemy Twoje odczyty z oświadczeń majątkowych, gdy czytasz bez konta. Usuwamy go po przeniesieniu odczytów na konto.
+
+- Ustawienia widoku, np. zwinięte bloki. Jedyny plik cookie Serwisu pamięta, czy pokazać instrukcję w kolejce osób do sprawdzenia, i znika po zamknięciu przeglądarki.
+
+- Kopię Regulaminu i Polityki Prywatności oraz znaczniki techniczne, by strony szybciej się otwierały i przeładowywały po aktualizacji Serwisu.
+
+Pomiarowi służą:
+
+- Gdy trwa test porównawczy: losowy identyfikator wizyty i znaczniki, które przydzielają Ci wersję strony. Do statystyk trafia tylko wersja, a te zapisy znikają po zamknięciu karty.
+
+- Daty Twoich wizyt i wersja biblioteki Firebase, które biblioteka przekazuje Google.
+
+Dane bez podanego terminu zostają, dopóki ich nie usuniesz. Wszystkie te dane możesz usunąć albo zablokować w ustawieniach przeglądarki, ale logowanie nie przetrwa wtedy odświeżenia strony.
 
 ## 7. Dobrowolność podania danych
 

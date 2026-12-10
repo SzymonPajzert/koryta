@@ -183,6 +183,7 @@ export { default as person_places_map } from "./items/person-places-map";
 export { default as person_search_by_city } from "./items/person-search-by-city";
 export { default as pokaz_wiecej_od_pierwszej_strony } from "./items/pokaz-wiecej-od-pierwszej-strony";
 export { default as polityka_prywatnosci_adres_kontaktowy } from "./items/polityka-prywatnosci-adres-kontaktowy";
+export { default as polityka_prywatnosci_pliki_cookies } from "./items/polityka-prywatnosci-pliki-cookies";
 export { default as polityka_prywatnosci_zapytania_wyszukiwarki } from "./items/polityka-prywatnosci-zapytania-wyszukiwarki";
 export { default as pomiar_tabeli_eksploruj } from "./items/pomiar-tabeli-eksploruj";
 export { default as pomiar_uzycia_strony } from "./items/pomiar-uzycia-strony";
