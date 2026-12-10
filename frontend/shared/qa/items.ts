@@ -114,6 +114,7 @@ export { default as lastmod_po_zmianach_calej_witryny } from "./items/lastmod-po
 export { default as linia_postepu_pod_licznikiem } from "./items/linia-postepu-pod-licznikiem";
 export { default as link_do_cytatu_w_artykule } from "./items/link-do-cytatu-w-artykule";
 export { default as link_do_osoby_z_panelu_z_nazwiskiem } from "./items/link-do-osoby-z-panelu-z-nazwiskiem";
+export { default as link_do_partii_w_czasie } from "./items/link-do-partii-w-czasie";
 export { default as link_do_zakladki_na_glownej } from "./items/link-do-zakladki-na-glownej";
 export { default as link_z_malymi_literami_prowadzi_do_strony } from "./items/link-z-malymi-literami-prowadzi-do-strony";
 export { default as linki_do_statystyk } from "./items/linki-do-statystyk";
