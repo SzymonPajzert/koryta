@@ -250,6 +250,9 @@ def test_reasons():
     )
     assert reason_of("art. 383 § 1 pkt 6") == "wybór na inny urząd"
     assert reason_of("art. 383 § 2a w związku z § 1 pkt 4") == "zrzeczenie się mandatu"
+    # A „§” lost, or read as a letter.
+    for basis in ("art. 3831 pkt 4", "art.383 s 1 pkt4"):
+        assert reason_of(basis) == "zrzeczenie się mandatu"
     assert reason_of("art. 383 § 1 pkt 7") == "niezłożenie oświadczenia majątkowego"
     # Another article's points, and the next on the list who let the seat pass.
     for words in (

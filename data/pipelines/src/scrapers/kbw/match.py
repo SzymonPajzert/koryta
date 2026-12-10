@@ -38,6 +38,13 @@ ELECTION_DAYS: dict[int, date] = {
     2024: date(2024, 4, 7),
 }
 
+#: The last day of the term each of them opened: four years from the vote, and
+#: the one of 2018 by statute (Dz.U. 2022 poz. 2418). The last one's runs.
+TERM_ENDS: dict[int, date] = {
+    2014: date(2018, 11, 16),
+    2018: date(2024, 4, 30),
+}
+
 #: The offices a change of composition can be about: the councils' seats, and
 #: the mayors', whose mandate ends the same way.
 OFFICES = frozenset(
@@ -65,8 +72,11 @@ _TOKEN = re.compile(r"[a-z0-9]+")
 
 def term_year(day: date | None, section: int) -> int:
     """The general election a decision of `day` belongs to: the last one before it.
-    The section KBW keeps it in tells where the day is not known."""
-    if day is None:
+    The section KBW keeps it in tells where the day is not known, and in April 2024,
+    when the term of 2018 still ran beside the new one."""
+    if day is None or (
+        section == 2018 and ELECTION_DAYS[2024] <= day <= TERM_ENDS[2018]
+    ):
         return section
     years = [year for year, held in ELECTION_DAYS.items() if held <= day]
     return max(years) if years else section
