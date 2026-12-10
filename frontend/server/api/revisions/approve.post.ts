@@ -3,7 +3,11 @@ import type { DocumentReference, Firestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { requireAdmin } from "~~/server/utils/auth";
 import { afterHandPublication } from "~~/server/utils/declarationDecisions";
-import { applyRevision, revisionTargetRef } from "~~/server/utils/revisions";
+import {
+  applyRevision,
+  relationEnds,
+  revisionTargetRef,
+} from "~~/server/utils/revisions";
 import { notifyRevisionReviewed } from "~~/server/utils/revisionNotifications";
 import { resolveEdgeEndpoints } from "~~/server/utils/edgePublication";
 import { forgetQueued } from "~~/server/utils/queueScan";
@@ -21,9 +25,8 @@ const bodyValidator = z.object({
 /** Refuses to leave an edge published while one of its ends is a draft.
  *
  * Only edges are checked, and only when the write would end with the edge
- * live. A node revision cannot break the rule; an edge revision can, both by
- * being published outright and by moving an end of an already published edge
- * onto a page nobody can open.
+ * live: published by it, or live already and kept so. The pages are the ones
+ * the edge joins after it (`relationEnds`), not the ones the revision names.
  */
 async function assertEdgeRevisionPublishable(
   db: Firestore,
@@ -41,9 +44,7 @@ async function assertEdgeRevisionPublishable(
   const willBePublished = publish ?? stored.published === true;
   if (!willBePublished) return;
 
-  const data = (revision.data ?? {}) as Partial<Edge>;
-  const source = data.source ?? (stored.source as string | undefined);
-  const target = data.target ?? (stored.target as string | undefined);
+  const { source, target } = relationEnds(stored, revision.data);
   if (!source || !target) return;
 
   const endpoints = await resolveEdgeEndpoints(db, [
@@ -97,9 +98,7 @@ export default defineEventHandler(async (event) => {
   // Approving an edge revision can leave it published two ways: because the
   // caller asked, or because the edge was already live and `applyRevision`
   // carries that across. Either one has to answer to the rule that a relation
-  // never outlives its endpoints - and the revision may itself be what moves an
-  // end, so the check runs against the snapshot about to be written, not
-  // against what is stored now.
+  // never outlives its endpoints.
   await assertEdgeRevisionPublishable(db, revisionRef, revision, body.publish);
 
   // A person's page this approval takes from draft to public is a publication
