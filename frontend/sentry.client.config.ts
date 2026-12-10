@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nuxt";
+import { withoutTypedText } from "./shared/sentry";
 
 /** Which origins report, and as what.
  *
@@ -23,7 +24,7 @@ const environment =
     ? undefined
     : environments[window.location.hostname];
 
-Sentry.init({
+const client = Sentry.init({
   enabled: !!environment,
   environment,
 
@@ -66,4 +67,12 @@ Sentry.init({
 
   // Setting this option to true will print useful information to the console while you're setting up Sentry.
   debug: false,
+});
+
+// Errors, transactions, spans and logs all leave in an envelope.
+client?.on("beforeEnvelope", (envelope) => {
+  Object.assign(
+    envelope,
+    JSON.parse(JSON.stringify(envelope, withoutTypedText)),
+  );
 });
