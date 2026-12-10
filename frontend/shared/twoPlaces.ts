@@ -31,6 +31,7 @@
  */
 
 import { candidacyElection, type ElectionKey } from "./electionDays";
+import jointLists from "./jointLists.json";
 
 /** One candidacy, as much of it as the rule reads. */
 export type Candidacy = {
@@ -174,8 +175,8 @@ function strings(value: unknown): string[] {
     : [];
 }
 
-/** The site's parties a candidacy gives the page it is on, each once: its
- * committee's (`party`, which the pipeline leaves out for a coalition's), and
+/** The site's parties a candidacy's own fields name, each once: its
+ * committee's (`party`, which the pipeline leaves out for a joint list's), and
  * the ones PKW says its candidate belonged to or was backed by. Empty for any
  * other relation. */
 export function candidacyParties(edge: Record<string, unknown>): string[] {
@@ -187,6 +188,28 @@ export function candidacyParties(edge: Record<string, unknown>): string[] {
       ...strings(edge.backing_parties),
     ]),
   ];
+}
+
+/** The parties a candidacy may have given its page: those it names, and every
+ * party of the joint list it ran on. For doubting a party or taking it off,
+ * never for adding one: a joint list does not say which of its parties the
+ * candidate is. */
+export function possibleParties(edge: Record<string, unknown>): string[] {
+  if (edge.type !== "election") return [];
+  return [...new Set([...candidacyParties(edge), ...partiesOfJointList(edge)])];
+}
+
+/** Both parties of a joint list, or none for any other candidacy. The table is
+ * the committees `committee_to_party` in
+ * data/pipelines/src/scrapers/pkw/elections.py reads as several parties,
+ * looked up as `normalise_committee` there settles a name
+ * (scrapers/pkw/test/test_joint_lists.py keeps the two the same). */
+function partiesOfJointList({ committee }: Record<string, unknown>): string[] {
+  if (typeof committee !== "string") return [];
+  const name = committee.toLowerCase().split(/\s+/).filter(Boolean).join(" ");
+  return Object.hasOwn(jointLists, name)
+    ? jointLists[name as keyof typeof jointLists]
+    : [];
 }
 
 /** The years in which the person stood in a place that agrees with `regionId`,
@@ -222,9 +245,9 @@ export function yearsInPlace<T>(
  * namesake's get in where the pipeline does not see the clash - two offices
  * of one election, his runs of other years - or were stored before it
  * looked. Publishing the page shows them all, whatever relations go with it.
- * A party no candidacy names came from elsewhere (a press list, a reviewer,
- * a coalition's committee) and is left alone, as is one a run not in doubt
- * names too. `partiesOf` answers undefined for a row that is not a
+ * A party no candidacy names came from elsewhere (a press list, a reviewer)
+ * and is left alone, as is one a run not in doubt names too. `partiesOf`
+ * (`possibleParties`) answers undefined for a row that is not a
  * candidacy; `doubtful` is the caller's: the publish dialog's are the runs of
  * a clash left unticked, and his other runs in a place left out of one. */
 export function partiesOnlyFrom<T>(
