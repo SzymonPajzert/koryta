@@ -1,4 +1,5 @@
 import type { NoteSource } from "~~/shared/model";
+import { isNonArticleUrl } from "~~/shared/articleUrl";
 import { noteKindOf } from "~~/shared/model";
 import { normalizeUrl } from "~~/shared/url";
 
@@ -9,14 +10,16 @@ import { normalizeUrl } from "~~/shared/url";
  * report may cite a url, but it cites it as evidence for a change, and filing
  * those as sources would fill the article list with pages nobody called
  * sources. An entry already promoted carries the node it became and is left
- * alone, which is what keeps a note that is saved twice from asking again.
+ * alone, which is what keeps a note that is saved twice from asking again. A
+ * page that is no press article - BIP, Facebook - stays a link in the note.
  */
 export function sourcesToPromote(sources: NoteSource[]): NoteSource[] {
   return sources.filter(
     (source) =>
       noteKindOf(source) === "source" &&
       !!source.url?.trim() &&
-      !source.articleNodeId,
+      !source.articleNodeId &&
+      !isNonArticleUrl(source.url),
   );
 }
 
