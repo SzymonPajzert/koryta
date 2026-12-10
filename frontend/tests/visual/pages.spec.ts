@@ -82,6 +82,15 @@ const pages: {
     path: "/plik/polityka_prywatnosci",
     file: "plik/[name]",
   },
+  // The notice for the people the site describes, and its form: as anybody
+  // opens it, and from a person's page, which names the person.
+  { name: "rodo", path: "/rodo", file: "rodo" },
+  {
+    name: "rodo-z-osoba",
+    path: "/rodo?osoba=1",
+    file: "rodo",
+    settled: ["Jan Kowalski"],
+  },
   // A blog post: the template in content/blog. It is a draft, which only a
   // local build serves - and this is one - and it uses every embed a post can,
   // so this shot covers their layout and the post's typography. Its own
