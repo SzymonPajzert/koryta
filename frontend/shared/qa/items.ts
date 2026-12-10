@@ -184,6 +184,7 @@ export { default as person_birth_date_from_register } from "./items/person-birth
 export { default as person_notes_require_login } from "./items/person-notes-require-login";
 export { default as person_places_map } from "./items/person-places-map";
 export { default as person_search_by_city } from "./items/person-search-by-city";
+export { default as platne_funkcje_instytucji } from "./items/platne-funkcje-instytucji";
 export { default as pokaz_wiecej_od_pierwszej_strony } from "./items/pokaz-wiecej-od-pierwszej-strony";
 export { default as polityka_prywatnosci_adres_kontaktowy } from "./items/polityka-prywatnosci-adres-kontaktowy";
 export { default as polityka_prywatnosci_zapytania_wyszukiwarki } from "./items/polityka-prywatnosci-zapytania-wyszukiwarki";
