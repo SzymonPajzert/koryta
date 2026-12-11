@@ -33,6 +33,31 @@ type Run = { id: string; data: object };
 const partiesOf = (data: object) =>
   candidacyParties(data as Record<string, unknown>);
 
+/** The parties `approved` runs add to a page that names `stored`.
+ *
+ * Koalicja Obywatelska's lists are stored as PO's, which they are only where
+ * nothing names Nowoczesna (decision on 2026-12-09, `list_parties` in
+ * data/pipelines/src/analysis/payloads/person.py). */
+function partiesAdded(
+  stored: readonly string[],
+  approved: readonly object[],
+): string[] {
+  const named = approved.flatMap((run) =>
+    partiesOf(onCoalitionList(run) ? { ...run, party: undefined } : run),
+  );
+  return [...stored, ...named].includes("Nowoczesna")
+    ? named
+    : approved.flatMap(partiesOf);
+}
+
+function onCoalitionList(run: object): boolean {
+  const { committee } = run as { committee?: unknown };
+  return (
+    typeof committee === "string" &&
+    committee.toLowerCase().includes("koalicja obywatelska")
+  );
+}
+
 /** The parties to store once `approved` candidacies are live, or null where
  * the list stays as it is. A lone „Inne” gives way to a party they name, as
  * after an import (`partiesAfterImport`). */
@@ -43,7 +68,7 @@ export function partiesAfterApproval(
 ): string[] | null {
   if (person.partiesSource === "manual") return null;
   const stored = asArray(person.parties);
-  const parties = partiesAfterImport(stored, approved.flatMap(partiesOf));
+  const parties = partiesAfterImport(stored, partiesAdded(stored, approved));
   return changed(stored, withFloor(person, parties, floor));
 }
 

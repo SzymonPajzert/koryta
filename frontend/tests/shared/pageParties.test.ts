@@ -45,6 +45,35 @@ describe("partiesAfterApproval", () => {
     ).toBeNull();
   });
 
+  it("reads Koalicja Obywatelska's list as PO's unless Nowoczesna is named", () => {
+    // The pipeline stores its reading of the list, PO, on the run.
+    const coalition = run({
+      committee: "KKW Koalicja Obywatelska",
+      party: "PO",
+    });
+    expect(
+      partiesAfterApproval({ parties: ["PSL"] }, [coalition], false),
+    ).toEqual(["PO", "PSL"]);
+    expect(
+      partiesAfterApproval({ parties: ["Nowoczesna"] }, [coalition], false),
+    ).toBeNull();
+    expect(
+      partiesAfterApproval(
+        { parties: [] },
+        [{ ...coalition, member_parties: ["Nowoczesna"] }],
+        false,
+      ),
+    ).toEqual(["Nowoczesna"]);
+    // Another of their runs names PO.
+    expect(
+      partiesAfterApproval(
+        { parties: ["Nowoczesna"] },
+        [coalition, run({ party: "PO" })],
+        false,
+      ),
+    ).toEqual(["Nowoczesna", "PO"]);
+  });
+
   it("changes nothing for a party the page names already", () => {
     expect(
       partiesAfterApproval(
