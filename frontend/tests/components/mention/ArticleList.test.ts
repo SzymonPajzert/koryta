@@ -15,15 +15,15 @@ const data = ref<NodeMentions | null>(null);
 
 /** A person's declarations (`/api/nodes/<id>/declarations`), by node; any
  * other node gets the endpoint's 404. */
-const { mockAuthRequest, declarationsOf } = vi.hoisted(() => ({
-  mockAuthRequest: vi.fn(),
+const { mockRequest, declarationsOf } = vi.hoisted(() => ({
+  mockRequest: vi.fn(),
   declarationsOf: new Map<string, unknown>(),
 }));
 
 vi.mock("~/composables/auth", () => ({
   useAuthState: vi.fn(() => ({ user: ref(null) })),
   authFetch: vi.fn(() => ({ data })),
-  authRequest: mockAuthRequest,
+  anonymousRequest: mockRequest,
 }));
 
 const mention = (
@@ -145,7 +145,7 @@ describe("MentionArticleList on a person's page", () => {
     vi.clearAllMocks();
     data.value = null;
     declarationsOf.clear();
-    mockAuthRequest.mockImplementation(async (url: string) => {
+    mockRequest.mockImplementation(async (url: string) => {
       const node = /^\/api\/nodes\/([^/]+)\/declarations$/.exec(url)?.[1];
       const found = node ? declarationsOf.get(node) : undefined;
       if (found) return found;
@@ -248,7 +248,7 @@ describe("MentionArticleList on a person's page", () => {
     });
     await flushPromises();
 
-    expect(mockAuthRequest).not.toHaveBeenCalled();
+    expect(mockRequest).not.toHaveBeenCalled();
     expect(title(list)).toBe("Artykuły, które o tym wspominają");
   });
 });

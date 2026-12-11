@@ -54,6 +54,7 @@ vi.mock("~/composables/entity/listWithStats", () => ({
       tableItems: ref([]),
       totalItems: ref(0),
       pending: ref(false),
+      status: ref("success"),
     });
   }),
 }));
@@ -64,6 +65,7 @@ vi.mock("~~/app/composables/entity/listWithStats", () => ({
       tableItems: ref([]),
       totalItems: ref(0),
       pending: ref(false),
+      status: ref("success"),
     });
   }),
 }));

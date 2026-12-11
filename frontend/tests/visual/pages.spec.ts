@@ -1,10 +1,25 @@
 import { test, expect } from "./test";
 import type { Page } from "@playwright/test";
 import { WITH_CHROME } from "./chrome";
-import { freezeClock } from "./clock";
+import { freezeClock, NOW } from "./clock";
 import { openInApp } from "./openInApp";
 import { expectFitsThePhone } from "./phoneWidth";
 import { pageTag } from "./pageTags";
+import { warsawDate } from "../../shared/dates";
+import type { ServiceMilestones } from "../../server/api/edges/serviceMilestones.get";
+
+/** What /api/edges/serviceMilestones answers the home feed over the seed on
+ * ./clock.ts's day: no staż card. The server counts from its own today, and
+ * the seed's open posts come round every January and April. */
+const SEED_MILESTONES: ServiceMilestones = {
+  milestones: [],
+  scope: "recent",
+  total: 0,
+  upcoming: 0,
+  past: 0,
+  nextOffset: null,
+  today: warsawDate(NOW),
+};
 
 /** `file` is the page under app/pages that the path renders, for the test's
  * `@page:` tag (see ./pageTags.ts); only not-found goes without, since what it
@@ -15,9 +30,10 @@ import { pageTag } from "./pageTags";
  * `act` is for state a visitor reaches by clicking rather than by url - it
  * runs once the page has settled and before the capture. `inApp` opens the
  * path the way a link inside the site would, under the frozen clock, for a
- * page that prints dates counted from today. `chrome` keeps the app bar, the
- * footer and the „Zgłoś” button in the shot, which every other test runs
- * without (see ./chrome.ts). */
+ * page that prints dates counted from today. `answers` are fixtures, by url
+ * pattern, for what such a page fetches from an endpoint that counts from the
+ * server's today. `chrome` keeps the app bar, the footer and the „Zgłoś”
+ * button in the shot, which every other test runs without (see ./chrome.ts). */
 const pages: {
   name: string;
   path: string;
@@ -26,6 +42,7 @@ const pages: {
   viewports?: string[];
   act?: (page: Page) => Promise<void>;
   inApp?: boolean;
+  answers?: Record<string, unknown>;
   chrome?: boolean;
 }[] = [
   // Kept with its chrome, as the long page. Its bar has no search box: the
@@ -38,6 +55,13 @@ const pages: {
     path: "/?widok=mapa",
     file: "index",
     chrome: true,
+    // In the app, so the feed's staż cards are SEED_MILESTONES rather than
+    // what the server counts from its today.
+    inApp: true,
+    answers: { "**/api/edges/serviceMilestones**": SEED_MILESTONES },
+    // Fetched once the page is open: the feed, and the call to action's
+    // figures.
+    settled: ["Osoba Testowa", "Sprawdziliśmy już"],
   },
   { name: "login", path: "/login", file: "login" },
   { name: "zrodla", path: "/zrodla", file: "zrodla" },
@@ -202,6 +226,7 @@ for (const {
   viewports,
   act,
   inApp,
+  answers,
   chrome,
 } of pages) {
   const tag = [
@@ -218,7 +243,22 @@ for (const {
     // here can stop.
     if (inApp) {
       await freezeClock(page);
+      // A cached route (`/`) reached from another page takes its data from the
+      // payload the server rendered. Refused, the page fetches it here.
+      await page.route("**/_payload.json**", (route) => route.abort());
+      const unasked = new Set(Object.keys(answers ?? {}));
+      for (const [url, json] of Object.entries(answers ?? {})) {
+        await page.route(url, (route) => {
+          unasked.delete(url);
+          return route.fulfill({ json });
+        });
+      }
       await openInApp(page, path);
+      await expect
+        .poll(() => [...unasked], {
+          message: "fixtures the page never asked for",
+        })
+        .toEqual([]);
     } else await page.goto(path);
     await page.locator(".v-main").waitFor();
     for (const text of settled ?? []) {
@@ -228,13 +268,14 @@ for (const {
     // Images below the fold are lazy-loaded, so a fullPage screenshot would
     // otherwise request them mid-capture and keep growing the page height
     // (see /o-nas). Scroll through the page to trigger them, then wait until
-    // they have all settled.
+    // they have all settled. Instantly, because the app scrolls smoothly
+    // (app.vue) and a frame a step would never leave the top.
     await page.evaluate(async () => {
       for (let y = 0; y < document.body.scrollHeight; y += window.innerHeight) {
-        window.scrollTo(0, y);
+        window.scrollTo({ top: y, behavior: "instant" });
         await new Promise((resolve) => requestAnimationFrame(resolve));
       }
-      window.scrollTo(0, 0);
+      window.scrollTo({ top: 0, behavior: "instant" });
     });
     await page.evaluate(() => document.fonts.ready);
     await page

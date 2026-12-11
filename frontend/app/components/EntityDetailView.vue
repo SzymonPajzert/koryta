@@ -295,26 +295,11 @@
              `expandableFrontier` refuses to walk into, entered from the other
              end. Either way the reader can change it in the bar above the
              canvas. -->
-        <LazyGraphContainer
-          v-if="!smAndDown || showGraph"
-          :key="node"
+        <GraphSection
           class="mt-4"
           :focus-node-id="node"
           :max-depth="entity?.type === 'person' ? 2 : 1"
         />
-        <div v-else class="mt-4 d-flex justify-center">
-          <!-- Flat, not tonal: tonal draws the label in the theme's pale sage
-               on a wash of the same sage, which is 1.73:1. Flat is black on
-               sage. -->
-          <v-btn
-            color="primary"
-            variant="flat"
-            :prepend-icon="mdiGraphOutline"
-            @click="showGraph = true"
-          >
-            Pokaż graf powiązań
-          </v-btn>
-        </div>
 
         <!-- Under the graph. The facts themselves are for logged in readers
              only - they are a model's reading of a newspaper, matched by name
@@ -468,7 +453,6 @@
 import {
   mdiArrowRight,
   mdiFormatListBulleted,
-  mdiGraphOutline,
   mdiHome,
   mdiRefresh,
 } from "@mdi/js";
@@ -504,8 +488,8 @@ import CommentsSection from "@/components/comment/CommentsSection.vue";
 import FormAddRelationDialog from "~/components/form/AddRelationDialog.vue";
 import type { edgeTypeExt } from "~/composables/useEdgeTypes";
 import type { PersonTeaser } from "~~/shared/personTeaser";
-import { useDisplay } from "vuetify";
 import { useIsCurrentUserLoaded } from "vuefire";
+import { usePersonDeclarations } from "~/composables/personDeclarations";
 
 definePageMeta({
   affineLink: "0Jk7aUVzpBbKpnGw-NNqZ",
@@ -536,9 +520,6 @@ const { user } = useAuthState();
 const authReady = useIsCurrentUserLoaded();
 const router = useRouter();
 
-const { smAndDown } = useDisplay();
-const showGraph = ref(false);
-
 const handleLoginRedirect = () => {
   router.push({
     path: "/login",
@@ -547,6 +528,13 @@ const handleLoginRedirect = () => {
 };
 
 const sourcePath = computed(() => `/api/nodes/${node}`);
+// Asked for here, beside the node, and awaited after the edges, so it runs
+// alongside both and the line under the facts and the documents beside the
+// articles are in the page's first render - after a client-side navigation
+// too - rather than pushed in under the header a moment later. The line and
+// the section read the same answer (usePersonDeclarations).
+const declarationsLoad =
+  type === "person" ? usePersonDeclarations(node) : undefined;
 const {
   data: response,
   status,
@@ -649,6 +637,7 @@ const {
   referencedIn,
   refresh: refreshEdges,
 } = await useEdges(node);
+await declarationsLoad;
 const edges = computed(() => [...sources.value, ...targets.value]);
 
 /** How many rows the relation history lists, for the coverage line of
