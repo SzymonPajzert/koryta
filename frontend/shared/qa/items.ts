@@ -327,6 +327,7 @@ export { default as zarobki_trzecia_droga_i_polska_2050_na_mozaice } from "./ite
 export { default as zatrudnienia_z_rejestru_bez_przegladu } from "./items/zatrudnienia-z-rejestru-bez-przegladu";
 export { default as zespol_qa_i_problemy } from "./items/zespol-qa-i-problemy";
 export { default as zlecenie_czeka_na_kopie_bazy } from "./items/zlecenie-czeka-na-kopie-bazy";
+export { default as zrodla_od_najnowszego } from "./items/zrodla-od-najnowszego";
 export { default as zrodla_wykaz_skarbu_panstwa } from "./items/zrodla-wykaz-skarbu-panstwa";
 export { default as zrodla_zaczynaja_sie_od_listy } from "./items/zrodla-zaczynaja-sie-od-listy";
 export { default as zrodlo_w_notatce_oznacza_osobe } from "./items/zrodlo-w-notatce-oznacza-osobe";
