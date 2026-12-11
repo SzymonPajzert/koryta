@@ -95,6 +95,7 @@ async function main() {
       "deleted",
       "delete_reason",
       "party",
+      "committee",
       "member_parties",
       "backing_parties",
     )
