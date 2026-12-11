@@ -157,6 +157,18 @@ describe("decodePage", () => {
       '<head><meta charset="windows-1250" /><title>Radni s\xb9</title></head>',
     );
     expect(decodePage(quoted).encoding).toBe("windows-1250");
+
+    const spaced = bytes(
+      "<head><meta charset = ' windows-1250'><title>Radni s\xb9</title></head>",
+    );
+    expect(decodePage(spaced).encoding).toBe("windows-1250");
+  });
+
+  it("takes no time over a <meta charset> full of spaces", () => {
+    const page = bytes(`<head><meta charset=${" ".repeat(60_000)}></head>`);
+    const start = performance.now();
+    expect(decodePage(page).source).toBe("valid-utf-8");
+    expect(performance.now() - start).toBeLessThan(500);
   });
 
   it("passes over a charset it does not know", () => {
