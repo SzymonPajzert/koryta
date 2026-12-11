@@ -67,6 +67,7 @@ import {
 } from "~~/shared/declarations";
 import { registerEntry } from "~~/shared/identifiers";
 import { CONTENT_CHANGED_AT } from "~~/shared/lastmod";
+import { withOwnParties } from "~~/shared/mainParty";
 import type { Edge, Note, NoteSource, Revision } from "~~/shared/model";
 import { approvedRevisionId, asArray, pageIsPublic } from "~~/shared/model";
 import {
@@ -2307,7 +2308,10 @@ async function fileParties(
     batch,
     by,
     nodeRef,
-    { ...withoutInternalFields(stored), parties: next.parties },
+    {
+      ...withoutInternalFields(stored),
+      ...withOwnParties(stored, next.parties),
+    },
     { automatic: true, approve: true, stored },
   );
   return next.filed;

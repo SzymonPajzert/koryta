@@ -80,6 +80,23 @@ export function mainPartyToLearn(
   return mainPartyOf(person) === offered ? undefined : offered;
 }
 
+/** The party fields to store once the person's own parties are `parties`. A
+ * main party that goes with them is cleared: "", as `/api/revisions/create`
+ * clears one. */
+export function withOwnParties(
+  person: PartyFields,
+  parties: string[],
+): { parties: string[]; mainParty?: string } {
+  const main = person.mainParty;
+  const { direct, connected } = partyTies({ ...person, parties });
+  const gone =
+    typeof main === "string" &&
+    main !== "" &&
+    !direct.includes(main) &&
+    !connected.includes(main);
+  return gone ? { parties, mainParty: "" } : { parties };
+}
+
 /** The party whose colour a person is drawn in: their main party's, or as
  * `paintedParty` reads all of them where there is no main one yet. */
 export function paintedPartyOf(

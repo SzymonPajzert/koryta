@@ -4,6 +4,7 @@ import {
   Timestamp,
   type DocumentSnapshot,
 } from "firebase-admin/firestore";
+import { withOwnParties } from "../../shared/mainParty";
 import { asArray } from "../../shared/model";
 import { placeClashes, type Candidacy } from "../../shared/twoPlaces";
 import { withoutInternalFields } from "../../server/utils/revisions";
@@ -305,13 +306,16 @@ async function main() {
   let pending = 0;
   for (const { doc, stored, drop } of due) {
     const data = doc.data() ?? {};
-    const parties = stored.filter((party) => !drop.includes(party));
+    const fields = withOwnParties(
+      data,
+      stored.filter((party) => !drop.includes(party)),
+    );
     const now = Timestamp.now();
     const revisionRef = db.collection("revisions").doc();
     batch.set(revisionRef, {
       node_id: doc.id,
       collection: "nodes",
-      data: { ...withoutInternalFields(data), parties },
+      data: { ...withoutInternalFields(data), ...fields },
       update_time: now,
       update_user: AUTHOR,
       update_automatic: true,
@@ -321,7 +325,7 @@ async function main() {
     });
     batch.update(
       doc.ref,
-      { parties, ...(data.revision_id ? { revision_id: revisionRef } : {}) },
+      { ...fields, ...(data.revision_id ? { revision_id: revisionRef } : {}) },
       { lastUpdateTime: doc.updateTime! },
     );
     pending += 2;

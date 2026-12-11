@@ -6,6 +6,7 @@ import {
   paintedPartyOf,
   partyFieldsOf,
   partyTies,
+  withOwnParties,
 } from "../../shared/mainParty";
 
 describe("mainPartyOf", () => {
@@ -129,6 +130,27 @@ describe("mainPartyToLearn", () => {
     expect(
       mainPartyToLearn({ parties: ["PO", "PiS"] }, undefined),
     ).toBeUndefined();
+  });
+});
+
+describe("withOwnParties", () => {
+  it("clears a main party that goes with the list", () => {
+    const person = { parties: ["PO", "PSL"], mainParty: "PSL" };
+    expect(withOwnParties(person, ["PO"])).toEqual({
+      parties: ["PO"],
+      mainParty: "",
+    });
+    expect(withOwnParties(person, ["PSL"])).toEqual({ parties: ["PSL"] });
+  });
+
+  it("leaves one held through somebody else, and a page without one", () => {
+    expect(
+      withOwnParties(
+        { parties: ["PO"], mainParty: "PSL", connectedParties: ["PSL"] },
+        [],
+      ),
+    ).toEqual({ parties: [] });
+    expect(withOwnParties({ parties: ["PO"] }, [])).toEqual({ parties: [] });
   });
 });
 
