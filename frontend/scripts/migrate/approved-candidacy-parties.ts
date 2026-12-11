@@ -1,5 +1,6 @@
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { withOwnParties } from "../../shared/mainParty";
 import { asArray, pageIsPublic, type Edge } from "../../shared/model";
 import { OTHER_PARTY } from "../../shared/misc";
 import {
@@ -226,11 +227,12 @@ async function main() {
         return;
       }
       const now = Timestamp.now();
+      const fields = withOwnParties(data, change.parties);
       const revisionRef = db.collection("revisions").doc();
       batch.set(revisionRef, {
         node_id: change.id,
         collection: "nodes",
-        data: { ...withoutInternalFields(data), parties: change.parties },
+        data: { ...withoutInternalFields(data), ...fields },
         update_time: now,
         update_user: AUTHOR,
         update_automatic: true,
@@ -239,7 +241,7 @@ async function main() {
         review_time: now,
       });
       batch.update(snapshot.ref, {
-        parties: change.parties,
+        ...fields,
         ...(data.revision_id ? { revision_id: revisionRef } : {}),
       });
       written++;

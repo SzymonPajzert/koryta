@@ -194,6 +194,23 @@ describe("fileRemovalParties", () => {
     expect(partiesOf("tomasz")).toEqual(["PO"]);
   });
 
+  it("takes off the main party with it", async () => {
+    page("tomasz", { parties: ["PO", "PiS"], mainParty: "PiS" });
+    run("own-2014", { party: "PO" });
+    const namesake = run("namesake-2006", {
+      target: "teryt2812",
+      party: "PiS",
+      published: false,
+    });
+
+    await remove(namesake, "Imiennik");
+
+    expect(stored.get("nodes/tomasz")).toMatchObject({
+      parties: ["PO"],
+      mainParty: "",
+    });
+  });
+
   it("leaves the parties where the run was a duplicate", async () => {
     page("tomasz", { parties: ["Inne", "PO"] });
     const namesake = run("namesake-2006", { party: "Inne" });
