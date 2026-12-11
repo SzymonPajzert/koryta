@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   generateNodeUrl,
+  isNodePageUrl,
   mangledIdKey,
   mayBeMangledId,
   slugRedirectCode,
@@ -90,6 +91,19 @@ describe("mangledIdKey", () => {
     expect(mangledIdKey("SVb31mmNOMmlOy1BsPhH")).not.toBe(
       mangledIdKey("SVb31mmNOMmlOy1BsPhX"),
     );
+  });
+});
+
+describe("isNodePageUrl", () => {
+  const regionUrl = (id: string) =>
+    generateNodeUrl({ type: "region", id, name: "Region" } as unknown as Node)!;
+
+  it("is false for the table a region opens for want of a page", () => {
+    expect(isNodePageUrl(regionUrl("teryt1862"))).toBe(false);
+  });
+
+  it("is true for the one region with a page", () => {
+    expect(isNodePageUrl(regionUrl("teryt1261"))).toBe(true);
   });
 });
 

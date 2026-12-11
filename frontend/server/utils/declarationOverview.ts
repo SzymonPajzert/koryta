@@ -278,7 +278,8 @@ async function readingDays(
       .collection("declarationAnswers")
       .where("at", ">=", Timestamp.fromDate(since))
       .orderBy("at", "desc")
-      .select("day", "uid", "counted", "votes")
+      // `at` for the SDK, which resumes a read that breaks off from it.
+      .select("at", "day", "uid", "counted", "votes")
       .limit(20_000)
       .get(),
     db

@@ -20,6 +20,12 @@ STAY_UP=/etc/koryta/stay-up
 WORKER=/home/koryta/koryta/data/pipelines/.venv/bin/koryta_job_requests
 
 [ -e "$REQUEST" ] || exit 0
+# A night asks at its start, and holds the lock until it is over. A worker that
+# stops meanwhile - a crash, a restart - leaves the request to the night.
+if [ "${1:-night}" = requests ] && ! flock -n "$STATE/lock" true; then
+  echo "poweroff.sh: a night is running, leaving the switching off to it"
+  exit 0
+fi
 rm -f "$REQUEST"
 if [ -e "$STAY_UP" ]; then
   echo "poweroff.sh: $STAY_UP exists, staying up"

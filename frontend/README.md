@@ -349,8 +349,9 @@ The site writes to a contributor when a reviewer acts on something they
 proposed. Nothing in this repo talks to an SMTP server: `notifyUser`
 (`server/utils/notifications.ts`) appends a document to the `mail` collection,
 and the Firebase **Trigger Email from Firestore** extension delivers it and
-writes the result back onto the same document. Retries, bounces and the SMTP
-credentials are the extension's problem.
+writes the result back onto the same document. Bounces and the SMTP
+credentials are the extension's problem. A failed delivery is not: the
+extension never tries one again (see Campaigns below).
 
 - **What is sent** — `shared/notifications.ts` holds one entry per kind: the
   default, the label the profile page shows, and the copy. Adding a kind is a
@@ -399,9 +400,68 @@ accounts: the pilot first, then everybody else. The rules are in
   signed-in readers are shown (`components/mail/OptInPrompt.vue`). Confirmed
   addresses only, as for notifications. The server decides this again for each
   recipient before queueing: the page's checkboxes are a suggestion.
-- **Once per person** — each message is `mail/campaign_<id>_<uid>`, made with
-  `create`, so sending a campaign again only reaches whoever has not had it.
-  The owner's tests are `mail/campaignTest_<id>_<ms>`, "[Test]" in the subject.
+- **Once per person** - each message is `mail/campaign_<id>_<uid>`, written in
+  a transaction, so sending a campaign again only reaches whoever has not had
+  it. The exceptions are messages that never arrived. One whose delivery
+  failed (`delivery.state` ERROR) is written afresh, with the campaign's
+  current text, and counted as "requeued", since the extension never retries;
+  one withdrawn before it went (below) is written afresh as a new one. One that
+  went out, or still waits, is never written again. The owner's tests are
+  `mail/campaignTest_<id>_<ms>`, "[Test]" in the subject.
+- **In batches** - a send writes every message with `delivery.state` HELD,
+  which the extension leaves alone. `releaseCampaignMail`
+  (`functions/src/mail.ts`) runs every minute and sets the next ones to
+  PENDING, which the extension sends (`shared/campaignPacing.ts`). The pilot's
+  40 messages, written at once, got 29 through and 11 refused by Mailgun
+  ("recipient limit (26) exceeded"), and the Free plan sends 100 a day for
+  everything the site mails. So both limits count every message the extension
+  has taken up, campaign or not, by its `delivery.startTime`: at most 20 within
+  50 seconds, and campaign mail stops for the UTC day once 90 have gone. The
+  other 10 are kept for the notifications, newsletter confirmations and test
+  mails that come after, which are never held. The send answers how many wait
+  and how many more go today.
+
+  Cloud Functions are deployed by hand, and autopush runs the server from main
+  against the same Firestore as koryta.pl. So once a change to this lands on
+  main, every campaign sent from either site waits in `mail` until the
+  function runs: nothing is lost, but nothing goes. Deploy it right after the
+  merge, before anybody sends a campaign:
+
+  ```bash
+  firebase deploy --only functions:releaseCampaignMail --project koryta-pl
+  ```
+
+  Then check that it runs. The first command below prints `ACTIVE 1 1` (one
+  instance, taking one request at a time); the second `state: ENABLED`, a
+  `lastAttemptTime` under a minute old and no `status` code. While nothing is
+  held the function logs nothing; once a send waits, the third shows
+  `Campaign mail: released N` every minute until the queue is empty, and any
+  error, such as the service account not being allowed to read users:
+
+  ```bash
+  gcloud functions describe releaseCampaignMail --region europe-west1 \
+    --project koryta-pl \
+    --format='value(state,serviceConfig.maxInstanceCount,serviceConfig.maxInstanceRequestConcurrency)'
+  gcloud scheduler jobs describe firebase-schedule-releaseCampaignMail-europe-west1 \
+    --location europe-west1 --project koryta-pl \
+    --format='yaml(state,lastAttemptTime,status)'
+  gcloud functions logs read releaseCampaignMail --region europe-west1 \
+    --project koryta-pl --limit 20
+  ```
+
+- **Asked again** - a held message can wait for days, so right before it
+  leaves `releaseCampaignMail` reads its reader afresh (the account, its
+  `users/{uid}` switches, or the subscriber entry) and applies the send's own
+  rules (`shared/campaignConsent.ts`, which the audience reads through too). A
+  reader who left the topic or team mail, lost their account or its address,
+  or stopped being an administrator in the meantime is not sent it: the
+  message is marked WITHDRAWN, "Wycofano przed wysyłką" on the page, and
+  counts toward nothing. Leaving through `/wypisz`, or a mail client's
+  unsubscribe button, withdraws the reader's held mail at once; a switch
+  turned off on `/profil` is a write from the browser, so it is the release
+  that catches it. Since the function reads Firebase Authentication as well
+  as Firestore, its service account needs `firebaseauth.users.get`, which
+  Editor and Firebase Authentication Viewer both carry.
 - **Leaving** — every message links to `/wypisz` with the reader's token
   (`mailTokens/{uid}`, server-only, made on the first send) and carries
   `List-Unsubscribe` and `List-Unsubscribe-Post` headers, so a mail client's own
@@ -476,6 +536,12 @@ indexes once this merges" - adds it there instead of only to its notes:
 - `task_update` — close, start or park a task, change what it waits on, raise
   its priority, or add a line to its history. A dependency that would close a
   loop is refused.
+
+The answers come from a copy of the list up to a minute old, one per server,
+so that a session's calls do not each read every task (`KORYTA_TASKS_TTL_MS`
+shortens it; 0 reads every time). A change is judged on what its transaction
+reads afresh: a new task or dependency against the whole list, anything else
+against the task's own document and the decisions it may close.
 
 A task of kind `goal` groups others: it depends on the tasks that lead to it,
 so a task is put under a goal by adding it to the goal's `dependsOn`. The page

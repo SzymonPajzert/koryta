@@ -14,15 +14,14 @@ import {
 import { logIn, USERS } from "../e2e/helpers/auth";
 import { openInApp } from "./openInApp";
 import { pageTag } from "./pageTags";
-import { PERSON_ASK_EXPERIMENT, assignArm } from "../../shared/experiments";
 import { expectFitsThePhone } from "./phoneWidth";
 
 /** The ask above a person's history to read a few declaration scans, as a
- * reader who is not signed in finds it in the half of the `osoba-skany` split
- * that has it: led by the people published automatically in 30 days, saying
- * that pages like this one come from readers. Look c of board round
- * osoba-skany-r1 (2026-11-14), worded in rounds r2 and r3, given one title for
- * every page and moved above the history (2026-11-17).
+ * reader who is not signed in finds it: led by the people published
+ * automatically in 30 days, saying that pages like this one come from readers.
+ * Look c of board round osoba-skany-r1 (2026-11-14), worded in rounds r2 and
+ * r3, given one title for every page and moved above the history (2026-11-17),
+ * for every such reader since the decision on 2026-12-09.
  *
  * The seeded Jan Kowalski, published automatically, with the declarations of
  * person-declarations.spec.ts and his birth date laid over the page the way
@@ -34,32 +33,9 @@ import { expectFitsThePhone } from "./phoneWidth";
 
 const SLUG = { tag: pageTag("[seoType]/[slug]") };
 
-/** /api/stats/activity's `automatic` on 2026-11-14. */
+/** /api/stats/activity's `automatic` on 2026-11-14, as /api/stats/automatic
+ * answers it. */
 const READERS_PUBLISHED = 741;
-
-/** A session id that `osoba-skany` puts in its ask's arm. */
-const ASK_SESSION = (() => {
-  for (let i = 0; i < 10_000; i++) {
-    const id = `visual-session-${i}`;
-    if (assignArm(PERSON_ASK_EXPERIMENT, id) === "prosba") return id;
-  }
-  throw new Error("no session id lands in the ask's arm");
-})();
-
-/** Puts the browser in the ask's half of the split. An automated browser sits
- * every split out (`useExperimentArm`), so the page is told it is not one, and
- * the session is seated in the arm. Not being automated also wakes the
- * tracker, so nothing it sends leaves the machine. */
-async function seatInTheAsksArm(page: Page) {
-  await page.addInitScript((session) => {
-    Object.defineProperty(Navigator.prototype, "webdriver", {
-      get: () => false,
-      configurable: true,
-    });
-    sessionStorage.setItem("koryta:session", session);
-  }, ASK_SESSION);
-  await page.route(/plausible\.io/, (route) => route.abort());
-}
 
 /** What a server's response says of its own body, which a body rewritten in
  * the test no longer is. */
@@ -77,7 +53,6 @@ async function openPerson(
 ) {
   const { id, birthDate, path } = declarationPerson;
   await freezeClock(page);
-  await seatInTheAsksArm(page);
   await page.route(
     (url) => url.pathname === `/api/nodes/${id}/declarations`,
     (route) => route.fulfill({ json: declarations }),
@@ -87,7 +62,7 @@ async function openPerson(
     (route) => route.fulfill({ json: mentions }),
   );
   await page.route(
-    (url) => url.pathname === "/api/stats/activity",
+    (url) => url.pathname === "/api/stats/automatic",
     (route) => route.fulfill({ json: { automatic: READERS_PUBLISHED } }),
   );
   // The seed gives him no birth date, and a declaration only ever confirms a
@@ -194,12 +169,18 @@ test("osoba-cala-strona-z-prosba-o-skany", SLUG, async ({ page }, testInfo) => {
  * tagged test, and there is nothing here to photograph. */
 test("osoba-prosba-o-skany-zalogowany", async ({ page }) => {
   test.setTimeout(120_000);
-  // In the ask's arm, so only being signed in keeps the box away.
-  await seatInTheAsksArm(page);
   await logIn(page, USERS.normal, declarationPerson.path);
 
-  await expect(
-    page.locator("h3", { hasText: "Historia powiązań" }),
-  ).toBeVisible({ timeout: 30_000 });
+  const history = page.locator("h3", { hasText: "Historia powiązań" });
+  await expect(history).toBeVisible({ timeout: 30_000 });
   await expect(page.getByTestId("person-reading-ask")).toHaveCount(0);
+
+  // Reloaded, the page is drawn by the server, which does not know who is
+  // reading: the box is in its html, and goes once Firebase restores the
+  // account.
+  await page.reload();
+  await expect(history).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByTestId("person-reading-ask")).toHaveCount(0, {
+    timeout: 30_000,
+  });
 });

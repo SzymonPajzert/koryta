@@ -13,7 +13,12 @@
       />
     </NuxtLink>
 
-    <v-app-bar-title v-if="mdAndUp">
+    <!-- The desktop's title, links and login are picked by Vuetify's display
+         classes, not by useDisplay(): on the server and until hydration ends
+         useDisplay() reads a width of 0, so every v-if on it put the phone bar
+         into the html and a desktop swapped in its own a second later, moving
+         the search box and everything else in that frame. -->
+    <v-app-bar-title class="hidden-sm-and-down">
       <NuxtLink
         to="/"
         class="text-decoration-none"
@@ -27,13 +32,15 @@
     <v-spacer />
 
     <template #append>
-      <v-btn v-if="mdAndUp" text to="/tematy">Tematy</v-btn>
-      <v-btn v-if="mdAndUp" text to="/blog">Blog</v-btn>
-      <v-btn v-if="mdAndUp" text to="/o-nas">O nas</v-btn>
+      <v-btn class="hidden-sm-and-down" text to="/tematy">Tematy</v-btn>
+      <v-btn class="hidden-sm-and-down" text to="/blog">Blog</v-btn>
+      <v-btn class="hidden-sm-and-down" text to="/o-nas">O nas</v-btn>
       <!-- To the reading of declarations, not to /pomoc: it is the one task
            anybody can start on the spot, without an account, and /pomoc is
            linked from the bottom of it for everything else. -->
-      <v-btn v-if="mdAndUp" text to="/oswiadczenia">Działaj z nami</v-btn>
+      <v-btn class="hidden-sm-and-down" text to="/oswiadczenia">
+        Działaj z nami
+      </v-btn>
       <ClientOnly>
         <v-btn v-if="user && pictureURL" icon to="/profil" size="32">
           <v-avatar :image="pictureURL" size="32" />
@@ -41,16 +48,28 @@
         <v-btn v-if="user && !pictureURL" icon to="/profil">
           <v-icon :icon="mdiAccount" />
         </v-btn>
-        <v-btn v-if="!user" :icon="!mdAndUp" @click="loginDialog = true">
-          <v-icon v-if="!mdAndUp" :icon="mdiAccount" />
-          <span class="d-none d-md-inline">Zaloguj się</span>
+        <!-- The words first: a test that takes the first „Zaloguj się”
+             button finds the one a desktop shows. -->
+        <template v-if="!user">
+          <v-btn class="hidden-sm-and-down" @click="loginDialog = true">
+            <span>Zaloguj się</span>
+          </v-btn>
+          <v-btn icon class="hidden-md-and-up" @click="loginDialog = true">
+            <v-icon :icon="mdiAccount" />
+            <span class="d-sr-only">Zaloguj się</span>
+          </v-btn>
+        </template>
+        <v-btn v-if="user" class="hidden-sm-and-down" text @click="logout">
+          Wyloguj
         </v-btn>
-        <v-btn v-if="user && mdAndUp" text @click="logout">Wyloguj</v-btn>
         <DialogLogin v-model="loginDialog" hide-activator />
         <template #fallback>
-          <v-btn :icon="!mdAndUp" @click="loginDialog = true">
-            <v-icon v-if="!mdAndUp" :icon="mdiAccount" />
-            <span class="d-none d-md-inline">Zaloguj się</span>
+          <v-btn class="hidden-sm-and-down" @click="loginDialog = true">
+            <span>Zaloguj się</span>
+          </v-btn>
+          <v-btn icon class="hidden-md-and-up" @click="loginDialog = true">
+            <v-icon :icon="mdiAccount" />
+            <span class="d-sr-only">Zaloguj się</span>
           </v-btn>
         </template>
       </ClientOnly>
@@ -229,12 +248,15 @@
     </ClientOnly>
     <v-container
       class="position-relative fill-height"
-      :max-width="maxWidth"
-      :style="{ padding: rootPadding }"
+      max-width="none"
+      :style="{ padding: columnPadding }"
     >
       <slot />
     </v-container>
-    <HomeAppFooter class="mt-auto w-100" />
+    <HomeAppFooter
+      class="mt-auto w-100 site-footer"
+      :style="footerWaiting ? { visibility: 'hidden' } : undefined"
+    />
     <FeedbackLauncher />
     <MailOptInPrompt />
   </v-main>
@@ -264,19 +286,29 @@ import {
 } from "@mdi/js";
 import { computed, ref } from "vue";
 import { useAuthState } from "@/composables/auth";
-import { useDisplay } from "vuetify";
 import { APP_BAR_HEIGHT, useSsrLayoutTop } from "~/composables/appBar";
 
 const ssrLayoutTop = useSsrLayoutTop();
-const { mdAndUp } = useDisplay();
+/** A page whose content arrives after it is drawn holds the footer back
+ * until it has (eksploruj/tabela.vue), so the footer appears in place
+ * instead of being pushed out of view. */
+const footerWaiting = useState<boolean>("layout:footer-waiting", () => false);
 const { user, userConfig, logout, isAdmin, isOwner, isDatascience } =
   useAuthState();
 const route = useRoute();
 const loginDialog = ref(false);
-const maxWidth = computed(() =>
-  route?.meta?.fullWidth ? "none" : (route?.meta?.maxWidth ?? 1200),
-);
-const rootPadding = computed(() => (route?.meta?.fullWidth ? 0 : undefined));
+/** The page's column, drawn as padding on a container that always spans the
+ * main area, rather than as the container's max-width. The container outlives
+ * a client-side navigation, so with a max-width it slid sideways whenever the
+ * next page asked for another one - 83px at 1366px from the full-width home
+ * page to a person - and the slide counted as a layout shift of everything in
+ * it. The content box is the same at every width: the column less its 16px
+ * padding, or the window less 16px a side where the column does not fit. */
+const columnPadding = computed(() => {
+  if (route?.meta?.fullWidth) return "0";
+  const column = route?.meta?.maxWidth ?? 1200;
+  return `16px max(16px, calc(50% - ${column / 2 - 16}px))`;
+});
 const affineLink = computed(() => route?.meta?.affineLink);
 /** The pages the "Zespół" menu leads to on this site, which light it while it
  * is closed, as "Admin" is lit by hand below. /qa is one page whichever tab is
@@ -326,6 +358,15 @@ const pictureURL = computed(() => userConfig?.data?.value?.photoURL);
    it. A page that fills the column is not moved. */
 .v-container.fill-height {
   justify-content: center;
+}
+
+/* Hidden in the frame where a client-side navigation draws the next page,
+   so its jump to the new page's end is never painted as a move
+   (plugins/footer-settles.client.ts). The whole selector inside :global:
+   `:global(html.page-settling) .site-footer` compiles to the html element
+   alone and hid the whole page for that frame. */
+:global(html.page-settling .site-footer) {
+  visibility: hidden;
 }
 
 /* Vuetify clips the toolbar content, so on narrow screens the trailing

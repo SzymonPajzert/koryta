@@ -1,5 +1,5 @@
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import type { Firestore } from "firebase-admin/firestore";
+import type { Firestore, Query } from "firebase-admin/firestore";
 import { createError } from "h3";
 import { z } from "zod";
 import { isAlreadyExists, mailToken } from "~~/server/utils/mailTokens";
@@ -14,6 +14,7 @@ import {
   type AudienceMember,
   type CampaignContent,
   type CampaignMail,
+  type CampaignQueue,
   type CampaignRecord,
   type CampaignSend,
   type CampaignTopic,
@@ -22,6 +23,13 @@ import {
   type DeliveryState,
   type SendOutcome,
 } from "~~/shared/campaigns";
+import {
+  CAMPAIGN_DAILY_LIMIT,
+  HANDED_OVER_AT,
+  HELD_STATE,
+  WITHDRAWN_STATE,
+  utcDayStart,
+} from "~~/shared/campaignPacing";
 import { taskSlug, uniqueTaskId } from "~~/shared/tasks";
 
 /** The owner's campaigns: what each says, and who it has been sent to.
@@ -29,8 +37,10 @@ import { taskSlug, uniqueTaskId } from "~~/shared/tasks";
 export const CAMPAIGNS = "mailCampaigns";
 
 /** How many messages are rendered and queued at once. Each is a token read,
- * maybe a token write and a `mail` create; ten keeps a send of a few hundred
- * to seconds without a burst of writes. */
+ * maybe a token write and a transaction on its `mail` document; ten keeps a
+ * send of a few hundred to seconds without a burst of writes. Nothing is
+ * mailed here: the messages are written held back, and go out a batch a
+ * minute (shared/campaignPacing.ts). */
 const SEND_CONCURRENCY = 10;
 
 export const campaignContentSchema = z
@@ -145,9 +155,15 @@ type SendArgs = {
  *
  * Eligibility is decided here again, from `members` the server read itself:
  * the page only offers eligible people, but what it posts is the browser's
- * word. One `mail` document per campaign and person, made with `create`, so a
- * second press - or a later send to a wider group - never reaches anybody
- * twice.
+ * word. One `mail` document per campaign and person, so a second press - or a
+ * later send to a wider group - never reaches anybody twice. The documents
+ * written again are messages that never arrived: one whose delivery failed,
+ * since the extension never retries, and one withdrawn before it went.
+ *
+ * Every message is written held back, and `releaseCampaignMail` lets them out
+ * a batch a minute, asking again first whether each reader may still be
+ * written to (shared/campaignConsent.ts); `queue` says how many wait and how
+ * many more go today.
  */
 export async function queueCampaign(
   db: Firestore,
@@ -155,6 +171,7 @@ export async function queueCampaign(
 ): Promise<{
   outcomes: Record<string, SendOutcome>;
   campaign: CampaignRecord;
+  queue: CampaignQueue;
 }> {
   const byUid = new Map(args.members.map((member) => [member.uid, member]));
   const uids = [...new Set(args.uids)];
@@ -176,10 +193,11 @@ export async function queueCampaign(
     outcomes: tally(Object.values(outcomes)),
   };
   const campaign = await recordSend(db, args.campaign.id, send, queued);
+  const queue = await campaignQueue(db, args.now);
   console.info(
-    `Campaign ${args.campaign.id}: queued ${queued.length} of ${uids.length}`,
+    `Campaign ${args.campaign.id}: queued ${queued.length}, requeued ${send.outcomes.requeued ?? 0} of ${uids.length}; ${queue.waiting} waiting, ${queue.leftToday} more can go today`,
   );
-  return { outcomes, campaign };
+  return { outcomes, campaign, queue };
 }
 
 async function queueOne(
@@ -193,25 +211,70 @@ async function queueOne(
 
   try {
     const mail = await renderFor(db, args, member, eligibility.via);
-    await db
+    const ref = db
       .collection("mail")
-      .doc(`campaign_${args.campaign.id}_${member.uid}`)
-      .create({
-        ...mailDocument(member.email!, mail),
-        kind: "campaign",
-        campaign: args.campaign.id,
-        uid: member.uid,
-        created_at: Timestamp.now(),
-      });
-    return "queued";
+      .doc(`campaign_${args.campaign.id}_${member.uid}`);
+    const message = {
+      ...mailDocument(member.email!, mail),
+      kind: "campaign",
+      campaign: args.campaign.id,
+      // What the reader agreed to be written to about, which the release
+      // checks again before the message goes: the campaign's own topic may be
+      // changed after the send, and this message's footer would not be.
+      topic: args.campaign.topic,
+      uid: member.uid,
+      created_at: Timestamp.now(),
+      // The extension leaves this alone until releaseCampaignMail lets it out
+      // with its batch.
+      delivery: { state: HELD_STATE },
+    };
+    return await db.runTransaction(async (tx): Promise<SendOutcome> => {
+      const existing = await tx.get(ref);
+      if (!existing.exists) {
+        tx.create(ref, message);
+        return "queued";
+      }
+      // Sent, held, or on its way: writing over any of those could mail it
+      // twice. A failed one never went out, and the extension will not try
+      // it again, and a withdrawn one never went either, so those are written
+      // afresh - with today's text, which is what anybody new would get.
+      const state = deliveryStateOf(existing.data());
+      if (state !== "ERROR" && state !== WITHDRAWN_STATE) return "duplicate";
+      tx.set(ref, message);
+      return state === "ERROR" ? "requeued" : "queued";
+    });
   } catch (error) {
-    if (isAlreadyExists(error)) return "duplicate";
     console.error(
       `Failed to queue campaign ${args.campaign.id} for uid=${member.uid}`,
       error,
     );
     return "failed";
   }
+}
+
+/** How much campaign mail waits to go out, of every campaign, and how much
+ * more of it today's allowance lets out (shared/campaignPacing.ts): the day
+ * counts every message the site has sent since midnight UTC, campaign or
+ * not, as the release does. */
+export async function campaignQueue(
+  db: Firestore,
+  now: Date,
+): Promise<CampaignQueue> {
+  const mail = db.collection("mail");
+  const count = async (query: Query) =>
+    (await query.count().get()).data().count;
+  const [waiting, handedOverToday] = await Promise.all([
+    count(mail.where("delivery.state", "==", HELD_STATE)),
+    count(mail.where(HANDED_OVER_AT, ">=", utcDayStart(now))),
+  ]);
+  return {
+    waiting,
+    leftToday: Math.max(0, CAMPAIGN_DAILY_LIMIT - handedOverToday),
+  };
+}
+
+function deliveryStateOf(data: Record<string, unknown> | undefined): unknown {
+  return (data?.delivery as { state?: unknown } | undefined)?.state;
 }
 
 /** The owner's own copy, with "[Test]" in front of the subject, as many times
@@ -347,6 +410,7 @@ export async function campaignDeliveries(
     .select(
       "uid",
       "created_at",
+      "released_at",
       "delivery.state",
       "delivery.endTime",
       "delivery.error",
@@ -358,6 +422,7 @@ export async function campaignDeliveries(
     const data = doc.data();
     if (typeof data.uid !== "string") continue;
     const delivery = (data.delivery ?? {}) as Record<string, unknown>;
+    // A held message reads as `queued`: nothing has picked it up yet.
     const state = (deliveryStates as readonly unknown[]).includes(
       delivery.state,
     )
@@ -365,7 +430,12 @@ export async function campaignDeliveries(
       : "queued";
     deliveries[data.uid] = {
       state,
-      queuedAt: isoTime(data.created_at),
+      // Messages from before the batches went out as they were written. A
+      // held one has not been handed over yet, and a withdrawn one never was.
+      queuedAt:
+        delivery.state === HELD_STATE || delivery.state === WITHDRAWN_STATE
+          ? null
+          : (isoTime(data.released_at) ?? isoTime(data.created_at)),
       finishedAt: isoTime(delivery.endTime),
       error: typeof delivery.error === "string" ? delivery.error : null,
     };

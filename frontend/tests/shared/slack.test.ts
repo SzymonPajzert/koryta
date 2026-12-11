@@ -294,3 +294,65 @@ describe("buildFeedbackFallback", () => {
     expect(buildFeedbackFallback(long).length).toBeLessThanOrEqual(200);
   });
 });
+
+describe("buildFeedbackBlocks for a request from /rodo", () => {
+  const request: Feedback = {
+    ...base,
+    kind: "gdpr",
+    message: "Nie jestem członkiem PiS, proszę usunąć tę informację.",
+    contact: "osoba@example.pl",
+    context: {
+      route: "/osoba/jan-kowalski-1",
+      nodeId: "1",
+      pageTitle: "Jan Kowalski",
+    },
+    request: { type: "objection" },
+    dueAt: "2026-12-17",
+  };
+  const blocks = buildFeedbackBlocks(request, opts);
+  const json = JSON.stringify(blocks);
+
+  it("names the request and what it asks for in the header", () => {
+    expect(asText(blockOfType(blocks, "header"))).toBe(
+      "⚖️ Wniosek RODO: Sprzeciw",
+    );
+  });
+
+  // The channel is read by more people than the panel, which only the owner
+  // opens: the card says that a request came and by when, nothing it says.
+  it("keeps the message and the address out of the channel", () => {
+    expect(json).not.toContain("PiS");
+    expect(json).not.toContain("osoba@example.pl");
+  });
+
+  it("gives the deadline and the page the request is about", () => {
+    expect(json).toContain("17 grudnia 2026");
+    expect(json).toContain(
+      "https://koryta.pl/osoba/jan-kowalski-1|Jan Kowalski",
+    );
+  });
+
+  it("links the panel", () => {
+    expect(json).toContain("https://koryta.pl/admin/opinie#fb-fb-1");
+  });
+
+  it("leaves the page out when the request names its person in words", () => {
+    const fromRodo = buildFeedbackBlocks(
+      {
+        ...request,
+        context: { route: "/rodo" },
+        request: { type: "correction", subject: "Jan Kowalski z Jarocina" },
+      },
+      opts,
+    );
+    const text = JSON.stringify(fromRodo);
+    expect(text).not.toContain("*Strona*");
+    expect(text).not.toContain("Jarocina");
+  });
+
+  it("keeps the message out of the notification text too", () => {
+    expect(buildFeedbackFallback(request)).toBe(
+      "Nowy wniosek RODO (Sprzeciw), odpowiedź do 17 grudnia 2026",
+    );
+  });
+});

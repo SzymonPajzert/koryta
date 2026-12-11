@@ -7,11 +7,20 @@
     <v-row max-width="1000" justify="center">
       <v-col cols="12" lg="6" md="12">
         <div class="d-flex align-columns">
+          <!-- Both sides of the square logo, so its 120px are held before
+               the lazy image arrives: with the width alone it lay 0px tall
+               and the paragraph beside it, and the whole footer under it,
+               grew 100px when it came. `flex-shrink-0`, or the paragraph
+               beside it squeezes the unloaded image to 79px; `height: auto`
+               keeps the box's height to the ratio the two give, so a
+               paragraph taller than the logo still stretches it and centres
+               it, as before. -->
           <NuxtImg
-            class="mt-1 mb-6"
+            class="mt-1 mb-6 flex-shrink-0"
             width="120"
+            height="120"
             src="/logo_small.png"
-            style="object-fit: contain"
+            style="object-fit: contain; height: auto"
             alt="Koryta.pl"
             loading="lazy"
           />
@@ -111,6 +120,8 @@ const columns: Section[][] = [
       items: [
         { title: "Regulamin", link: "/plik/regulamin" },
         { title: "Polityka prywatności", link: "/plik/polityka_prywatnosci" },
+        // For the people the site describes, where the policy is for readers.
+        { title: "Informacja RODO", link: "/rodo" },
       ],
     },
   ],

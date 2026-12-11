@@ -1,4 +1,5 @@
 import * as Sentry from "@sentry/nuxt";
+import { withoutTypedText } from "./shared/sentry";
 
 /** Which origins report, and as what.
  *
@@ -23,7 +24,7 @@ const environment =
     ? undefined
     : environments[window.location.hostname];
 
-Sentry.init({
+const client = Sentry.init({
   enabled: !!environment,
   environment,
 
@@ -54,9 +55,27 @@ Sentry.init({
    * production issues on /eksploruj/tabela. */
   ignoreErrors: [/__firefox__/, /window\.ethereum/],
 
+  /** The spans of the scripts, styles and images a page loads: 190 of a page
+   * load's 213. LCP and CLS are measurements of the page load, not spans.
+   *
+   * Not `ignoreResourceSpans`: that is an option of the browser tracing, which
+   * the Nuxt module adds by itself. */
+  ignoreSpans: [{ op: /^resource\./ }],
+
   // Enable logs to be sent to Sentry
   enableLogs: true,
 
   // Setting this option to true will print useful information to the console while you're setting up Sentry.
   debug: false,
+});
+
+// Errors, transactions, spans and logs all leave in an envelope.
+client?.on("beforeEnvelope", (envelope) => {
+  const sent = JSON.parse(JSON.stringify(envelope, withoutTypedText));
+  // An interaction's span leaves on its own, and Sentry adds the reader's
+  // address to such a span unless it has one.
+  for (const [{ type }, span] of sent[1]) {
+    if (type === "span") span.data["client.address"] = "0.0.0.0";
+  }
+  Object.assign(envelope, sent);
 });

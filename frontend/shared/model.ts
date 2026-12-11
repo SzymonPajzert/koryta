@@ -918,7 +918,10 @@ export type NoteRow = {
   adminTypeDeferred: boolean;
 };
 
-export type FeedbackKind = "bug" | "idea" | "data" | "other";
+/** `gdpr` is a request from a person the site describes, sent from /rodo
+ * rather than from the „Zgłoś” dialog: it carries a contact and a `dueAt`,
+ * and only the owner reads it. */
+export type FeedbackKind = "bug" | "idea" | "data" | "other" | "gdpr";
 
 /** Kept here rather than with the rest of the UI copy in
  * `app/composables/feedback.ts`, because the Slack trigger needs the same
@@ -928,6 +931,27 @@ export const feedbackKindLabels: Record<FeedbackKind, string> = {
   data: "Błędne dane",
   idea: "Pomysł",
   other: "Coś innego",
+  gdpr: "Wniosek RODO",
+};
+
+/** What a person asks for about their own data: art. 16, 21, 17 and 15 of
+ * the GDPR. Restriction (art. 18) has no button; it can be written out. */
+export type GdprRequestType = "correction" | "objection" | "erasure" | "access";
+
+/** Here for the same reason as `feedbackKindLabels`: the Slack card names
+ * the request. */
+export const gdprRequestLabels: Record<GdprRequestType, string> = {
+  correction: "Poprawka",
+  objection: "Sprzeciw",
+  erasure: "Usunięcie",
+  access: "Kopia danych",
+};
+
+export type GdprRequest = {
+  type: GdprRequestType;
+  /** Who the request is about, as the person wrote it. Absent when it came
+   * from a person's page, whose id is `context.nodeId`. */
+  subject?: string;
 };
 
 export type FeedbackStatus = "new" | "in_progress" | "resolved" | "wont_fix";
@@ -987,10 +1011,16 @@ export type Feedback = {
   /** Absent when the reporter was not signed in. Anonymous reports are allowed
    * on purpose — the point is to lower the bar for telling us something. */
   userUid?: string;
-  /** Volunteered by the reporter so we can reply. Never required. */
+  /** Volunteered by the reporter so we can reply. Required only on a `gdpr`
+   * request, where it is the address the answer goes to. */
   contact?: string;
   context: FeedbackContext;
   createdAt: string;
+  /** Set on `gdpr` only. */
+  request?: GdprRequest;
+  /** The last day to answer a `gdpr` request, `YYYY-MM-DD` in Warsaw: one
+   * month from receipt (art. 12 ust. 3 RODO). See `shared/gdprRequest.ts`. */
+  dueAt?: string;
   adminStatus: FeedbackStatus;
   adminNote?: string;
   /** Place in the team's work queue on /admin/opinie, lowest first. Absent

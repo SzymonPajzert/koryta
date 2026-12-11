@@ -10,6 +10,10 @@
     :configs="configs"
     :layouts="layoutCentered"
     :event-handlers="eventHandlers"
+    @touchstart.passive="startPinch"
+    @touchmove.capture.passive="holdPinch"
+    @touchend.passive="endPinch"
+    @touchcancel.passive="endPinch"
   >
     <!-- The whole node is drawn here rather than left to the library, because
          a coloured disc says only "somebody" and a grey square says only
@@ -268,6 +272,32 @@ const eventHandlers: EventHandlers = {
     hoveredNode.value = undefined;
   },
 };
+
+/** Whether the pan and zoom knows how far apart the fingers of this pinch
+ * started.
+ *
+ * It does not when the second one landed outside the graph. It then goes by
+ * the last pinch's distance, or by none, which makes a scale the browser
+ * refuses. So do two fingers that start at one point. */
+let pinchMeasured = false;
+
+function startPinch(event: TouchEvent) {
+  const first = event.touches[0];
+  const second = event.touches[1];
+  pinchMeasured =
+    !!first &&
+    !!second &&
+    (first.clientX !== second.clientX || first.clientY !== second.clientY);
+}
+
+/** Runs in the capture phase, ahead of the pan and zoom. */
+function holdPinch(event: TouchEvent) {
+  if (event.touches.length > 1 && !pinchMeasured) event.stopPropagation();
+}
+
+function endPinch(event: TouchEvent) {
+  if (event.touches.length < 2) pinchMeasured = false;
+}
 
 /** The shape of a node, `grow` pixels wider than it is drawn at rest.
  *

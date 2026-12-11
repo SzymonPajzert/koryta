@@ -10,13 +10,19 @@ export const seoTypes: readonly SeoType[] = [
   "temat",
 ] as const;
 
+/** Whether `url`, as `generateNodeUrl` gives it, is the node's own page. For
+ * a region it is the table filtered to the region, for want of a page. */
+export function isNodePageUrl(url: string): boolean {
+  return /^\/(osoba|instytucja|region|artykul|temat)\/[^?#]+$/.test(url);
+}
+
 /** The status a slug-healing redirect to `url` goes out with on the server.
  *
  * Every one of these redirects says "the id in this url resolves, but this is
  * not the address its page is at": an `/entity/:type/:id`, a slug from before a
  * rename, a mangled id. Where `url` is the node's own page, that is a permanent
- * move and it says so with a 301. Anywhere else - a region, sent to the table
- * for want of a page of its own - it is a stopgap, and stays a 302.
+ * move and it says so with a 301. Anywhere else it is a stopgap, and stays a
+ * 302.
  *
  * This was a 302 throughout until 2026-10-01, because a browser keeps a 301
  * for the life of the profile: companies were forwarded to `/eksploruj/tabela`
@@ -36,9 +42,7 @@ export const seoTypes: readonly SeoType[] = [
  * indexed as themselves.
  */
 export function slugRedirectCode(url: string): 301 | 302 {
-  return /^\/(osoba|instytucja|region|artykul|temat)\/[^?#]+$/.test(url)
-    ? 301
-    : 302;
+  return isNodePageUrl(url) ? 301 : 302;
 }
 
 export function createSlug(name: string): string {

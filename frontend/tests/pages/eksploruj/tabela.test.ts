@@ -1,6 +1,6 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mount, flushPromises } from "@vue/test-utils";
-import { computed, ref } from "vue";
+import { computed, ref, toValue, type MaybeRefOrGetter } from "vue";
 import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
@@ -8,18 +8,23 @@ import type { Query } from "~~/server/api/nodes/index.get";
 import TabelaPage from "../../../app/pages/eksploruj/tabela.vue";
 import ExploreTable from "../../../app/components/explore/Table.vue";
 import { useListWithStats } from "~/composables/entity/listWithStats";
+import { useEntities } from "~/composables/entity";
 
 const vuetify = createVuetify({ components, directives });
 
 // Same shape as tests/pages/eksploruj/nowe.test.ts: live boxes the tests
 // rewrite between mounts, because `vi.mock` is hoisted above anything this
 // file defines.
-const { routeQuery, lastQuery, authUser, routerPush } = vi.hoisted(() => ({
-  routeQuery: { value: {} as Record<string, string> },
-  lastQuery: { value: null as { value: Query } | null },
-  authUser: { value: null as { getIdTokenResult: () => unknown } | null },
-  routerPush: vi.fn(),
-}));
+const { routeQuery, lastQuery, authUser, routerPush, placePages } = vi.hoisted(
+  () => ({
+    routeQuery: { value: {} as Record<string, string> },
+    lastQuery: { value: null as { value: Query } | null },
+    authUser: { value: null as { getIdTokenResult: () => unknown } | null },
+    routerPush: vi.fn(),
+    /** What `/api/nodes/<id>` holds, for the places a link picks. */
+    placePages: { value: {} as Record<string, { name: string }> },
+  }),
+);
 
 // `mountSuspended` is not an option here: it brings Nuxt's own router, and the
 // page reads and writes its whole filter state through `useRoute`/`useRouter`.
@@ -54,6 +59,7 @@ vi.mock("~/composables/entity/listWithStats", () => ({
       tableItems: ref([]),
       totalItems: ref(0),
       pending: ref(false),
+      status: ref("success"),
     });
   }),
 }));
@@ -64,6 +70,7 @@ vi.mock("~~/app/composables/entity/listWithStats", () => ({
       tableItems: ref([]),
       totalItems: ref(0),
       pending: ref(false),
+      status: ref("success"),
     });
   }),
 }));
@@ -81,7 +88,21 @@ vi.mock("~/composables/entity", () => ({
     entities: ref({}),
     total: ref(0),
     refresh: vi.fn(),
+    status: ref("idle"),
   })),
+}));
+// Each place a link picks, as its own page would answer for it.
+vi.mock("~/composables/placesById", () => ({
+  usePlacesById: vi.fn(
+    (ids: MaybeRefOrGetter<readonly string[] | null | undefined>) =>
+      computed(() =>
+        Object.fromEntries(
+          (toValue(ids) ?? [])
+            .filter((id) => placePages.value[id])
+            .map((id) => [id, { id, ...placePages.value[id] }]),
+        ),
+      ),
+  ),
 }));
 vi.mock("~/composables/companyLocations", () => ({
   useCompanyLocations: vi.fn(() => ({
@@ -98,6 +119,7 @@ vi.mock("firebase/firestore", async (importOriginal) => {
 
 vi.mock("vuefire", () => ({
   useCurrentUser: vi.fn(() => computed(() => authUser.value)),
+  useIsCurrentUserLoaded: vi.fn(() => ref(true)),
   useFirestore: vi.fn(() => ({})),
   useFirebaseApp: vi.fn(() => ({ name: "[DEFAULT]" })),
   useFirebaseAuth: vi.fn(() => ({})),
@@ -353,5 +375,75 @@ describe("/eksploruj/tabela's columns", () => {
       "eksploruj-tabela-data",
       expect.objectContaining({ lazy: true, server: false }),
     );
+  });
+});
+
+/** Whether the list of every place has been asked for: the `enabled` the page
+ * handed `useEntities("place")`. */
+function placeListEnabled(): boolean {
+  const call = vi
+    .mocked(useEntities)
+    .mock.calls.find(([type]) => type === "place");
+  if (!call) throw new Error("useEntities was never asked for places");
+  return !!toValue(call[2]?.enabled);
+}
+
+const bar = (wrapper: ReturnType<typeof mount>) =>
+  wrapper.findComponent({ name: "FormEksplorujTabelaFilters" });
+
+describe("/eksploruj/tabela's employers", () => {
+  beforeEach(() => {
+    authUser.value = null;
+    placePages.value = {
+      firma1: { name: "Firma Testowa" },
+      zaklad: { name: "Zakład Testowy" },
+    };
+  });
+  afterEach(() => {
+    vi.unstubAllGlobals();
+    vi.clearAllMocks();
+  });
+
+  /** The list is megabytes, and 3 readers in 100 pick an employer. */
+  it("asks for no list of places on arrival", async () => {
+    await mountPage({ teryt: "1261" });
+
+    expect(placeListEnabled()).toBe(false);
+  });
+
+  it("asks for the list once the employer field wants it", async () => {
+    const wrapper = await mountPage();
+
+    bar(wrapper).vm.$emit("want-companies");
+    await flushPromises();
+
+    expect(placeListEnabled()).toBe(true);
+  });
+
+  it("asks for it at once for a link that names employers by KRS", async () => {
+    await mountPage({ krs: "0000000001" });
+
+    expect(placeListEnabled()).toBe(true);
+  });
+
+  /** The chips, the summary cards and the hidden count need the places the
+   * link names, and their own pages are enough for that. */
+  it("names the employers a link picks without the list", async () => {
+    const wrapper = await mountPage({ place: "firma1" });
+
+    expect(placeListEnabled()).toBe(false);
+    expect(bar(wrapper).props("availableCompanies")).toEqual([
+      { title: "Firma Testowa", value: "firma1" },
+    ]);
+    expect(
+      wrapper
+        .findComponent({ name: "ExploreSelectedCompanies" })
+        .props("companies")
+        .map((company: { name: string }) => company.name),
+    ).toEqual(["Firma Testowa"]);
+    expect(wrapper.findComponent(ExploreTable).props("company")).toEqual([
+      "firma1",
+      "Firma Testowa",
+    ]);
   });
 });

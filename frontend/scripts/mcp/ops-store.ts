@@ -8,11 +8,17 @@
  * gcloud impersonates it and no key file exists. The one-time setup is in
  * frontend/README.md, "Agent tools".
  *
- * REST, for the reason firestore-reader.ts gives. A change is made in a
- * transaction that reads the whole list, so what it checks - that a new
- * dependency closes no loop, that an id is free - still holds when it is
- * written. Two agents joining two tasks in opposite directions at once cannot
- * both succeed: the second transaction is aborted, reads again and is refused.
+ * REST, for the reason firestore-reader.ts gives. A change that could close a
+ * loop or take an id is made in a transaction that reads the whole list, so
+ * what it checks - that a new dependency closes no loop, that an id is free -
+ * still holds when it is written. Two agents joining two tasks in opposite
+ * directions at once cannot both succeed: the second transaction is aborted,
+ * reads again and is refused. Any other change reads, in its transaction, only
+ * the tasks it is judged by (`transactionByIds`).
+ *
+ * Answers are read from a copy of the list up to a minute old (`listTtl`):
+ * every task is a document with its body and history, and every call used to
+ * read all of them.
  *
  * The jobs report their runs to the same database (`jobRuns`, `jobs`; see
  * shared/jobs.ts), so the same account reads those for `jobs_status` - and
@@ -51,7 +57,8 @@ export type TaskWrites = {
 export type TaskStore = {
   /** Where the tasks are, for the answers to say. */
   source: string;
-  /** Every task. The list is the owner's to-do list, a few hundred at most. */
+  /** Every task, as read at most `listTtl()` ago: for answers, never for
+   * judging a write, which reads afresh in its transaction. */
   list(): Promise<Task[]>;
   /** Writes a new task on its own; false when the id is taken. */
   create(task: Task): Promise<boolean>;
@@ -62,7 +69,43 @@ export type TaskStore = {
   transaction<T>(
     work: (tasks: Task[], writes: TaskWrites) => T | Promise<T>,
   ): Promise<T>;
+  /** The same for a change judged on a few tasks: `work` reads the ones it
+   * names with `read`, which leaves out ids naming no task. */
+  transactionByIds<T>(
+    work: (
+      read: (ids: readonly string[]) => Promise<Task[]>,
+      writes: TaskWrites,
+    ) => T | Promise<T>,
+  ): Promise<T>;
 };
+
+/** `tasks` with `written` in place of the tasks with their ids, and the new
+ * ones added at the end. */
+export function withWritten(
+  tasks: readonly Task[],
+  written: readonly Task[],
+): Task[] {
+  const byId = new Map(written.map((task) => [task.id, task]));
+  const known = new Set(tasks.map((task) => task.id));
+  return [
+    ...tasks.map((task) => byId.get(task.id) ?? task),
+    ...[...byId.values()].filter((task) => !known.has(task.id)),
+  ];
+}
+
+/** The most a list answer may lag: at five minutes, 20 calls in a month would
+ * have answered with a list older than the owner's last message (cost review
+ * on 2026-10-21). */
+const LIST_TTL_MAX = 60_000;
+
+/** How long, in milliseconds, `list()` answers from its last read:
+ * KORYTA_TASKS_TTL_MS up to a minute, a minute when unset; 0 reads every
+ * time. */
+export function listTtl(env: NodeJS.ProcessEnv = process.env): number {
+  const set = env.KORYTA_TASKS_TTL_MS?.trim();
+  const ms = set ? Number(set) : NaN;
+  return ms >= 0 ? Math.min(ms, LIST_TTL_MAX) : LIST_TTL_MAX;
+}
 
 type RestDocument = {
   name: string;
@@ -139,13 +182,21 @@ async function failure(response: Response, source: string): Promise<Error> {
   return new Error(`Firestore answered ${response.status}: ${message}.${hint}`);
 }
 
-/** What Firestore says when a write lost to another: a transaction aborted
- * by a conflicting one, or a create whose id was taken meanwhile. A 400 is
- * also what a malformed write gets, so the status alone does not say. */
+/** What Firestore says when a call lost to another writer: a transaction
+ * aborted by a conflicting one, or a create whose id was taken meanwhile. A
+ * 400 is also what a malformed write gets, so the status alone does not say. */
 const LOST_RACE = /ABORTED|ALREADY_EXISTS|FAILED_PRECONDITION/;
 
 /** How many times a transaction is tried before giving up. */
 const ATTEMPTS = 5;
+
+/** A read in a transaction that another writer aborted: the transaction runs
+ * again. */
+class LostRace extends Error {}
+
+/** Whether `id` can name a document in the tasks collection: one path
+ * segment, and not one Firestore reserves. */
+const isDocumentId = (id: string) => /^(?!\.\.?$)(?!__.*__$)[^/]+$/.test(id);
 
 /** Where the ops database is and how to reach it. */
 export type OpsConnection = {
@@ -170,8 +221,17 @@ function poster(options: OpsConnection) {
     });
 }
 
-export function restTaskStore(options: OpsConnection): TaskStore {
+export type TaskStoreOptions = OpsConnection & {
+  /** How long `list()` answers from its last read; `listTtl()` when unset. */
+  ttl?: number;
+  /** Now, in milliseconds. */
+  clock?: () => number;
+};
+
+export function restTaskStore(options: TaskStoreOptions): TaskStore {
   const post = poster(options);
+  const ttl = options.ttl ?? listTtl();
+  const clock = options.clock ?? Date.now;
 
   /** The response when it succeeded, null when it lost a race. */
   async function attempt(path: string, body: unknown) {
@@ -186,12 +246,24 @@ export function restTaskStore(options: OpsConnection): TaskStore {
     throw await failure(response, options.source);
   }
 
-  async function list(transaction?: string): Promise<Task[]> {
-    const response = await post(":runQuery", {
-      structuredQuery: { from: [{ collectionId: TASKS_COLLECTION }] },
-      ...(transaction && { transaction }),
-    });
-    if (!response.ok) throw await failure(response, options.source);
+  /** A read, in `transaction` when one is given. */
+  async function read(path: string, body: object, transaction?: string) {
+    if (!transaction) {
+      const response = await post(path, body);
+      if (!response.ok) throw await failure(response, options.source);
+      return response;
+    }
+    const response = await attempt(path, { ...body, transaction });
+    if (!response) throw new LostRace();
+    return response;
+  }
+
+  async function listAll(transaction?: string): Promise<Task[]> {
+    const response = await read(
+      ":runQuery",
+      { structuredQuery: { from: [{ collectionId: TASKS_COLLECTION }] } },
+      transaction,
+    );
     const rows = (await response.json()) as { document?: RestDocument }[];
     return rows.flatMap((row) =>
       row.document ? [decodeTask(row.document)] : [],
@@ -199,55 +271,131 @@ export function restTaskStore(options: OpsConnection): TaskStore {
   }
 
   const name = (id: string) => `${DOCUMENTS}/${TASKS_COLLECTION}/${id}`;
-  const createWrite = (task: Task) => ({
+
+  /** Those of `ids` that are tasks, in no particular order. */
+  async function getAll(
+    ids: readonly string[],
+    transaction: string,
+  ): Promise<Task[]> {
+    const documents = [...new Set(ids)].filter(isDocumentId).map(name);
+    if (documents.length === 0) return [];
+    const response = await read(":batchGet", { documents }, transaction);
+    const rows = (await response.json()) as { found?: RestDocument }[];
+    return rows.flatMap((row) => (row.found ? [decodeTask(row.found)] : []));
+  }
+
+  // The copy `list()` answers from, read at `at`. `changes` counts its
+  // changes, so that a read begun before one is not kept over it.
+  let copy: { at: number; tasks: Task[] } | undefined;
+  let changes = 0;
+  let pending: Promise<Task[]> | undefined;
+
+  function keep(tasks: Task[], at: number, since: number) {
+    if (changes !== since) return;
+    copy = { at, tasks };
+    changes++;
+    pending = undefined;
+  }
+
+  /** What a commit wrote, into the copy. */
+  function wrote(tasks: readonly Task[]) {
+    if (copy) copy = { at: copy.at, tasks: withWritten(copy.tasks, tasks) };
+    changes++;
+    pending = undefined;
+  }
+
+  /** The copy while it is fresh, or a read that every caller until it lands
+   * shares. */
+  function list(): Promise<Task[]> {
+    if (copy && clock() - copy.at < ttl) {
+      return Promise.resolve([...copy.tasks]);
+    }
+    if (!pending) {
+      const at = clock();
+      const since = changes;
+      const reading = listAll().then((tasks) => {
+        keep(tasks, at, since);
+        return tasks;
+      });
+      const done = () => {
+        if (pending === reading) pending = undefined;
+      };
+      reading.then(done, done);
+      pending = reading;
+    }
+    return pending.then((tasks) => [...tasks]);
+  }
+
+  const write = (task: Task, exists: boolean) => ({
     update: { name: name(task.id), fields: encodeTask(task) },
-    currentDocument: { exists: false },
+    currentDocument: { exists },
   });
-  const replaceWrite = (task: Task) => ({
-    update: { name: name(task.id), fields: encodeTask(task) },
-    currentDocument: { exists: true },
-  });
+
+  /** Runs `work` in a transaction and commits the writes it queues, all or
+   * none; runs it again on a new transaction when another writer got in
+   * first. */
+  async function transact<T>(
+    work: (transaction: string, writes: TaskWrites) => Promise<T>,
+  ): Promise<T> {
+    for (let tries = 0; tries < ATTEMPTS; tries++) {
+      const begun = await post(":beginTransaction", {});
+      if (!begun.ok) throw await failure(begun, options.source);
+      const { transaction } = (await begun.json()) as { transaction: string };
+      const queued: { task: Task; exists: boolean }[] = [];
+      let result: T;
+      try {
+        result = await work(transaction, {
+          create: (task) => queued.push({ task, exists: false }),
+          replace: (task) => queued.push({ task, exists: true }),
+        });
+      } catch (error) {
+        // Let go of what the transaction read before saying why.
+        await post(":rollback", { transaction }).catch(() => undefined);
+        if (error instanceof LostRace) continue;
+        throw error;
+      }
+      if (queued.length === 0) {
+        await post(":rollback", { transaction }).catch(() => undefined);
+        return result;
+      }
+      const writes = queued.map(({ task, exists }) => write(task, exists));
+      if (await attempt(":commit", { writes, transaction })) {
+        wrote(queued.map(({ task }) => task));
+        return result;
+      }
+    }
+    throw new Error(
+      "The task list kept changing under this change; read it again and retry.",
+    );
+  }
 
   return {
     source: options.source,
 
-    list: () => list(),
+    list,
 
     async create(task) {
-      return (
-        (await attempt(":commit", { writes: [createWrite(task)] })) !== null
-      );
+      if (!(await attempt(":commit", { writes: [write(task, false)] }))) {
+        return false;
+      }
+      wrote([task]);
+      return true;
     },
 
-    async transaction(work) {
-      for (let tries = 0; tries < ATTEMPTS; tries++) {
-        const begun = await post(":beginTransaction", {});
-        if (!begun.ok) throw await failure(begun, options.source);
-        const { transaction } = (await begun.json()) as { transaction: string };
-        const queued: unknown[] = [];
-        let result;
-        try {
-          result = await work(await list(transaction), {
-            create: (task) => queued.push(createWrite(task)),
-            replace: (task) => queued.push(replaceWrite(task)),
-          });
-        } catch (error) {
-          // Let go of what the transaction read before saying why.
-          await post(":rollback", { transaction }).catch(() => undefined);
-          throw error;
-        }
-        if (queued.length === 0) {
-          await post(":rollback", { transaction }).catch(() => undefined);
-          return result;
-        }
-        if (await attempt(":commit", { writes: queued, transaction })) {
-          return result;
-        }
-      }
-      throw new Error(
-        "The task list kept changing under this change; read it again and retry.",
-      );
-    },
+    transaction: (work) =>
+      transact(async (transaction, writes) => {
+        const at = clock();
+        const since = changes;
+        const tasks = await listAll(transaction);
+        // A copy for `list()` too: the list as it was at `at`.
+        keep(tasks, at, since);
+        return work([...tasks], writes);
+      }),
+
+    transactionByIds: (work) =>
+      transact(async (transaction, writes) =>
+        work((ids) => getAll(ids, transaction), writes),
+      ),
   };
 }
 
@@ -348,4 +496,4 @@ export function opsConnection(
 }
 
 export const connectTasks = (env: NodeJS.ProcessEnv = process.env): TaskStore =>
-  restTaskStore(opsConnection(env));
+  restTaskStore({ ...opsConnection(env), ttl: listTtl(env) });

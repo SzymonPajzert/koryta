@@ -230,9 +230,17 @@
               />
             </v-col>
             <v-col cols="12" md="6">
+              <!-- /eksploruj/tabela asks for these options, the list of
+                   every place, only once the field gets focus. -->
               <v-autocomplete
                 v-model="place"
                 :items="availableCompanies"
+                :loading="companiesLoading"
+                :no-data-text="
+                  companiesLoading
+                    ? 'Wczytuję instytucje'
+                    : 'Nie ma takiej instytucji'
+                "
                 label="Instytucje"
                 variant="outlined"
                 density="comfortable"
@@ -241,6 +249,9 @@
                 multiple
                 chips
                 closable-chips
+                @update:focused="
+                  (focused: boolean) => focused && emit('wantCompanies')
+                "
               />
             </v-col>
           </v-row>
@@ -286,6 +297,8 @@ const props = withDefaults(
     availableParties: { title: string; value: string }[] | string[];
     availableRegions: { title: string; value: string }[];
     availableCompanies: { title: string; value: string }[];
+    /** The list behind `availableCompanies` is on its way. */
+    companiesLoading?: boolean;
     /** The reader is signed in, so the verification filters are theirs to
      * use. */
     showVisibility?: boolean;
@@ -296,10 +309,15 @@ const props = withDefaults(
      * has a toolbar for that. */
     showHeader?: boolean;
   }>(),
-  { showVisibility: true, totalItems: undefined },
+  { companiesLoading: false, showVisibility: true, totalItems: undefined },
 );
 
-const emit = defineEmits<{ close: []; clear: [] }>();
+const emit = defineEmits<{
+  close: [];
+  clear: [];
+  /** The employer field got focus, so its options are needed now. */
+  wantCompanies: [];
+}>();
 
 const visibility = defineModel<"all" | "public" | "private">("visibility");
 const party = defineModel<string[] | null>("party");

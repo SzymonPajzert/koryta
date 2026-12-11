@@ -134,13 +134,10 @@
              inside the relations below, so it takes only the header's own
              space above it (decided 2026-11-18). A signed-in contributor knows
              the way to /oswiadczenia and has the app bar's „Działaj z nami”.
-             Mounted once Firebase has said nobody is signed in, not before:
-             mounting is what joins the half-and-half split
-             (PERSON_ASK_EXPERIMENT), and an account restored a moment later
-             must not be counted in it. -->
-        <PersonReadingAsk
-          v-if="entity?.type === 'person' && authReady && !user"
-        />
+             Drawn for a reader not known to be signed in, so it is in the
+             server's html and in the first paint, and goes when Firebase
+             restores an account. -->
+        <PersonReadingAsk v-if="entity?.type === 'person' && !user" />
 
         <div class="mt-4">
           <!-- A place is served by `place/DetailView.vue` and never reaches
@@ -295,26 +292,11 @@
              `expandableFrontier` refuses to walk into, entered from the other
              end. Either way the reader can change it in the bar above the
              canvas. -->
-        <LazyGraphContainer
-          v-if="!smAndDown || showGraph"
-          :key="node"
+        <GraphSection
           class="mt-4"
           :focus-node-id="node"
           :max-depth="entity?.type === 'person' ? 2 : 1"
         />
-        <div v-else class="mt-4 d-flex justify-center">
-          <!-- Flat, not tonal: tonal draws the label in the theme's pale sage
-               on a wash of the same sage, which is 1.73:1. Flat is black on
-               sage. -->
-          <v-btn
-            color="primary"
-            variant="flat"
-            :prepend-icon="mdiGraphOutline"
-            @click="showGraph = true"
-          >
-            Pokaż graf powiązań
-          </v-btn>
-        </div>
 
         <!-- Under the graph. The facts themselves are for logged in readers
              only - they are a model's reading of a newspaper, matched by name
@@ -329,6 +311,13 @@
           v-if="entity?.type === 'person'"
           :node-id="node"
           @promoted="refreshEdges()"
+        />
+        <!-- The way to /rodo for the person the page describes, last on the
+             page (decision on 2026-12-09). -->
+        <PersonDataRequestLink
+          v-if="entity?.type === 'person'"
+          :node-id="node"
+          class="mt-8"
         />
 
         <FormAddRelationDialog
@@ -468,7 +457,6 @@
 import {
   mdiArrowRight,
   mdiFormatListBulleted,
-  mdiGraphOutline,
   mdiHome,
   mdiRefresh,
 } from "@mdi/js";
@@ -504,8 +492,7 @@ import CommentsSection from "@/components/comment/CommentsSection.vue";
 import FormAddRelationDialog from "~/components/form/AddRelationDialog.vue";
 import type { edgeTypeExt } from "~/composables/useEdgeTypes";
 import type { PersonTeaser } from "~~/shared/personTeaser";
-import { useDisplay } from "vuetify";
-import { useIsCurrentUserLoaded } from "vuefire";
+import { usePersonDeclarations } from "~/composables/personDeclarations";
 
 definePageMeta({
   affineLink: "0Jk7aUVzpBbKpnGw-NNqZ",
@@ -531,13 +518,7 @@ const type = props.type;
 const route = useRoute();
 
 const { user } = useAuthState();
-/** Whether Firebase has restored, or ruled out, a signed-in reader. Until it
- * has, `user` is null for everybody, the signed in included. */
-const authReady = useIsCurrentUserLoaded();
 const router = useRouter();
-
-const { smAndDown } = useDisplay();
-const showGraph = ref(false);
 
 const handleLoginRedirect = () => {
   router.push({
@@ -547,6 +528,13 @@ const handleLoginRedirect = () => {
 };
 
 const sourcePath = computed(() => `/api/nodes/${node}`);
+// Asked for here, beside the node, and awaited after the edges, so it runs
+// alongside both and the line under the facts and the documents beside the
+// articles are in the page's first render - after a client-side navigation
+// too - rather than pushed in under the header a moment later. The line and
+// the section read the same answer (usePersonDeclarations).
+const declarationsLoad =
+  type === "person" ? usePersonDeclarations(node) : undefined;
 const {
   data: response,
   status,
@@ -649,6 +637,7 @@ const {
   referencedIn,
   refresh: refreshEdges,
 } = await useEdges(node);
+await declarationsLoad;
 const edges = computed(() => [...sources.value, ...targets.value]);
 
 /** How many rows the relation history lists, for the coverage line of

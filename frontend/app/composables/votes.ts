@@ -263,12 +263,17 @@ export function useVotes(
  * are bound to the current effect scope for cleanup. Calling it from an event
  * handler (outside any component setup scope) leaks a listener on every call.
  * Use this for one-shot writes such as the review flow, where the reactive
- * state is not needed. Returns false if there is no signed-in user. */
+ * state is not needed. Returns false if there is no signed-in user.
+ *
+ * `comment` goes in the same write as the verdict it explains. A comment
+ * merged on its own with `categoryVotes: {}` would wipe the verdicts already
+ * there: a merge replaces a map that comes in empty. */
 export async function castVoteOnce(
   targetId: string,
   category: VoteCategory,
   value: number,
   target: VoteTarget = "node",
+  comment?: string,
 ): Promise<boolean> {
   const user = useCurrentUser();
   if (!user.value) return false;
@@ -283,41 +288,10 @@ export async function castVoteOnce(
       [target === "extraction" ? "extractionId" : "nodeId"]: targetId,
       userUid: user.value.uid,
       categoryVotes: { [category]: clamped },
+      ...(comment ? { comment } : {}),
       updatedAt: new Date().toISOString(),
     } as VoteDocument,
     // Use merge:true to preserve existing votes in other categories.
-    { merge: true },
-  );
-  return true;
-}
-
-/** Attach a free-text comment to the caller's vote on a target.
- *
- * Shares the one-doc-per-(target, user) layout of `castVoteOnce`, so a comment
- * written before any verdict still lands on the same document. Returns false if
- * there is no signed-in user. */
-export async function saveCommentOnce(
-  targetId: string,
-  comment: string,
-  target: VoteTarget = "node",
-): Promise<boolean> {
-  const user = useCurrentUser();
-  if (!user.value) return false;
-
-  const firebaseApp = useFirebaseApp();
-  const db = getFirestore(firebaseApp, "koryta-pl");
-
-  await setDoc(
-    doc(db, "votes", `${targetId}_${user.value.uid}`),
-    {
-      [target === "extraction" ? "extractionId" : "nodeId"]: targetId,
-      userUid: user.value.uid,
-      // The aggregation trigger reads this field unconditionally, so it has to
-      // exist even on the path where the comment arrives before any verdict.
-      categoryVotes: {},
-      comment,
-      updatedAt: new Date().toISOString(),
-    } as VoteDocument,
     { merge: true },
   );
   return true;

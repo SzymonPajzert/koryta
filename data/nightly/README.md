@@ -35,7 +35,7 @@ order, each with a time limit and its output in the night's log:
 | `krs_odpis`       | `koryta_krs_odpis --graph --changed-since <yesterday> --queue --missing site --max 300`: odpisy pełne, see below                                   |
 | `krs_paid`        | `koryta_scrape_krs_paid --scope fallback --max-calls 50`: rejestr.io for what the free sources could not give                                      |
 | `rebuild_held`    | `koryta <Name> --refresh <Name>` for each held pipeline whose code changed since this VM last built it (below)                                     |
-| `reprocess`       | `koryta --all-pipelines --refresh all`, as the CI nightly, less the article branch, the BIP documents and the slow static sources (`HELD`)         |
+| `reprocess`       | `koryta --all-pipelines --refresh all`, as the CI nightly, less the articles, BIP documents, scoring models and slow static sources (`HELD`)       |
 | `tests`           | `pytest src/tests/pipelines` over the night's outputs                                                                                              |
 | `outputs`         | `pytest -m e2e src/tests/e2e`: the outputs against `baseline.json`                                                                                 |
 | `invariants`      | `pytest -m e2e src/tests/pipelines`: the database invariants, over tonight's export                                                                |
@@ -366,9 +366,12 @@ A failed step does not end the night; the steps that depend on it are held:
 - `people` needs tonight's export, a reprocess that succeeded, and checks with
   nothing new failing. "New" is against the last night that ran the check: a
   test that passed then and fails now - most likely after the last upload -
-  holds the upload until somebody looks. The first night's failures are its
-  baseline; on 2026-10-03, 18 invariants failed on budgets that had drifted
-  past their measured values. A budgeted invariant fails only when it grows
+  holds the upload until somebody looks. Check by check: a night that held one
+  leaves its baseline where it was, so after a night whose reprocess failed,
+  which ran the invariants alone, the tests and the outputs are compared with
+  the night before it. The first night's failures are its baseline; on
+  2026-10-03, 18 invariants failed on budgets that had drifted past their
+  measured values. A budgeted invariant fails only when it grows
   more than ten past its budget: up to that it passes with a warning
   (`within_budget` in `src/tests/pipelines/conftest.py`), which holds nothing
   and goes into the summary's `warnings` and onto the night's run. One that

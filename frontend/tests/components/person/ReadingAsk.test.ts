@@ -1,14 +1,17 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { nextTick, ref } from "vue";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
-import { flushPromises } from "@vue/test-utils";
 import { clearNuxtData } from "#app";
 import PersonReadingAsk from "../../../app/components/person/ReadingAsk.vue";
-import { setGlobalProp, trackGoal } from "~/composables/analytics";
-import { PERSON_ASK_EXPERIMENT, assignArm } from "../../../shared/experiments";
+import { trackGoal } from "~/composables/analytics";
 
-vi.mock("~/composables/analytics", () => ({
-  trackGoal: vi.fn(),
-  setGlobalProp: vi.fn(),
+vi.mock("~/composables/analytics", () => ({ trackGoal: vi.fn() }));
+
+/** Who is reading: undefined until Firebase has said. */
+const reader = ref<{ uid: string } | null | undefined>(null);
+vi.mock("vuefire", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("vuefire")>()),
+  useCurrentUser: () => reader,
 }));
 
 // The ask counts itself shown from an IntersectionObserver, which happy-dom
@@ -30,99 +33,24 @@ global.ResizeObserver = class {
   disconnect() {}
 };
 
-/** What /api/stats/activity says the automation published in 30 days, and
- * how often it was asked. */
+/** What /api/stats/automatic says the automation published in 30 days. */
 let automatic = 741;
-let statsAsked = 0;
-registerEndpoint("/api/stats/activity", () => {
-  statsAsked += 1;
-  return { automatic };
-});
-
-/** A session id that `osoba-skany` puts in `arm`, stored where the composable
- * looks for it: the split is live, so an unseeded session lands in either. */
-function seatIn(arm: "bez" | "prosba") {
-  sessionStorage.clear();
-  for (let i = 0; i < 10_000; i++) {
-    const id = `test-session-${i}`;
-    if (assignArm(PERSON_ASK_EXPERIMENT, id) === arm) {
-      sessionStorage.setItem("koryta:session", id);
-      return;
-    }
-  }
-  throw new Error(`no session id lands in ${arm}`);
-}
-
-/** happy-dom calls itself automated, and an automated browser sits every split
- * out; a reader's browser does not. */
-function automated(value: boolean) {
-  Object.defineProperty(navigator, "webdriver", { value, configurable: true });
-}
+registerEndpoint("/api/stats/automatic", () => ({ automatic }));
 
 /** The words as a reader reads them: no-break spaces are spaces. */
 const words = (text: string) =>
   text.replaceAll(String.fromCharCode(0xa0), " ").replace(/\s+/g, " ").trim();
 
-/** Mounted, with the arm settled and, in the ask's arm, the figure in. */
-async function mount() {
-  const ask = await mountSuspended(PersonReadingAsk);
-  await flushPromises();
-  await flushPromises();
-  return ask;
-}
-
-const assigned = () =>
-  vi
-    .mocked(trackGoal)
-    .mock.calls.filter(([goal]) => goal === "experiment:assigned")
-    .map(([, props]) => props);
+/** Mounted as the page mounts it: its setup waits for the figure. */
+const mount = () => mountSuspended(PersonReadingAsk);
 
 describe("PersonReadingAsk", () => {
   beforeEach(() => {
     vi.mocked(trackGoal).mockClear();
-    vi.mocked(setGlobalProp).mockClear();
     clearNuxtData("person-reading-ask-figure");
     automatic = 741;
-    statsAsked = 0;
+    reader.value = null;
     reportInView = null;
-    automated(false);
-    seatIn("prosba");
-  });
-
-  it("shows nothing to the half without it, and counts that half in the split", async () => {
-    seatIn("bez");
-    const ask = await mount();
-
-    expect(ask.find('[data-testid="person-reading-ask"]').exists()).toBe(false);
-    expect(assigned()).toEqual([{ experiment: "osoba-skany", arm: "bez" }]);
-    expect(setGlobalProp).toHaveBeenCalledWith("arm:osoba-skany", "bez");
-    // Nor does that half ask for the figure it will not show.
-    expect(statsAsked).toBe(0);
-    expect(trackGoal).not.toHaveBeenCalledWith("cta:shown", expect.anything());
-  });
-
-  it("counts the half with it in the split", async () => {
-    const ask = await mount();
-
-    expect(ask.find('[data-testid="person-reading-ask"]').exists()).toBe(true);
-    expect(assigned()).toEqual([{ experiment: "osoba-skany", arm: "prosba" }]);
-    expect(setGlobalProp).toHaveBeenCalledWith("arm:osoba-skany", "prosba");
-  });
-
-  it("sits an automated browser out of the split", async () => {
-    // The site's own suites and any scraper driving Chrome: the page without
-    // the box, every run, and nobody counted in an arm.
-    automated(true);
-    try {
-      const ask = await mount();
-      expect(ask.find('[data-testid="person-reading-ask"]').exists()).toBe(
-        false,
-      );
-      expect(assigned()).toEqual([]);
-      expect(setGlobalProp).not.toHaveBeenCalled();
-    } finally {
-      automated(false);
-    }
   });
 
   it("leads with the people the readings published, and asks for a few scans", async () => {
@@ -143,6 +71,17 @@ describe("PersonReadingAsk", () => {
     // renders an `<a>` with no href at all (as CallToAction.test.ts found).
     expect(ask.findComponent({ name: "VBtn" }).props("to")).toBe(
       "/oswiadczenia",
+    );
+  });
+
+  it("is drawn whole the first time, with its figure", async () => {
+    // Nothing flushed after the mount: the figure is part of the render the
+    // server sends, not something that arrives and pushes the box apart.
+    const ask = await mount();
+
+    expect(ask.find('[data-testid="person-reading-ask"]').exists()).toBe(true);
+    expect(ask.find('[data-testid="person-reading-ask-figure"]').exists()).toBe(
+      true,
     );
   });
 
@@ -191,16 +130,33 @@ describe("PersonReadingAsk", () => {
 
   it("counts itself shown once it is in view, not on mount", async () => {
     await mount();
-    // On mount it reports the arm, and nothing about being seen.
-    const shown = () =>
-      vi.mocked(trackGoal).mock.calls.filter(([goal]) => goal === "cta:shown");
-    expect(shown()).toEqual([]);
+    expect(trackGoal).not.toHaveBeenCalled();
 
     reportInView?.([{ isIntersecting: false }]);
-    expect(shown()).toEqual([]);
+    expect(trackGoal).not.toHaveBeenCalled();
 
     reportInView?.([{ isIntersecting: true }]);
-    expect(shown()).toEqual([["cta:shown", { surface: "osoba" }]]);
+    expect(trackGoal).toHaveBeenCalledWith("cta:shown", { surface: "osoba" });
+  });
+
+  it("is not counted as shown until nobody is known to be signed in", async () => {
+    reader.value = undefined;
+    await mount();
+    expect(reportInView).toBeNull();
+
+    reader.value = null;
+    await nextTick();
+    reportInView?.([{ isIntersecting: true }]);
+    expect(trackGoal).toHaveBeenCalledWith("cta:shown", { surface: "osoba" });
+  });
+
+  it("is never counted as shown to a signed-in reader", async () => {
+    reader.value = undefined;
+    await mount();
+
+    reader.value = { uid: "reader" };
+    await nextTick();
+    expect(reportInView).toBeNull();
   });
 
   it("counts the click as the reading task, from a person's page", async () => {

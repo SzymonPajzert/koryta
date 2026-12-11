@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from "vitest";
-import { mount, flushPromises } from "@vue/test-utils";
+import { enableAutoUnmount, mount, flushPromises } from "@vue/test-utils";
 import { mockNuxtImport } from "@nuxt/test-utils/runtime";
 import AutografPage from "../../../../app/pages/eksploruj/autograf/[type].vue";
 import { ref } from "vue";
@@ -170,6 +170,9 @@ function currentQuery(): Query {
   return lastQuery.value.value;
 }
 
+// A page left mounted keeps its tags in the head.
+enableAutoUnmount(afterEach);
+
 describe("AutografPage", () => {
   afterEach(() => {
     vi.unstubAllGlobals();
@@ -253,6 +256,43 @@ describe("AutografPage", () => {
     });
   });
 
+  /** Facebook takes og:url as a post's link: without the query a link to one
+   * category opens every institution. */
+  it.each([
+    {
+      query: { od: "2014", do: "2026", kategoria: "szpitale", fbclid: "x" },
+      url: "/eksploruj/autograf/partie-w-czasie?kategoria=szpitale&od=2014&do=2026",
+    },
+    {
+      query: { od: "2014" },
+      url: "/eksploruj/autograf/partie-w-czasie?od=2014",
+    },
+    { query: {}, url: "canonical" },
+    { query: { kategoria: "nieznana" }, url: "canonical" },
+    {
+      query: { kategoria: "szpitale" },
+      type: "spolki-partie",
+      url: "canonical",
+    },
+  ])("sends og:url $url for $query", async ({ query, type, url }) => {
+    // Sent by nuxt-seo-utils on every page of the site.
+    const everyPage = injectHead().push(
+      { meta: [{ property: "og:url", content: "canonical" }] },
+      { tagPriority: "low" },
+    );
+    await mountPage(query, type ?? "partie-w-czasie");
+
+    await vi.waitFor(() =>
+      expect(
+        document.head
+          .querySelector('meta[property="og:url"]')
+          ?.getAttribute("content")
+          ?.replace(/^https?:\/\/[^/]+/, ""),
+      ).toBe(url),
+    );
+    everyPage.dispose();
+  });
+
   it("fetches the people on the companies view", async () => {
     await mountPage();
 
@@ -298,5 +338,26 @@ describe("AutografPage", () => {
     for (const { options } of entityCalls.value) {
       expect(options.enabled?.()).toBe(false);
     }
+  });
+
+  it.each([
+    [
+      "spolki-partie",
+      "Ile osób w każdej firmie ma powiązania polityczne i z którymi partiami.",
+    ],
+    [
+      "partie-w-czasie",
+      "Ile osób z każdej partii było w danym miesiącu na stanowisku.",
+    ],
+  ])("tells a search result what %s shows", async (type, description) => {
+    await mountPage({}, type);
+
+    await vi.waitFor(() =>
+      expect(
+        document.head
+          .querySelector('meta[name="description"]')
+          ?.getAttribute("content"),
+      ).toBe(description),
+    );
   });
 });

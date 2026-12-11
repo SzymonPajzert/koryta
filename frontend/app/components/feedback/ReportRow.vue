@@ -47,6 +47,24 @@
     <template #meta>
       <AdminRowFact label="Rodzaj">
         {{ feedbackKindConfig[item.kind].title }}
+        <template v-if="item.request">
+          · {{ gdprRequestLabels[item.request.type] }}
+        </template>
+      </AdminRowFact>
+      <!-- A request sent from a person's page is about that page, which the
+           chip under the message links; one sent from /rodo names the person
+           itself. -->
+      <AdminRowFact v-if="item.request?.subject" label="Dotyczy">
+        {{ item.request.subject }}
+      </AdminRowFact>
+      <AdminRowFact v-if="item.dueAt" label="Odpowiedź do">
+        <span
+          :class="{ 'text-ink-danger font-weight-bold': duePressing }"
+          data-gdpr-due
+        >
+          {{ longDate(item.dueAt)
+          }}<template v-if="dueLeft"> ({{ dueLeft }})</template>
+        </span>
       </AdminRowFact>
       <AdminRowFact label="Kiedy">
         <!-- A link to the row itself, so its id can be copied: the same
@@ -237,6 +255,9 @@ import {
 } from "~/composables/feedbackAdmin";
 import { isSettled } from "~~/shared/feedbackQueue";
 import { qaStatusLabels } from "~~/shared/qa";
+import { longDate } from "~~/shared/dates";
+import { GDPR_DUE_SOON_DAYS, gdprDaysLeft } from "~~/shared/gdprRequest";
+import { gdprRequestLabels } from "~~/shared/model";
 import type { Feedback, FeedbackStatus } from "~~/shared/model";
 
 /** One report in an admin list: a line to tell it from the others, and in
@@ -247,7 +268,7 @@ import type { Feedback, FeedbackStatus } from "~~/shared/model";
  * The row decides nothing itself. Every change is an event, and the page
  * makes it through `useFeedbackAdmin`, which is what keeps the writes in
  * order and puts a refused one back. */
-defineProps<{
+const props = defineProps<{
   item: Feedback;
   /** Place in the whole queue, when the report is in it. */
   position?: number;
@@ -282,6 +303,26 @@ const expanded = defineModel<boolean>("expanded", { default: false });
 const statusOptions = Object.entries(feedbackStatusConfig).map(
   ([value, { title }]) => ({ title, value }),
 );
+
+/** Days to a request's deadline while it is open; a settled one shows its
+ * date alone. */
+const daysLeft = computed(() =>
+  props.item.dueAt && !isSettled(props.item)
+    ? gdprDaysLeft(props.item.dueAt)
+    : null,
+);
+
+const duePressing = computed(
+  () => daysLeft.value !== null && daysLeft.value <= GDPR_DUE_SOON_DAYS,
+);
+
+const dueLeft = computed(() => {
+  const days = daysLeft.value;
+  if (days === null) return "";
+  if (days === 0) return "dziś";
+  const unit = Math.abs(days) === 1 ? "dzień" : "dni";
+  return days > 0 ? `za ${days} ${unit}` : `${-days} ${unit} po terminie`;
+});
 </script>
 
 <style scoped>

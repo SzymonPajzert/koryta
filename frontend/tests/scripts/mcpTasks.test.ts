@@ -4,8 +4,11 @@ import {
   connectTasks,
   decodeTask,
   encodeTask,
+  listTtl,
   restTaskStore,
   type TaskStore,
+  type TaskStoreOptions,
+  type TaskWrites,
 } from "../../scripts/mcp/ops-store";
 import {
   agentActor,
@@ -44,45 +47,80 @@ function task(id: string, fields: Partial<Task> = {}): Task {
 /** A store in memory that commits a transaction the way Firestore does: only
  * when nothing it read has changed since, and otherwise runs it again on a
  * fresh read. `interfereOnce` lands another writer's change between a
- * transaction's read and its commit. */
+ * transaction's read and its commit; `transactions` counts each kind. */
 function memoryStore(initial: Task[] = []) {
   const docs = new Map<string, { task: Task; version: number }>(
     initial.map((t) => [t.id, { task: t, version: 0 }]),
   );
   let version = 0;
   let interfere: (() => void) | undefined;
+  const transactions = { wholeList: 0, byIds: 0 };
   const put = (t: Task) => docs.set(t.id, { task: t, version: ++version });
+  const all = () => [...docs.values()].map((d) => structuredClone(d.task));
+
+  /** `work` records the version of each task it reads in `seen`. */
+  async function transact<T>(
+    work: (
+      seen: Map<string, number | undefined>,
+      writes: TaskWrites,
+    ) => Promise<T>,
+    wholeList: boolean,
+  ): Promise<T> {
+    for (let tries = 0; tries < 5; tries++) {
+      const seen = new Map<string, number | undefined>();
+      const queued: Task[] = [];
+      const result = await work(seen, {
+        create: (t) => queued.push(t),
+        replace: (t) => queued.push(t),
+      });
+      interfere?.();
+      interfere = undefined;
+      const changed =
+        (wholeList && docs.size !== seen.size) ||
+        [...seen].some(([id, v]) => docs.get(id)?.version !== v);
+      if (changed) continue;
+      queued.forEach(put);
+      return result;
+    }
+    throw new Error("kept changing");
+  }
+
   const store: TaskStore = {
     source: "memory",
-    list: async () => [...docs.values()].map((d) => structuredClone(d.task)),
+    list: async () => all(),
     async create(t) {
       if (docs.has(t.id)) return false;
       put(t);
       return true;
     },
-    async transaction(work) {
-      for (let tries = 0; tries < 5; tries++) {
-        const read = new Map([...docs].map(([id, d]) => [id, d.version]));
-        const queued: Task[] = [];
-        const result = await work(await store.list(), {
-          create: (t) => queued.push(t),
-          replace: (t) => queued.push(t),
-        });
-        interfere?.();
-        interfere = undefined;
-        const changed =
-          docs.size !== read.size ||
-          [...docs].some(([id, d]) => read.get(id) !== d.version);
-        if (changed) continue;
-        queued.forEach(put);
-        return result;
-      }
-      throw new Error("kept changing");
+    transaction(work) {
+      transactions.wholeList++;
+      return transact(async (seen, writes) => {
+        for (const [id, d] of docs) seen.set(id, d.version);
+        return work(all(), writes);
+      }, true);
+    },
+    transactionByIds(work) {
+      transactions.byIds++;
+      return transact(
+        async (seen, writes) =>
+          work(
+            async (ids) =>
+              ids.flatMap((id) => {
+                const d = docs.get(id);
+                seen.set(id, d?.version);
+                return d ? [structuredClone(d.task)] : [];
+              }),
+            writes,
+          ),
+        false,
+      );
     },
   };
   return {
     store,
     docs,
+    transactions,
     interfereOnce: (fn: () => void) => (interfere = fn),
     bump: (id: string, fields: Partial<Task>) =>
       put({ ...docs.get(id)!.task, ...fields }),
@@ -245,7 +283,7 @@ describe("taskAdd", () => {
 
 describe("taskUpdate", () => {
   it("closes a task and says what that unblocked", async () => {
-    const { store, docs } = memoryStore([
+    const { store, docs, transactions } = memoryStore([
       task("merge-x"),
       task("deploy-x", { dependsOn: ["merge-x"] }),
     ]);
@@ -260,10 +298,36 @@ describe("taskUpdate", () => {
     expect(text).toContain("Now ready, since this closed:");
     expect(text).toContain("- deploy-x");
     expect(docs.get("merge-x")!.task.closedAt).toBe(T1);
+    // Judged on its own document: the rest of the answer is the list's.
+    expect(transactions).toEqual({ wholeList: 0, byIds: 1 });
+  });
+
+  it("writes on what it reads afresh, not on the list it answers from", async () => {
+    const { store, docs, bump } = memoryStore([
+      task("a"),
+      task("b", { dependsOn: ["a"] }),
+    ]);
+    const listed = await store.list();
+    store.list = async () => listed;
+    bump("a", { title: "Renamed since the list was read" });
+    const text = await taskUpdate(
+      store,
+      { id: "a", patch: { status: "done" } },
+      "agent",
+      now,
+    );
+    expect(docs.get("a")!.task).toMatchObject({
+      title: "Renamed since the list was read",
+      status: "done",
+    });
+    expect(text).toContain("Now ready, since this closed:\n- b");
   });
 
   it("refuses a dependency that would close a loop", async () => {
-    const { store } = memoryStore([task("a"), task("b", { dependsOn: ["a"] })]);
+    const { store, transactions } = memoryStore([
+      task("a"),
+      task("b", { dependsOn: ["a"] }),
+    ]);
     await expect(
       taskUpdate(
         store,
@@ -272,6 +336,7 @@ describe("taskUpdate", () => {
         now,
       ),
     ).rejects.toThrow(/a → b → a/);
+    expect(transactions).toEqual({ wholeList: 1, byIds: 0 });
   });
 
   it("redoes the change on top of an edit that landed first", async () => {
@@ -310,6 +375,14 @@ describe("taskUpdate", () => {
     const { store } = memoryStore();
     await expect(
       taskUpdate(store, { id: "nope", patch: { note: "x" } }, "agent", now),
+    ).rejects.toThrow("There is no task nope.");
+    await expect(
+      taskUpdate(
+        store,
+        { id: "nope", patch: { addDependsOn: ["x"] } },
+        "agent",
+        now,
+      ),
     ).rejects.toThrow("There is no task nope.");
   });
 });
@@ -556,6 +629,73 @@ describe("decisions and merges", () => {
     expect(list).toContain("[picked A]");
   });
 
+  it("closes a decision answered since the list was read", async () => {
+    const { store, docs, bump } = memoryStore([
+      task("decide", { kind: "decision", options }),
+      task("merge-a", {
+        kind: "merge",
+        branches: ["a"],
+        dependsOn: ["decide"],
+      }),
+      task("merge-b", {
+        kind: "merge",
+        branches: ["b"],
+        dependsOn: ["decide"],
+      }),
+    ]);
+    const listed = await store.list();
+    store.list = async () => listed;
+    bump("decide", {
+      status: "doing",
+      picked: { key: "A", at: T0, by: "owner" },
+    });
+
+    const first = await taskUpdate(
+      store,
+      { id: "merge-a", patch: { status: "done" } },
+      "agent",
+      now,
+    );
+    expect(first).not.toContain("Closed with it");
+    expect(docs.get("decide")!.task.status).toBe("doing");
+
+    const last = await taskUpdate(
+      store,
+      { id: "merge-b", patch: { status: "done" } },
+      "agent",
+      now,
+    );
+    expect(last).toContain("Closed with it");
+    expect(docs.get("decide")!.task.status).toBe("done");
+  });
+
+  it("closes a decision another writer finished with the next update", async () => {
+    const { store, docs } = memoryStore([
+      task("decide", {
+        kind: "decision",
+        status: "doing",
+        options,
+        picked: { key: "A", at: T0, by: "owner" },
+      }),
+      // Closed by the check of main, which closes no decision.
+      task("merge-a", {
+        kind: "merge",
+        branches: ["a"],
+        dependsOn: ["decide"],
+        status: "done",
+      }),
+      task("elsewhere"),
+    ]);
+    const text = await taskUpdate(
+      store,
+      { id: "elsewhere", patch: { note: "Looked." } },
+      "agent",
+      now,
+    );
+    expect(text).toContain("Closed with it");
+    expect(docs.get("decide")!.task.status).toBe("done");
+  });
+
   it("keeps a decision's and a merge's fields through the REST store", () => {
     const DOCUMENTS = "projects/koryta-pl/databases/agent-tasks/documents";
     const decision = task("decide", {
@@ -606,13 +746,13 @@ describe("agentActor and taskIdFrom", () => {
 describe("restTaskStore", () => {
   const DOCUMENTS = "projects/koryta-pl/databases/agent-tasks/documents";
 
-  function fakeFetch(
-    reply: (url: string) => { status?: number; body: unknown },
-  ) {
+  type Reply = { status?: number; body: unknown };
+
+  function fakeFetch(reply: (url: string) => Reply | Promise<Reply>) {
     const calls: { url: string; body: unknown }[] = [];
     const fetch = vi.fn(async (url: string, init: RequestInit) => {
       calls.push({ url, body: JSON.parse(String(init.body)) });
-      const { status = 200, body } = reply(url);
+      const { status = 200, body } = await reply(url);
       return new Response(
         typeof body === "string" ? body : JSON.stringify(body),
         { status },
@@ -621,13 +761,26 @@ describe("restTaskStore", () => {
     return { fetch: fetch as unknown as typeof globalThis.fetch, calls };
   }
 
-  const store = (fetch: typeof globalThis.fetch) =>
+  const store = (
+    fetch: typeof globalThis.fetch,
+    options: Partial<TaskStoreOptions> = {},
+  ) =>
     restTaskStore({
       origin: "https://firestore.test",
       token: async () => "t0k3n",
       source: "the test database",
       fetch,
+      ...options,
     });
+
+  const stored = (t: Task) => ({
+    name: `${DOCUMENTS}/tasks/${t.id}`,
+    fields: encodeTask(t),
+  });
+
+  /** What each call was: `runQuery`, `commit` and so on. */
+  const kinds = (calls: { url: string }[]) =>
+    calls.map((c) => c.url.split(":").at(-1));
 
   it("stores times as timestamps and reads them back as the same task", () => {
     const original = task("deploy-x", {
@@ -768,5 +921,203 @@ describe("restTaskStore", () => {
     expect(
       connectTasks({ FIRESTORE_EMULATOR_HOST: "127.0.0.1:8080" }).source,
     ).toBe("the Firestore emulator at 127.0.0.1:8080 (database agent-tasks)");
+  });
+
+  it("answers the list from its last read for up to a minute", async () => {
+    let clock = 0;
+    const { fetch, calls } = fakeFetch(() => ({
+      body: [{ document: stored(task("a")) }],
+    }));
+    const tasks = store(fetch, { ttl: 60_000, clock: () => clock });
+    expect(await tasks.list()).toEqual([task("a")]);
+    clock = 59_999;
+    expect(await tasks.list()).toEqual([task("a")]);
+    expect(calls).toHaveLength(1);
+    clock = 60_000;
+    await tasks.list();
+    expect(calls).toHaveLength(2);
+
+    const every = fakeFetch(() => ({ body: [] }));
+    const uncached = store(every.fetch, { ttl: 0, clock: () => clock });
+    await uncached.list();
+    await uncached.list();
+    expect(every.calls).toHaveLength(2);
+  });
+
+  it("reads once for the callers that ask while it reads", async () => {
+    const { fetch, calls } = fakeFetch(() => ({
+      body: [{ document: stored(task("a")) }],
+    }));
+    const tasks = store(fetch);
+    const [first, second] = await Promise.all([tasks.list(), tasks.list()]);
+    expect(calls).toHaveLength(1);
+    expect(first).toEqual([task("a")]);
+    expect(second).toEqual(first);
+    expect(second).not.toBe(first);
+  });
+
+  it("keeps the list a transaction read, with what it wrote", async () => {
+    const { fetch, calls } = transactionFetch(() => ({ body: {} }));
+    const tasks = store(fetch);
+    await tasks.transaction((listed, writes) => {
+      writes.replace({ ...listed[0]!, title: "New" });
+    });
+    expect(await tasks.list()).toEqual([{ ...task("a"), title: "New" }]);
+    expect(kinds(calls)).toEqual(["beginTransaction", "runQuery", "commit"]);
+  });
+
+  it("reads tasks by id in a transaction and puts its writes in the copy", async () => {
+    const { fetch, calls } = fakeFetch((url) => {
+      if (url.endsWith(":beginTransaction")) {
+        return { body: { transaction: "tx1" } };
+      }
+      if (url.endsWith(":runQuery")) {
+        return {
+          body: [
+            { document: stored(task("a")) },
+            { document: stored(task("b")) },
+          ],
+        };
+      }
+      if (url.endsWith(":batchGet")) {
+        return {
+          body: [
+            { found: stored(task("a")) },
+            { missing: `${DOCUMENTS}/tasks/gone` },
+          ],
+        };
+      }
+      return { body: {} };
+    });
+    const tasks = store(fetch);
+    await tasks.list();
+    const read = await tasks.transactionByIds(async (get, writes) => {
+      const found = await get(["a", "gone", "a", "x/y", ".."]);
+      expect(await get([])).toEqual([]);
+      writes.replace({ ...found[0]!, title: "New" });
+      return found.map((t) => t.id);
+    });
+    expect(read).toEqual(["a"]);
+    expect(kinds(calls)).toEqual([
+      "runQuery",
+      "beginTransaction",
+      "batchGet",
+      "commit",
+    ]);
+    // Ids that cannot name a task are not asked for.
+    expect(calls[2]!.body).toEqual({
+      documents: [`${DOCUMENTS}/tasks/a`, `${DOCUMENTS}/tasks/gone`],
+      transaction: "tx1",
+    });
+    expect((await tasks.list()).map((t) => t.title)).toEqual(["New", "Task b"]);
+    expect(calls).toHaveLength(4);
+  });
+
+  it("runs a transaction again when a read in it loses a race", async () => {
+    let gets = 0;
+    const { fetch, calls } = fakeFetch((url) => {
+      if (url.endsWith(":beginTransaction")) {
+        return { body: { transaction: `tx${gets}` } };
+      }
+      if (url.endsWith(":batchGet")) {
+        return ++gets === 1
+          ? {
+              status: 409,
+              body: { error: { status: "ABORTED", message: "contention" } },
+            }
+          : { body: [{ found: stored(task("a")) }] };
+      }
+      return { body: {} };
+    });
+    let runs = 0;
+    await store(fetch).transactionByIds(async (read, writes) => {
+      runs++;
+      const [a] = await read(["a"]);
+      writes.replace({ ...a!, title: "New" });
+    });
+    expect(runs).toBe(2);
+    expect(kinds(calls)).toEqual([
+      "beginTransaction",
+      "batchGet",
+      "rollback",
+      "beginTransaction",
+      "batchGet",
+      "commit",
+    ]);
+  });
+
+  it("does not keep a read that began before a write", async () => {
+    let release!: () => void;
+    const held = new Promise<void>((resolve) => (release = resolve));
+    let queries = 0;
+    const { fetch } = fakeFetch(async (url) => {
+      if (!url.endsWith(":runQuery")) return { body: {} };
+      if (++queries === 1) {
+        await held;
+        return { body: [{ document: stored(task("a")) }] };
+      }
+      return {
+        body: [
+          { document: stored(task("a")) },
+          { document: stored(task("b")) },
+        ],
+      };
+    });
+    const tasks = store(fetch);
+    const before = tasks.list();
+    expect(await tasks.create(task("b"))).toBe(true);
+    release();
+    // Asked before the write: answered with what was read then.
+    expect(await before).toEqual([task("a")]);
+    expect((await tasks.list()).map((t) => t.id)).toEqual(["a", "b"]);
+    expect(queries).toBe(2);
+  });
+
+  it("takes the copy's age from KORYTA_TASKS_TTL_MS, a minute at most", () => {
+    expect(listTtl({})).toBe(60_000);
+    expect(listTtl({ KORYTA_TASKS_TTL_MS: "5000" })).toBe(5_000);
+    expect(listTtl({ KORYTA_TASKS_TTL_MS: "0" })).toBe(0);
+    expect(listTtl({ KORYTA_TASKS_TTL_MS: "300000" })).toBe(60_000);
+    expect(listTtl({ KORYTA_TASKS_TTL_MS: "soon" })).toBe(60_000);
+    expect(listTtl({ KORYTA_TASKS_TTL_MS: "-1" })).toBe(60_000);
+  });
+
+  it("updates a task reading its document alone once the list is read", async () => {
+    const { fetch, calls } = fakeFetch((url) => {
+      if (url.endsWith(":beginTransaction")) {
+        return { body: { transaction: "tx1" } };
+      }
+      if (url.endsWith(":runQuery")) {
+        return {
+          body: [
+            { document: stored(task("a")) },
+            { document: stored(task("b", { dependsOn: ["a"] })) },
+          ],
+        };
+      }
+      if (url.endsWith(":batchGet")) {
+        return { body: [{ found: stored(task("a")) }] };
+      }
+      return { body: {} };
+    });
+    const tasks = store(fetch);
+    await tasksList(tasks);
+    const text = await taskUpdate(
+      tasks,
+      { id: "a", patch: { status: "done" } },
+      "agent",
+      now,
+    );
+    expect(text).toContain("Now ready, since this closed:\n- b");
+    expect(await tasksList(tasks)).toContain("Closed: 1.");
+    expect(kinds(calls)).toEqual([
+      "runQuery",
+      "beginTransaction",
+      "batchGet",
+      "commit",
+    ]);
+    expect(calls[2]!.body).toMatchObject({
+      documents: [`${DOCUMENTS}/tasks/a`],
+    });
   });
 });

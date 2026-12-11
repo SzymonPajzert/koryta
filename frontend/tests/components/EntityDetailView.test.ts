@@ -10,13 +10,15 @@ import EntityDetailView from "../../app/components/EntityDetailView.vue";
 import NoteEditor from "../../app/components/note/Editor.vue";
 import PersonChanges from "../../app/components/succession/PersonChanges.vue";
 import PersonTeaser from "../../app/components/card/PersonTeaser.vue";
+import PersonReadingAsk from "../../app/components/person/ReadingAsk.vue";
 import EntityDetailsCard from "../../app/components/EntityDetailsCard.vue";
 import { authFetch, authRequest } from "~/composables/auth";
 
 /** Who is reading. Signed in unless a test says otherwise, so the notes on a
- * person are on the page at all - logged out, a reader does not get them. */
+ * person are on the page at all - logged out, a reader does not get them.
+ * Undefined is Firebase not having said yet. */
 const reader = vi.hoisted(() => ({
-  user: { uid: "test-user" } as { uid: string } | null,
+  user: { uid: "test-user" } as { uid: string } | null | undefined,
 }));
 
 vi.mock("~/composables/auth", () => ({
@@ -26,6 +28,12 @@ vi.mock("~/composables/auth", () => ({
   })),
   authFetch: vi.fn(),
   authRequest: vi.fn(),
+  // A person's declarations, which no page here has: the endpoint's 404.
+  anonymousRequest: vi.fn(() =>
+    Promise.reject(
+      Object.assign(new Error("Page not found"), { statusCode: 404 }),
+    ),
+  ),
 }));
 
 /** What /api/nodes/[id]/teaser answers, or null for its 404. Each test of a
@@ -132,6 +140,33 @@ describe("EntityDetailView", () => {
     } finally {
       outgoing.edges = [];
     }
+  });
+});
+
+describe("EntityDetailView, the ask to read a few scans", () => {
+  afterEach(() => {
+    reader.user = { uid: "test-user" };
+  });
+
+  it("draws it for a reader not known to be signed in", async () => {
+    // Firebase has not said yet: the server's render, and the browser's until
+    // the account is restored. The box is in the first paint either way.
+    reader.user = undefined;
+    const waiting = await mountFor("person");
+    expect(waiting.findComponent(PersonReadingAsk).exists()).toBe(true);
+
+    reader.user = null;
+    const signedOut = await mountFor("person");
+    expect(signedOut.findComponent(PersonReadingAsk).exists()).toBe(true);
+  });
+
+  it("leaves it out for a signed-in reader, and off any other page", async () => {
+    const person = await mountFor("person");
+    expect(person.findComponent(PersonReadingAsk).exists()).toBe(false);
+
+    reader.user = null;
+    const region = await mountFor("region");
+    expect(region.findComponent(PersonReadingAsk).exists()).toBe(false);
   });
 });
 

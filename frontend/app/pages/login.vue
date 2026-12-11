@@ -128,7 +128,7 @@ const router = useRouter();
 const route = useRoute();
 
 const { redirect, reason } = route.query;
-const { logout, idToken } = useAuthState();
+const { logout } = useAuthState();
 
 const doRedirect = () => {
   pause();
@@ -147,9 +147,6 @@ const user = ref<User | null>();
 if (auth) {
   onAuthStateChanged(auth, (userIn) => {
     user.value = userIn;
-    if (userIn) {
-      console.log("User logged in:", userIn.uid, idToken.value, userIn.email);
-    }
   });
 }
 

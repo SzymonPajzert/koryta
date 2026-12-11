@@ -107,6 +107,14 @@ Colour values never go here. They live in `frontend/shared/colors.ts`.
   stand one 40/32 gap apart. The szyna's fact labels are 12px in sentence
   case, and /admin opens on its work queues. Szymon: "Looks good, I approve
   the changed screenshots".
+- **Loading states of the graph and the table** (round ladowanie-r1, picked
+  in chat 2026-12-03 from rendered first paints; neither pushes the page any
+  more when it lands). Until a person's or a company's graph is drawn, its
+  place shows the panel's frame: its border, and on a computer its tinted bar
+  and foot. Picked over an empty space of the same size. /eksploruj/tabela
+  holds its screen until the first rows land: the query bar and one loading
+  row as tall as the screen, with what sits under the table, the footer
+  included, appearing with the rows. Approved as rendered.
 
 ## How UI changes are made
 

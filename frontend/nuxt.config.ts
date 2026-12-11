@@ -440,6 +440,13 @@ export default defineNuxtConfig({
     // these. `/plik` alone needs nothing - it is a 404.
     "/eksploruj/tabela": { robots: false },
     "/profil": { robots: false },
+    // Signed-in only: anybody else, Google's renderer included, is sent on to
+    // /login. Said here because `robots: false` in a page's `definePageMeta`
+    // has no effect: the module reads it after Nitro has taken its config.
+    "/eksploruj/nowe": { robots: false },
+    "/oswiadczenia/znalezione": { robots: false },
+    "/qa": { robots: false },
+    "/rozszerzenie": { robots: false },
     // The social cards, which robots.txt leaves open for the link-preview bots.
     "/_og/**": { robots: false },
 
@@ -459,6 +466,14 @@ export default defineNuxtConfig({
     // it. The homepage now ends with the people most recently employed
     // somewhere, which is what a reader arriving on "lista" is after.
     "/lista": { redirect: { to: "/", statusCode: 301 } },
+
+    // The visualisations have no front page, so this opens the first of them.
+    // `no-store` keeps the 301 out of browsers, which would hold on to it
+    // after the target changes.
+    "/eksploruj/autograf": {
+      redirect: { to: "/eksploruj/autograf/spolki-partie", statusCode: 301 },
+      headers: { "cache-control": "no-store" },
+    },
 
     // A short link to hand out, on a poster or in a post: koryta.pl/start is
     // easier to say and to type than /oswiadczenia. 302 rather than 301,

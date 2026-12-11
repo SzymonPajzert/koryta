@@ -265,6 +265,10 @@ EXIT_FAILED = 1
 #: Postgres of its own the VM does not run either. The crawl left the night on
 #: 2026-10-23 and runs by hand, so there is nothing new here for them to read.
 #: On 2026-10-24 they failed the reprocess and held the people and scores.
+#: The people scoring models are the scores step's: it rebuilds them all in one
+#: tree. Built here, each builds the payloads again for an output nothing reads
+#: in between - 30 of the reprocess's 115 minutes on 2026-12-10. PeopleParties,
+#: 19 more, is read by a notebook alone.
 EXCLUDED = (
     "KorytaDiffer",
     "PeopleScoreCoverage",
@@ -281,6 +285,16 @@ EXCLUDED = (
     "PeopleAffairTags",
     "BipUrlsClassified",
     "BipDocumentsParsed",
+    "PeopleScores",
+    "PeopleScoresCapture",
+    "PeopleScoresCoappointment",
+    "PeopleScoresFacts",
+    "PeopleScoresLocality",
+    "PeopleScoresPageRank",
+    "PeopleScoresPublishable",
+    "PeopleScoresSuccession",
+    "PeopleScoresTurnover",
+    "PeopleParties",
 )
 
 #: Held at what is on disk, or restored from the shared cache when nothing is:
@@ -573,7 +587,8 @@ STEPS = (
     Step("tidy", "porządki", 5, always=True),
 )
 STEP_NAMES = tuple(step.name for step in STEPS)
-#: The checks whose failures the night compares with the last one's.
+#: The checks whose failures the night compares, each with the last run that
+#: ran it.
 CHECKS = ("tests", "outputs", "invariants")
 
 
@@ -1010,8 +1025,14 @@ def export_refusal(
 
 
 def last_failures(client: Client, before: str) -> dict[str, list[str]] | None:
-    """The failures recorded by the newest night that ran the checks, before
-    the run `before`; None when no night has."""
+    """Each check's failures as recorded by the newest run that ran it, before
+    the run `before`; None when no run has recorded any.
+
+    Check by check, since a run may record some checks and not others: a
+    night whose reprocess fails holds the tests and the outputs and records
+    the invariants alone. Taken whole, such a night's failures left the next
+    run no tests to compare with - on 2026-10-24 a hand run after one sent
+    500 people past a test that had begun to fail."""
     bucket = client.storage_client.bucket(SHARED_BUCKET)
     names = sorted(
         blob.name
@@ -1020,19 +1041,24 @@ def last_failures(client: Client, before: str) -> dict[str, list[str]] | None:
         )
         if not blob.name.endswith(f"/{before}.json")
     )
+    last: dict[str, list[str]] = {}
     for name in reversed(names):
         summary = json.loads(bucket.blob(name).download_as_bytes())
         failures = summary.get("failures") or {}
-        if failures:
-            return failures
-    return None
+        for check in CHECKS:
+            if check in failures and check not in last:
+                last[check] = failures[check]
+        if len(last) == len(CHECKS):
+            break
+    return last or None
 
 
 def new_failures(
     tonight: dict[str, list[str]], last: dict[str, list[str]] | None
 ) -> list[str]:
     """Tests failing tonight that did not fail on the last night that ran
-    their check. None before: every failure is the first night's baseline."""
+    their check (`last_failures`). None before, or a check no night has
+    recorded: every failure is that check's first baseline."""
     if last is None:
         return []
     found = []

@@ -1,5 +1,5 @@
 import type { Feedback } from "./model";
-import { feedbackKindLabels } from "./model";
+import { feedbackKindLabels, gdprRequestLabels } from "./model";
 import { qaStatusLabels } from "./qaStatus";
 
 /** Block Kit is structural JSON; typing it properly would mean pulling
@@ -18,7 +18,77 @@ const KIND_EMOJI: Record<Feedback["kind"], string> = {
   data: "📊",
   idea: "💡",
   other: "💬",
+  gdpr: "⚖️",
 };
+
+/** „17 grudnia 2026” for a `YYYY-MM-DD` day. Inline rather than from
+ * `shared/dates.ts`: the Cloud Function compiles this file through a symlink,
+ * and a new import would need a symlink of its own. */
+function spellDay(day: string): string {
+  const [y, m, d] = day.split("-").map(Number);
+  if (!y || !m || !d) return day;
+  return new Intl.DateTimeFormat("pl-PL", {
+    day: "numeric",
+    month: "long",
+    year: "numeric",
+    timeZone: "UTC",
+  }).format(new Date(Date.UTC(y, m - 1, d)));
+}
+
+/** A request from /rodo, whose deadline is the point of the card. Its text,
+ * the name it is about and the address stay in the panel, which only the
+ * owner can open: the channel is read by more people than that. */
+function gdprBlocks(feedback: Feedback, baseUrl: string): SlackBlock[] {
+  const type = feedback.request
+    ? gdprRequestLabels[feedback.request.type]
+    : undefined;
+  const fields: SlackBlock[] = [];
+  if (feedback.context.nodeId) {
+    fields.push({
+      type: "mrkdwn",
+      text: `*Strona*\n<${escapeMrkdwn(`${baseUrl}${feedback.context.route}`)}|${escapeMrkdwn(truncate(feedback.context.pageTitle || feedback.context.route, 200))}>`,
+    });
+  }
+  if (feedback.dueAt) {
+    fields.push({
+      type: "mrkdwn",
+      text: `*Odpowiedź do*\n${spellDay(feedback.dueAt)}`,
+    });
+  }
+
+  const blocks: SlackBlock[] = [
+    {
+      type: "header",
+      text: {
+        type: "plain_text",
+        text: truncate(
+          `${KIND_EMOJI.gdpr} ${feedbackKindLabels.gdpr}${type ? `: ${type}` : ""}`,
+          HEADER_TEXT_LIMIT,
+        ),
+        emoji: true,
+      },
+    },
+    {
+      type: "section",
+      text: { type: "mrkdwn", text: "_Treść i adres do odpowiedzi w panelu._" },
+    },
+  ];
+  if (fields.length > 0) blocks.push({ type: "section", fields });
+  if (feedback.id) {
+    blocks.push({
+      type: "actions",
+      elements: [
+        {
+          type: "button",
+          style: "primary",
+          text: { type: "plain_text", text: "Otwórz w panelu" },
+          url: `${baseUrl}/admin/opinie#fb-${feedback.id}`,
+        },
+      ],
+    });
+  }
+  return blocks;
+}
 
 /** A report from /qa is the same kind of thing as one from the "Zgłoś" button
  * and belongs in the same channel - but it answers a question the team asked,
@@ -72,6 +142,7 @@ export function buildFeedbackBlocks(
   options: FeedbackBlocksOptions,
 ): SlackBlock[] {
   const { baseUrl } = options;
+  if (feedback.kind === "gdpr") return gdprBlocks(feedback, baseUrl);
   const kindLabel = feedbackKindLabels[feedback.kind];
   const qa = feedback.context.qa;
 
@@ -169,6 +240,17 @@ export function buildFeedbackBlocks(
 /** Plain-text fallback, used in notifications and by clients that cannot render
  * blocks. Slack warns when it is missing. */
 export function buildFeedbackFallback(feedback: Feedback): string {
+  // The notification shows this text too, so it keeps the message out the
+  // way the card does.
+  if (feedback.kind === "gdpr") {
+    const type = feedback.request
+      ? ` (${gdprRequestLabels[feedback.request.type]})`
+      : "";
+    const due = feedback.dueAt
+      ? `, odpowiedź do ${spellDay(feedback.dueAt)}`
+      : "";
+    return `Nowy wniosek RODO${type}${due}`;
+  }
   const qa = feedback.context.qa;
   const label = qa
     ? `QA: ${qa.title} - ${qaStatusLabels[qa.status]}`

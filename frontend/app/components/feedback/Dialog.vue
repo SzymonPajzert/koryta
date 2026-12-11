@@ -13,16 +13,34 @@
       </v-card-text>
 
       <v-card-text v-else>
+        <!-- The person a page describes may write here too, and a report
+             with no address is a request nobody can answer. /rodo asks for
+             what a request needs. -->
+        <p
+          v-if="subjectRequestLink"
+          class="text-body-2 mb-3"
+          data-feedback-gdpr-hint
+        >
+          Piszesz o sobie?
+          <NuxtLink
+            :to="subjectRequestLink"
+            class="text-ink-info"
+            @click="close"
+          >
+            Złóż wniosek RODO
+          </NuxtLink>
+        </p>
+
         <v-chip-group v-model="kind" mandatory class="mb-2">
           <v-chip
-            v-for="(config, value) in feedbackKindConfig"
+            v-for="value in feedbackDialogKinds"
             :key="value"
             :value="value"
-            :color="config.color"
+            :color="feedbackKindConfig[value].color"
             variant="outlined"
           >
-            <v-icon start :icon="config.icon" />
-            {{ config.title }}
+            <v-icon start :icon="feedbackKindConfig[value].icon" />
+            {{ feedbackKindConfig[value].title }}
           </v-chip>
         </v-chip-group>
 
@@ -113,6 +131,7 @@ import { mdiClose, mdiCheckCircleOutline, mdiLinkVariant } from "@mdi/js";
 import { ref, watch } from "vue";
 import { useRoute } from "vue-router";
 import {
+  feedbackDialogKinds,
   feedbackKindConfig,
   captureFeedbackContext,
   submitFeedback,
@@ -137,6 +156,18 @@ const website = ref("");
  * opts out, and it opts out of the account attribution too - see `submit`. */
 const signed = computed(() => Boolean(user.value && contact.value?.trim()));
 const context = ref<FeedbackContext>({ route: "" });
+
+/** /rodo, naming the person when the dialog was opened on their page. On
+ * every page but /rodo itself: people write about themselves from any page
+ * (decision on 2026-12-09). */
+const subjectRequestLink = computed(() => {
+  const { route, nodeId } = context.value;
+  const path = route.split(/[?#]/)[0]!.replace(/\/+$/, "");
+  if (path === "/rodo") return undefined;
+  return nodeId && path.startsWith("/osoba/")
+    ? { path: "/rodo", query: { osoba: nodeId } }
+    : { path: "/rodo" };
+});
 const sending = ref(false);
 const sent = ref(false);
 const error = ref("");
