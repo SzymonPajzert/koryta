@@ -1,6 +1,10 @@
 import { asArray } from "./model";
 import { partiesAfterImport, partyFloor } from "./partyFloor";
-import { candidacyParties, partiesOnlyFrom } from "./twoPlaces";
+import {
+  candidacyParties,
+  partiesOnlyFrom,
+  possibleParties,
+} from "./twoPlaces";
 
 /** A page's party list follows its candidacies as they are settled (decision
  * on 2026-11-28): an approved candidacy's parties join the page's list, and
@@ -8,10 +12,11 @@ import { candidacyParties, partiesOnlyFrom } from "./twoPlaces";
  * keep counting, as the night's import counts them, so nothing here takes a
  * party off for a run nobody has reviewed yet.
  *
- * A joint list gives no party here: its edge names none
- * (`party_of_candidacy` in data/pipelines/src/analysis/payloads/person.py),
- * and the night's import adds its parties. A list a person set
- * (`partiesSource`) is theirs, and left as it is.
+ * A joint list adds no party here: its edge names none (`party_of_candidacy` in
+ * data/pipelines/src/analysis/payloads/person.py), and the night's import adds
+ * its parties. Taking a run off takes off a joint list's parties too
+ * (`possibleParties`). A list a person set (`partiesSource`) is theirs, and
+ * left as it is.
  *
  * `floor` is whether the page shows a candidacy and a paid public post
  * (`showsCandidacyAndPaidPost`): then it names „Inne” at least. */
@@ -56,7 +61,7 @@ export function partiesAfterRemoval(
   const dropped = partiesOnlyFrom(
     stored,
     runs,
-    ({ data }) => partiesOf(data),
+    ({ data }) => possibleParties(data as Record<string, unknown>),
     ({ id }) => removed.has(id),
   );
   const parties = stored.filter((party) => !dropped.includes(party));

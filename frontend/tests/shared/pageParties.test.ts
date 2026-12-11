@@ -127,6 +127,27 @@ describe("partiesAfterRemoval", () => {
     ).toEqual(["Nowoczesna"]);
   });
 
+  it("takes off the parties of a joint list only the removed run stood on", () => {
+    const onJointList = [
+      ...runs,
+      {
+        id: "namesake-trzecia-droga",
+        data: run({
+          committee: "KKW TRZECIA DROGA PSL-PL2050 SZYMONA HOŁOWNI",
+          target: "teryt2812",
+        }),
+      },
+    ];
+    expect(
+      partiesAfterRemoval(
+        { parties: ["PO", "PSL", "Polska 2050"] },
+        onJointList,
+        new Set(["namesake-trzecia-droga"]),
+        false,
+      ),
+    ).toEqual(["PO", "PSL"]);
+  });
+
   it("files „Inne” where the page would then name none", () => {
     expect(
       partiesAfterRemoval(
