@@ -4,6 +4,7 @@ import type {
   Firestore,
   WriteBatch,
 } from "firebase-admin/firestore";
+import { withOwnParties } from "~~/shared/mainParty";
 import { pageIsPublic, type Edge } from "~~/shared/model";
 import {
   partiesAfterApproval,
@@ -156,7 +157,10 @@ function fileParties(
     batch,
     actor,
     page.ref,
-    { ...withoutInternalFields(page.data), parties },
+    {
+      ...withoutInternalFields(page.data),
+      ...withOwnParties(page.data, parties),
+    },
     { automatic: true, approve: true, stored: page.data },
   );
 }
