@@ -1941,6 +1941,24 @@ describe("publishing a queued page", () => {
       });
     });
 
+    it("take the page's main party with theirs", async () => {
+      await queuedWith(
+        { parties: ["PO", "PiS"], mainParty: "PiS" },
+        { party: "PO" },
+      );
+      candidacy("kowalska-namesake", "kowalska", {
+        target: "teryt0401",
+        party: "PiS",
+      });
+
+      expect((await drain()).published).toEqual(["kowalska"]);
+
+      expect(read("nodes/kowalska")).toMatchObject({
+        parties: ["PO"],
+        mainParty: "",
+      });
+    });
+
     it("take both parties of a joint list only they stood on", async () => {
       await queuedWith(
         { parties: ["PO", "PSL", "Polska 2050"] },
