@@ -73,6 +73,22 @@ const JSON_DATE_KEYS = [
   "first_published_at",
 ];
 
+/** The text of each script on the page, or of each one whose tag has `wanted`. */
+function scripts(page: string, wanted?: RegExp): string[] {
+  const texts: string[] = [];
+  const open = /<script\b([^>]*)>/gi;
+  const close = /<\/script>/gi;
+  for (let tag = open.exec(page); tag; tag = open.exec(page)) {
+    if (wanted && !wanted.test(tag[1]!)) continue;
+    close.lastIndex = open.lastIndex;
+    const end = close.exec(page);
+    if (!end) break;
+    texts.push(page.slice(open.lastIndex, end.index));
+    open.lastIndex = close.lastIndex;
+  }
+  return texts;
+}
+
 /** Reads a publication date out of a page's html, newest source of truth first.
  *
  * Every ld+json block is tried, not just the first: on the outlets that lead
@@ -80,29 +96,32 @@ const JSON_DATE_KEYS = [
  * without a date, and taking `.first()` is how a good part of the archive
  * arrived dateless.
  *
+ * Anybody can have any page read, so it takes time in proportion to the page's
+ * length, whatever the page is.
+ *
  * Returns an ISO string, or `undefined` when the page says nothing usable.
  */
 export function extractPublishedDate(html: string): string | undefined {
   const published: string[] = [];
   const modified: string[] = [];
 
-  const ldJson = html.matchAll(
-    /<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi,
-  );
-  for (const match of ldJson) {
-    let parsed: unknown;
+  // Cut after its last `>`, so that each tag that opens also ends: looking for
+  // an end that is not there runs to the end of the page, from every tag.
+  const page = html.slice(0, html.lastIndexOf(">") + 1);
+
+  for (const text of scripts(page, /type=["']application\/ld\+json["']/i)) {
     try {
-      parsed = JSON.parse(match[1]!);
+      const parsed: unknown = JSON.parse(text);
+      const p = deepFind(parsed, ["datePublished", "dateCreated"]);
+      if (p) published.push(p);
+      const m = deepFind(parsed, ["dateModified"]);
+      if (m) modified.push(m);
     } catch {
       continue; // A block we cannot read is not a reason to give up on the page.
     }
-    const p = deepFind(parsed, ["datePublished", "dateCreated"]);
-    if (p) published.push(p);
-    const m = deepFind(parsed, ["dateModified"]);
-    if (m) modified.push(m);
   }
 
-  for (const match of html.matchAll(/<meta\s+([^>]*?)\/?>/gi)) {
+  for (const match of page.matchAll(/<meta\s([^>]*)>/gi)) {
     const attrs = match[1]!;
     const name = /(?:property|name|itemprop)\s*=\s*["']([^"']+)["']/i.exec(
       attrs,
@@ -130,7 +149,7 @@ export function extractPublishedDate(html: string): string | undefined {
   // <time datetime="…">, which is what a CMS that emits no ld+json and no
   // og tags still emits - wnp.pl marks it `itemprop="datePublished"`,
   // e-legnickie.pl marks it not at all.
-  const times = [...html.matchAll(/<time\s+([^>]*?)\/?>/gi)]
+  const times = [...page.matchAll(/<time\s([^>]*)>/gi)]
     .map((match) => ({
       attrs: match[1]!,
       datetime: attr(match[1]!, "datetime"),
@@ -148,21 +167,18 @@ export function extractPublishedDate(html: string): string | undefined {
       /publish|pubdat|entry-date|data-publikacji/.test(labelOf(attrs)),
   );
   if (publishedTimes.length > 0) {
-    published.push(...publishedTimes.map((time) => time.datetime));
+    for (const { datetime } of publishedTimes) published.push(datetime);
   } else if (times.length === 1) {
     // One `<time>` on the page is the page's own date. Several unmarked ones
     // are a list - a forum thread's posts, a sidebar of related pieces - and
     // there is no telling which is the article, so none of them is used.
     published.push(times[0]!.datetime);
   }
-  modified.push(
-    ...times
-      .filter(({ attrs }) => /modif|updat|aktualiz/.test(labelOf(attrs)))
-      .map((time) => time.datetime),
-  );
+  for (const { attrs, datetime } of times) {
+    if (/modif|updat|aktualiz/.test(labelOf(attrs))) modified.push(datetime);
+  }
 
-  for (const match of html.matchAll(/<script\b[^>]*>([\s\S]*?)<\/script>/gi)) {
-    const body = match[1]!;
+  for (const body of scripts(page)) {
     for (const key of JSON_DATE_KEYS) {
       const found = new RegExp(
         `["']${key}["']\\s*:\\s*["']([^"']{4,40})["']`,

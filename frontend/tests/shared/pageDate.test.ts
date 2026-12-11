@@ -114,6 +114,37 @@ describe("extractPublishedDate", () => {
       extractPublishedDate("<html><body>Zarząd i Rada Nadzorcza</body></html>"),
     ).toBeUndefined();
   });
+
+  it("reads a tag in capitals, over several lines, closing itself", () => {
+    expect(
+      extractPublishedDate(`<META\n  CONTENT='2018-04-05'\n  NAME='date'/>`),
+    ).toBe("2018-04-05T00:00:00.000Z");
+    // A browser takes all of this for one script; the date is there to read.
+    expect(
+      extractPublishedDate(
+        `<script src="a.js"/>` + ld({ datePublished: "2021-06-01" }),
+      ),
+    ).toBe("2021-06-01T00:00:00.000Z");
+  });
+
+  const full = (piece: string) => piece.repeat(200_000 / piece.length);
+  it.each([
+    ["script tags that never end", full("<script ")],
+    ["scripts that never end", full("<script>")],
+    ["script tags inside a script tag", full("<script ") + "></script>"],
+    ["meta tags that never end", full("<meta ")],
+    ["a meta tag full of spaces", "<meta" + full(" ")],
+    ["a time tag full of spaces", "<time" + full(" ")],
+    [
+      "ld+json nested too deep to read",
+      `<script type="application/ld+json">${full("[")}${full("]")}</script>`,
+    ],
+  ])("takes no time over %s", (_, trap) => {
+    const page = `<meta name="date" content="2018-04-05">${trap}`;
+    const start = performance.now();
+    expect(extractPublishedDate(page)).toBe("2018-04-05T00:00:00.000Z");
+    expect(performance.now() - start).toBeLessThan(500);
+  });
 });
 
 describe("dateFromUrl", () => {

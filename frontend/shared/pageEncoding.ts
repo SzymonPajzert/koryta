@@ -187,7 +187,7 @@ function encodingInHead(bytes: Uint8Array): string | undefined {
     // A tag commented out declares nothing.
     if (tag.startsWith("<!--")) continue;
     if (!/^<meta/i.test(tag)) break; // the end of the head
-    const label = /\bcharset\s*=\s*["']?\s*([^\s"'/>;]+)/i.exec(tag)?.[1];
+    const label = /\bcharset\s*=\s*(?:["']\s*)?([^\s"'/>;]+)/i.exec(tag)?.[1];
     const encoding = encodingNamed(label);
     if (!encoding) continue;
     // A page whose head could be read one byte to a character is not in
