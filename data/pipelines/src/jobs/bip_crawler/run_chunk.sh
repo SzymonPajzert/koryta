@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # One chunk of the BIP people-mode crawl (`koryta_scrape_bip crawl
 # --people-of-interest`). Resumes where the last chunk stopped, stops the
-# crawler itself if / falls under 5 GB free, and writes the found list and the
-# declaration facts the night reads and the state (`state.py`) once the chunk
-# is over.
+# crawler itself if the disk it writes to falls under 5 GB free, and writes the
+# found list and the declaration facts the night reads and the state
+# (`state.py`) once the chunk is over.
 #
 #   run_chunk.sh                  95 minutes, 20 units at once
 #   run_chunk.sh 60 10            60 minutes, 10 units
@@ -52,7 +52,7 @@ LOG=$OUT/runs/all-$(date -u +%Y%m%dT%H%M).log
   > "$LOG" 2>&1 &
 pid=$!
 while kill -0 "$pid" 2>/dev/null; do
-  avail=$(df --output=avail -BG / | tail -1 | tr -dc 0-9)
+  avail=$(df --output=avail -BG "$OUT" | tail -1 | tr -dc 0-9)
   if [ "${avail:-0}" -lt 5 ]; then
     echo "low disk: ${avail}G free, stopping the crawler" >> "$LOG"
     pkill -TERM -f "koryta_scrape_bip crawl --people-of-interest"
@@ -83,6 +83,6 @@ if [ "$BACKUP" = 1 ]; then
   .venv/bin/dotenv -f "$ENV_FILE" run -- \
     .venv/bin/koryta_scrape_bip backup --out "$OUT" >> "$LOG" 2>&1 || echo "backup: not written" >> "$LOG"
 fi
-df -h / | tail -1 >> "$LOG"
+df -h "$OUT" | tail -1 >> "$LOG"
 echo "$LOG"
 tail -48 "$LOG"
