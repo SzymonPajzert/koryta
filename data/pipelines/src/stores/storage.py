@@ -56,6 +56,15 @@ def _backup_datetime(blob) -> str:
     return ""
 
 
+def _file_md5(path: str | os.PathLike[str]) -> str:
+    """A file's MD5 as GCS reports an object's, base64."""
+    digest = hashlib.md5()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(1 << 20), b""):
+            digest.update(chunk)
+    return base64.b64encode(digest.digest()).decode()
+
+
 def crawl_blob_name(
     source: NormalizedParse | str, include_query: bool, day: str
 ) -> str:
@@ -478,6 +487,27 @@ class Client:
         # The same bytes are under the name either way.
         self._forget_listings(bucket, blob_name)
         self.remember(blob_name, data, bucket=bucket)
+        return f"gs://{bucket}/{blob_name}"
+
+    def create_object_from_path(
+        self,
+        bucket: str,
+        blob_name: str,
+        path: str | os.PathLike[str],
+        content_type: str,
+    ) -> str:
+        """`create_object` for a file too big to hold in memory, such as a
+        database dump: streamed from ``path``, and not kept in the local cache."""
+        blob = self.storage_client.bucket(bucket).blob(blob_name)
+        try:
+            blob.upload_from_filename(
+                os.fspath(path), content_type=content_type, if_generation_match=0
+            )
+        except gcs_exceptions.PreconditionFailed:
+            blob.reload()
+            if blob.md5_hash != _file_md5(path):
+                raise
+        self._forget_listings(bucket, blob_name)
         return f"gs://{bucket}/{blob_name}"
 
     def remember(

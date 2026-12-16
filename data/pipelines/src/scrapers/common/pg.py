@@ -95,11 +95,24 @@ class PostgresClient:
 
     @classmethod
     def from_env(cls, max_size: int = 4) -> "PostgresClient":
+        env = env_connection()
         return cls(
-            host=os.getenv("POSTGRES_HOST", "localhost"),
-            database=os.getenv("POSTGRES_DB", "crawler_db"),
-            user=os.getenv("POSTGRES_USER", "crawler_user"),
-            password=os.getenv("POSTGRES_PASSWORD", "crawler_password"),
-            port=int(os.getenv("POSTGRES_PORT", "5432")),
+            host=env["PGHOST"],
+            database=env["PGDATABASE"],
+            user=env["PGUSER"],
+            password=env["PGPASSWORD"],
+            port=int(env["PGPORT"]),
             max_size=max_size,
         )
+
+
+def env_connection() -> dict[str, str]:
+    """The database `PostgresClient.from_env` opens, as libpq's own variables,
+    so a command-line tool such as pg_dump reaches the same one."""
+    return {
+        "PGHOST": os.getenv("POSTGRES_HOST", "localhost"),
+        "PGDATABASE": os.getenv("POSTGRES_DB", "crawler_db"),
+        "PGUSER": os.getenv("POSTGRES_USER", "crawler_user"),
+        "PGPASSWORD": os.getenv("POSTGRES_PASSWORD", "crawler_password"),
+        "PGPORT": os.getenv("POSTGRES_PORT", "5432"),
+    }

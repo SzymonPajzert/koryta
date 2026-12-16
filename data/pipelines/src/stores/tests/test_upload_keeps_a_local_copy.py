@@ -1,6 +1,9 @@
 """What a run uploads is in the local cache when the next run reads it."""
 
+import base64
+import hashlib
 import json
+from pathlib import Path
 
 import pytest
 from google.api_core import exceptions as gcs_exceptions
@@ -15,11 +18,22 @@ ANSWER = json.dumps({"odpis": {"naglowekA": {"numerKRS": "0000394808"}}})
 class Blob:
     def __init__(self, bucket: "Bucket", name: str):
         self.bucket, self.name = bucket, name
+        self.md5_hash: str | None = None
 
     def upload_from_string(self, data, content_type=None, if_generation_match=None):
         if self.name in self.bucket.objects:
             raise gcs_exceptions.PreconditionFailed("exists")
         self.bucket.objects[self.name] = data
+
+    def upload_from_filename(
+        self, filename, content_type=None, if_generation_match=None
+    ):
+        self.upload_from_string(Path(filename).read_bytes())
+
+    def reload(self):
+        data = self.bucket.objects[self.name]
+        data = data.encode() if isinstance(data, str) else data
+        self.md5_hash = base64.b64encode(hashlib.md5(data).digest()).decode()
 
 
 class Bucket:
@@ -84,3 +98,23 @@ def test_a_created_object_is_cached_under_its_own_bucket(client):
 
     assert the_cached_copy(client, name, bucket=SHARED_BUCKET) == b"\x1f\x8b"
     assert the_cached_copy(client, name) is None, "not under the crawl bucket's name"
+
+
+def test_a_file_too_big_for_memory_goes_up_from_disk_and_stays_out_of_the_cache(
+    client, tmp_path
+):
+    """A database dump: a gigabyte copied into the cache would only fill it."""
+    name = "jobs/bip_crawler/backup/date=2026-12-16/2026-12-16T183000Z/bip.dump"
+    dump = tmp_path / "bip.dump"
+    dump.write_bytes(b"PGDMP-1")
+
+    url = client.create_object_from_path(SHARED_BUCKET, name, dump, "application/x")
+
+    assert url == f"gs://{SHARED_BUCKET}/{name}"
+    assert client.storage_client.bucket(SHARED_BUCKET).objects[name] == b"PGDMP-1"
+    assert the_cached_copy(client, name, bucket=SHARED_BUCKET) is None
+    # A retry of a write that landed is that write; other bytes under the name are not.
+    client.create_object_from_path(SHARED_BUCKET, name, dump, "application/x")
+    dump.write_bytes(b"PGDMP-2")
+    with pytest.raises(gcs_exceptions.PreconditionFailed):
+        client.create_object_from_path(SHARED_BUCKET, name, dump, "application/x")
