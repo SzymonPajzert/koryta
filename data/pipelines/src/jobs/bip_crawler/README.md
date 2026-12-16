@@ -280,7 +280,10 @@ and keeps the answers in `bip_unit_probes`. Each such unit gets a kind:
 got in: a candidate for `identity.HOSTS`), `robots`, `no_address` or `open`.
 
 `problems` lists the stuck units from the newest part, by kind; it needs only
-read access to the shared cache.
+read access to the shared cache. `problems --missing` lists every unit with
+candidacies the crawl did not find, even where others were found, with the
+reasons they ended with: what is still missing, and why, without the crawl's
+Postgres.
 
 ```bash
 koryta_scrape_bip state                  # probe, then write (run_chunk.sh does)
@@ -289,6 +292,8 @@ koryta_scrape_bip state --dry-run        # probe and count; write nothing
 koryta_scrape_bip problems               # no_answer, refused, app_shell, browser_only
 koryta_scrape_bip problems --kind no_answer --csv blocked.csv
 koryta_scrape_bip problems --part state.jsonl.gz   # a part on disk
+koryta_scrape_bip problems --missing --csv missing.csv
+koryta_scrape_bip problems --missing --reason unreachable,timeout,budget,download_failed
 ```
 
 ### `backup`
