@@ -291,6 +291,25 @@ koryta_scrape_bip problems --kind no_answer --csv blocked.csv
 koryta_scrape_bip problems --part state.jsonl.gz   # a part on disk
 ```
 
+### `backup`
+
+The crawl's Postgres (every candidacy's outcome, whose each downloaded file
+is, the cut's crops, what the upload sent the site) and the list of the files
+it downloaded, to the shared cache, only when asked: by hand, or after a chunk
+with `run_chunk.sh ... --backup`. The files themselves stay on predator's disk.
+One write-once folder a run, `jobs/bip_crawler/backup/date=<UTC day>/<UTC
+stamp>Z/`: `bip.dump`, a `pg_dump --format=custom` of every `bip_*` table
+(~1.1 GB, mostly the crops), and `downloaded.jsonl.gz`, a line a downloaded
+file (sha256, address, size, bundle) with the candidacy keys it was credited
+to. The dump is made in the crawl's folder (`--out`), not in /tmp, and needs
+`pg_dump` of the server's version.
+
+```bash
+koryta_scrape_bip backup --dry-run   # tables, sizes, files; write nothing
+koryta_scrape_bip backup
+pg_restore --no-owner --dbname=<empty db> bip.dump   # to bring it back
+```
+
 ### `reset`
 
 Make candidacies pending again, so the next chunk searches them: when a fix
@@ -333,6 +352,7 @@ of the checkout it sits in.
 ```bash
 run_chunk.sh                       # 95 minutes, 20 units at once
 run_chunk.sh 95 20 --poi-retry unreachable --poi-retry-before 2026-11-02T08:00Z
+run_chunk.sh 95 20 --backup        # and `backup` once the chunk is over
 ```
 
 ### `stats`

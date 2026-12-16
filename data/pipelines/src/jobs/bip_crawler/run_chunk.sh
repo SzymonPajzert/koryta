@@ -9,6 +9,8 @@
 #   run_chunk.sh 60 10            60 minutes, 10 units
 #   run_chunk.sh 95 20 --poi-retry unreachable --poi-retry-before 2026-11-02T08:00Z
 #                                 anything after the first two goes to the crawler
+#   run_chunk.sh 95 20 --backup   then back up the database and the list of the
+#                                 downloaded files to the shared cache (backup.py)
 #
 # 95 minutes, because an agent's background command dies at two hours and a
 # chunk's renders finish past its deadline. The log is $BIP_CRAWL_OUT/runs/
@@ -36,12 +38,17 @@ KNOWN=${BIP_KNOWN_URLS:-$OUT/known-urls/bip_urls_classified}
 # Where the file sat until it moved beside the crawl: inside the 10-23 kit.
 [ -e "$KNOWN" ] || [ -n "${BIP_KNOWN_URLS:-}" ] ||
   KNOWN=$HOME/.cache/koryta/bip-birthdates-2026-10-23/shared/urls/bip_urls_classified
+BACKUP=0
+CRAWL_ARGS=()
+for arg in "${@:3}"; do
+  if [ "$arg" = --backup ]; then BACKUP=1; else CRAWL_ARGS+=("$arg"); fi
+done
 mkdir -p "$OUT/runs"
 LOG=$OUT/runs/all-$(date -u +%Y%m%dT%H%M).log
 .venv/bin/dotenv -f "$ENV_FILE" run -- \
   .venv/bin/koryta_scrape_bip crawl --people-of-interest --out "$OUT" \
   --xml-cache "$OUT/registry/subjects.xml" --ca-bundle "$OUT/tls/ca-bundle.pem" \
-  --known-urls "$KNOWN" --workers "${2:-20}" --max-minutes "${1:-95}" "${@:3}" \
+  --known-urls "$KNOWN" --workers "${2:-20}" --max-minutes "${1:-95}" "${CRAWL_ARGS[@]}" \
   > "$LOG" 2>&1 &
 pid=$!
 while kill -0 "$pid" 2>/dev/null; do
@@ -70,6 +77,12 @@ echo "exit $code" >> "$LOG"
 .venv/bin/dotenv -f "$ENV_FILE" run -- \
   .venv/bin/koryta_scrape_bip state --xml-cache "$OUT/registry/subjects.xml" \
   --ca-bundle "$OUT/tls/ca-bundle.pem" >> "$LOG" 2>&1 || echo "state: not written" >> "$LOG"
+# Asked for with --backup: the database as a pg_dump and the list of the
+# downloaded files, ~1.1 GB to the shared cache. The files stay here.
+if [ "$BACKUP" = 1 ]; then
+  .venv/bin/dotenv -f "$ENV_FILE" run -- \
+    .venv/bin/koryta_scrape_bip backup --out "$OUT" >> "$LOG" 2>&1 || echo "backup: not written" >> "$LOG"
+fi
 df -h / | tail -1 >> "$LOG"
 echo "$LOG"
 tail -48 "$LOG"

@@ -23,6 +23,7 @@ from pathlib import Path
 from tqdm import tqdm
 
 from jobs.bip_crawler import (
+    backup,
     found,
     inspect,
     reset,
@@ -490,6 +491,27 @@ def add_reset_parser(sub: argparse._SubParsersAction) -> None:
     reset_cmd.set_defaults(func=reset.cmd_reset)
 
 
+def add_backup_parser(sub: argparse._SubParsersAction) -> None:
+    """`backup` (`backup.py`): the crawl's database and its files' list to the
+    shared cache."""
+    backup_cmd = sub.add_parser(
+        "backup",
+        help="write the crawl's Postgres (a pg_dump of its bip_* tables) and the "
+        "list of the declarations it downloaded to the shared cache",
+    )
+    backup_cmd.add_argument(
+        "--dry-run", action="store_true", help="count what would go; write nothing"
+    )
+    backup_cmd.add_argument(
+        "--out",
+        type=Path,
+        default=_crawl_out(),
+        help="the crawl's folder, where the dump is made before it goes up "
+        "(default $BIP_CRAWL_OUT or ~/.cache/koryta/bip-people-crawl)",
+    )
+    backup_cmd.set_defaults(func=backup.cmd_backup)
+
+
 def add_sent_parser(sub: argparse._SubParsersAction) -> None:
     """`sent` (`sent.py`): what the site got from candidacies' stored files."""
     sent_cmd = sub.add_parser(
@@ -780,6 +802,7 @@ def build_parser() -> argparse.ArgumentParser:
     add_walk_parsers(sub)
     add_reset_parser(sub)
     add_sent_parser(sub)
+    add_backup_parser(sub)
     return parser
 
 
