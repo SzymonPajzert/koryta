@@ -6,6 +6,8 @@ get into, by why.
     koryta_scrape_bip state --dry-run     # probe and count; write nothing
     koryta_scrape_bip problems            # the stuck units, from the newest state
     koryta_scrape_bip problems --kind no_answer --csv blocked.csv
+    koryta_scrape_bip problems --missing  # every unit with candidacies not found
+    koryta_scrape_bip problems --missing --reason unreachable,timeout
 
 The crawl's outcomes live in its Postgres on predator. `state` writes them to
 the shared cache as a write-once part, ``jobs/bip_crawler/state/date=<UTC
@@ -36,6 +38,8 @@ the answers (`stores.bip_unit_probes`) and sorts the unit into a kind
 
 `problems` lists the units of the kinds asked (by default the first four)
 from the newest part, so whoever takes them on needs no access to predator.
+With ``--missing`` it lists every unit with candidacies the crawl did not
+find, whoever else was found there, by the reasons they ended with.
 """
 
 from __future__ import annotations
@@ -366,6 +370,76 @@ def print_problems(rows: list[dict[str, object]]) -> None:
         )
 
 
+MISSING_FIELDS = (
+    "unit",
+    "unit_name",
+    "unit_level",
+    "candidacies",
+    "found",
+    "missing",
+    "reasons",
+    "walk",
+    "pages",
+    "start",
+)
+
+
+def missing(
+    lines: Iterable[dict[str, object]], reasons: Iterable[str] = ()
+) -> list[dict[str, object]]:
+    """A row a unit with candidacies the crawl did not find (ending with one
+    of ``reasons``, or any), the most first; ``reasons`` the count by each."""
+    wanted = set(reasons)
+    rows: list[dict[str, object]] = []
+    for u in lines:
+        if u.get("type") != "unit":
+            continue
+        why: Counter[str] = Counter()
+        outcomes = typing.cast("dict[str, int]", u.get("outcomes") or {})
+        for outcome, n in outcomes.items():
+            status, _, reason = outcome.partition(":")
+            if status == "not_found" and (not wanted or reason in wanted):
+                why[reason or "no reason"] += int(n)
+        if not why:
+            continue
+        roots = typing.cast("list[str]", u.get("roots") or [])
+        rows.append(
+            {
+                **{k: u.get(k, "") for k in MISSING_FIELDS[:5]},
+                "missing": sum(why.values()),
+                "reasons": dict(sorted(why.items(), key=lambda kv: (-kv[1], kv[0]))),
+                "walk": u.get("walk", ""),
+                "pages": u.get("pages", 0),
+                "start": roots[0] if roots else "",
+            }
+        )
+    rows.sort(key=lambda r: (-int(str(r["missing"])), str(r["unit"])))
+    return rows
+
+
+def _reasons(counts: object) -> str:
+    return ", ".join(
+        f"{k} {n}" for k, n in typing.cast("dict[str, int]", counts).items()
+    )
+
+
+def print_missing(rows: list[dict[str, object]]) -> None:
+    totals: Counter[str] = Counter()
+    for r in rows:
+        totals.update(typing.cast("dict[str, int]", r["reasons"]))
+    ordered = dict(sorted(totals.items(), key=lambda kv: (-kv[1], kv[0])))
+    print(
+        f"{len(rows)} units, {sum(totals.values())} candidacies not found: "
+        + _reasons(ordered)
+    )
+    for r in rows:
+        print(
+            f"  {r['unit']} {str(r['unit_name'])[:34]:<34} "
+            f"{r['missing']:>4} of {r['candidacies']:<4} "
+            f"{_reasons(r['reasons'])[:56]:<56} {str(r['start'])[:60]}"
+        )
+
+
 # -- the commands ----------------------------------------------------------------
 def add_parser(sub: argparse._SubParsersAction) -> None:
     from jobs.bip_crawler import DEFAULT_CA_BUNDLE, DEFAULT_XML_CACHE  # noqa: PLC0415
@@ -394,6 +468,18 @@ def add_parser(sub: argparse._SubParsersAction) -> None:
         default=",".join(STUCK),
         help=f"kinds to list, comma-separated, of {', '.join(KINDS)} "
         f"(default {','.join(STUCK)})",
+    )
+    listing.add_argument(
+        "--missing",
+        action="store_true",
+        help="list every unit with candidacies the crawl did not find, by reason, "
+        "instead of the stuck kinds",
+    )
+    listing.add_argument(
+        "--reason",
+        default="",
+        help="with --missing, only these not-found reasons, comma-separated "
+        "(e.g. unreachable,timeout,budget)",
     )
     listing.add_argument("--csv", type=Path, help="write the rows here too")
     listing.add_argument(
@@ -474,6 +560,20 @@ def cmd_problems(args: argparse.Namespace) -> int:
             print("no state in the shared cache yet: run koryta_scrape_bip state")
             return 1
         source, lines = newest
+    if args.missing:
+        reasons = [r.strip() for r in args.reason.split(",") if r.strip()]
+        found = missing(lines, reasons)
+        print(f"from {source}")
+        print_missing(found)
+        if args.csv:
+            with args.csv.open("w", newline="", encoding="utf-8") as out:
+                writer = csv.DictWriter(out, fieldnames=MISSING_FIELDS)
+                writer.writeheader()
+                writer.writerows(
+                    {**r, "reasons": _reasons(r["reasons"])} for r in found
+                )
+            print(f"wrote {len(found)} rows to {args.csv}")
+        return 0
     kinds = [k.strip() for k in args.kind.split(",") if k.strip()]
     unknown = [k for k in kinds if k not in KINDS]
     if unknown:

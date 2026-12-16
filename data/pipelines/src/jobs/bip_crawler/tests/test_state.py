@@ -18,11 +18,13 @@ from jobs.bip_crawler.state import (
     REFUSED,
     ROBOTS,
     kind_of,
+    missing,
     probe_start,
     probe_units,
     problems,
     read_part,
     state_lines,
+    state_part,
     stuck_units,
     write_state,
 )
@@ -214,3 +216,36 @@ def test_problems_lists_a_part_on_disk_as_csv(tmp_path, capsys) -> None:
     assert "no_answer: 1 units, 1 candidacies" in capsys.readouterr().out
     bad = build_parser().parse_args(["problems", "--part", str(part), "--kind", "nope"])
     assert bad.func(bad) == 2
+
+
+def test_missing_lists_every_unit_with_a_candidacy_not_found_by_reason(
+    tmp_path, capsys
+) -> None:
+    lines = read_part(state_part(state_lines(PEOPLE, UNITS, {})))
+    # Somebody found in a unit does not take it off this list.
+    assert [(r["unit"], r["missing"], r["reasons"]) for r in missing(lines)] == [
+        ("u-down", 1, {"unreachable": 1}),
+        ("u-found", 1, {"no reason": 1}),
+        ("u-never", 1, {"no reason": 1}),
+        ("u-one-page", 1, {"no_declarations": 1}),
+        ("u-walked", 1, {"not_listed": 1}),
+    ]
+    narrowed = missing(lines, ["unreachable", "no_declarations"])
+    assert [r["unit"] for r in narrowed] == ["u-down", "u-one-page"]
+
+    part = tmp_path / "state.jsonl.gz"
+    part.write_bytes(state_part(state_lines(PEOPLE, UNITS, {})))
+    out = tmp_path / "missing.csv"
+    args = build_parser().parse_args(
+        ["problems", "--part", str(part), "--missing", "--reason", "unreachable"]
+        + ["--csv", str(out)]
+    )
+    assert args.func(args) == 0
+    [row] = list(csv.DictReader(out.open()))
+    assert (row["unit"], row["missing"], row["reasons"], row["start"]) == (
+        "u-down",
+        "1",
+        "unreachable 1",
+        "https://d.pl",
+    )
+    assert "1 units, 1 candidacies not found: unreachable 1" in capsys.readouterr().out
