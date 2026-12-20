@@ -100,6 +100,12 @@ IGNORE_FAILURES: list[str] = [
     "Borys borówka",
     "Cezary Cieślukowski",
     "Cezary Jurkiewicz",
+    # Cezary Piotr Siess to KRS, Cezary Tadeusz to his article - his all the
+    # same: born the same day, on Gdańska Szkoła Floretu's supervisory board in
+    # 2014-2020, and his article is a sportsman's, with medals.
+    "Cezary Tadeusz Siess",
+    # Czesław Apoliniary Hurynowicz to KRS, born the day his article gives.
+    "Czesław Apolinary Hurynowicz",
     "Dorota Arciszewska-Mielewczyk",
     "Dorota Płotka",
     "Emil Rojek",
