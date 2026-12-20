@@ -14,15 +14,18 @@
   },
   "main": "lib/functions/src/index.js",
   "dependencies": {
-    "@google-cloud/firestore": "^8.7.0",
+    "@google-cloud/firestore": "^9.4.1",
     "@slack/web-api": "^7.19.0",
     "axios": "^1.18.1",
     "cheerio": "1.2.0",
-    "firebase-admin": "^14.1.0",
+    "firebase-admin": "^14.6.0",
     "firebase-functions": "^7.3.0"
   },
   "devDependencies": {
     "typescript": "^6.0.3"
   },
-  "private": true
+  "private": true,
+  "overrides": {
+    "css-what": "^8.1.0"
+  }
 }
