@@ -1,4 +1,5 @@
 import argparse
+import contextlib
 import os
 import re
 import shutil
@@ -182,6 +183,21 @@ def download_teryt(destination_path):
 downloads["download_teryt"] = download_teryt
 
 
+def _download_aside(blob: gcs_lib.Blob, path: Path) -> None:
+    """Download `blob` to `path`, written aside and renamed once complete.
+
+    The cache takes any file at `path` for the whole archive, so a transfer cut
+    short - a full disk, a dropped connection - must not leave one there.
+    """
+    partial = path.with_name(f"{path.name}.part")
+    try:
+        blob.download_to_filename(str(partial))
+        os.replace(partial, path)
+    finally:
+        with contextlib.suppress(OSError):
+            partial.unlink()
+
+
 class CompressedMirror:
     def __init__(self) -> None:
         self._extracted: set[str] = set()  # hosts already extracted
@@ -232,39 +248,45 @@ class CompressedMirror:
             return [totals[-1]]
         return sorted(names)
 
-    def _download_blob(self, bucket_name: str, blob_name: str) -> Path:
+    def _download_blob(
+        self, bucket_name: str, blob_name: str, size: int | None = None
+    ) -> Path:
+        """The archive's local copy, downloaded unless one of `size` bytes is
+        already there."""
         df = FileSourceConfig(
             url=f"gs://{bucket_name}/{blob_name}",
             filename_fallback=blob_name.replace("/", "."),
-            download_lambda=lambda path: (
-                gcs_lib.Client()
-                .bucket(bucket_name)
-                .blob(blob_name)
-                .download_to_filename(str(path))
+            download_lambda=lambda path: _download_aside(
+                gcs_lib.Client().bucket(bucket_name).blob(blob_name), path
             ),
             binary=True,
         )
         fs = FileSource(df)
+        path = fs.downloaded_path
+        if fs.downloaded() and size is not None and path.stat().st_size != size:
+            # A copy an older download cut short - an empty file, on a full
+            # disk - would otherwise pass for the archive on every run.
+            path.unlink()
         if not fs.downloaded():
             fs.download()
-        return fs.downloaded_path
+        return path
 
     def _resolve_tar_paths(self, host: str) -> list[Path]:
         bucket = self.args.compressed_mirror_bucket
         if bucket.startswith("gs://"):
             bucket_name = bucket.removeprefix("gs://")
-            blobs = [
-                b.name
+            sizes = {
+                b.name: b.size
                 for b in gcs_lib.Client()
                 .bucket(bucket_name)
                 .list_blobs(prefix=f"hostname={host}/")
                 if b.name.endswith(".tar.gz")
-            ]
-            if not blobs:
+            }
+            if not sizes:
                 raise NotInMirrorError(f"{host} has no snapshot in mirror")
             return [
-                self._download_blob(bucket_name, name)
-                for name in self._pick_archives(blobs)
+                self._download_blob(bucket_name, name, sizes[name])
+                for name in self._pick_archives(list(sizes))
             ]
 
         candidates = [
@@ -306,16 +328,26 @@ class CompressedMirror:
             self._extracted.add(host)
             return extract_dir
         tar_path = self._resolve_tar_path(host)
-        extract_dir.mkdir(parents=True, exist_ok=True)
-        with tarfile.open(tar_path) as tf:
-            for member in tf.getmembers():
-                if not member.isfile() or member.name == "index.txt":
-                    continue
-                rel = member.name[len(host) + 1 :]  # strip "host/"
-                filename = rel.replace("/", ".")
-                f = tf.extractfile(member)
-                if f is not None:
-                    (extract_dir / filename).write_bytes(f.read())
+        # Extracted aside and renamed when whole: the folder being there is
+        # what every later run takes for a finished extraction.
+        partial = extract_dir.with_name(f"{extract_dir.name}.part")
+        if partial.exists():
+            shutil.rmtree(partial)
+        partial.mkdir(parents=True)
+        try:
+            with tarfile.open(tar_path) as tf:
+                for member in tf.getmembers():
+                    if not member.isfile() or member.name == "index.txt":
+                        continue
+                    rel = member.name[len(host) + 1 :]  # strip "host/"
+                    filename = rel.replace("/", ".")
+                    f = tf.extractfile(member)
+                    if f is not None:
+                        (partial / filename).write_bytes(f.read())
+            partial.rename(extract_dir)
+        except BaseException:
+            shutil.rmtree(partial, ignore_errors=True)
+            raise
         self._extracted.add(host)
         return extract_dir
 
