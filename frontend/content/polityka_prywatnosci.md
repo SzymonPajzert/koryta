@@ -114,4 +114,4 @@ Podanie przez Ciebie adresu e-mail jest w pełni dobrowolne, ale niezbędne do t
 
 Zastrzegamy sobie prawo do wprowadzania zmian w Polityce Prywatności. Aktualna wersja Polityki Prywatności będzie zawsze dostępna na stronie Serwisu.
 
-Data ostatniej aktualizacji: 9 grudnia 2026r.
+Data ostatniej aktualizacji: 20 grudnia 2026r.
