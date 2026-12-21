@@ -218,13 +218,15 @@ function notMergedAway(node: NodeRow): boolean {
   return (node as { deleted?: boolean }).deleted !== true;
 }
 
-/** The page and the count straight from Firestore, or null when it has no
- * index for the query and the list has to be put together in memory. */
+/** The page and the count straight from Firestore, a page past `DEEP_OFFSET`
+ * from the ids kept in `deepIds`, or null when there is no index for the
+ * query and the list has to be put together in memory. */
 async function readIndexedPage(
   db: FirebaseFirestore.Firestore,
   ops: NodeFilterOp[],
   sortOp: NodeFilterOp | undefined,
   query: Query,
+  deepIds: { memo: ListMemo<string>; key: string },
 ): Promise<{ rows: NodeRow[]; total: number } | null> {
   let fsQuery: FirebaseFirestore.Query = db.collection("nodes");
   for (const op of ops) {
@@ -234,6 +236,9 @@ async function readIndexedPage(
     fsQuery = sortOp.applyFs(fsQuery);
   }
   try {
+    if (query.limit && ((query.page || 1) - 1) * query.limit >= DEEP_OFFSET) {
+      return await readDeepPage(db, fsQuery, ops, query, deepIds);
+    }
     const [snap, countSnap] = await Promise.all([
       paginate(fsQuery, query).get(),
       fsQuery.count().get(),
@@ -247,6 +252,43 @@ async function readIndexedPage(
     warnMissingIndex("api/nodes", sortOp ? [...ops, sortOp] : ops, error);
     return null;
   }
+}
+
+/** An offset at least this deep is not asked of Firestore, which bills every
+ * document an offset passes over: page 143 of the place list, 100 to a page,
+ * read 14,300 documents to return 100. Readers stay far short of it. */
+const DEEP_OFFSET = 1000;
+
+/** The ids of a list, in the order its query returns them, for the pages past
+ * `DEEP_OFFSET`: ten minutes for a logged-out reader, as `publicLists`, and a
+ * minute for a signed-in one (decision on 2026-12-09). Ids alone, so that the
+ * longest lists fit, 31,000 people and 14,000 places in December 2026. */
+const deepPublicIds = new ListMemo<string>(10 * 60 * 1000, 100_000, 50);
+const deepSignedInIds = new ListMemo<string>(60 * 1000, 100_000, 50);
+
+/** A page past `DEEP_OFFSET` without the offset: the query's ids read once and
+ * kept, then the page's rows read by id. The same query gives the same rows,
+ * order and total as the offset read. Who is in the list can lag the memo, a
+ * row cannot: one that no longer matches, a page unpublished since for one, is
+ * left off, and the page comes back short. */
+async function readDeepPage(
+  db: FirebaseFirestore.Firestore,
+  fsQuery: FirebaseFirestore.Query,
+  ops: NodeFilterOp[],
+  query: Query,
+  { memo, key }: { memo: ListMemo<string>; key: string },
+): Promise<{ rows: NodeRow[]; total: number }> {
+  let ids = memo.get(key);
+  if (!ids) {
+    const { docs } = await fsQuery.select().get();
+    ids = docs.map((doc) => doc.id);
+    memo.set(key, ids);
+  }
+  let rows = await readRows(db, pageOf(ids, query));
+  for (const op of ops) {
+    rows = op.applyMem(rows);
+  }
+  return { rows, total: ids.length };
 }
 
 /** Public lists put together in memory, for ten minutes: the home map's
@@ -445,7 +487,10 @@ export default defineEventHandler(async (event) => {
     let total: number;
     const indexed = ops.some((op) => op.memoryOnly)
       ? null
-      : await readIndexedPage(db, ops, sortOp, query);
+      : await readIndexedPage(db, ops, sortOp, query, {
+          memo: user ? deepSignedInIds : deepPublicIds,
+          key: `${query.sortBy ?? ""}|${query.sortDesc ?? ""}|${listKey(query)}`,
+        });
     if (indexed) {
       ({ rows: nodesArray, total } = indexed);
     } else if (user) {
