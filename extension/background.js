@@ -11,6 +11,22 @@ import { collectPage, readCanonicalUrl } from "./capture.js";
 import { scrollToQuote } from "./highlight.js";
 import { watchSelection } from "./selection.js";
 import { coalesceRefreshes } from "./refresh.js";
+import {
+  STAFF_KEY,
+  STAFF_DIR,
+  emptyStaff,
+  blockStaff,
+  startStaff,
+  stopStaff,
+  finishStaff,
+  mergeList,
+  markSaved,
+  pendingForms,
+  mpDone,
+  staffSummary,
+  staffCsv,
+  formFileName,
+} from "./staff.js";
 
 /** The most recent job, per tab, so reopening the popup shows where it got to
  * rather than starting again. */
@@ -485,7 +501,127 @@ async function captureTab(tabId, { selectionOnly = false } = {}) {
   return pollCapture(tabId, result.pageId, auth.token);
 }
 
-chrome.runtime.onMessage.addListener((message, _sender, sendResponse) => {
+// --------------------------------------------------------------------------
+// MPs' office staff from sejm.gov.pl, walked by sejm.js
+
+async function readStaff() {
+  const { [STAFF_KEY]: stored } = await chrome.storage.local.get(STAFF_KEY);
+  return { ...emptyStaff(), ...stored };
+}
+
+// One read-modify-write at a time: a form's download and a Stop can cross.
+let staffWrites = Promise.resolve();
+function updateStaff(change) {
+  const write = staffWrites.then(async () => {
+    const next = change(await readStaff());
+    await chrome.storage.local.set({ [STAFF_KEY]: next });
+    return next;
+  });
+  staffWrites = write.catch(() => {});
+  return write;
+}
+
+const STAFF_ALARM = "sejm-staff-retry";
+
+/** What the page's box shows; the whole state is too big to send per step.
+ * `here` says whether the asking tab is the one walking the pages. */
+function staffView(state, nr, tabId) {
+  return {
+    running: state.running,
+    pdfs: state.pdfs,
+    failStreak: state.failStreak,
+    here: state.tabId == null || state.tabId === tabId,
+    waitUntil: state.retryAt > Date.now() ? state.retryAt : 0,
+    summary: staffSummary(state),
+    done: nr ? mpDone(state, nr) : false,
+  };
+}
+
+const STAFF_CONTROLS = {
+  start: (_message, tabId) => (state) => startStaff(state, Date.now(), tabId),
+  stop: () => stopStaff,
+  pdfs: (message) => (state) => ({ ...state, pdfs: !!message.value }),
+  clear: () => () => emptyStaff(),
+};
+
+async function handleStaff(message, sender) {
+  const at = new Date().toISOString();
+  const tabId = sender?.tab?.id ?? null;
+  const view = (state, nr = message.nr) => staffView(state, nr, tabId);
+  switch (message.type) {
+    case "sejm-staff-state":
+      return view(await readStaff());
+    case "sejm-staff-control": {
+      const control = STAFF_CONTROLS[message.action];
+      if (!control) throw new Error(`nieznane polecenie: ${message.action}`);
+      return view(await updateStaff(control(message, tabId)));
+    }
+    case "sejm-staff-list": {
+      const state = await updateStaff((s) => mergeList(s, message.mp, at));
+      const pending = pendingForms(state.mps[message.mp.nr]);
+      return { ...view(state, message.mp.nr), pending };
+    }
+    case "sejm-staff-blocked": {
+      const state = await updateStaff((s) =>
+        blockStaff(s, Date.now(), tabId, message.url),
+      );
+      if (state.running) {
+        await chrome.alarms.create(STAFF_ALARM, { when: state.retryAt });
+      }
+      return view(state);
+    }
+    case "sejm-staff-form": {
+      const file = formFileName(message.url);
+      if (!file) throw new Error(`to nie jest formularz: ${message.url}`);
+      // The forms sit on orka.sejm.gov.pl, which a page on www.sejm.gov.pl
+      // cannot download from itself.
+      await chrome.downloads.download({
+        url: message.url,
+        filename: `${STAFF_DIR}/${file}`,
+        conflictAction: "overwrite",
+        saveAs: false,
+      });
+      const state = await updateStaff((s) =>
+        markSaved(s, message.nr, file, at),
+      );
+      return { ok: true, file, ...view(state) };
+    }
+    case "sejm-staff-finish":
+      return view(await updateStaff(finishStaff));
+    case "sejm-staff-csv":
+      return { csv: staffCsv(await readStaff()) };
+  }
+  throw new Error(`nieznana wiadomość: ${message.type}`);
+}
+
+// The wait after a refusal is over: back to the page the site refused. An
+// alarm, because Chrome may freeze a tab left in the background that long.
+chrome.alarms.onAlarm.addListener((alarm) => {
+  if (alarm.name !== STAFF_ALARM) return;
+  updateStaff((s) => ({ ...s, retryAt: 0 }))
+    .then((s) => {
+      if (!s.running || s.tabId == null || !s.retryUrl) return;
+      return chrome.tabs.update(s.tabId, { url: s.retryUrl });
+    })
+    .catch(() => {});
+});
+
+// Closing the tab that walks the pages stops the run.
+chrome.tabs.onRemoved.addListener((tabId) => {
+  readStaff()
+    .then((s) =>
+      s.running && s.tabId === tabId ? updateStaff(stopStaff) : null,
+    )
+    .catch(() => {});
+});
+
+chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
+  if (message?.type?.startsWith?.("sejm-staff-")) {
+    handleStaff(message, sender)
+      .then(sendResponse)
+      .catch((error) => sendResponse({ ok: false, error: error.message }));
+    return true;
+  }
   if (message?.type === "koryta-capture") {
     captureTab(message.tabId, { selectionOnly: !!message.selectionOnly })
       .catch((error) =>
