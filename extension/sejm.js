@@ -13,6 +13,13 @@
   const LIST_TIMEOUT = 20000;
   // Lists that fail to load one MP after another mean the site is refusing us.
   const MAX_FAILURES = 3;
+  // Minutes to wait after a refused form before trying it again, one step per
+  // refusal in a row, as BLOCK_WAITS in staff.js does for pages.
+  const REFUSAL_WAITS = [20, 40, 80, 120, 120];
+  const FETCHES = {
+    wanted: { label: "Pobierz wybrane", done: "Wybrane formularze pobrane." },
+    all: { label: "Pobierz wszystkie", done: "Wszystkie formularze pobrane." },
+  };
 
   const nr = new URLSearchParams(location.search).get("id");
   if (!nr || !/^\d+$/.test(nr)) return;
@@ -61,9 +68,16 @@
       button { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line);
         background: transparent; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
       button.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); min-width: 64px; }
+      button:disabled { opacity: .45; cursor: default; }
+      /* The button of whatever is running: the walk's Stop, a fetch's Przerwij. */
+      button.busy { background: var(--primary); border-color: var(--primary); color: var(--on-primary); }
+      button.busy::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 7px;
+        border-radius: 50%; background: currentColor; vertical-align: 1px; animation: pulse 1.2s ease-in-out infinite; }
+      @keyframes pulse { 50% { opacity: .2; } }
+      @media (prefers-reduced-motion: reduce) { button.busy::before { animation: none; } }
       label { cursor: pointer; }
       input { margin: 0; }
-      .count, .now { color: var(--muted); }
+      .count, .now, .wanted-count, .all-count { color: var(--muted); }
       .now { min-height: 1.45em; overflow-wrap: anywhere; }
       .now.error { color: var(--error); }
     </style>
@@ -79,6 +93,10 @@
         <button data-act="wanted">Pobierz wybrane</button>
         <span class="wanted-count"></span>
       </div>
+      <div class="row all" hidden>
+        <button data-act="all">Pobierz wszystkie</button>
+        <span class="all-count"></span>
+      </div>
       <div class="count"></div>
       <div class="now" aria-live="polite"></div>
     </div>`;
@@ -87,38 +105,71 @@
 
   let view = null;
   let walking = false;
-  let fetching = false;
+  // The kind of fetch under way ("wanted" or "all"), and whether it was asked to stop.
+  let fetching = null;
+  let stopping = false;
 
   function render(next) {
     // An error reply carries no summary; the box keeps the last one.
     if (!next?.summary) return;
     view = next;
     const s = next.summary;
-    $('[data-act="toggle"]').textContent = !next.running
+    const toggle = $('[data-act="toggle"]');
+    toggle.textContent = !next.running
       ? "Start"
       : next.here
         ? "Stop"
         : "Start tutaj";
+    markBusy(toggle, next.running && next.here);
     $('[data-act="pdfs"]').checked = next.pdfs;
     $(".count").textContent =
       `Posłowie: ${s.mps} · osoby: ${s.people} · PDF: ${s.saved} z ${s.forms}` +
       (s.errors ? ` · błędy: ${s.errors}` : "");
+    toggle.disabled = !!fetching;
     $(".wanted").hidden = !next.wantedSize;
-    $(".wanted-count").textContent = `do pobrania: ${next.wantedPending}`;
-    $('[data-act="wanted"]').disabled =
-      !next.wantedPending || fetching || (next.running && next.here);
+    $(".all").hidden = !s.forms;
+    const counts = { wanted: next.wantedPending, all: next.allPending };
+    for (const [kind, count] of Object.entries(counts)) {
+      $(`.${kind}-count`).textContent = `do pobrania: ${count}`;
+      const button = $(`[data-act="${kind}"]`);
+      button.textContent = fetching === kind ? "Przerwij" : FETCHES[kind].label;
+      markBusy(button, fetching === kind);
+      button.disabled = fetching
+        ? fetching !== kind
+        : !count || (next.running && next.here);
+    }
   }
 
-  /** The wanted people's forms on lists already read, without walking the
-   * MP pages again. */
-  async function fetchWanted() {
+  function markBusy(button, busy) {
+    button.classList.toggle("busy", busy);
+    button.setAttribute("aria-busy", String(busy));
+  }
+
+  /** Waits until `until`, or less if the fetch is stopped meanwhile. */
+  async function waitUntil(until) {
+    while (!stopping && Date.now() < until) {
+      await sleep(Math.min(1000, until - Date.now()));
+    }
+  }
+
+  /** Forms on lists already read, without walking the MP pages again: the
+   * wanted people's, or every one. A refused form is tried again after a
+   * wait, as a refused page is; the tab has to stay open meanwhile. */
+  async function fetchForms(kind) {
     if (fetching || (view?.running && view.here)) return;
-    fetching = true;
+    fetching = kind;
+    stopping = false;
+    render(view);
+    say("Zaczynam…");
+    let refusals = 0;
+    let failed = 0;
     try {
       const forms =
-        (await send({ type: "sejm-staff-wanted-forms" }))?.forms || [];
-      for (const [index, form] of forms.entries()) {
+        (await send({ type: "sejm-staff-forms", kind }))?.forms || [];
+      for (let index = 0; index < forms.length && !stopping;) {
+        const form = forms[index];
         await pause(FORM_PAUSE);
+        if (stopping) break;
         say(
           `Pobieram ${form.file}, ${form.name} (${index + 1} z ${forms.length})`,
         );
@@ -127,15 +178,34 @@
           nr: form.nr,
           url: form.pdf,
         });
+        if (!result) return;
         render(result);
-        if (!result?.ok)
-          say(`Nie pobrałem ${form.file}: ${result?.error || "?"}`, true);
+        if (result.refused) {
+          if (refusals === REFUSAL_WAITS.length) {
+            return say(
+              `${form.file}: ${result.error}. Serwer odmawia od godzin, przerwane.`,
+              true,
+            );
+          }
+          const until = Date.now() + REFUSAL_WAITS[refusals++] * 60000;
+          say(`${form.file}: ${result.error}. Wracam o ${clock(until)}.`, true);
+          await waitUntil(until);
+          continue;
+        }
+        refusals = 0;
+        index++;
+        if (!result.ok) {
+          failed++;
+          say(`Nie pobrałem ${form.file}: ${result.error || "?"}`, true);
+        }
       }
-      say(
-        forms.length ? "Wybrane formularze pobrane." : "Nie ma czego pobrać.",
-      );
+      if (stopping) say("Przerwane.");
+      else if (!forms.length) say("Nie ma czego pobrać.");
+      else if (failed) say(`Nie pobrałem ${failed} z ${forms.length}.`, true);
+      else say(FETCHES[kind].done);
     } finally {
-      fetching = false;
+      fetching = null;
+      stopping = false;
       render(await send({ type: "sejm-staff-state" }));
     }
   }
@@ -270,6 +340,9 @@
         say(`Pobieram ${form.file} (${index + 1} z ${forms.length})`);
         const result = await send({ type: "sejm-staff-form", url: form.pdf });
         render(result);
+        if (result?.refused) {
+          return await blocked(`${form.file}: ${result.error}.`);
+        }
         if (!result?.ok)
           say(`Nie pobrałem ${form.file}: ${result?.error || "?"}`, true);
       }
@@ -314,6 +387,7 @@
   root.addEventListener("click", async (event) => {
     const act = event.target.closest("button")?.dataset.act;
     if (act === "toggle") {
+      if (fetching) return;
       const next = await send({
         type: "sejm-staff-control",
         action: view?.running && view.here ? "stop" : "start",
@@ -321,8 +395,10 @@
       render(next);
       if (next?.running) walk();
       else say("Zatrzymane.");
-    } else if (act === "wanted") {
-      await fetchWanted();
+    } else if (act === "wanted" || act === "all") {
+      if (fetching !== act) return await fetchForms(act);
+      stopping = true;
+      say("Przerywam…");
     } else if (act === "csv") {
       await saveCsv();
     } else if (act === "clear") {

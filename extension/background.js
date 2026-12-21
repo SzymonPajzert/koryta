@@ -28,6 +28,8 @@ import {
   wantedSets,
   formsToFetch,
   wantedForms,
+  unsavedForms,
+  downloadOutcome,
 } from "./staff.js";
 
 /** The most recent job, per tab, so reopening the popup shows where it got to
@@ -549,7 +551,33 @@ function staffView(state, nr, tabId, wanted) {
     done: nr ? mpDone(state, nr, wanted) : false,
     wantedSize: wanted.files.size + wanted.people.size,
     wantedPending: wantedForms(state, wanted).length,
+    allPending: unsavedForms(state).length,
   };
+}
+
+/** The download as it ended, or as it stands after `ms` if it is still going. */
+async function downloadEnd(id, ms = 60000) {
+  const until = Date.now() + ms;
+  for (;;) {
+    const [item] = await chrome.downloads.search({ id });
+    if (!item || item.state !== "in_progress" || Date.now() > until) {
+      return item;
+    }
+    await new Promise((resolve) => setTimeout(resolve, 500));
+  }
+}
+
+function downloadError(item, outcome) {
+  if (!item) return "pobieranie zniknęło z listy";
+  if (item.state === "in_progress") return "pobieranie trwa ponad minutę";
+  if (item.state === "interrupted") {
+    return outcome === "refused"
+      ? `serwer odmówił (${item.error})`
+      : `pobieranie przerwane (${item.error})`;
+  }
+  return item.fileSize === 0
+    ? "serwer odesłał pusty plik"
+    : `serwer odesłał ${item.mime} zamiast PDF`;
 }
 
 const STAFF_CONTROLS = {
@@ -591,12 +619,30 @@ async function handleStaff(message, sender) {
       if (!file) throw new Error(`to nie jest formularz: ${message.url}`);
       // The forms sit on orka.sejm.gov.pl, which a page on www.sejm.gov.pl
       // cannot download from itself.
-      await chrome.downloads.download({
+      const id = await chrome.downloads.download({
         url: message.url,
         filename: `${STAFF_DIR}/${file}`,
         conflictAction: "overwrite",
         saveAs: false,
       });
+      const item = await downloadEnd(id);
+      const outcome = downloadOutcome(item);
+      if (outcome !== "saved") {
+        // Whatever the site sent instead of the form goes, file and entry.
+        if (item?.state === "complete") {
+          await chrome.downloads.removeFile(id).catch(() => {});
+        }
+        if (item?.state !== "in_progress") {
+          await chrome.downloads.erase({ id }).catch(() => {});
+        }
+        return {
+          ok: false,
+          refused: outcome === "refused",
+          file,
+          error: downloadError(item, outcome),
+          ...view(await readStaff()),
+        };
+      }
       const state = await updateStaff((s) =>
         markSaved(s, message.nr, file, at),
       );
@@ -606,8 +652,14 @@ async function handleStaff(message, sender) {
       return view(await updateStaff(finishStaff));
     case "sejm-staff-csv":
       return { csv: staffCsv(await readStaff()) };
-    case "sejm-staff-wanted-forms":
-      return { forms: wantedForms(await readStaff(), wanted) };
+    case "sejm-staff-forms": {
+      const state = await readStaff();
+      const forms =
+        message.kind === "all"
+          ? unsavedForms(state)
+          : wantedForms(state, wanted);
+      return { forms };
+    }
   }
   throw new Error(`nieznana wiadomość: ${message.type}`);
 }
