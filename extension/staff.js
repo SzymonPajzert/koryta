@@ -152,18 +152,22 @@ export function wantedSets(list) {
 }
 
 /** Whether a listed person's form is wanted. A middle name on the list rules
- * out a namesake whose recorded second names are all different. */
+ * out a namesake whose recorded second names are all different. A double
+ * surname is looked up whole and by each part, as KRS often has only one. */
 export function isWanted(wanted, row) {
   if (!wanted) return false;
   if (row.file && wanted.files.has(row.file)) return true;
   const tokens = nameTokens(row.name);
   if (tokens.length < 2) return false;
-  const seconds = wanted.people.get(`${tokens[0]} ${tokens.at(-1)}`);
-  if (!seconds) return false;
   const middle = tokens.slice(1, -1);
-  return (
-    !middle.length || seconds.has("") || middle.some((m) => seconds.has(m))
-  );
+  const last = tokens.at(-1);
+  return [last, ...last.split("-")].some((surname) => {
+    const seconds = wanted.people.get(`${tokens[0]} ${surname}`);
+    return (
+      !!seconds &&
+      (!middle.length || seconds.has("") || middle.some((m) => seconds.has(m)))
+    );
+  });
 }
 
 /** The forms to fetch on an MP's page: every one with the forms switched on,
@@ -172,13 +176,32 @@ export function formsToFetch(state, mp, wanted) {
   return pendingForms(mp).filter((row) => state.pdfs || isWanted(wanted, row));
 }
 
+/** Every form not saved yet, across every list read so far, by MP. */
+export function unsavedForms(state) {
+  return Object.values(state.mps)
+    .sort((a, b) => a.nr.localeCompare(b.nr))
+    .flatMap((mp) => pendingForms(mp).map((row) => ({ ...row, nr: mp.nr })));
+}
+
 /** Wanted forms not saved yet, across every list read so far. */
 export function wantedForms(state, wanted) {
-  return Object.values(state.mps).flatMap((mp) =>
-    pendingForms(mp)
-      .filter((row) => isWanted(wanted, row))
-      .map((row) => ({ ...row, nr: mp.nr })),
-  );
+  return unsavedForms(state).filter((row) => isWanted(wanted, row));
+}
+
+/** How a form's download ended, from its chrome.downloads item: "saved",
+ * "refused" when the site would not hand it over, or "failed". The bot wall
+ * answers with an HTML page, which Chrome saves under the form's name. */
+export function downloadOutcome(item) {
+  if (item?.state === "interrupted") {
+    return /^SERVER_(FORBIDDEN|UNAUTHORIZED)$/.test(item.error || "")
+      ? "refused"
+      : "failed";
+  }
+  if (item?.state !== "complete") return "failed";
+  if (/^text\/|html|xml/i.test(item.mime || "") || item.fileSize === 0) {
+    return "refused";
+  }
+  return "saved";
 }
 
 /** Whether this pass has nothing left to do on the MP's page. */

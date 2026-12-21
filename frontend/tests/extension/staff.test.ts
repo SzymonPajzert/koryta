@@ -198,6 +198,15 @@ describe("wanted people", () => {
     expect(staff.isWanted(undefined, row("Marek Wzorcowy"))).toBe(false);
   });
 
+  it("looks a double surname up by each part, as KRS often has one", () => {
+    expect(staff.isWanted(wanted, row("Ewa Próbna-Kowalska"))).toBe(true);
+    expect(staff.isWanted(wanted, row("Ewa Kowalska - Próbna"))).toBe(true);
+    expect(staff.isWanted(wanted, row("Marek Paweł Wzorcowy-Nowak"))).toBe(
+      false,
+    );
+    expect(staff.isWanted(wanted, row("Ewa Kowalska-Nowak"))).toBe(false);
+  });
+
   it("fetches wanted forms with the forms switched off, and only those", () => {
     let state = staff.startStaff(staff.emptyStaff(), 100);
     state = { ...state, pdfs: false };
@@ -221,5 +230,71 @@ describe("wanted people", () => {
     state = staff.markSaved(state, "999", "WSP10_999.005.pdf", "t2");
     expect(staff.mpDone(state, "999", wanted)).toBe(true);
     expect(staff.wantedForms(state, wanted)).toEqual([]);
+  });
+});
+
+describe("fetching from the lists read", () => {
+  it("lists every unsaved form by MP, the wanted ones among them", () => {
+    let state = staff.startStaff(staff.emptyStaff(), 100);
+    state = staff.mergeList(
+      state,
+      list([
+        person,
+        { ...person, name: "Ewa Próbna", pdf: FORM.replace("004", "005") },
+      ]),
+      "t1",
+    );
+    state = staff.mergeList(
+      state,
+      list([{ ...person, pdf: FORM.replace("999.004", "998.001") }], {
+        nr: "998",
+      }),
+      "t1",
+    );
+    state = staff.markSaved(state, "999", "WSP10_999.004.pdf", "t2");
+    expect(staff.unsavedForms(state).map((r) => [r.nr, r.file])).toEqual([
+      ["998", "WSP10_998.001.pdf"],
+      ["999", "WSP10_999.005.pdf"],
+    ]);
+    const wanted = staff.wantedSets({ people: { "ewa próbna": [""] } });
+    expect(staff.wantedForms(state, wanted).map((r) => r.file)).toEqual([
+      "WSP10_999.005.pdf",
+    ]);
+  });
+});
+
+describe("downloadOutcome", () => {
+  const done = { state: "complete", mime: "application/pdf", fileSize: 81234 };
+
+  it("counts a finished pdf as saved, whatever binary type it came as", () => {
+    expect(staff.downloadOutcome(done)).toBe("saved");
+    expect(
+      staff.downloadOutcome({ ...done, mime: "application/octet-stream" }),
+    ).toBe("saved");
+    expect(staff.downloadOutcome({ ...done, mime: "" })).toBe("saved");
+  });
+
+  it("takes a page or an empty file in place of the form as a refusal", () => {
+    expect(
+      staff.downloadOutcome({ ...done, mime: "text/html", fileSize: 2100 }),
+    ).toBe("refused");
+    expect(
+      staff.downloadOutcome({ ...done, mime: "application/xhtml+xml" }),
+    ).toBe("refused");
+    expect(staff.downloadOutcome({ ...done, fileSize: 0 })).toBe("refused");
+    expect(
+      staff.downloadOutcome({
+        state: "interrupted",
+        error: "SERVER_FORBIDDEN",
+      }),
+    ).toBe("refused");
+  });
+
+  it("fails without blaming the site when the download breaks or hangs", () => {
+    expect(
+      staff.downloadOutcome({ state: "interrupted", error: "NETWORK_FAILED" }),
+    ).toBe("failed");
+    expect(staff.downloadOutcome({ state: "in_progress" })).toBe("failed");
+    expect(staff.downloadOutcome(undefined)).toBe("failed");
   });
 });

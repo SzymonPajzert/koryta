@@ -151,6 +151,11 @@ that long. Only the tab that pressed Start walks the pages; another tab on an
 MP page says so and offers **Start tutaj**, and closing the walking tab stops
 the run.
 
+A form answered with a web page instead of the PDF (the site's bot wall) or
+with a 403 is a refusal too: whatever came is deleted rather than kept under
+the form's name, the form stays unsaved, and the run comes back to the MP the
+same way.
+
 ### Wanted people
 
 `sejm-wanted.json`, beside the manifest, lists people whose forms are fetched
@@ -159,8 +164,12 @@ even with **Pobieraj formularze PDF** unticked:
 A file name wants that form. A person is keyed by first and last name, with
 the second names the registers know for that name ("" for a namesake with none
 on record), so a list that gives a middle name skips a namesake whose second
-names all differ. **Pobierz wybrane** fetches the wanted forms on lists already
-read, without walking the pages again.
+names all differ. A double surname on a list is also looked up by each part,
+as KRS often records one. **Pobierz wybrane** fetches the wanted forms on lists
+already read, without walking the pages again, and **Pobierz wszystkie** every
+form not saved yet. After a refused form they wait in the page as the run does
+and try the same form again, so their tab has to stay open; **Przerwij** stops
+them, and the next press carries on past the forms already saved.
 
 The file is built outside the repo, from KRS people with a public seat and
 koryta's people, and is in `.gitignore`: it names people, and many of them have
