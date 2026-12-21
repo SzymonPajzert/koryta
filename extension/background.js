@@ -21,11 +21,13 @@ import {
   finishStaff,
   mergeList,
   markSaved,
-  pendingForms,
   mpDone,
   staffSummary,
   staffCsv,
   formFileName,
+  wantedSets,
+  formsToFetch,
+  wantedForms,
 } from "./staff.js";
 
 /** The most recent job, per tab, so reopening the popup shows where it got to
@@ -523,9 +525,20 @@ function updateStaff(change) {
 
 const STAFF_ALARM = "sejm-staff-retry";
 
+// The people whose forms are wanted ship beside the manifest, out of git
+// because they name people (README.md). No file means nobody is wanted.
+let wantedList = null;
+function readWanted() {
+  wantedList ??= fetch(chrome.runtime.getURL("sejm-wanted.json"))
+    .then((response) => (response.ok ? response.json() : null))
+    .catch(() => null)
+    .then(wantedSets);
+  return wantedList;
+}
+
 /** What the page's box shows; the whole state is too big to send per step.
  * `here` says whether the asking tab is the one walking the pages. */
-function staffView(state, nr, tabId) {
+function staffView(state, nr, tabId, wanted) {
   return {
     running: state.running,
     pdfs: state.pdfs,
@@ -533,7 +546,9 @@ function staffView(state, nr, tabId) {
     here: state.tabId == null || state.tabId === tabId,
     waitUntil: state.retryAt > Date.now() ? state.retryAt : 0,
     summary: staffSummary(state),
-    done: nr ? mpDone(state, nr) : false,
+    done: nr ? mpDone(state, nr, wanted) : false,
+    wantedSize: wanted.files.size + wanted.people.size,
+    wantedPending: wantedForms(state, wanted).length,
   };
 }
 
@@ -547,7 +562,8 @@ const STAFF_CONTROLS = {
 async function handleStaff(message, sender) {
   const at = new Date().toISOString();
   const tabId = sender?.tab?.id ?? null;
-  const view = (state, nr = message.nr) => staffView(state, nr, tabId);
+  const wanted = await readWanted();
+  const view = (state, nr = message.nr) => staffView(state, nr, tabId, wanted);
   switch (message.type) {
     case "sejm-staff-state":
       return view(await readStaff());
@@ -558,7 +574,7 @@ async function handleStaff(message, sender) {
     }
     case "sejm-staff-list": {
       const state = await updateStaff((s) => mergeList(s, message.mp, at));
-      const pending = pendingForms(state.mps[message.mp.nr]);
+      const pending = formsToFetch(state, state.mps[message.mp.nr], wanted);
       return { ...view(state, message.mp.nr), pending };
     }
     case "sejm-staff-blocked": {
@@ -590,6 +606,8 @@ async function handleStaff(message, sender) {
       return view(await updateStaff(finishStaff));
     case "sejm-staff-csv":
       return { csv: staffCsv(await readStaff()) };
+    case "sejm-staff-wanted-forms":
+      return { forms: wantedForms(await readStaff(), wanted) };
   }
   throw new Error(`nieznana wiadomość: ${message.type}`);
 }
