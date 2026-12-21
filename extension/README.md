@@ -151,6 +151,21 @@ that long. Only the tab that pressed Start walks the pages; another tab on an
 MP page says so and offers **Start tutaj**, and closing the walking tab stops
 the run.
 
+### Wanted people
+
+`sejm-wanted.json`, beside the manifest, lists people whose forms are fetched
+even with **Pobieraj formularze PDF** unticked:
+`{"files": ["WSP10_999.004.pdf"], "people": {"jan kowalski": ["adam", ""]}}`.
+A file name wants that form. A person is keyed by first and last name, with
+the second names the registers know for that name ("" for a namesake with none
+on record), so a list that gives a middle name skips a namesake whose second
+names all differ. **Pobierz wybrane** fetches the wanted forms on lists already
+read, without walking the pages again.
+
+The file is built outside the repo, from KRS people with a public seat and
+koryta's people, and is in `.gitignore`: it names people, and many of them have
+no published page. Without it nobody is wanted.
+
 The state lives in `chrome.storage.local` under `sejmStaff`; the rules for it
 are in `staff.js`, which `frontend/tests/extension/staff.test.ts` covers.
 

@@ -129,11 +129,63 @@ export function pendingForms(mp) {
   return mp.rows.filter((row) => row.file && !mp.saved[row.file]);
 }
 
+const nameTokens = (name) =>
+  String(name || "")
+    .toLowerCase()
+    .replace(/\s*-\s*/g, "-")
+    .split(/\s+/)
+    .filter(Boolean);
+
+/** The wanted list (sejm-wanted.json, README.md) as sets: forms by file name,
+ * and people by first and last name, each with the second names the registers
+ * know for them ("" when one of them has none on record). */
+export function wantedSets(list) {
+  return {
+    files: new Set(list?.files || []),
+    people: new Map(
+      Object.entries(list?.people || {}).map(([key, seconds]) => [
+        key,
+        new Set(seconds),
+      ]),
+    ),
+  };
+}
+
+/** Whether a listed person's form is wanted. A middle name on the list rules
+ * out a namesake whose recorded second names are all different. */
+export function isWanted(wanted, row) {
+  if (!wanted) return false;
+  if (row.file && wanted.files.has(row.file)) return true;
+  const tokens = nameTokens(row.name);
+  if (tokens.length < 2) return false;
+  const seconds = wanted.people.get(`${tokens[0]} ${tokens.at(-1)}`);
+  if (!seconds) return false;
+  const middle = tokens.slice(1, -1);
+  return (
+    !middle.length || seconds.has("") || middle.some((m) => seconds.has(m))
+  );
+}
+
+/** The forms to fetch on an MP's page: every one with the forms switched on,
+ * otherwise those of wanted people. */
+export function formsToFetch(state, mp, wanted) {
+  return pendingForms(mp).filter((row) => state.pdfs || isWanted(wanted, row));
+}
+
+/** Wanted forms not saved yet, across every list read so far. */
+export function wantedForms(state, wanted) {
+  return Object.values(state.mps).flatMap((mp) =>
+    pendingForms(mp)
+      .filter((row) => isWanted(wanted, row))
+      .map((row) => ({ ...row, nr: mp.nr })),
+  );
+}
+
 /** Whether this pass has nothing left to do on the MP's page. */
-export function mpDone(state, nr) {
+export function mpDone(state, nr, wanted) {
   const mp = state.mps[nr];
   if (!mp || mp.run !== state.run || mp.error) return false;
-  return !state.pdfs || pendingForms(mp).length === 0;
+  return formsToFetch(state, mp, wanted).length === 0;
 }
 
 export function staffSummary(state) {

@@ -161,3 +161,65 @@ describe("staffCsv", () => {
     );
   });
 });
+
+describe("wanted people", () => {
+  const wanted = staff.wantedSets({
+    files: ["WSP10_999.007.pdf"],
+    people: {
+      "marek wzorcowy": ["jan"],
+      "ewa próbna": [""],
+      "anna przykładowa-nowak": ["maria", "zofia"],
+    },
+  });
+  const row = (name: string, file = "WSP10_999.001.pdf") => ({
+    name,
+    kind: "Asystent społeczny",
+    date: "2024-01-01",
+    pdf: `https://orka.sejm.gov.pl/WspP10.nsf/0/X/%24File/${file}`,
+    file,
+  });
+
+  it("wants a listed form by its file name", () => {
+    expect(staff.isWanted(wanted, row("Ktoś Inny", "WSP10_999.007.pdf"))).toBe(
+      true,
+    );
+  });
+
+  it("matches a name with or without middle names, unless they disagree", () => {
+    expect(staff.isWanted(wanted, row("Marek Wzorcowy"))).toBe(true);
+    expect(staff.isWanted(wanted, row("Marek Jan Wzorcowy"))).toBe(true);
+    expect(staff.isWanted(wanted, row("Marek Paweł Wzorcowy"))).toBe(false);
+    // A namesake with no second name on record keeps any middle name in.
+    expect(staff.isWanted(wanted, row("Ewa Maria Próbna"))).toBe(true);
+    expect(staff.isWanted(wanted, row("Anna Zofia Przykładowa - Nowak"))).toBe(
+      true,
+    );
+    expect(staff.isWanted(wanted, row("Piotr Wzorcowy"))).toBe(false);
+    expect(staff.isWanted(undefined, row("Marek Wzorcowy"))).toBe(false);
+  });
+
+  it("fetches wanted forms with the forms switched off, and only those", () => {
+    let state = staff.startStaff(staff.emptyStaff(), 100);
+    state = { ...state, pdfs: false };
+    state = staff.mergeList(
+      state,
+      list([
+        person,
+        { ...person, name: "Marek Wzorcowy", pdf: FORM.replace("004", "005") },
+      ]),
+      "t1",
+    );
+    const mp = state.mps["999"];
+    expect(staff.formsToFetch(state, mp, wanted).map((r) => r.name)).toEqual([
+      "Marek Wzorcowy",
+    ]);
+    expect(staff.mpDone(state, "999", wanted)).toBe(false);
+    expect(staff.wantedForms(state, wanted)).toMatchObject([
+      { name: "Marek Wzorcowy", nr: "999", file: "WSP10_999.005.pdf" },
+    ]);
+
+    state = staff.markSaved(state, "999", "WSP10_999.005.pdf", "t2");
+    expect(staff.mpDone(state, "999", wanted)).toBe(true);
+    expect(staff.wantedForms(state, wanted)).toEqual([]);
+  });
+});

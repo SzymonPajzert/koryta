@@ -75,6 +75,10 @@
         <button data-act="clear">Wyczyść</button>
       </div>
       <label class="row"><input type="checkbox" data-act="pdfs"> Pobieraj formularze PDF</label>
+      <div class="row wanted" hidden>
+        <button data-act="wanted">Pobierz wybrane</button>
+        <span class="wanted-count"></span>
+      </div>
       <div class="count"></div>
       <div class="now" aria-live="polite"></div>
     </div>`;
@@ -83,6 +87,7 @@
 
   let view = null;
   let walking = false;
+  let fetching = false;
 
   function render(next) {
     // An error reply carries no summary; the box keeps the last one.
@@ -98,6 +103,41 @@
     $(".count").textContent =
       `Posłowie: ${s.mps} · osoby: ${s.people} · PDF: ${s.saved} z ${s.forms}` +
       (s.errors ? ` · błędy: ${s.errors}` : "");
+    $(".wanted").hidden = !next.wantedSize;
+    $(".wanted-count").textContent = `do pobrania: ${next.wantedPending}`;
+    $('[data-act="wanted"]').disabled =
+      !next.wantedPending || fetching || (next.running && next.here);
+  }
+
+  /** The wanted people's forms on lists already read, without walking the
+   * MP pages again. */
+  async function fetchWanted() {
+    if (fetching || (view?.running && view.here)) return;
+    fetching = true;
+    try {
+      const forms =
+        (await send({ type: "sejm-staff-wanted-forms" }))?.forms || [];
+      for (const [index, form] of forms.entries()) {
+        await pause(FORM_PAUSE);
+        say(
+          `Pobieram ${form.file}, ${form.name} (${index + 1} z ${forms.length})`,
+        );
+        const result = await send({
+          type: "sejm-staff-form",
+          nr: form.nr,
+          url: form.pdf,
+        });
+        render(result);
+        if (!result?.ok)
+          say(`Nie pobrałem ${form.file}: ${result?.error || "?"}`, true);
+      }
+      say(
+        forms.length ? "Wybrane formularze pobrane." : "Nie ma czego pobrać.",
+      );
+    } finally {
+      fetching = false;
+      render(await send({ type: "sejm-staff-state" }));
+    }
   }
 
   function say(message, error = false) {
@@ -222,7 +262,8 @@
       if (list.error)
         say(`${meta.name}: wykaz się nie wczytał, idę dalej.`, true);
       else say(`${meta.name}: ${people(list.rows.length)} w wykazie.`);
-      const forms = next.pdfs && !list.error ? next.pending : [];
+      // The worker picks the forms: all of them, or wanted people's only.
+      const forms = list.error ? [] : next.pending;
       for (const [index, form] of forms.entries()) {
         await pause(FORM_PAUSE);
         if (!(await running())) return say("Zatrzymane.");
@@ -280,6 +321,8 @@
       render(next);
       if (next?.running) walk();
       else say("Zatrzymane.");
+    } else if (act === "wanted") {
+      await fetchWanted();
     } else if (act === "csv") {
       await saveCsv();
     } else if (act === "clear") {
