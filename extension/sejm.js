@@ -1,0 +1,316 @@
+/* Walks the MPs' pages on sejm.gov.pl: opens "Wykaz współpracowników", hands the
+ * list to the background worker, waits while it downloads the forms one by one,
+ * then clicks "Następny". A box in the corner starts and stops it.
+ *
+ * A content script cannot import a module, so the rules about the collected
+ * state live in staff.js and the worker answers for them. README.md has more. */
+(() => {
+  // Random waits, in ms, so the site sees a person's pace rather than a loop.
+  // At 4-10 s between MPs the site refused us after about 35 of them, twice.
+  const FORM_PAUSE = [3000, 8000];
+  const PAGE_PAUSE = [12000, 30000];
+  const SKIP_PAUSE = [800, 2000];
+  const LIST_TIMEOUT = 20000;
+  // Lists that fail to load one MP after another mean the site is refusing us.
+  const MAX_FAILURES = 3;
+
+  const nr = new URLSearchParams(location.search).get("id");
+  if (!nr || !/^\d+$/.test(nr)) return;
+
+  const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+  const pause = ([min, max]) => sleep(min + Math.random() * (max - min));
+  const clean = (text) => (text || "").replace(/\s+/g, " ").trim();
+  const text = (selector) =>
+    clean(document.querySelector(selector)?.textContent);
+  const clock = (ms) =>
+    new Date(ms).toLocaleTimeString("pl-PL", {
+      hour: "2-digit",
+      minute: "2-digit",
+    });
+  const people = (n) => {
+    const few = n % 10 >= 2 && n % 10 <= 4 && (n % 100 < 12 || n % 100 > 14);
+    return `${n} ${n === 1 ? "osoba" : few ? "osoby" : "osób"}`;
+  };
+
+  async function send(message) {
+    try {
+      return await chrome.runtime.sendMessage({ nr, ...message });
+    } catch {
+      // The extension was reloaded under this page.
+      say("Rozszerzenie się zmieniło, odśwież stronę.", true);
+      return null;
+    }
+  }
+
+  const host = document.createElement("div");
+  host.style.cssText =
+    "position:fixed;right:16px;bottom:16px;z-index:2147483647";
+  const root = host.attachShadow({ mode: "open" });
+  root.innerHTML = `
+    <style>
+      .box { --bg:#fff; --fg:#1c1b1f; --muted:#5f5c66; --line:#e2e0e6; --primary:#6750a4; --on-primary:#fff; --error:#b3261e;
+        width: 300px; box-sizing: border-box; padding: 12px 14px; border-radius: 12px;
+        background: var(--bg); color: var(--fg); border: 1px solid var(--line);
+        box-shadow: 0 4px 16px rgba(0,0,0,.14);
+        font: 13px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+      @media (prefers-color-scheme: dark) {
+        .box { --bg:#1c1b1f; --fg:#e6e1e5; --muted:#cac4d0; --line:#3a383e; --primary:#d0bcff; --on-primary:#381e72; --error:#f2b8b5; }
+      }
+      h2 { margin: 0 0 8px; font-size: 14px; font-weight: 600; }
+      .row { display: flex; gap: 6px; align-items: center; margin-bottom: 8px; }
+      button { padding: 5px 12px; border-radius: 999px; border: 1px solid var(--line);
+        background: transparent; color: inherit; font: inherit; cursor: pointer; white-space: nowrap; }
+      button.primary { background: var(--primary); border-color: var(--primary); color: var(--on-primary); min-width: 64px; }
+      label { cursor: pointer; }
+      input { margin: 0; }
+      .count, .now { color: var(--muted); }
+      .now { min-height: 1.45em; overflow-wrap: anywhere; }
+      .now.error { color: var(--error); }
+    </style>
+    <div class="box" role="region" aria-label="Współpracownicy posłów">
+      <h2>Współpracownicy posłów</h2>
+      <div class="row">
+        <button class="primary" data-act="toggle">Start</button>
+        <button data-act="csv">Zapisz CSV</button>
+        <button data-act="clear">Wyczyść</button>
+      </div>
+      <label class="row"><input type="checkbox" data-act="pdfs"> Pobieraj formularze PDF</label>
+      <div class="count"></div>
+      <div class="now" aria-live="polite"></div>
+    </div>`;
+  document.documentElement.append(host);
+  const $ = (selector) => root.querySelector(selector);
+
+  let view = null;
+  let walking = false;
+
+  function render(next) {
+    // An error reply carries no summary; the box keeps the last one.
+    if (!next?.summary) return;
+    view = next;
+    const s = next.summary;
+    $('[data-act="toggle"]').textContent = !next.running
+      ? "Start"
+      : next.here
+        ? "Stop"
+        : "Start tutaj";
+    $('[data-act="pdfs"]').checked = next.pdfs;
+    $(".count").textContent =
+      `Posłowie: ${s.mps} · osoby: ${s.people} · PDF: ${s.saved} z ${s.forms}` +
+      (s.errors ? ` · błędy: ${s.errors}` : "");
+  }
+
+  function say(message, error = false) {
+    const line = $(".now");
+    line.textContent = message;
+    line.classList.toggle("error", error);
+  }
+
+  async function running() {
+    const next = await send({ type: "sejm-staff-state" });
+    render(next);
+    return !!next?.running;
+  }
+
+  /** Resolves with the first element matching `selector`, or null after `ms`. */
+  function waitFor(selector, ms) {
+    return new Promise((resolve) => {
+      const found = document.querySelector(selector);
+      if (found) return resolve(found);
+      const observer = new MutationObserver(() => {
+        const element = document.querySelector(selector);
+        if (!element) return;
+        observer.disconnect();
+        clearTimeout(timer);
+        resolve(element);
+      });
+      observer.observe(document.documentElement, {
+        childList: true,
+        subtree: true,
+        attributes: true,
+        attributeFilter: ["class"],
+      });
+      const timer = setTimeout(() => {
+        observer.disconnect();
+        resolve(null);
+      }, ms);
+    });
+  }
+
+  function parseRows(list) {
+    return [...list.querySelectorAll("tbody tr")]
+      .map((tr) => {
+        const cells = [...tr.querySelectorAll("td")].map((td) =>
+          clean(td.textContent),
+        );
+        const link = tr.querySelector("a[href]");
+        return {
+          name: cells[0] || "",
+          kind: cells[1] || "",
+          date: cells[2] || "",
+          pdf: link ? link.href : "",
+        };
+      })
+      .filter((row) => row.name);
+  }
+
+  /** The page fetches the list only when its link is clicked, and clicking an
+   * open list closes it, so it is clicked only while the list is closed. */
+  async function readList() {
+    const link = document.querySelector('a[id$=":wsp"]');
+    if (!link) return { fatal: "Na stronie nie ma wykazu współpracowników." };
+    // The page hides its sections once its scripts are ready to load them.
+    await waitFor('[id$=":holdWsp"].hidden, [id$=":holdWspInner"]', 8000);
+    await pause([1000, 2500]);
+    for (let attempt = 1; attempt <= 3; attempt++) {
+      const holder = document.querySelector('[id$=":holdWsp"]');
+      const open = document.querySelector('[id$=":holdWspInner"]');
+      if (!open && (!holder || holder.classList.contains("hidden")))
+        link.click();
+      say("Otwieram wykaz…");
+      const list = await waitFor('[id$=":holdWspInner"]', LIST_TIMEOUT);
+      if (list) return { rows: parseRows(list) };
+      say(`Wykaz się nie wczytał, próba ${attempt + 1} z 3`, true);
+    }
+    return { error: "wykaz się nie wczytał" };
+  }
+
+  function nextPage() {
+    const link = document.querySelector('a[id$=":next"]');
+    if (link) {
+      say("Przechodzę do następnego posła…");
+      link.click();
+      return;
+    }
+    send({ type: "sejm-staff-finish" }).then(async (next) => {
+      render(next);
+      await saveCsv();
+      say("Koniec listy posłów. CSV zapisany.");
+    });
+  }
+
+  async function walk() {
+    if (walking) return;
+    walking = true;
+    try {
+      if (view.done) {
+        say("Ten poseł jest już zebrany, idę dalej.");
+        await pause(SKIP_PAUSE);
+        if (await running()) nextPage();
+        return;
+      }
+      const list = await readList();
+      if (list.fatal) return await blocked(list.fatal);
+      const meta = {
+        nr,
+        name: text("#title_content h1") || text("h1"),
+        club: text('a[id$=":klub"]'),
+        district: text("#okreg"),
+        url: location.href,
+      };
+      const next = await send({
+        type: "sejm-staff-list",
+        mp: { ...meta, ...list },
+      });
+      if (!next) return;
+      render(next);
+      if (list.error && next.failStreak >= MAX_FAILURES) {
+        return await blocked(
+          `Wykaz nie wczytał się u ${MAX_FAILURES} posłów z rzędu.`,
+        );
+      }
+      if (list.error)
+        say(`${meta.name}: wykaz się nie wczytał, idę dalej.`, true);
+      else say(`${meta.name}: ${people(list.rows.length)} w wykazie.`);
+      const forms = next.pdfs && !list.error ? next.pending : [];
+      for (const [index, form] of forms.entries()) {
+        await pause(FORM_PAUSE);
+        if (!(await running())) return say("Zatrzymane.");
+        say(`Pobieram ${form.file} (${index + 1} z ${forms.length})`);
+        const result = await send({ type: "sejm-staff-form", url: form.pdf });
+        render(result);
+        if (!result?.ok)
+          say(`Nie pobrałem ${form.file}: ${result?.error || "?"}`, true);
+      }
+      await pause(PAGE_PAUSE);
+      if (await running()) nextPage();
+      else say("Zatrzymane.");
+    } finally {
+      walking = false;
+    }
+  }
+
+  /** The site refused a page: the worker brings this tab back to it later. */
+  async function blocked(reason) {
+    const next = await send({ type: "sejm-staff-blocked", url: location.href });
+    render(next);
+    if (next?.running && next.waitUntil) {
+      say(
+        `${reason} Serwer chyba odmawia, wracam o ${clock(next.waitUntil)}.`,
+        true,
+      );
+    } else {
+      say(`${reason} Serwer odmawia od godzin, zatrzymane.`, true);
+    }
+  }
+
+  async function saveCsv() {
+    const result = await send({ type: "sejm-staff-csv" });
+    if (!result?.csv)
+      return say(`Nie zapisałem CSV: ${result?.error || "?"}`, true);
+    const url = URL.createObjectURL(
+      new Blob(["\ufeff" + result.csv], { type: "text/csv" }),
+    );
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = "wspolpracownicy.csv";
+    root.append(link);
+    link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 10000);
+  }
+
+  root.addEventListener("click", async (event) => {
+    const act = event.target.closest("button")?.dataset.act;
+    if (act === "toggle") {
+      const next = await send({
+        type: "sejm-staff-control",
+        action: view?.running && view.here ? "stop" : "start",
+      });
+      render(next);
+      if (next?.running) walk();
+      else say("Zatrzymane.");
+    } else if (act === "csv") {
+      await saveCsv();
+    } else if (act === "clear") {
+      if (
+        !confirm(
+          "Usunąć zebrane wykazy z rozszerzenia? Pobrane pliki zostaną na dysku.",
+        )
+      )
+        return;
+      render(await send({ type: "sejm-staff-control", action: "clear" }));
+      say("Wyczyszczone.");
+    }
+  });
+  root.addEventListener("change", async (event) => {
+    if (event.target.dataset.act !== "pdfs") return;
+    render(
+      await send({
+        type: "sejm-staff-control",
+        action: "pdfs",
+        value: event.target.checked,
+      }),
+    );
+  });
+
+  send({ type: "sejm-staff-state" }).then((next) => {
+    render(next);
+    if (!next?.running) return;
+    if (!next.here) return say("Zbieranie trwa w innej karcie.");
+    if (next.waitUntil) {
+      return say(`Serwer odmawiał, wracam o ${clock(next.waitUntil)}.`, true);
+    }
+    walk();
+  });
+})();

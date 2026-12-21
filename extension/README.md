@@ -116,6 +116,44 @@ that selection too, on the same reasoning. Below 80 characters nothing is sent
 either way: that is not enough for the facts prompt to ground a claim in, and
 the run costs what a real one costs.
 
+## MPs' office staff from sejm.gov.pl
+
+Every MP's page on sejm.gov.pl has a "Wykaz współpracowników": the people
+employed in their office or working with it unpaid, each with a form
+(art. 23 ust. 4a of the act on the MP's mandate) giving the birth date and the
+jobs and income of the three years before. The page fetches the list only when
+its link is clicked, and the server refuses scripts that are not a browser, so
+`sejm.js` walks the pages in the browser you are already using.
+
+1. Open the first MP, `https://www.sejm.gov.pl/Sejm10.nsf/posel.xsp?id=001&type=A`.
+2. Press **Start** in the box in the bottom right corner.
+
+On each page it opens the list, hands it to the background worker, downloads
+the forms one at a time 3 to 8 seconds apart, waits 12 to 30 seconds, and clicks
+"Następny". At 4 to 10 seconds the site refused the browser after about 35 MPs,
+twice at the same place. It stops after the last MP, saving `wspolpracownicy.csv`; **Zapisz
+CSV** saves the list so far at any time. The forms go to
+`sejm-wspolpracownicy/` in the download folder, named as on the site
+(`WSP10_018.004.pdf`).
+
+Untick **Pobieraj formularze PDF** to read only the lists: about three hours
+for all MPs, against some nine with the forms. Every row keeps its form's
+address either way, so single forms can be fetched later. Start continues a stopped run where it
+is, skipping MPs it has done; after the last MP a new Start reads every list
+again but downloads only forms it has not saved yet. **Wyczyść** forgets what
+was collected.
+
+A page with no list, or lists failing for three MPs in a row, is what a refusal
+from the site looks like. The run then waits and comes back to the same MP: 20
+minutes, then 40, 80, 120 and 120, and stops after that. The wait is a
+`chrome.alarms` alarm, since Chrome may freeze a tab left in the background
+that long. Only the tab that pressed Start walks the pages; another tab on an
+MP page says so and offers **Start tutaj**, and closing the walking tab stops
+the run.
+
+The state lives in `chrome.storage.local` under `sejmStaff`; the rules for it
+are in `staff.js`, which `frontend/tests/extension/staff.test.ts` covers.
+
 ## Its id, and why the manifest carries a key
 
 `/rozszerzenie` has to name the extension it hands a token to, and Chrome
@@ -137,7 +175,8 @@ self-hosted rather than listed.
 Before packing for the store, drop the two localhost entries from
 `host_permissions` and the `content_scripts` block from `manifest.json` — they
 exist for development and will otherwise widen what reviewers see the extension
-asking for.
+asking for. The same goes for the `downloads` and `alarms` permissions,
+which only the sejm.gov.pl staff collection uses.
 
 The store assigns an id from a key of its own, which will not be the one above.
 So after the first upload, replace `key` with the public key from the listing and
