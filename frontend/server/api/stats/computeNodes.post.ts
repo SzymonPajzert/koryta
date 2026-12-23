@@ -512,15 +512,12 @@ export default defineEventHandler(async (event) => {
       searchLines,
     );
 
-    if (node.data.type === "region") {
-      const region = node.data as Region;
+    if (node.data.type === "region" && isPowiat(node.data as Region)) {
       regionRows.push(
         regionStat(
           node.id,
-          { ...region, stats: updateData.stats },
-          isPowiat(region)
-            ? partyCounts(targetCounts[node.id] ?? [], peopleMap)
-            : undefined,
+          { ...(node.data as Region), stats: updateData.stats },
+          partyCounts(targetCounts[node.id] ?? [], peopleMap),
         ),
       );
     }

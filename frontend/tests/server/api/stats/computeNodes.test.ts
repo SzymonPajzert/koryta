@@ -419,20 +419,16 @@ describe("POST /api/stats/computeNodes", () => {
     await handler({} as never);
 
     expect(selected.get("nodes")).toContain("parties");
-    const rows = statsDocSet.mock.calls[0]![0].regions;
-    expect(rows).toContainEqual({
-      id: "teryt1811",
-      teryt: "1811",
-      name: "Powiat mielecki",
-      people: 4,
-      parties: { PiS: 1, "Nowa Lewica": 1, PO: 1 },
-    });
-    expect(rows).toContainEqual({
-      id: "teryt18",
-      teryt: "18",
-      name: "podkarpackie",
-      people: 4,
-    });
+    // The powiat alone, all the map draws.
+    expect(statsDocSet.mock.calls[0]![0].regions).toEqual([
+      {
+        id: "teryt1811",
+        teryt: "1811",
+        name: "Powiat mielecki",
+        people: 4,
+        parties: { PiS: 1, "Nowa Lewica": 1, PO: 1 },
+      },
+    ]);
   });
 
   /** The search box lists its parties and categories by how many people each

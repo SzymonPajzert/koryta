@@ -68,10 +68,13 @@ describe("/api/stats/regions", () => {
     mockFetchNodes.mockResolvedValue({
       teryt1261: { teryt: "1261", name: "Kraków", stats: { people: 7 } },
       teryt0201: { teryt: "0201", name: "Bolesławiec" },
-      // Not every region node carries a teryt or a name. Writing the row with
-      // those fields present-but-undefined is rejected by Firestore outright,
-      // which took the whole endpoint down with a 500.
-      bare: { stats: { people: 2 } },
+      // Not every region node carries a name. Writing the row with that field
+      // present-but-undefined is rejected by Firestore outright, which took
+      // the whole endpoint down with a 500.
+      teryt0202: { teryt: "0202", stats: { people: 2 } },
+      // Nothing the map draws.
+      teryt02: { teryt: "02", name: "dolnośląskie", stats: { people: 9 } },
+      teryt0201011: { teryt: "0201011", name: "Gmina Bolesławiec" },
     });
 
     const rows = await call();
@@ -80,7 +83,7 @@ describe("/api/stats/regions", () => {
       { id: "teryt1261", teryt: "1261", name: "Kraków", people: 7 },
       // A region nothing has counted yet reads as zero, not as undefined.
       { id: "teryt0201", teryt: "0201", name: "Bolesławiec", people: 0 },
-      { id: "bare", people: 2 },
+      { id: "teryt0202", teryt: "0202", people: 2 },
     ]);
     for (const row of rows as Record<string, unknown>[]) {
       expect(Object.values(row).some((v) => v === undefined)).toBe(false);

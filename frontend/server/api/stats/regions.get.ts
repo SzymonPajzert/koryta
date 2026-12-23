@@ -2,6 +2,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { fetchNodes } from "~~/server/utils/fetch";
 import { authCachedEventHandler } from "~~/server/utils/handlers";
 import {
+  isPowiat,
   readRegionStats,
   regionStat,
   writeRegionStats,
@@ -18,9 +19,9 @@ export default authCachedEventHandler(async () => {
   // leave them behind, so this costs the full scan once rather than on every
   // cache miss until the compute job next runs.
   const regions = await fetchNodes("region");
-  const rows = Object.entries(regions).map(([id, region]) =>
-    regionStat(id, region),
-  );
+  const rows = Object.entries(regions)
+    .filter(([, region]) => isPowiat(region))
+    .map(([id, region]) => regionStat(id, region));
   await writeRegionStats(db, rows, new Date());
   return rows;
 });

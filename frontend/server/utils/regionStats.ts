@@ -9,6 +9,9 @@ import { paintedPartyOf, type PartyFields } from "~~/shared/mainParty";
  * fields per region. So the same rows live in one document, written whenever
  * the node stats they come from are recomputed, and the endpoint reads that.
  *
+ * Powiaty only (`isPowiat`): the map draws nothing else, the rows travel to
+ * every home page visit, and most of the site's regions are gminy.
+ *
  * The counts are exactly as fresh as they were before: `stats.people` on a
  * region node is itself only written by /api/stats/computeNodes, so this
  * document goes stale at the same moment its source would have.
@@ -20,10 +23,8 @@ export interface RegionStat {
   teryt?: string;
   name?: string;
   people: number;
-  /** A powiat's people by the party each is drawn in (`paintedPartyOf`, SLD
-   * under Nowa Lewica). Those with no party are `people` minus the sum.
-   * Powiaty only: the map draws nothing else, and the rows travel to every
-   * home page visit. */
+  /** The powiat's people by the party each is drawn in (`paintedPartyOf`, SLD
+   * under Nowa Lewica). Those with no party are `people` minus the sum. */
   parties?: Record<string, number>;
 }
 
