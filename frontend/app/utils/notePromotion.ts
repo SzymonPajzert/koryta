@@ -11,7 +11,8 @@ import { normalizeUrl } from "~~/shared/url";
  * those as sources would fill the article list with pages nobody called
  * sources. An entry already promoted carries the node it became and is left
  * alone, which is what keeps a note that is saved twice from asking again. A
- * page that is no press article - BIP, Facebook - stays a link in the note.
+ * page that is no press article - BIP, Facebook, a declaration kept anywhere -
+ * stays a link in the note.
  */
 export function sourcesToPromote(sources: NoteSource[]): NoteSource[] {
   return sources.filter(
@@ -19,6 +20,7 @@ export function sourcesToPromote(sources: NoteSource[]): NoteSource[] {
       noteKindOf(source) === "source" &&
       !!source.url?.trim() &&
       !source.articleNodeId &&
+      !source.declarationGivenAt &&
       !isNonArticleUrl(source.url),
   );
 }

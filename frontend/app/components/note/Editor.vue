@@ -306,6 +306,12 @@ const takeIn = (stored: NoteSource[]) => {
       !known.some((entry) => entry.url === url && entry.note === note),
   );
   formData.value.sources.push(...added.map((entry) => ({ ...entry })));
+  // The box of declaration links marks an address the note already had.
+  for (const { url, declarationGivenAt } of stored) {
+    if (!declarationGivenAt) continue;
+    const entry = formData.value.sources.find((source) => source.url === url);
+    if (entry) entry.declarationGivenAt = declarationGivenAt;
+  }
   known = stored;
 };
 

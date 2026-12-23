@@ -1,10 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { Timestamp, type Firestore } from "firebase-admin/firestore";
+import type { Firestore } from "firebase-admin/firestore";
 import {
-  addDeclarationLink,
   draftPerson,
-  linkId,
-  LINKS_PER_DAY,
   personDeclarationCrops,
 } from "../../../server/utils/declarationPersonCrops";
 
@@ -13,20 +10,6 @@ const { paid } = vi.hoisted(() => {
   globalThis.createError = (err: any) =>
     Object.assign(new Error(err.message), err);
   return { paid: new Set<string>() };
-});
-
-// A Timestamp that keeps its date, as the stored links' `createdAt` is.
-vi.mock("firebase-admin/firestore", () => {
-  class Timestamp {
-    constructor(private readonly date: Date) {}
-    static fromDate(date: Date) {
-      return new Timestamp(date);
-    }
-    toDate() {
-      return this.date;
-    }
-  }
-  return { Timestamp };
 });
 
 // Which pages have a paid public post, which tests/server/utils/publicPosts.test.ts
@@ -73,9 +56,6 @@ function query(name: string, where: [string, string, unknown][]) {
         docs: matching().map(([id, data]) => snapshot(id, data)),
       };
     },
-    count: () => ({
-      get: async () => ({ data: () => ({ count: matching().length }) }),
-    }),
   };
 }
 
@@ -92,18 +72,6 @@ const db = {
     (refs as { collection?: string; id?: string }[])
       .filter((ref) => ref.collection)
       .map((ref) => snapshot(ref.id!, table(ref.collection!)[ref.id!])),
-  runTransaction: async (
-    run: (tx: {
-      get: (ref: { collection: string; id: string }) => Promise<unknown>;
-      create: (ref: { collection: string; id: string }, data: Doc) => void;
-    }) => Promise<unknown>,
-  ) =>
-    run({
-      get: async (ref) => snapshot(ref.id, table(ref.collection)[ref.id]),
-      create: (ref, data) => {
-        table(ref.collection)[ref.id] = data;
-      },
-    }),
 } as unknown as Firestore;
 
 const STRZELIN = "Strzelin (gmina miejsko-wiejska)";
@@ -174,7 +142,7 @@ describe("personDeclarationCrops", () => {
       "b-p0": crop({ personIds: ["nowak"] }),
     });
 
-    expect(await personDeclarationCrops(db, "kowalska", "reader")).toEqual({
+    expect(await personDeclarationCrops(db, "kowalska")).toEqual({
       publication: null,
       crops: [
         {
@@ -195,7 +163,6 @@ describe("personDeclarationCrops", () => {
         },
       ],
       searches: [],
-      links: [],
     });
     expect(queries).toEqual([
       {
@@ -227,11 +194,7 @@ describe("personDeclarationCrops", () => {
       }),
     });
 
-    const { crops, searches } = await personDeclarationCrops(
-      db,
-      "kowalska",
-      "reader",
-    );
+    const { crops, searches } = await personDeclarationCrops(db, "kowalska");
     expect(crops.map((c) => c.id)).toEqual([
       "matched-p0",
       "other-p0",
@@ -259,8 +222,7 @@ describe("personDeclarationCrops", () => {
       pageOutcomes: { kowalska: "maybe" },
     });
 
-    const [read] = (await personDeclarationCrops(db, "kowalska", "reader"))
-      .crops;
+    const [read] = (await personDeclarationCrops(db, "kowalska")).crops;
     expect(read).toMatchObject({
       imageSize: null,
       agreedBy: null,
@@ -276,9 +238,11 @@ describe("personDeclarationCrops", () => {
     };
     paid.add("kowalska");
 
-    expect(
-      (await personDeclarationCrops(db, "kowalska", "reader")).publication,
-    ).toEqual({ status: "held", reason: "no_public_post", paidPost: true });
+    expect((await personDeclarationCrops(db, "kowalska")).publication).toEqual({
+      status: "held",
+      reason: "no_public_post",
+      paidPost: true,
+    });
   });
 
   it("tells a declined page from a held one, and reads no posts for a queued one", async () => {
@@ -289,15 +253,19 @@ describe("personDeclarationCrops", () => {
       reason: "two_places",
       declinedAt: new Date(),
     };
-    expect(
-      (await personDeclarationCrops(db, "kowalska", "reader")).publication,
-    ).toEqual({ status: "declined", reason: "two_places", paidPost: false });
+    expect((await personDeclarationCrops(db, "kowalska")).publication).toEqual({
+      status: "declined",
+      reason: "two_places",
+      paidPost: false,
+    });
 
     publications.kowalska = { status: "queued", reason: null };
     paid.add("kowalska");
-    expect(
-      (await personDeclarationCrops(db, "kowalska", "reader")).publication,
-    ).toEqual({ status: "queued", reason: null, paidPost: false });
+    expect((await personDeclarationCrops(db, "kowalska")).publication).toEqual({
+      status: "queued",
+      reason: null,
+      paidPost: false,
+    });
   });
 
   it("gives no record of a publication that went through", async () => {
@@ -305,7 +273,7 @@ describe("personDeclarationCrops", () => {
     for (const status of ["published", "confirmed"]) {
       table("declarationPublications").kowalska = { status, reason: null };
       expect(
-        (await personDeclarationCrops(db, "kowalska", "reader")).publication,
+        (await personDeclarationCrops(db, "kowalska")).publication,
       ).toBeNull();
     }
   });
@@ -330,11 +298,7 @@ describe("personDeclarationCrops with no crop", () => {
       e2024: election({ start_date: "2024-01-01" }),
     });
 
-    const { crops, searches } = await personDeclarationCrops(
-      db,
-      "kowalska",
-      "reader",
-    );
+    const { crops, searches } = await personDeclarationCrops(db, "kowalska");
     expect(crops).toEqual([]);
     expect(searches).toEqual([
       {
@@ -380,9 +344,7 @@ describe("personDeclarationCrops with no crop", () => {
       wojt: election({ position: "Wójt", start_date: "2024-01-01" }),
     });
 
-    expect(
-      (await personDeclarationCrops(db, "kowalska", "reader")).searches,
-    ).toEqual([
+    expect((await personDeclarationCrops(db, "kowalska")).searches).toEqual([
       {
         year: 2024,
         office: "Wójt",
@@ -405,16 +367,16 @@ describe("personDeclarationCrops with no crop", () => {
     });
     table("declarationCandidacies").old = candidacy({ year: 2010 });
 
-    const answer = await personDeclarationCrops(db, "kowalska", "reader");
+    const answer = await personDeclarationCrops(db, "kowalska");
     expect(answer.searches).toEqual([]);
   });
 
   it("lists a candidacy the crawler searched even with no win on the page", async () => {
     table("declarationCandidacies").c2018 = candidacy();
 
-    expect(
-      (await personDeclarationCrops(db, "kowalska", "reader")).searches,
-    ).toEqual([expect.objectContaining({ year: 2018, unit: STRZELIN })]);
+    expect((await personDeclarationCrops(db, "kowalska")).searches).toEqual([
+      expect.objectContaining({ year: 2018, unit: STRZELIN }),
+    ]);
   });
 
   it("keeps a sejmik win apart from a council one, matched by the województwo's digits", async () => {
@@ -433,7 +395,7 @@ describe("personDeclarationCrops with no crop", () => {
       rada: election({ start_date: "2024-01-01" }),
     });
 
-    const { searches } = await personDeclarationCrops(db, "kowalska", "reader");
+    const { searches } = await personDeclarationCrops(db, "kowalska");
     expect(searches.map((s) => [s.office, s.unit, s.status])).toEqual([
       ["Sejmik", "województwo dolnośląskie", "not_found"],
       ["Rada gminy", "powiat strzeliński", null],
@@ -467,113 +429,5 @@ describe("draftPerson", () => {
         statusCode: 404,
       });
     }
-  });
-});
-
-describe("declaration links", () => {
-  const URL = "https://bip.strzelin.pl/rada/oswiadczenia/kowalska.pdf";
-
-  it("lists the page's links with no crop, the oldest first, marking the reader's own", async () => {
-    Object.assign(table("declarationLinks"), {
-      [linkId("kowalska", URL)]: {
-        personId: "kowalska",
-        url: URL,
-        uid: "reader",
-        createdAt: Timestamp.fromDate(new Date("2026-11-20T10:00:00Z")),
-      },
-      older: {
-        personId: "kowalska",
-        url: "https://bip.strzelin.pl/rada",
-        uid: "someone",
-        createdAt: Timestamp.fromDate(new Date("2026-11-19T10:00:00Z")),
-      },
-      nowak: { personId: "nowak", url: URL, uid: "reader" },
-    });
-
-    expect(
-      (await personDeclarationCrops(db, "kowalska", "reader")).links,
-    ).toEqual([
-      {
-        url: "https://bip.strzelin.pl/rada",
-        at: "2026-11-19T10:00:00.000Z",
-        mine: false,
-      },
-      { url: URL, at: "2026-11-20T10:00:00.000Z", mine: true },
-    ]);
-  });
-
-  it("reads no links for a page with a crop", async () => {
-    table("declarationExtracts")["a-p0"] = crop();
-    table("declarationLinks").x = { personId: "kowalska", url: URL, uid: "r" };
-    expect(
-      (await personDeclarationCrops(db, "kowalska", "reader")).links,
-    ).toEqual([]);
-  });
-
-  it("stores a link once a page and address, whoever gives it again", async () => {
-    const now = new Date("2026-11-20T10:00:00Z");
-    expect(
-      await addDeclarationLink(db, {
-        personId: "kowalska",
-        url: URL,
-        uid: "reader",
-        now,
-      }),
-    ).toBe("added");
-    expect(table("declarationLinks")[linkId("kowalska", URL)]).toEqual({
-      personId: "kowalska",
-      url: URL,
-      host: "bip.strzelin.pl",
-      uid: "reader",
-      day: "2026-11-20",
-      status: "new",
-      createdAt: Timestamp.fromDate(now),
-    });
-    expect(
-      await addDeclarationLink(db, {
-        personId: "kowalska",
-        url: URL,
-        uid: "other",
-        now,
-      }),
-    ).toBe("known");
-    expect(table("declarationLinks")[linkId("kowalska", URL)]?.uid).toBe(
-      "reader",
-    );
-    // Another page's link to the same file is that page's.
-    expect(linkId("nowak", URL)).not.toBe(linkId("kowalska", URL));
-  });
-
-  it("refuses a reader's links past the day's limit, in the Warsaw day", async () => {
-    const links = table("declarationLinks");
-    for (let i = 0; i < LINKS_PER_DAY; i++) {
-      links[`l${i}`] = { personId: `p${i}`, uid: "reader", day: "2026-11-20" };
-    }
-    await expect(
-      addDeclarationLink(db, {
-        personId: "kowalska",
-        url: URL,
-        uid: "reader",
-        now: new Date("2026-11-20T10:00:00Z"),
-      }),
-    ).rejects.toMatchObject({ statusCode: 429 });
-    // 23:30 UTC is the next day in Warsaw.
-    expect(
-      await addDeclarationLink(db, {
-        personId: "kowalska",
-        url: URL,
-        uid: "reader",
-        now: new Date("2026-11-20T23:30:00Z"),
-      }),
-    ).toBe("added");
-    // Somebody else's day is their own.
-    expect(
-      await addDeclarationLink(db, {
-        personId: "kowalska",
-        url: `${URL}?2`,
-        uid: "other",
-        now: new Date("2026-11-20T10:00:00Z"),
-      }),
-    ).toBe("added");
   });
 });

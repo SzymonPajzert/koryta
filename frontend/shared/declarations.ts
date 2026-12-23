@@ -16,7 +16,7 @@
  */
 import { z } from "zod";
 import { isoDay } from "./dates";
-import { pageIsPublic } from "./model";
+import { pageIsPublic, type Note, type NoteSource } from "./model";
 import { normalizePersonName } from "./names";
 import { isAutomatedUid } from "./stats";
 
@@ -1528,8 +1528,8 @@ export type PersonDeclarationSearch = {
 };
 
 /** A link to a person's declaration somebody found by hand and gave on the
- * page (`declarationLinks`), for the crawl to fetch. Who gave it stays on the
- * server: the page says only whether it was this reader. */
+ * page, for the crawl to fetch: an entry of that reader's note
+ * (`NoteSource.declarationGivenAt`). */
 export type PersonDeclarationLink = {
   url: string;
   /** When it was given, ISO. */
@@ -1540,7 +1540,7 @@ export type PersonDeclarationLink = {
 /** The longest link the page takes, as the ingest takes a declaration's. */
 export const MAX_DECLARATION_LINK_LENGTH = 2000;
 
-/** `POST /api/nodes/<id>/declaration-links`. */
+/** What the field for the link takes. */
 export const declarationLinkSchema = z.object({
   url: z
     .string()
@@ -1559,19 +1559,66 @@ export const declarationLinkSchema = z.object({
     }, "an http(s) address"),
 });
 
+/** A note's entries with the link to the person's declaration among them: the
+ * entry that has the address already, marked, or a new one. */
+export function withDeclarationLink(
+  sources: readonly NoteSource[],
+  url: string,
+  at: string,
+): NoteSource[] {
+  if (sources.some((source) => source.url === url)) {
+    return sources.map((source) =>
+      source.url === url ? { declarationGivenAt: at, ...source } : source,
+    );
+  }
+  return [
+    ...sources,
+    {
+      kind: "source",
+      url,
+      note: "Oświadczenie majątkowe",
+      declarationGivenAt: at,
+    },
+  ];
+}
+
+/** An entry that is one. Checked as it is read, because the browser writes a
+ * note and nothing checks it there. */
+const declarationEntrySchema = declarationLinkSchema.extend({
+  declarationGivenAt: z.string(),
+});
+
+/** The links to the person's declaration in the notes on their page, the
+ * oldest first and each address once. */
+export function declarationLinksOf(
+  notes: readonly Note[],
+  /** Who asks: their own links are marked so. */
+  uid: string | undefined,
+): PersonDeclarationLink[] {
+  const given = notes.flatMap((note) =>
+    (note.sources ?? []).flatMap((source) => {
+      const { data } = declarationEntrySchema.safeParse(source);
+      if (!data) return [];
+      const { url, declarationGivenAt: at } = data;
+      return [{ url, at, mine: note.userUid === uid }];
+    }),
+  );
+  given.sort((a, b) => a.at.localeCompare(b.at));
+  return given.filter(
+    (link, i) => given.findIndex(({ url }) => url === link.url) === i,
+  );
+}
+
 /** `GET /api/nodes/<id>/declaration-crops`: the crops of a draft's
  * declarations and where its publication stands, for a signed-in reader of
  * the page before it is public (decision on 2026-11-20), and with no crop,
- * the elections it won, the searches for their declarations and the links
- * readers gave. */
+ * the elections it won and the searches for their declarations. */
 export type PersonDeclarationCrops = {
   publication: PersonPublicationState | null;
   /** The ones that tell most first (`cropOrder`). */
   crops: PersonDeclarationCrop[];
   /** Only where there is no crop: the newest first. */
   searches: PersonDeclarationSearch[];
-  /** Only where there is no crop: the oldest first. */
-  links: PersonDeclarationLink[];
 };
 
 /** How much a crop says about its page, for the order it is shown in: a

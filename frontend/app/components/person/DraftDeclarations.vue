@@ -100,8 +100,9 @@
           </li>
         </ul>
 
-        <!-- With no crop, the links readers found by hand, and the field to give
-         one: the crawl fetches them (decision on 2026-11-20). -->
+        <!-- With no crop, the links readers found by hand, out of their notes on
+         the page, and the field to give one: the crawl fetches them (decisions
+         on 2026-11-20 and 2026-12-23). -->
         <template v-if="line.kind === 'missing'">
           <ul v-if="line.links.length > 0" class="ddecl__links">
             <li
@@ -191,6 +192,7 @@ import {
   mdiOpenInNew,
 } from "@mdi/js";
 import { authRequest, useAuthState } from "~/composables/auth";
+import { useNotes } from "~/composables/notes";
 import {
   cropsLine,
   searchState,
@@ -200,6 +202,8 @@ import {
 import { longDate, warsawDate } from "~~/shared/dates";
 import {
   declarationLinkSchema,
+  declarationLinksOf,
+  withDeclarationLink,
   type PersonDeclarationCrops,
   type PersonDeclarationLink,
 } from "~~/shared/declarations";
@@ -210,7 +214,7 @@ const props = defineProps<{
   birthDate: string | null;
 }>();
 
-const { isAdmin } = useAuthState();
+const { user, isAdmin } = useAuthState();
 
 const { data } = useAsyncData<PersonDeclarationCrops | null>(
   `person-draft-declarations-${props.nodeId}`,
@@ -222,7 +226,21 @@ const { data } = useAsyncData<PersonDeclarationCrops | null>(
   { server: false, lazy: true },
 );
 
-const line = computed(() => (data.value ? cropsLine(data.value) : null));
+const { userNote, otherNotes, editSources } = useNotes(
+  computed(() => props.nodeId),
+  "person",
+);
+
+const links = computed(() =>
+  declarationLinksOf(
+    [userNote.value, ...otherNotes.value].filter((note) => note !== null),
+    user.value?.uid,
+  ),
+);
+
+const line = computed(() =>
+  data.value ? cropsLine(data.value, links.value) : null,
+);
 
 const showAll = ref(false);
 
@@ -301,38 +319,26 @@ const linkValid = computed(
   () => declarationLinkSchema.safeParse({ url: newLink.value }).success,
 );
 
-/** Sends the link, and takes the page's declarations as the answer brings
- * them, the link among them. */
+/** Saves the link in the reader's own note on the page. One the page has
+ * already is left as it is, whoever gave it. */
 async function addLink() {
   if (!linkValid.value || sending.value) return;
+  const url = newLink.value.trim();
   sending.value = true;
   linkError.value = null;
   try {
-    data.value = await authRequest<PersonDeclarationCrops>(
-      `/api/nodes/${props.nodeId}/declaration-links`,
-      { method: "POST", body: { url: newLink.value.trim() } },
-    );
+    if (!links.value.some((link) => link.url === url)) {
+      await editSources((sources) =>
+        withDeclarationLink(sources, url, new Date().toISOString()),
+      );
+    }
     newLink.value = "";
   } catch (error) {
-    linkError.value = linkRefusal(error);
+    console.error("Failed to save the link to a declaration", error);
+    linkError.value = "Nie udało się zapisać linku. Spróbuj ponownie.";
   } finally {
     sending.value = false;
   }
-}
-
-/** What to tell the reader a link was refused for: the server's own words
- * for the day's limit, and the page's for the rest. */
-function linkRefusal(error: unknown): string {
-  const failure = error as {
-    statusCode?: unknown;
-    data?: { message?: unknown } | null;
-  } | null;
-  const message = failure?.data?.message;
-  if (failure?.statusCode === 429 && typeof message === "string") {
-    return message;
-  }
-  if (failure?.statusCode === 400) return "To nie jest adres strony.";
-  return "Nie udało się zapisać linku. Spróbuj ponownie.";
 }
 
 /** When a link was given, and whether by this reader: „dziś, przez Ciebie”,

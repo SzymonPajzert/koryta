@@ -349,7 +349,11 @@ describe("NoteEditor", () => {
   });
 
   it("keeps an entry filed elsewhere on the page while it is open", async () => {
-    const own = { note: "pierwsza", kind: "source" as const };
+    const own = {
+      url: "https://bip.example.pl/oswiadczenie.pdf",
+      note: "pierwsza",
+      kind: "source" as const,
+    };
     const filed = { note: "fakt z artykułu", kind: "source" as const };
     const userNote = ref({ sources: [own] });
     const saved = vi.fn(async (note: { sources: (typeof own)[] }) => {
@@ -377,15 +381,23 @@ describe("NoteEditor", () => {
     await wrapper.get("textarea").setValue("pierwsza, poprawiona");
     userNote.value = { sources: [own, filed] };
     await flushPromises();
-    // An admin's word on an entry adds none.
+    // An admin's word on an entry adds none, and the mark that the box of
+    // declaration links puts on an address already here comes along.
+    const declarationGivenAt = "2026-12-23T18:00:00.000Z";
     userNote.value = {
-      sources: [{ ...own, adminStatus: "resolved" } as typeof own, filed],
+      sources: [
+        { ...own, adminStatus: "resolved", declarationGivenAt } as typeof own,
+        filed,
+      ],
     };
     await flushPromises();
     await press("Zapisz");
 
     expect(saved).toHaveBeenCalledWith({
-      sources: [{ ...own, note: "pierwsza, poprawiona" }, filed],
+      sources: [
+        { ...own, note: "pierwsza, poprawiona", declarationGivenAt },
+        filed,
+      ],
     });
     expect(wrapper.findAll(".note-entry__text").map((p) => p.text())).toEqual([
       "pierwsza, poprawiona",

@@ -58,13 +58,11 @@ function answer(
   crops: PersonDeclarationCrop[],
   publication: PersonDeclarationCrops["publication"] = null,
   searches: PersonDeclarationSearch[] = [],
-  links: PersonDeclarationCrops["links"] = [],
 ): PersonDeclarationCrops {
   return {
     publication,
     crops: [...crops].sort((a, b) => cropOrder(a) - cropOrder(b)),
     searches,
-    links,
   };
 }
 
@@ -136,7 +134,7 @@ describe("cropsLine", () => {
         mine: true,
       },
     ];
-    expect(cropsLine(answer([], null, searches, links))).toEqual({
+    expect(cropsLine(answer([], null, searches), links)).toEqual({
       kind: "missing",
       text: "Nie mamy oświadczenia majątkowego.",
       note: null,
@@ -146,7 +144,7 @@ describe("cropsLine", () => {
       links,
     });
     // A link given before the page's wins were taken off it still shows.
-    expect(cropsLine(answer([], null, [], links))?.kind).toBe("missing");
+    expect(cropsLine(answer([]), links)?.kind).toBe("missing");
   });
 
   it("leads with a declaration nothing was cut from only when there is nothing else", () => {

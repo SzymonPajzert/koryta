@@ -257,8 +257,11 @@ async function seedDatabase() {
       sources: [
         {
           kind: "source",
-          url: "https://example.org/kowalski-rada-nadzorcza",
-          note: "Wzmianka o powołaniu do rady nadzorczej - notatka prasowa z maja.",
+          url: "https://bip.testowice.example/oswiadczenia/2018/rada-gminy/kowalski-jan-oswiadczenie-majatkowe-2018.pdf",
+          note: "Oświadczenie majątkowe",
+          // Drawn as given on his page while it is a draft, in
+          // tests/visual/person-draft-declarations.spec.ts.
+          declarationGivenAt: "2026-05-04T09:15:00.000Z",
         },
         {
           kind: "change_request",

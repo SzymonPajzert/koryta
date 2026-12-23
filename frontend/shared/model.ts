@@ -914,6 +914,11 @@ export type NoteSource = {
    * save that this entry has already been through it. */
   articleNodeId?: string;
 
+  /** When a reader gave this link as the person's asset declaration, ISO
+   * (`withDeclarationLink`): it is for the BIP crawl to fetch, and never an
+   * article, wherever it is kept. */
+  declarationGivenAt?: string;
+
   // Admin triage of an individual source. Each source is reviewed separately.
   adminStatus?: NoteAdminStatus;
   adminType?: string;

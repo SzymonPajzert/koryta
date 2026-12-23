@@ -94,6 +94,31 @@ describe("notes", () => {
     });
   });
 
+  it("lets a reader read a note they have not written yet, and start it, as editSources does", async () => {
+    const add = (url: string) =>
+      runTransaction(reader, async (transaction) => {
+        const ref = doc(reader, "notes/person_reader");
+        const stored = (await transaction.get(ref)).data();
+        transaction.set(
+          ref,
+          {
+            nodeId: "person",
+            userUid: "reader",
+            sources: [...(stored?.sources ?? []), { url }],
+          },
+          { merge: true },
+        );
+      });
+    await add("https://bip.example.com/a.pdf");
+    await add("https://bip.example.com/b.pdf");
+
+    const stored = await getDoc(doc(reader, "notes/person_reader"));
+    expect(stored.data()?.sources).toEqual([
+      { url: "https://bip.example.com/a.pdf" },
+      { url: "https://bip.example.com/b.pdf" },
+    ]);
+  });
+
   it("does not let a reader overwrite somebody else's note", async () => {
     // The hole: the old rule looked only at the incoming document, and this
     // one says it is the reader's.

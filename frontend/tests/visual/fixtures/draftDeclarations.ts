@@ -3,7 +3,6 @@ import type {
   PersonDeclarationCrop,
   PersonDeclarationCrops,
 } from "../../../shared/declarations";
-import { NOW } from "../clock";
 import { DOCUMENT_HOST } from "./declarations";
 
 /** What a draft person's page is answered with in
@@ -79,7 +78,6 @@ export const waiting: PersonDeclarationCrops = {
     }),
   ],
   searches: [],
-  links: [],
 };
 
 /** Matched on the page's date, and held: a candidacy in two places. */
@@ -96,7 +94,6 @@ export const held: PersonDeclarationCrops = {
     crop(2),
   ],
   searches: [],
-  links: [],
 };
 
 /** Settled on another day than the page's: likely a namesake's. */
@@ -113,11 +110,10 @@ export const anotherDay: PersonDeclarationCrops = {
     crop(3),
   ],
   searches: [],
-  links: [],
 };
 
-/** No crop: three local elections won, what the crawler found for each, and
- * a link this reader gave today. */
+/** No crop: three local elections won, and what the crawler found for each.
+ * The link a reader gave is in the seed, in a note on this person. */
 export const missing: PersonDeclarationCrops = {
   publication: null,
   crops: [],
@@ -148,13 +144,6 @@ export const missing: PersonDeclarationCrops = {
       reason: "unnamed",
       files: 3,
       bipUrl: `https://${DOCUMENT_HOST}/rada-gminy`,
-    },
-  ],
-  links: [
-    {
-      url: `https://${DOCUMENT_HOST}/oswiadczenia/2018/rada-gminy/kowalski-jan-oswiadczenie-majatkowe-2018.pdf`,
-      at: NOW.toISOString(),
-      mine: true,
     },
   ],
 };

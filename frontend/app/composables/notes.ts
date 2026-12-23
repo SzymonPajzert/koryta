@@ -21,7 +21,12 @@ import {
 } from "@mdi/js";
 import { useAuthState } from "./auth";
 import { withArticleIds } from "~/utils/notePromotion";
-import type { Note, NoteEntryKind, NodeType } from "~~/shared/model";
+import type {
+  Note,
+  NoteEntryKind,
+  NoteSource,
+  NodeType,
+} from "~~/shared/model";
 
 /** How each note entry kind presents itself: the label on its chip, the button
  * that creates one, the tooltip under that button, the prompt above the text
@@ -232,11 +237,40 @@ export function useNotes(
     });
   };
 
+  /** Changes the entries of the reader's note, which it starts where there is
+   * none, from outside the editor.
+   *
+   * A transaction for the reason `attachArticleIds` is one: `userNote` may be
+   * behind what is stored, and is empty until the notes have loaded. */
+  const editSources = async (edit: (sources: NoteSource[]) => NoteSource[]) => {
+    if (!user.value) throw new Error("User must be logged in");
+    const userUid = user.value.uid;
+    const nodeId = nodeRef.value;
+    const ref = doc(db, "notes", `${nodeId}_${userUid}`);
+    await runTransaction(db, async (transaction) => {
+      const snapshot = await transaction.get(ref);
+      const stored = snapshot.data() as Note | undefined;
+      const now = serverTimestamp();
+      transaction.set(
+        ref,
+        {
+          userUid,
+          nodeId,
+          sources: edit(stored?.sources ?? []),
+          updatedAt: now,
+          ...(stored ? {} : { createdAt: now }),
+        },
+        { merge: true },
+      );
+    });
+  };
+
   return {
     userNote,
     // TODO enable users seeing other users nodes
     otherNotes,
     saveNote,
     attachArticleIds,
+    editSources,
   };
 }

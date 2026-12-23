@@ -4,6 +4,8 @@ import {
   cropPriority,
   machineSettles,
   declarationIngestSchema,
+  declarationLinksOf,
+  withDeclarationLink,
   extractId,
   isPng,
   nameFitsPage,
@@ -15,6 +17,7 @@ import {
   sumUpOutcomes,
   type ReaderAnswer,
 } from "../../shared/declarations";
+import type { Note, NoteSource } from "../../shared/model";
 
 const TODAY = new Date("2026-10-29T12:00:00Z");
 
@@ -522,5 +525,86 @@ describe("isPng / pngSize", () => {
     expect(isPng(png)).toBe(true);
     expect(pngSize(png)).toEqual({ width: 999, height: 101 });
     expect(isPng(Uint8Array.from([0xff, 0xd8, 0xff, 0xe0]))).toBe(false);
+  });
+});
+
+describe("links to a declaration, in the notes on a page", () => {
+  const FILE = "https://bip.strzelin.pl/rada/kowalska.pdf";
+  const LISTING = "https://strzelin.pl/oswiadczenia?rok=2018";
+  const at = (day: string) => `${day}T10:00:00.000Z`;
+
+  const article: NoteSource = {
+    kind: "source",
+    url: "https://example.pl/a",
+    note: "Ciekawe",
+  };
+  const declaration = (url: string, day: string): NoteSource => ({
+    kind: "source",
+    url,
+    note: "Oświadczenie majątkowe",
+    declarationGivenAt: at(day),
+  });
+  const note = (userUid: string, ...sources: NoteSource[]): Note => ({
+    userUid,
+    nodeId: "kowalska",
+    sources,
+  });
+
+  it("adds the link after what the reader has written", () => {
+    expect(withDeclarationLink([], FILE, at("2026-11-20"))).toEqual([
+      declaration(FILE, "2026-11-20"),
+    ]);
+    expect(withDeclarationLink([article], FILE, at("2026-11-20"))).toEqual([
+      article,
+      declaration(FILE, "2026-11-20"),
+    ]);
+  });
+
+  it("marks the entry that has the address already, in the reader's words", () => {
+    const cited = { ...article, url: FILE, note: "Radna od 2018" };
+    const marked = withDeclarationLink(
+      [cited, article],
+      FILE,
+      at("2026-11-20"),
+    );
+    expect(marked).toEqual([
+      { ...cited, declarationGivenAt: at("2026-11-20") },
+      article,
+    ]);
+    // Given again later, it stays as it was.
+    expect(withDeclarationLink(marked, FILE, at("2026-12-01"))).toEqual(marked);
+  });
+
+  it("lists every reader's, the oldest first, and which are the asker's", () => {
+    const notes = [
+      note("reader", article, declaration(FILE, "2026-11-20")),
+      note("someone", declaration(LISTING, "2026-11-19")),
+      { userUid: "nobody", nodeId: "kowalska" },
+    ];
+    expect(declarationLinksOf(notes, "reader")).toEqual([
+      { url: LISTING, at: at("2026-11-19"), mine: false },
+      { url: FILE, at: at("2026-11-20"), mine: true },
+    ]);
+  });
+
+  it("lists an address once, as it was first given", () => {
+    const notes = [
+      note("reader", declaration(FILE, "2026-11-21")),
+      note("someone", declaration(FILE, "2026-11-20")),
+    ];
+    expect(declarationLinksOf(notes, "reader")).toEqual([
+      { url: FILE, at: at("2026-11-20"), mine: false },
+    ]);
+  });
+
+  it("leaves out what is no web address, or no date, whoever wrote it there", () => {
+    const written = [
+      declaration("javascript:alert(1)", "2026-11-20"),
+      { ...declaration(FILE, "2026-11-20"), url: undefined },
+      { ...declaration(FILE, "2026-11-20"), declarationGivenAt: 1 },
+    ] as NoteSource[];
+    expect(declarationLinksOf([note("someone", ...written)], "reader")).toEqual(
+      [],
+    );
   });
 });

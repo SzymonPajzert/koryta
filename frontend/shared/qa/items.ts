@@ -139,6 +139,7 @@ export { default as liczba_na_admin } from "./items/liczba-na-admin";
 export { default as linia_postepu_pod_licznikiem } from "./items/linia-postepu-pod-licznikiem";
 export { default as link_do_cytatu_w_artykule } from "./items/link-do-cytatu-w-artykule";
 export { default as link_do_osoby_z_panelu_z_nazwiskiem } from "./items/link-do-osoby-z-panelu-z-nazwiskiem";
+export { default as link_do_oswiadczenia_w_notatce } from "./items/link-do-oswiadczenia-w-notatce";
 export { default as link_do_partii_w_czasie } from "./items/link-do-partii-w-czasie";
 export { default as link_do_zakladki_na_glownej } from "./items/link-do-zakladki-na-glownej";
 export { default as link_z_malymi_literami_prowadzi_do_strony } from "./items/link-z-malymi-literami-prowadzi-do-strony";

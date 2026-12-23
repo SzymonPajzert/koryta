@@ -1,16 +1,23 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
-import { ref } from "vue";
+import { ref, type Ref } from "vue";
 import PersonDraftDeclarations from "../../../app/components/person/DraftDeclarations.vue";
 import type {
   PersonDeclarationCrop,
   PersonDeclarationCrops,
 } from "../../../shared/declarations";
+import type { Note, NoteSource } from "../../../shared/model";
 
-const { mockAuthRequest, isAdmin } = vi.hoisted(() => ({
+const { mockAuthRequest, isAdmin, notes } = vi.hoisted(() => ({
   mockAuthRequest: vi.fn(),
   isAdmin: { value: false },
+  /** The notes on the page: the reader's own and the others'. */
+  notes: {} as {
+    userNote: Ref<Note | null>;
+    otherNotes: Ref<Note[]>;
+    editSources: ReturnType<typeof vi.fn>;
+  },
 }));
 
 vi.mock("~/composables/auth", () => ({
@@ -20,6 +27,8 @@ vi.mock("~/composables/auth", () => ({
     isAdmin: ref(isAdmin.value),
   }),
 }));
+
+vi.mock("~/composables/notes", () => ({ useNotes: () => notes }));
 
 const PNG = "data:image/png;base64,AAAA";
 
@@ -45,35 +54,35 @@ function crop(
   };
 }
 
-/** The endpoints, by node: its crops, every crop's pictures, and a link
- * given, which the node's answer then lists as this reader's. */
+/** The endpoints, by node: its crops, and every crop's pictures. */
 function answer(byNode: Record<string, PersonDeclarationCrops>) {
-  mockAuthRequest.mockImplementation(
-    async (url: string, options?: { body?: { url: string } }) => {
-      const linked = /^\/api\/nodes\/([^/]+)\/declaration-links$/.exec(
-        url,
-      )?.[1];
-      if (linked) {
-        const page = byNode[linked]!;
-        page.links = [
-          ...page.links,
-          { url: options!.body!.url, at: new Date().toISOString(), mine: true },
-        ];
-        return structuredClone(page);
-      }
-      const node = /^\/api\/nodes\/([^/]+)\/declaration-crops$/.exec(url)?.[1];
-      if (node) {
-        const found = byNode[node];
-        if (found) return found;
-        throw Object.assign(new Error("No draft"), { statusCode: 404 });
-      }
-      if (/^\/api\/declarations\/[^/]+\/images$/.test(url)) {
-        return { date: PNG, name: PNG };
-      }
-      throw new Error(`unexpected ${url}`);
-    },
-  );
+  mockAuthRequest.mockImplementation(async (url: string) => {
+    const node = /^\/api\/nodes\/([^/]+)\/declaration-crops$/.exec(url)?.[1];
+    if (node) {
+      const found = byNode[node];
+      if (found) return found;
+      throw Object.assign(new Error("No draft"), { statusCode: 404 });
+    }
+    if (/^\/api\/declarations\/[^/]+\/images$/.test(url)) {
+      return { date: PNG, name: PNG };
+    }
+    throw new Error(`unexpected ${url}`);
+  });
 }
+
+/** A link to the declaration, in somebody else's note on the page. */
+const givenBefore: Note = {
+  userUid: "someone",
+  nodeId: "kowalska",
+  sources: [
+    {
+      kind: "source",
+      url: "https://bip.strzelin.pl/a.pdf",
+      note: "Oświadczenie majątkowe",
+      declarationGivenAt: "2026-11-18T10:00:00.000Z",
+    },
+  ],
+};
 
 const imageCalls = () =>
   mockAuthRequest.mock.calls
@@ -93,11 +102,22 @@ describe("PersonDraftDeclarations", () => {
   beforeEach(() => {
     vi.clearAllMocks();
     isAdmin.value = false;
+    notes.userNote = ref(null);
+    notes.otherNotes = ref([]);
+    notes.editSources = vi.fn(
+      async (edit: (sources: NoteSource[]) => NoteSource[]) => {
+        notes.userNote.value = {
+          userUid: "reader",
+          nodeId: "kowalska",
+          sources: edit(notes.userNote.value?.sources ?? []),
+        };
+      },
+    );
   });
 
   it("shows nothing for a draft with nothing to say, or when the endpoint refuses", async () => {
     answer({
-      empty: { publication: null, crops: [], searches: [], links: [] },
+      empty: { publication: null, crops: [], searches: [] },
     });
     const empty = await mount("empty");
     expect(
@@ -120,7 +140,6 @@ describe("PersonDraftDeclarations", () => {
           crop({ id: "third-p0", answers: 0 }),
         ],
         searches: [],
-        links: [],
       },
     });
     const block = await mount("three");
@@ -155,7 +174,6 @@ describe("PersonDraftDeclarations", () => {
         }),
       ],
       searches: [],
-      links: [],
     };
     answer({ held, held2: held });
 
@@ -199,7 +217,6 @@ describe("PersonDraftDeclarations", () => {
             bipUrl: "https://bip.strzelin.pl/rada",
           },
         ],
-        links: [],
       },
     });
     const block = await mount("missing");
@@ -232,7 +249,6 @@ describe("PersonDraftDeclarations", () => {
           }),
         ],
         searches: [],
-        links: [],
       },
     });
     const block = await mount("failed");
@@ -247,7 +263,7 @@ describe("PersonDraftDeclarations", () => {
     expect(imageCalls()).toEqual([]);
   });
 
-  it("takes a link found by hand and lists it as the reader's", async () => {
+  it("puts a link found by hand into the reader's note, and lists it as theirs", async () => {
     answer({
       linking: {
         publication: null,
@@ -263,10 +279,19 @@ describe("PersonDraftDeclarations", () => {
             bipUrl: null,
           },
         ],
-        links: [],
       },
     });
+    const written = { url: "https://example.pl/a", note: "Ciekawe" };
+    notes.userNote.value = {
+      userUid: "reader",
+      nodeId: "linking",
+      sources: [written],
+    };
     const block = await mount("linking");
+    // What is in the note already is no declaration.
+    expect(block.find('[data-testid="draft-declaration-link"]').exists()).toBe(
+      false,
+    );
     const add = block.find("[data-link-add]");
     expect(add.attributes("disabled")).toBeDefined();
 
@@ -274,15 +299,20 @@ describe("PersonDraftDeclarations", () => {
     expect(add.attributes("disabled")).toBeDefined();
 
     const url = "https://bip.strzelin.pl/rada/kowalska.pdf";
-    await block.find("[data-link-field] input").setValue(url);
+    await block.find("[data-link-field] input").setValue(`${url} `);
     expect(add.attributes("disabled")).toBeUndefined();
     await block.find('[data-testid="draft-declaration-add"]').trigger("submit");
     await flushPromises();
 
-    expect(mockAuthRequest).toHaveBeenCalledWith(
-      "/api/nodes/linking/declaration-links",
-      { method: "POST", body: { url } },
-    );
+    expect(notes.userNote.value.sources).toEqual([
+      written,
+      {
+        kind: "source",
+        url,
+        note: "Oświadczenie majątkowe",
+        declarationGivenAt: expect.any(String),
+      },
+    ]);
     const given = block.findAll('[data-testid="draft-declaration-link"]');
     expect(given).toHaveLength(1);
     expect(given[0]!.text().replace(/\s+/g, " ")).toBe(
@@ -294,43 +324,45 @@ describe("PersonDraftDeclarations", () => {
     ).toBe("");
   });
 
-  it("says why a link was refused, in the server's words for the day's limit", async () => {
-    answer({
-      limited: {
-        publication: null,
-        crops: [],
-        searches: [],
-        links: [
-          {
-            url: "https://bip.strzelin.pl/a.pdf",
-            at: "2026-11-18T10:00:00Z",
-            mine: false,
-          },
-        ],
-      },
-    });
-    const block = await mount("limited");
-    mockAuthRequest.mockImplementationOnce(async () => {
-      throw Object.assign(new Error("429"), {
-        statusCode: 429,
-        data: {
-          message: "Na dziś przyjęliśmy już tyle Twoich linków, ile możemy.",
-        },
-      });
-    });
-    await block
-      .find("[data-link-field] input")
-      .setValue("https://bip.strzelin.pl/b.pdf");
+  it("lists somebody else's link, and writes no second note of it", async () => {
+    answer({ known: { publication: null, crops: [], searches: [] } });
+    notes.otherNotes.value = [givenBefore];
+    const block = await mount("known");
+
+    // Enough for the block to show, with no election won.
+    expect(
+      block
+        .find('[data-testid="draft-declaration-link"]')
+        .text()
+        .replace(/\s+/g, " "),
+    ).toBe("bip.strzelin.pl/a.pdf 18 listopada 2026");
+
+    const field = block.find("[data-link-field] input");
+    await field.setValue("https://bip.strzelin.pl/a.pdf");
+    await block.find('[data-testid="draft-declaration-add"]').trigger("submit");
+    await flushPromises();
+    expect(notes.editSources).not.toHaveBeenCalled();
+    expect((field.element as HTMLInputElement).value).toBe("");
+  });
+
+  it("says when a link was not saved, and keeps it in the field", async () => {
+    answer({ failing: { publication: null, crops: [], searches: [] } });
+    notes.otherNotes.value = [givenBefore];
+    notes.editSources.mockRejectedValueOnce(new Error("offline"));
+    vi.spyOn(console, "error").mockImplementationOnce(() => {});
+    const block = await mount("failing");
+
+    const field = block.find("[data-link-field] input");
+    await field.setValue("https://bip.strzelin.pl/b.pdf");
     await block.find('[data-testid="draft-declaration-add"]').trigger("submit");
     await flushPromises();
 
     expect(block.find("[data-link-field]").text()).toContain(
-      "Na dziś przyjęliśmy już tyle Twoich linków, ile możemy.",
+      "Nie udało się zapisać linku. Spróbuj ponownie.",
     );
-    // Somebody else's link, from another day.
-    expect(
-      block.find('[data-testid="draft-declaration-link"]').text(),
-    ).toContain("18 listopada 2026");
+    expect((field.element as HTMLInputElement).value).toBe(
+      "https://bip.strzelin.pl/b.pdf",
+    );
   });
 
   it("folds under its line, and stays folded on that page and no other", async () => {
@@ -339,7 +371,6 @@ describe("PersonDraftDeclarations", () => {
       publication: null,
       crops: [crop({ id: "fold-p0" }), crop({ id: "fold2-p0", answers: 0 })],
       searches: [],
-      links: [],
     };
     answer({ folded: three, other: structuredClone(three) });
 
@@ -384,7 +415,7 @@ describe("PersonDraftDeclarations", () => {
   it("opens as the page loads where the browser keeps nothing usable", async () => {
     localStorage.setItem("koryta:osoba:oswiadczenia-zwiniete", "{not json");
     answer({
-      broken: { publication: null, crops: [crop()], searches: [], links: [] },
+      broken: { publication: null, crops: [crop()], searches: [] },
     });
     const block = await mount("broken");
     expect(block.get("[data-fold-toggle]").attributes("aria-expanded")).toBe(

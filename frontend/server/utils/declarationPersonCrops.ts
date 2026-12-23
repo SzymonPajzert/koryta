@@ -1,7 +1,4 @@
-import { createHash } from "node:crypto";
 import type { DocumentData, Firestore } from "firebase-admin/firestore";
-import { Timestamp } from "firebase-admin/firestore";
-import { warsawDate } from "~~/shared/dates";
 import { pageIsPublic } from "~~/shared/model";
 import {
   candidacyStatuses,
@@ -16,7 +13,6 @@ import {
   type PageOutcome,
   type PersonDeclarationCrop,
   type PersonDeclarationCrops,
-  type PersonDeclarationLink,
   type PersonDeclarationSearch,
   type PersonPublicationState,
   type PublicationHoldReason,
@@ -27,16 +23,6 @@ import { resolveMergedNode } from "./merge";
 import { pagesWithAPublicPost } from "./publicPosts";
 
 const CANDIDACIES = "declarationCandidacies";
-
-/** Links to declarations readers found by hand, one document a page and
- * address (`linkId`): what the crawl should fetch for a draft it has no crop
- * of. Server only, as every declarations collection is. */
-export const LINKS = "declarationLinks";
-
-/** Links one reader may give in a Warsaw day: far more than a sitting of
- * research by hand, few enough that one account cannot flood the crawl's
- * list. */
-export const LINKS_PER_DAY = 50;
 
 /** The draft a page id leads to, through merges: refused as a 404 for a page
  * that is gone, no person's, or public, which says no more of its
@@ -71,8 +57,6 @@ export async function draftPerson(db: Firestore, id: string): Promise<string> {
 export async function personDeclarationCrops(
   db: Firestore,
   personId: string,
-  /** Who asks: their own links are marked so. */
-  uid: string,
 ): Promise<PersonDeclarationCrops> {
   const [snapshot, record] = await Promise.all([
     db
@@ -85,85 +69,11 @@ export async function personDeclarationCrops(
     .filter((doc) => doc.get("status") !== "withdrawn")
     .map((doc) => cropOf(doc.id, doc.data(), personId))
     .sort((a, b) => cropOrder(a) - cropOrder(b) || b.answers - a.answers);
-  const [publication, searches, links] = await Promise.all([
+  const [publication, searches] = await Promise.all([
     publicationOf(db, personId, record.data()),
     crops.length > 0 ? [] : searchesOf(db, personId),
-    crops.length > 0 ? [] : linksOf(db, personId, uid),
   ]);
-  return { publication, crops, searches, links };
-}
-
-/** One document a page and address: the same link given twice, by anybody,
- * is one link. */
-export function linkId(personId: string, url: string): string {
-  const hash = createHash("sha256").update(url).digest("hex").slice(0, 16);
-  return `${personId}_${hash}`;
-}
-
-/** The links readers gave for the page, the oldest first. */
-async function linksOf(
-  db: Firestore,
-  personId: string,
-  uid: string,
-): Promise<PersonDeclarationLink[]> {
-  const snapshot = await db
-    .collection(LINKS)
-    .where("personId", "==", personId)
-    .get();
-  return snapshot.docs
-    .map((doc) => ({
-      url: String(doc.get("url") ?? ""),
-      at: isoOf(doc.get("createdAt")),
-      mine: doc.get("uid") === uid,
-    }))
-    .sort((a, b) => a.at.localeCompare(b.at));
-}
-
-/** A stored instant as ISO: a Firestore Timestamp, or nothing. */
-function isoOf(value: unknown): string {
-  return value && typeof (value as { toDate?: unknown }).toDate === "function"
-    ? (value as { toDate: () => Date }).toDate().toISOString()
-    : "";
-}
-
-/**
- * Stores a link to the page's declaration a reader found by hand, for the
- * crawl to fetch (`status` "new" until it has). A link the page has already
- * is left as it was, whoever gave it. Past `LINKS_PER_DAY` of this reader's
- * links in the Warsaw day, refused with a 429.
- */
-export async function addDeclarationLink(
-  db: Firestore,
-  args: { personId: string; url: string; uid: string; now?: Date },
-): Promise<"added" | "known"> {
-  const now = args.now ?? new Date();
-  const day = warsawDate(now);
-  const ref = db.collection(LINKS).doc(linkId(args.personId, args.url));
-  const today = await db
-    .collection(LINKS)
-    .where("uid", "==", args.uid)
-    .where("day", "==", day)
-    .count()
-    .get();
-  if (today.data().count >= LINKS_PER_DAY) {
-    throw createError({
-      statusCode: 429,
-      message: "Na dziś przyjęliśmy już tyle Twoich linków, ile możemy.",
-    });
-  }
-  return db.runTransaction(async (tx) => {
-    if ((await tx.get(ref)).exists) return "known";
-    tx.create(ref, {
-      personId: args.personId,
-      url: args.url,
-      host: new URL(args.url).host,
-      uid: args.uid,
-      day,
-      status: "new",
-      createdAt: Timestamp.fromDate(now),
-    });
-    return "added";
-  });
+  return { publication, crops, searches };
 }
 
 function cropOf(

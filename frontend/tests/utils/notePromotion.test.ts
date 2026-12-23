@@ -49,6 +49,14 @@ describe("sourcesToPromote", () => {
       ]),
     ).toEqual([]);
   });
+
+  it("leaves a declaration's link, on a site that is no BIP too", () => {
+    expect(
+      sourcesToPromote([
+        source({ declarationGivenAt: "2026-11-20T10:00:00.000Z" }),
+      ]),
+    ).toEqual([]);
+  });
 });
 
 describe("withArticleIds", () => {

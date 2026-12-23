@@ -191,7 +191,7 @@ test("osoba-szkic-oswiadczenia-brak", SLUG, async ({ page }, testInfo) => {
   );
   await expect(panel.getByTestId("draft-declaration-search")).toHaveCount(3);
   await expect(panel.getByTestId("draft-declaration-link")).toContainText(
-    "dziś, przez Ciebie",
+    "4 maja 2026",
   );
   await expect(panel.locator("[data-link-field]")).toBeVisible();
 

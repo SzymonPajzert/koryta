@@ -50,10 +50,13 @@ export type CropsLine = {
 
 /** The line over a draft's crops, or null for a page with nothing to say:
  * no crop, no local election won since 2014 and no link given. */
-export function cropsLine(data: PersonDeclarationCrops): CropsLine | null {
+export function cropsLine(
+  data: PersonDeclarationCrops,
+  links: PersonDeclarationLink[] = [],
+): CropsLine | null {
   const [lead, ...rest] = data.crops;
   if (!lead) {
-    return data.searches.length > 0 || data.links.length > 0
+    return data.searches.length > 0 || links.length > 0
       ? {
           kind: "missing",
           text: "Nie mamy oświadczenia majątkowego.",
@@ -61,7 +64,7 @@ export function cropsLine(data: PersonDeclarationCrops): CropsLine | null {
           lead: null,
           rest: [],
           searches: data.searches,
-          links: data.links,
+          links,
         }
       : null;
   }
