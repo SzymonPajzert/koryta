@@ -112,7 +112,11 @@ type EdgeInfo = {
   target: string | null;
   deleted: boolean;
 };
-type FactInfo = { name: string };
+type FactInfo = {
+  name: string;
+  /** The page the fact was matched to. */
+  personId: string | null;
+};
 type ProposedInfo = { name: string | null; type: string | null };
 
 /** A map whose entries age out, and whose oldest go first when it is full. */
@@ -223,6 +227,9 @@ export async function resolveFeedTargets(
     const edge = read.edges.get(ref.id);
     if (edge === undefined) continue;
     for (const end of endsOf(ref, edge) ?? []) nodeIds.add(end);
+  }
+  for (const fact of read.extractions.values()) {
+    if (fact?.personId) nodeIds.add(fact.personId);
   }
 
   await read.nodeChains(nodeIds);
@@ -443,6 +450,9 @@ class Reads {
     if (ref.collection === "extractions") {
       const fact = this.extractions.get(ref.id);
       if (!fact) return null;
+      // A fact about a removed person goes with their page.
+      const about = fact.personId ? this.page(fact.personId, true) : undefined;
+      if (about === null || about?.deleted) return null;
       return {
         collection: "extractions",
         id: ref.id,
@@ -524,7 +534,11 @@ function edgeInfo(data: Record<string, unknown>): EdgeInfo {
 function factInfo(data: Record<string, unknown>): FactInfo {
   const who = text(data.personNodeName) ?? text(data.person) ?? "fakt";
   const where = text(data.organization);
-  return { name: where ? `${who} · ${where}` : who };
+  const personId = data.personNodeId;
+  return {
+    name: where ? `${who} · ${where}` : who,
+    personId: isFeedDocId(personId) ? personId : null,
+  };
 }
 
 function isNodeType(type: string | null): type is NodeType {
