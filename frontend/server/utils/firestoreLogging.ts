@@ -111,8 +111,8 @@ function getEventSafe() {
   try {
     const event = useEvent();
     const result = {
-      path: event?.path,
-      route: event?.context?.matchedRoute?.path,
+      path: event.path,
+      route: event.context.matchedRoute?.path,
     };
     if (result.path && result.route) {
       const queryStr = event.path.split("?", 2)[1];

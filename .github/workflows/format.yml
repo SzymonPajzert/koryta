@@ -49,3 +49,11 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
         working-directory: frontend
+
+      - name: Install Functions Dependencies
+        run: npm ci
+        working-directory: frontend/functions
+
+      - name: Typecheck the scripts
+        run: npm run typecheck:scripts
+        working-directory: frontend
