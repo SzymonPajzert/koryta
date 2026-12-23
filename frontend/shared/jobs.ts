@@ -652,7 +652,7 @@ export const JOBS: readonly JobDefinition[] = [
     kind: "scheduled",
     title: "Oceny modeli",
     summary:
-      "Krótka lista każdego modelu oceniającego osoby jako głosy pod jego własnym uid: zmienione oceny zapisuje, a tym, których model już nie ocenia, je wycofuje. Z tych głosów kolejka /eksploruj/nowe bierze kolejność i próg.",
+      "Krótka lista każdego modelu oceniającego osoby: zmienione oceny zapisuje na stronach osób, a tym, których model już nie ocenia, je wycofuje. Z tych ocen kolejka /eksploruj/nowe bierze kolejność i próg.",
     runsOn:
       "Krok nocy na VM koryta-nightly (koryta_nightly), po imporcie osób; ręcznie ./submit_scores.sh prod",
     command: "koryta_score_import",
@@ -661,7 +661,7 @@ export const JOBS: readonly JobDefinition[] = [
     heartbeatMinutes: 15,
     notes: [
       "Modele oceniają też strony utworzone tej nocy przez import osób, choć kopii bazy z 02:00 jeszcze ich nie ma - nowa osoba trafia do kolejki tego samego ranka.",
-      "Model, który nikogo nie ocenił, nie jest wysyłany: wycofałby wszystkie swoje głosy.",
+      "Model, który nikogo nie ocenił, nie jest wysyłany: wycofałby wszystkie swoje oceny.",
     ],
   },
   {

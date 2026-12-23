@@ -303,6 +303,33 @@ class TestPipelinesFallBack(unittest.TestCase):
             dict(zip(dated["id"], dated["birth_date"])), {"hetman": "1974-06-27"}
         )
 
+    def test_people_carry_the_scores_the_models_have_on_their_page(self):
+        export = pd.DataFrame(
+            [
+                {
+                    "id": "scored",
+                    "name": "Jan Kowalski",
+                    "stats": {"votes": {"interesting": 4, "models": {"pipeline": 4}}},
+                },
+                {
+                    "id": "voted",
+                    "name": "Jan Nowak",
+                    "stats": {"votes": {"interesting": 2, "humanVoted": True}},
+                },
+                # Created since the last recount.
+                {"id": "new", "name": "Anna Nowak", "stats": {"nodeGroupSize": 0}},
+            ]
+        )
+        with patch.object(
+            FirestoreCollection, "process", exports_on({"2026-12-23": export})
+        ):
+            df = KorytaPeople(date="2026-12-23").process(mock_ctx())
+
+        self.assertEqual(
+            dict(zip(df["id"], df["model_scores"])),
+            {"scored": {"pipeline": 4}, "voted": {}, "new": {}},
+        )
+
     def test_people_say_whether_their_page_was_removed(self):
         # Kept rather than dropped: what reads mentions follows a merged page
         # to the one it was merged into. NaN on the pages nobody removed.

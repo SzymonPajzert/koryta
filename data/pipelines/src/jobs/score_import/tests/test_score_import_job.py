@@ -11,6 +11,7 @@ import jobs.score_import as job
 from analysis.scores import PEOPLE_SCORE_MODELS
 from entities.composite import PersonScore
 from stores.storage import SHARED_BUCKET
+from uploader import IngestRefused
 
 NAMES = [model.__name__ for model in PEOPLE_SCORE_MODELS]
 TAGS = {model.__name__: model.model_tag for model in PEOPLE_SCORE_MODELS}
@@ -50,23 +51,24 @@ class RecordingRun:
         return end
 
 
-class Votes:
-    """What Firestore holds of the models' votes, faked: each model's answer."""
+class Uploader:
+    """The site's pages, faked: each model's answer."""
 
     def __init__(self, world: "World"):
         self.world = world
 
-    def replace_scores(self, model, rows, retract=True):
+    def replace_scores(self, model, rows, on_pages):
+        assert on_pages == self.world.on_pages[model]
         self.world.events.append(f"write {model}")
         self.world.written[model] = list(rows)
-        answer = self.world.answers.get(model, (len(rows), 0))
+        answer = self.world.answers.get(model, (len(rows), 0, 0))
         if isinstance(answer, BaseException):
             raise answer
         return answer
 
 
 class World:
-    """Everything the job touches, faked: the build, the bucket, Firestore."""
+    """Everything the job touches, faked: the build, the bucket, the site."""
 
     def __init__(self):
         #: Each model's output, or what building it raised.
@@ -74,9 +76,13 @@ class World:
             name: scores(name, f"{name}-1", f"{name}-2") for name in NAMES
         }
         self.new_pages: frozenset[str] = frozenset()
-        #: What each model's reconciliation answers - (written, retracted) - or
-        #: raises; by default it writes everything and retracts nothing.
-        self.answers: dict[str, tuple[int, int] | BaseException] = {}
+        #: What each model's scores on the pages were in the export.
+        self.on_pages: dict[str, dict[str, int]] = {
+            tag: {f"{name}-1": 1, "gone": 2} for name, tag in TAGS.items()
+        }
+        #: What each model's reconciliation answers - (written, retracted,
+        #: unchanged) - or raises; by default it writes everything.
+        self.answers: dict[str, tuple[int, int, int] | BaseException] = {}
         self.written: dict[str, list[PersonScore]] = {}
         self.events: list[str] = []
         self.objects: dict[str, bytes] = {}
@@ -101,7 +107,9 @@ def world(monkeypatch) -> World:
         w.events.append("build")
         w.built.append(list(names))
         w.refreshed.append(list(refresh))
-        return job.Built({name: w.outputs[name] for name in names}, w.new_pages)
+        return job.Built(
+            {name: w.outputs[name] for name in names}, w.new_pages, w.on_pages
+        )
 
     def sign_in(endpoint):
         w.events.append(f"sign in {endpoint}")
@@ -119,7 +127,7 @@ def world(monkeypatch) -> World:
 
     monkeypatch.setattr(job, "build_models", build_models)
     monkeypatch.setattr(job, "sign_in", sign_in)
-    monkeypatch.setattr(job, "open_votes", lambda endpoint, tokens: Votes(w))
+    monkeypatch.setattr(job, "make_uploader", lambda endpoint, tokens: Uploader(w))
     monkeypatch.setattr(job, "Client", Bucket)
     monkeypatch.setattr(job, "JobRun", record)
     monkeypatch.setattr(sys, "argv", ["koryta_score_import"])
@@ -131,7 +139,7 @@ def world(monkeypatch) -> World:
 
 
 def test_every_model_is_reconciled_in_turn_and_the_run_succeeds(world):
-    world.answers = {"pipeline-pagerank": (1, 5)}
+    world.answers = {"pipeline-pagerank": (1, 5, 1)}
 
     assert job.main([]) == 0
 
@@ -208,7 +216,7 @@ def test_the_pages_created_tonight_are_counted_and_so_are_those_rated(world):
     world.outputs["PeopleScoresTurnover"] = scores("PeopleScoresTurnover", "new-2")
     # Rated, but not written: the page has no score on the site.
     world.outputs["PeopleScoresCapture"] = scores("PeopleScoresCapture", "new-3")
-    world.answers["pipeline-capture"] = PermissionError("403")
+    world.answers["pipeline-capture"] = IngestRefused(403, "nie", "x")
 
     job.main([])
 
@@ -250,14 +258,14 @@ def test_a_model_that_did_not_build_leaves_the_others_to_go_up(world):
 
 
 def test_a_refused_write_is_that_models_failure(world):
-    world.answers["pipeline-together"] = PermissionError("Firestore refused")
+    world.answers["pipeline-together"] = IngestRefused(403, "nie", "x")
 
     assert job.main([]) == job.EXIT_FAILED
 
     summary = world.summary()
     [failed] = [m for m in summary["models"] if m["error"]]
     assert failed["pipeline"] == "PeopleScoresCoappointment"
-    assert failed["error"] == "nie zapisano: PermissionError: Firestore refused"
+    assert failed["error"] == "nie zapisano: 403 nie"
     assert summary["state"] == "failed"
     # Everybody after it still went up.
     assert world.events[-1] == f"write {TAGS[NAMES[-1]]}"
@@ -318,6 +326,8 @@ def test_a_dry_run_signs_in_to_nothing_writes_nothing_and_reports_nothing(
     assert world.objects == {} and world.run().calls == []
     out = capsys.readouterr().out
     assert "PeopleScores (pipeline): 2 people rated, 1 of them on pages" in out
+    # Both scored 3 now: one page said 1, the other nothing, and "gone" 2.
+    assert "2 scores to write, 1 to take off" in out
     assert "Pages created since the export: 1" in out
 
 
@@ -379,11 +389,17 @@ def test_the_models_share_one_tree():
 def test_the_build_puts_all_on_argv_and_keeps_going_past_a_broken_model(monkeypatch):
     seen: list[list[str]] = []
 
+    class People:
+        def read_or_process(self, ctx):
+            return pd.DataFrame({"id": ["a"], "model_scores": [{"pipeline": 4}]})
+
     class Model:
         dependencies: dict = {}
+        people_koryta = People()
 
         def __init__(self, name, output):
             self.pipeline_name = name
+            self.model_tag = TAGS[name]
             self.output = output
 
         def read_or_process(self, ctx):
@@ -422,6 +438,8 @@ def test_the_build_puts_all_on_argv_and_keeps_going_past_a_broken_model(monkeypa
     assert built.outputs["PeopleScores"] is built_ok
     assert isinstance(built.outputs["PeopleScoresTurnover"], ValueError)
     assert built.new_pages == {"a"} and Dumper.dumped
+    # Nothing to compare for the model that has no scores.
+    assert built.on_pages == {"pipeline": {"a": 4}}
 
 
 def test_the_pages_created_since_the_export_are_read_off_the_shared_tree():
@@ -443,7 +461,7 @@ def test_the_pages_created_since_the_export_are_read_off_the_shared_tree():
     assert job.pages_created_since_export([Model()], None) == {"n2"}  # type: ignore[list-item]
 
 
-def test_a_models_output_is_read_as_the_votes_it_stands_for():
+def test_a_models_output_is_read_as_the_scores_it_stands_for():
     rows = job.score_rows(scores("PeopleScoresFacts", "n1"))
 
     assert rows == [PersonScore("n1", "Osoba n1", 3, "pipeline-facts")]

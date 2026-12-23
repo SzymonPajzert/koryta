@@ -43,7 +43,7 @@ order, each with a time limit and its output in the night's log:
 | `companies`       | the `people` command and `--companies-only`: the companies its people name that tonight's export has no page for                                   |
 | `people`          | `koryta_people_import --scope priority --max-uploads 100 --max-odpis-only-current 10 --max-rejestrio-current 50 --max-published 10 --refresh none` |
 | `company_updates` | `koryta_company_import --max-uploads 200 --max-renames 0`: what tonight's data changes on the companies the export has (below)                     |
-| `scores`          | `koryta_score_import`: the scoring models rebuilt, tonight's new pages included, and their votes reconciled                                        |
+| `scores`          | `koryta_score_import`: the scoring models rebuilt, tonight's new pages included, and their scores reconciled                                       |
 | `declarations`    | `koryta_bip_declarations send-facts`: predator's newest facts, with tonight's list, to the site, which counts the declarations in people (below)   |
 | `compute_nodes`   | `koryta_uploader --type computeNodes --endpoint https://autopush.koryta.pl --submit`: the site recounts every page's stats (below)                 |
 | `tidy`            | export shards and day-named outputs older than a week off the disk                                                                                 |
@@ -345,13 +345,13 @@ with what it sent in `jobs/company_import/payloads/`. `--company-dry-run`
 builds and counts them and sends none.
 
 Scores: after the people, every scoring model (`analysis/scores`) is rebuilt
-and its shortlist reconciled with the votes it holds on the site - a changed
-score written, one it no longer gives taken back (`koryta_score_import`). The
+and its shortlist reconciled with its scores on the people's pages - a changed
+one written, one it no longer gives taken off (`koryta_score_import`). The
 models rate the site's people as the 02:00 export has them and the pages the
 people step has just created (`scrapers/koryta/created.py`, read from what the
 import says it sent), so a new hire is in the queue on /eksploruj/nowe the same
 morning rather than after the next export. A model that rates nobody is not
-uploaded: reconciled, it would take back every vote it has.
+uploaded: reconciled, it would take off every score it has.
 
 Declarations: the people a declaration can publish, each in the stage they are
 in, for the home page's tab, /oswiadczenia/postep and /admin/oswiadczenia. The

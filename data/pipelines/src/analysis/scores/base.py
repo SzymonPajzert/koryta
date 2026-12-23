@@ -2,11 +2,11 @@
 
 A scoring model answers one question: of the people the pipeline knows about
 and the site has not looked at yet, which should somebody open next? Each model
-answers it from a different angle, and each writes its answer as a vote under
-its own `userUid` - `pipeline-pagerank`, `pipeline-together` and so on. The
-frontend treats any uid containing "pipeline" as non-human and takes the best
-of them, so a model that is wrong about somebody costs a wasted click rather
-than a corrupted aggregate.
+answers it from a different angle, and each answer is kept on the person's page
+under the model's own uid - `pipeline-pagerank`, `pipeline-together` and so on.
+The frontend adds one number for all of them to what people voted, so a model
+that is wrong about somebody costs a wasted click rather than a corrupted
+aggregate.
 
 Two things are shared here rather than left to each model. `Population` unpacks
 the payloads once into the shapes the models actually want (who works where,
@@ -247,7 +247,7 @@ class Population:
     #: Payload rows, one per person, in payload order.
     people: pd.DataFrame
     #: Person key -> the koryta node a score on them lands on. Only people the
-    #: site has a live page for (`is_gone`); a model cannot vote on anybody
+    #: site has a live page for (`is_gone`); a model cannot score anybody
     #: else. Where several pages share a key, one still waiting for a verdict.
     node_ids: dict[str, str]
     #: Person key -> posts held, in payload order.
@@ -392,7 +392,7 @@ class PeopleScoreModel(Pipeline):
     and the output shape.
     """
 
-    #: The `userUid` this model's votes are stored under. Anything containing
+    #: The uid this model's scores are stored under. Anything containing
     #: "pipeline" reads as non-human to the frontend; the tag after it is what
     #: tells two models apart in `stats.votes.models`.
     model_tag: str = "pipeline"
@@ -644,7 +644,7 @@ class PeopleScoreModel(Pipeline):
 
         `KorytaPeople.votes_interesting` would be the obvious source and is the
         wrong one: it is the site's own aggregate, which includes the
-        pipeline's vote. A model seeded on it would be seeded on its own output
+        pipeline's score. A model seeded on it would be seeded on its own output
         and, worse, `shortlist` would drop everybody the pipeline had ever
         scored, so no run after the first could revise a score.
         """

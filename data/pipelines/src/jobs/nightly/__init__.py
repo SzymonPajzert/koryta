@@ -86,7 +86,8 @@ The steps, in order (`STEPS`):
                 the site shows kept, but --max-company-renames (0)
     scores      koryta_score_import: every scoring model rebuilt over the
                 day's newest export and the pages the people step has just
-                created, and its votes reconciled with the site's
+                created, and its scores on the people's pages brought up to
+                date
     declarations
                 koryta_bip_declarations send-facts: the newest facts part
                 predator wrote after a crawl chunk, a cut or an upload, with

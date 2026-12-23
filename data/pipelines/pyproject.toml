@@ -384,8 +384,4 @@ ignore_imports = [
     "scrapers.common.links -> urllib",
     # DSN from env, same vars as the article crawler
     "scrapers.common.pg -> os",
-    # Created a quick export of library util.firestore
-    "util.firestore -> firebase_admin",
-    "util.firestore -> os",
-    "util.firestore -> sys",
 ]

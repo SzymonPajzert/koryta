@@ -1,5 +1,6 @@
 import argparse
 import collections
+import itertools
 import json
 import sys
 import time
@@ -18,11 +19,11 @@ from entities.company_bodies import supervisory_body
 from entities.company_categories import categories_for
 from entities.composite import PersonScore
 from entities.person import is_pipeline_uid
+from scrapers.koryta.download import KorytaPeople, scores_on_pages
 from scrapers.map.jst import SKARB_PANSTWA
 from scrapers.stores import ProcessPolicy, iterate_pipeline_dict
 from stores.job_runs import ERRORS_KEPT, FinalState, JobRun
 from stores.koryta_login import TokenSource, token_source
-from util.firestore import Firestore
 
 #: How many kinds of unplaced candidacy to name in the closing report. Enough
 #: to act on, short enough to read - the same trade `UNMAPPED_COMMITTEES_REPORTED`
@@ -78,6 +79,9 @@ REGION_TIMEOUT = 300
 #: How much of a refused request's answer an error keeps: enough for the
 #: site's message, not its whole error page.
 ERROR_TEXT_CHARS = 300
+
+#: Pages one request to `/api/ingest/scores` names; `MAX_SCORES` there.
+SCORES_A_REQUEST = 500
 
 
 class IngestRefused(Exception):
@@ -447,9 +451,9 @@ def parse_args() -> Args:
     parser.add_argument(
         "--model",
         type=str,
-        help="For --type score: store the votes under this pipeline uid instead "
-        "of the one the rows carry. The name must contain 'pipeline', which is "
-        "what marks a vote as not cast by a person.",
+        help="For --type score: store the scores under this uid instead of the "
+        "one the rows carry. The name must contain 'pipeline', which is what "
+        "marks a uid as not a person's.",
     )
     args = parser.parse_known_args()[0]
     return args  # type: ignore
@@ -532,12 +536,6 @@ class Uploader:
         self.errors: list[str] = []
         #: Rows the run has got through, the skipped ones included.
         self.done = 0
-
-        if args.type in ["score"]:
-            # Same sign-in as every other type, only the token goes to
-            # Firestore rather than to an ingest endpoint. A local stack asks
-            # for none of it, so the login is passed rather than performed.
-            self.firestore = Firestore(args, login=self.tokens.token)
 
     @staticmethod
     def create(
@@ -1110,20 +1108,39 @@ class PersonUploader(CompanyUploader):
             )
 
 
+def score_changes(
+    scores: typing.Iterable[PersonScore],
+    on_pages: typing.Mapping[str, int],
+    retract: bool = True,
+) -> dict[str, int | None]:
+    """What has to change for the pages to say what a model says now: node id
+    -> its new score, or None for a person it no longer rates.
+
+    `on_pages` is what they held in the export the run read. Sent whole, a
+    night would ask the site about 140,000 scores to change some 2,000.
+
+    `retract` is off when the caller has only part of the run: a partial
+    upload cannot tell a dropped score from one that was never sent.
+    """
+    wanted = {score.node_id: int(score.score) for score in scores}
+    changes: dict[str, int | None] = {
+        node: score for node, score in wanted.items() if on_pages.get(node) != score
+    }
+    if retract:
+        changes.update((node, None) for node in on_pages if node not in wanted)
+    return changes
+
+
 class ScoreUploader(Uploader):
     """Uploads one scoring model's shortlist of people worth a look.
 
-    Scores go straight to Firestore rather than through the API: they are the
-    pipeline's own opinion rather than a fact about a person, and they are
-    stored as votes so that the site's existing aggregate does the combining.
-    Each model votes under its own uid, so uploading one model never touches
-    another's scores. Against a deployed site that write is judged by
-    `firestore.rules`, which want the uploader in the datascience group - see
-    `util.firestore`.
+    `/api/ingest/scores` keeps each score on the person's page, under the
+    model's uid, and counts the page's total again. Nothing else holds it
+    (decision on 2026-12-23). A model's scores are its own, so uploading one
+    never touches another's.
 
-    Unlike the per-entity uploaders this writes the whole run at once, because
-    what to write can only be decided against what the model wrote last time -
-    see `Firestore.replace_scores`.
+    Unlike the per-entity uploaders this takes the whole run at once, because
+    what to write can only be decided against what the pages held before it.
     """
 
     COUNTERS = ("written", "retracted", "unchanged")
@@ -1141,28 +1158,76 @@ class ScoreUploader(Uploader):
         # Only part of the run reached us, so a person missing from it may
         # simply have been cut off rather than dropped by the model.
         partial = bool(self.args.limit or self.args.offset)
-        written, retracted = self.firestore.replace_scores(
-            model, rows, retract=not partial
+        people = KorytaPeople().read_or_process(setup_context()[0])
+        written, retracted, unchanged = self.replace_scores(
+            model, rows, scores_on_pages(people, model), retract=not partial
         )
 
         self.total = len(rows)
         self.success_count = len(rows)
         self.counts["written"] = written
         self.counts["retracted"] = retracted
-        self.counts["unchanged"] = len(rows) - written
+        self.counts["unchanged"] = unchanged
         self.note_progress(len(entities))
         print(
             f"\nUpload complete. Model: {model}, written: {written}, "
-            f"retracted: {retracted}, unchanged: {len(rows) - written}",
+            f"retracted: {retracted}, unchanged: {unchanged}",
             file=sys.stderr,
         )
+
+    def replace_scores(
+        self,
+        model: str,
+        rows: list[PersonScore],
+        on_pages: typing.Mapping[str, int],
+        retract: bool = True,
+    ) -> tuple[int, int, int]:
+        """Make the pages say what this run of the model says: how many scores
+        that wrote, how many it took off, and how many rated people's pages
+        said so already.
+
+        By the site's count, which compares each score with the page as it is:
+        one that a run since the export has written is not written again.
+        """
+        changes = score_changes(rows, on_pages, retract)
+        print(
+            f"{model}: {len(rows)} scores, {len(on_pages)} on the pages -> "
+            f"{len(changes)} to send"
+            + ("" if retract else " (nothing taken off for a partial upload)"),
+            file=sys.stderr,
+        )
+        written = retracted = 0
+        missing: list[str] = []
+        for chunk in itertools.batched(changes.items(), SCORES_A_REQUEST):
+            answer = self.send_scores(model, chunk)
+            written += answer["written"]
+            retracted += answer["retracted"]
+            missing += answer["missing"]
+        if missing:
+            print(f"{model}: no page for {', '.join(missing)}", file=sys.stderr)
+        rated = {row.node_id for row in rows}
+        return written, retracted, len(rated) - written - len(rated & set(missing))
+
+    def send_scores(
+        self, model: str, changes: typing.Iterable[tuple[str, int | None]]
+    ) -> dict:
+        """One request's worth of `score_changes`, and what the site did."""
+        scores = [{"nodeId": node, "score": score} for node, score in changes]
+        resp = self.post(
+            f"{self.args.endpoint}/api/ingest/scores",
+            json.dumps({"model": model, "scores": scores}),
+        )
+        if resp.status_code != 200:
+            raise IngestRefused(
+                resp.status_code, resp.text, f"{len(scores)} scores of {model}"
+            )
+        return json_object(resp)
 
     def model_of(self, rows: list[PersonScore]) -> str:
         """The uid to store this run under, and a check that it is a robot's.
 
-        A vote whose uid does not read as the pipeline's would be counted as
-        human review by the frontend, which would mark thousands of people as
-        looked at by somebody when nobody has looked at them.
+        The site refuses any other: a score under a person's uid would mark
+        thousands of people as looked at when nobody has looked at them.
         """
         if self.args.model:
             model = self.args.model
@@ -1178,7 +1243,7 @@ class ScoreUploader(Uploader):
         if not is_pipeline_uid(model):
             raise ValueError(
                 f"Model uid {model!r} does not contain 'pipeline', so the site "
-                "would count its votes as human review."
+                "would count its scores as human review."
             )
         return model
 

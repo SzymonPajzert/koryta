@@ -154,7 +154,7 @@ class CompanyScores(Pipeline):
 class PeopleScores(PeopleScoreModel):
     """A person's employers' ratings, plus how often they have stood for office.
 
-    The site's first model, and still the default one: its votes are the ones
+    The site's first model, and still the default one: its scores are the ones
     stored under the bare `pipeline` uid, which is why the tag is not renamed
     to match the others. Renaming it would orphan every score already on the
     site behind a uid nothing writes to any more.

@@ -354,6 +354,34 @@ def _birth_date(data: dict) -> str | None:
     return text or None
 
 
+def model_scores(page: dict) -> dict[str, int]:
+    """Each scoring model's score on a page of an export, by the model's uid."""
+    stats = page.get("stats")
+    votes = stats.get("votes") if isinstance(stats, dict) else None
+    models = votes.get("models") if isinstance(votes, dict) else None
+    return {str(uid): int(score) for uid, score in (models or {}).items()}
+
+
+def scores_on_pages(people: pd.DataFrame, model: str) -> dict[str, int]:
+    """Node id -> the score `model` has on the page, over `KorytaPeople`.
+
+    Removed and merged pages included: a score left on one is taken off like
+    any other the model no longer gives.
+    """
+    if "model_scores" not in people:
+        # Read as no scores at all, every one would go up again and none would
+        # come off.
+        raise ValueError(
+            "KorytaPeople on disk was built before it kept the models' scores: "
+            "rebuild it with --refresh KorytaPeople"
+        )
+    return {
+        str(page): scores[model]
+        for page, scores in zip(people["id"], people["model_scores"])
+        if model in scores
+    }
+
+
 class KorytaPeople(Pipeline[Person]):
     date: str
 
@@ -395,6 +423,7 @@ class KorytaPeople(Pipeline[Person]):
                     merged_into=_merged_into(data),
                     birth_date=_birth_date(data),
                     deleted=_deleted(data),
+                    model_scores=model_scores(data),
                 )
             )
 
@@ -797,7 +826,7 @@ class KorytaVotes(Pipeline[PersonVote]):
         outputs = []
         for data in tqdm(df.to_dict(orient="records")):
             if is_pipeline_uid(data["userUid"]):
-                # Skip the pipeline's own votes, whichever model cast them.
+                # A model's document, from when the scores were votes too.
                 continue
             category_votes = data.get("categoryVotes", {})
             if isinstance(category_votes, float):

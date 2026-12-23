@@ -1,11 +1,10 @@
 """Upload what the scoring models make of the people nobody has looked at yet, nightly.
 
 Each model in `analysis.scores.PEOPLE_SCORE_MODELS` rates the people with a
-page on koryta.pl that nobody has published or voted on, and its shortlist is
-stored as votes under the model's own uid - `pipeline-pagerank`,
-`pipeline-turnover` and so on. The site takes the best of them, and that is
-what orders the queue on /eksploruj/nowe and lets a person into it at all.
-This uploads them, as
+page on koryta.pl that nobody has published or voted on, and each score is kept
+on the person's page under the model's own uid - `pipeline-pagerank`,
+`pipeline-turnover` and so on. What they come to is what orders the queue on
+/eksploruj/nowe and lets a person into it at all. This uploads them, as
 
     ./submit_scores.sh prod
 
@@ -33,11 +32,14 @@ the people import has created since (`scrapers.koryta.created`). The night
 creates its new hires' pages after the export, and a page left to the next
 export would wait a day for its score - which is what puts it in the queue.
 
-Each model is reconciled with what it wrote last time
-(`util.firestore.Firestore.replace_scores`): a changed score is written, a
-person it no longer rates loses the vote, and the rest is left alone. A model
-that rates nobody is not uploaded - reconciled, it would retract every vote it
-has ever cast - and counts as failed, as does one that does not build.
+Each model is reconciled with the pages (`uploader.ScoreUploader`): a changed
+score is written, one the model no longer gives is taken off, and the rest is
+left alone. What changed is told from the export the models were built over; the
+site compares each score sent with the page, and the counts are of what it
+wrote. So a score that an earlier run the same day changed, and this one gives
+as the export has it, is not sent, and stays until the next export. A model
+that rates nobody is not uploaded - reconciled, it would take off every score
+it has - and counts as failed, as does one that does not build.
 
 Exit codes: 0 every model uploaded; 75 stopped before the last, on SIGTERM or at
 `--max-minutes`, leaving the rest to the next night; 1 a model failed, or the
@@ -45,8 +47,8 @@ run did. Each run writes a summary to
 gs://koryta-pl-sharedcache/jobs/score_import/runs/ and reports to
 koryta.pl/admin/procesy as `score_import`, as `koryta_uploader --type score`
 does. It signs in as `stores.koryta_login` decides - on the VM as
-`KORYTA_PIPELINE_UID`, whose token carries the `datascience` claim
-`firestore.rules` ask of whoever writes a model's votes.
+`KORYTA_PIPELINE_UID`, whose token carries the `datascience` claim that
+`/api/ingest/scores` asks for.
 """
 
 import argparse
@@ -68,6 +70,7 @@ from analysis.scores import PEOPLE_SCORE_MODELS, PeopleScoreModel
 from conductor import setup_context
 from entities.composite import PersonScore
 from jobs.people_import import sign_in, stop_rule
+from scrapers.koryta.download import scores_on_pages
 from scrapers.stores import (
     Pipeline,
     ProcessPolicy,
@@ -77,15 +80,13 @@ from scrapers.stores import (
 from stores.job_runs import ERROR_CHARS, ERRORS_KEPT, FinalState, JobRun
 from stores.koryta_login import TokenSource
 from stores.storage import SHARED_BUCKET, Client, warsaw_tz
-from uploader import one_line
-from util.firestore import Firestore
+from uploader import Args, ScoreUploader, one_line, score_changes
 
 JOB = "score_import"
 UNIT = "modeli"
 RUNS_PREFIX = "jobs/score_import/runs/"
 
-#: Where the people import uploads too. Scores go to Firestore rather than
-#: through it; the endpoint says which project, and where to sign in.
+#: Where the people import uploads too.
 DEFAULT_ENDPOINT = "https://autopush.koryta.pl"
 
 EXIT_TRY_LATER = 75
@@ -123,7 +124,7 @@ class ModelResult:
     """What one model came to."""
 
     pipeline: str
-    #: The uid its votes are stored under.
+    #: The uid its scores are stored under.
     model: str
     #: People it rated.
     scored: int = 0
@@ -163,6 +164,8 @@ class Built:
 
     outputs: dict[str, pd.DataFrame | BaseException]
     new_pages: frozenset[str] = frozenset()
+    #: Model uid -> node id -> the score on the page, in the export.
+    on_pages: dict[str, dict[str, int]] = field(default_factory=dict)
 
 
 def one_tree(names: Sequence[str]) -> dict[str, PeopleScoreModel]:
@@ -238,11 +241,19 @@ def build_models(names: Sequence[str], refresh: Sequence[str] = ()) -> Built:
                     print(f"{name} did not build: {e!r}")
                     outputs[name] = e
             new_pages = pages_created_since_export(models.values(), ctx)
+            # Off the tree they share, which none could be built without.
+            on_pages = {
+                model.model_tag: scores_on_pages(
+                    model.people_koryta.read_or_process(ctx), model.model_tag
+                )
+                for name, model in models.items()
+                if not isinstance(outputs[name], BaseException)
+            }
         finally:
             dumper.dump_pandas()
     finally:
         sys.argv = saved
-    return Built(outputs, new_pages)
+    return Built(outputs, new_pages, on_pages)
 
 
 def pages_created_since_export(
@@ -263,7 +274,7 @@ def pages_created_since_export(
 
 
 def score_rows(output: pd.DataFrame) -> list[PersonScore]:
-    """A model's output as the votes it stands for."""
+    """A model's output as the scores it stands for."""
     if output is None or output.empty:
         return []
     return [
@@ -277,12 +288,18 @@ def score_rows(output: pd.DataFrame) -> list[PersonScore]:
     ]
 
 
-def open_votes(endpoint: str, tokens: TokenSource) -> Firestore:
-    """Where one model's votes are reconciled, signed in with a token good for
-    the next requests - asked for afresh for each model, so a run that outlasts
-    an hour's token renews it rather than being refused."""
-    args = argparse.Namespace(endpoint=endpoint, database="koryta-pl")
-    return Firestore(args, login=tokens.token)
+def make_uploader(endpoint: str, tokens: TokenSource) -> ScoreUploader:
+    """The uploader `koryta_uploader --type score --submit` would be."""
+    args = argparse.Namespace(
+        endpoint=endpoint,
+        type="score",
+        submit=True,
+        database="koryta-pl",
+        limit=None,
+        offset=0,
+        model=None,
+    )
+    return ScoreUploader(typing.cast(Args, args), tokens)
 
 
 class ScoreImport:
@@ -322,7 +339,7 @@ class ScoreImport:
     def attempt(self) -> int:
         # Before the build: a key or a grant that is missing is better found
         # in a second than after the models.
-        tokens = sign_in(self.args.endpoint)
+        uploader = make_uploader(self.args.endpoint, sign_in(self.args.endpoint))
         built = build_models(self.args.model, self.args.refresh)
         self.summary.new_pages = len(built.new_pages)
         self.counts["new_pages"] = len(built.new_pages)
@@ -338,7 +355,7 @@ class ScoreImport:
                 print(f"Stopping before {name}: {reason}")
                 self.summary.stopped = reason
                 break
-            result = self.upload(name, output, built.new_pages, tokens)
+            result = self.upload(name, output, built, uploader)
             self.summary.models.append(result)
             self.done += 1
             self.status.progress(self.done, counters=dict(self.counts))
@@ -355,29 +372,30 @@ class ScoreImport:
         self,
         name: str,
         output: pd.DataFrame | BaseException,
-        new_pages: frozenset[str],
-        tokens: TokenSource,
+        built: Built,
+        uploader: ScoreUploader,
     ) -> ModelResult:
-        """Reconcile one model's votes with its scores, and count what came of it."""
+        """Reconcile the pages with one model's scores, and count what came of it."""
         model = MODELS[name]
         result = ModelResult(pipeline=name, model=model.model_tag)
         if isinstance(output, BaseException):
             result.error = f"nie zbudował się: {one_line(output)}"
         else:
             rows = score_rows(output)
-            rated_new = new_pages & {row.node_id for row in rows}
+            rated_new = built.new_pages & {row.node_id for row in rows}
             result.scored, result.new_pages = len(rows), len(rated_new)
             if not rows:
                 result.error = NOBODY
             else:
                 try:
-                    votes = open_votes(self.args.endpoint, tokens)
-                    written, retracted = votes.replace_scores(model.model_tag, rows)
+                    result.written, result.retracted, result.unchanged = (
+                        uploader.replace_scores(
+                            model.model_tag, rows, built.on_pages[model.model_tag]
+                        )
+                    )
                 except Exception as e:
                     result.error = f"nie zapisano: {one_line(e)}"
                 else:
-                    result.written, result.retracted = written, retracted
-                    result.unchanged = len(rows) - written
                     self.new_pages_scored |= rated_new
         if result.error:
             print(f"{name}: {result.error}")
@@ -399,9 +417,13 @@ class ScoreImport:
                 continue
             rows = score_rows(output)
             new = len(built.new_pages & {row.node_id for row in rows})
+            model = MODELS[name].model_tag
+            changes = score_changes(rows, built.on_pages[model])
+            off = sum(score is None for score in changes.values())
             print(
-                f"{name} ({MODELS[name].model_tag}): {len(rows)} people rated, "
-                f"{new} of them on pages created since the export"
+                f"{name} ({model}): {len(rows)} people rated, "
+                f"{new} of them on pages created since the export; "
+                f"{len(changes) - off} scores to write, {off} to take off"
             )
         print(f"Pages created since the export: {len(built.new_pages)}")
         failed = [o for o in built.outputs.values() if isinstance(o, BaseException)]

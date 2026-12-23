@@ -142,14 +142,14 @@ export function voteScaleSummary(category: VoteCategory): string | undefined {
 }
 
 /** What each scoring model looks at, in the language of somebody reading the
- * site rather than of the pipeline that wrote the vote.
+ * site rather than of the pipeline that gave the score.
  *
  * Keyed by the `model_tag` each model in `data/pipelines/src/analysis/scores/`
- * declares, which is also the `userUid` its votes are stored under. The two
- * lists drift - a model can be added, renamed or retired without this file
- * knowing - so `scoreModelLabel` falls back to the uid rather than showing
- * nothing, and an unlabelled model reads as a slightly ugly name instead of
- * disappearing from a breakdown that claims to be complete.
+ * declares, which is also the uid its scores are stored under. The two lists
+ * drift - a model can be added, renamed or retired without this file knowing -
+ * so `scoreModelLabel` falls back to the uid rather than showing nothing, and
+ * an unlabelled model reads as a slightly ugly name instead of disappearing
+ * from a breakdown that claims to be complete.
  *
  * `label` is what the score breakdown calls the model; `what` is its line in
  * the FAQ on /pomoc, and reads on from „<label> - ”. One entry holds both, so
@@ -222,7 +222,7 @@ export function publishChanceLabel(band: number): string | undefined {
   return publishChanceLabels[band];
 }
 
-/** A readable name for the model behind one pipeline vote. */
+/** A readable name for the model behind one score. */
 export function scoreModelLabel(uid: string): string {
   // `|| uid` rather than `?? uid`: stripping the prefix off a bare "pipeline"
   // leaves an empty string, not undefined, and an unnamed row is worse than an

@@ -1,8 +1,8 @@
 """Models that nominate the next person to look at.
 
-Each model writes its verdict to the site as a vote under its own `userUid`,
-all of them containing "pipeline" so the frontend keeps them out of the human
-tally. They are not variants of one another: `PeopleScores` reads a person's
+Each model puts its verdict on the person's page under its own uid, all of them
+containing "pipeline" so the frontend keeps them out of the human tally. They
+are not variants of one another: `PeopleScores` reads a person's
 employers, `PeopleScoresPageRank` reads the shape of the graph around them,
 `PeopleScoresCoappointment` reads who they keep turning up with,
 `PeopleScoresTurnover` reads what they did after an election,

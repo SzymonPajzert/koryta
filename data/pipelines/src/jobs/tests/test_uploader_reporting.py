@@ -10,13 +10,13 @@ import io
 import json
 import sys
 
+import pandas as pd
 import pytest
 import requests
 
 import uploader
 from entities.composite import PersonScore
 from stores.koryta_login import TokenError
-from util.firestore import Firestore, vote_document, vote_id
 
 ENDPOINT = "https://koryta.test"
 PERSON_URL = f"{ENDPOINT}/api/ingest/person"
@@ -781,35 +781,30 @@ def test_a_company_run_counts_uploads_refusals_and_skipped_rows(runs):
     assert end["errors"] == ["0000000002: 500 boom"]
 
 
-class Votes:
-    def __init__(self, documents: dict[str, dict]):
-        self.documents = documents
-
-    def scores(self, model: str) -> dict[str, int]:
-        return {
-            d["nodeId"]: d["categoryVotes"]["interesting"]
-            for d in self.documents.values()
-        }
-
-    def apply(self, model, changed, stale):
-        pass
-
-
 def test_a_score_run_counts_what_it_wrote_retracted_and_left(monkeypatch, runs):
-    stored = {
-        vote_id(node, "pipeline-x"): vote_document(node, "pipeline-x", 3)
-        for node in ("same", "gone")
-    }
-    monkeypatch.setattr(
-        uploader, "Firestore", lambda args, login=None: Firestore(None, Votes(stored))
-    )
+    class Exported:
+        """`KorytaPeople`, with what the pages held when the export was taken."""
+
+        def read_or_process(self, ctx):
+            scores = [{"pipeline-x": 3}, {"pipeline-x": 3}, {}]
+            return pd.DataFrame({"id": ["same", "gone", "new"], "model_scores": scores})
+
+    monkeypatch.setattr(uploader, "KorytaPeople", Exported)
+    monkeypatch.setattr(uploader, "setup_context", lambda: ("ctx", None))
     rows = [
         PersonScore(node_id="same", name="A", score=3, model="pipeline-x").__dict__,
         PersonScore(node_id="new", name="B", score=2, model="pipeline-x").__dict__,
     ]
+    answer = {"written": 1, "retracted": 1, "unchanged": 0, "missing": []}
+    session = Session(scores=[Response(200, answer)])
 
-    submit("score", rows, Session())
+    submit("score", rows, session)
 
+    [(_, sent, _)] = session.sent
+    assert sent == {
+        "model": "pipeline-x",
+        "scores": [{"nodeId": "new", "score": 2}, {"nodeId": "gone", "score": None}],
+    }
     [run] = runs
     assert (run.job, run.kwargs) == ("score_import", {"unit": "ocen", "total": 2})
     end = run.ending()

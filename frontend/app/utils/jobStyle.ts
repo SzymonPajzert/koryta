@@ -309,8 +309,8 @@ const COUNTER_LABELS: Record<string, string> = {
   uploaded: "wysłanych",
   held: "wstrzymanych firm",
   renames_held: "wstrzymanych zmian nazw",
-  // score (score_import): votes on a model's shortlist, written, taken back
-  // or `unchanged` as above; the nightly run also counts the pages created
+  // score (score_import): a model's scores, written, taken back or
+  // `unchanged` as above; the nightly run also counts the pages created
   // since the export, and how many of them a model rated.
   written: "zapisanych",
   retracted: "wycofanych",

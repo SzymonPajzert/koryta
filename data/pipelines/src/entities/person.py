@@ -31,6 +31,9 @@ class Koryta:
     #: the record, but readers never see the page (`pageIsPublic` in
     #: frontend/shared/model.ts).
     deleted: bool = False
+    #: Each scoring model's score on the page, by the model's uid
+    #: (`stats.votes.models`): what the score import finds changed against.
+    model_scores: dict[str, int] = field(default_factory=dict)
 
 
 #: What `KRS.rejestrio_feed` says of a row read off a person's own rejestr.io
@@ -205,7 +208,7 @@ class PersonFact:
 
 
 def is_pipeline_uid(user_uid: str | None) -> bool:
-    """Whether a vote was cast by a scoring model rather than by a person.
+    """Whether a uid is a scoring model's rather than a person's.
 
     One model per uid - `pipeline`, `pipeline-pagerank` and so on - and the
     substring is what tells them apart from a Firebase uid, which is 28
