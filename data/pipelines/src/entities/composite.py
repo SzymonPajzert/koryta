@@ -59,9 +59,10 @@ class Election:
     supported_by: str | None = None
     backing_parties: list[str] | None = None
     # What KBW's „zmiany w składach” say of the seat (`scrapers.kbw`): the day
-    # a mandate won here ended before the term did, and why; or, on a
-    # candidacy that lost, the day its candidate took a seat over from the
-    # list, sent with `elected` true (decision on 2026-11-29).
+    # a mandate won here ended before the term did, and why - the reason alone
+    # where KBW gives no day; or, on a candidacy that lost, the day its
+    # candidate took a seat over from the list, sent with `elected` true
+    # (decision on 2026-11-29).
     end_date: str | None = None
     end_reason: str | None = None
     seat_from: str | None = None

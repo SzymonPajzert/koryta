@@ -1,5 +1,10 @@
 from dataclasses import dataclass
 
+#: Sent as the reason of a seat KBW lists as given up with neither a day nor a
+#: reason: all that tells the site it was not held to the end of its term.
+#: Mirrored as `UNKNOWN_END_REASON` in `frontend/shared/electionDays.ts`.
+UNKNOWN_END_REASON = "nieznany"
+
 
 @dataclass
 class MandateChange:

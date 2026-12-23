@@ -255,8 +255,9 @@ export interface Edge extends PageBase<EdgeType> {
   committee?: string;
   position?: ElectionPosition;
   elected?: boolean;
-  /** On a candidacy with an `end_date`: why the mandate ended, as the
-   * komisarz wyborczy or the council wrote it („zrzeczenie się mandatu”). */
+  /** On a candidacy: why the mandate ended before its term did, as the
+   * komisarz wyborczy or the council wrote it („zrzeczenie się mandatu”).
+   * Without an `end_date` where KBW gives no day; see `UNKNOWN_END_REASON`. */
   end_reason?: string;
   /** On a candidacy that lost the vote: the day its candidate took over a
    * seat that fell vacant, which makes it `elected` (decision on 2026-11-29). */

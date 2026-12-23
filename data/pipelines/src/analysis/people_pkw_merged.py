@@ -1,6 +1,7 @@
 import pandas as pd
 
 from analysis.utils.tables import create_people_table
+from entities.kbw import UNKNOWN_END_REASON
 from scrapers.kbw.changes import KbwMandateChanges
 from scrapers.pkw.process import PeoplePKW
 from scrapers.stores import Context, Pipeline
@@ -38,13 +39,18 @@ def with_mandate_changes(
     pkw: pd.DataFrame, changes: pd.DataFrame | None
 ) -> pd.DataFrame:
     """Each candidacy with the day its seat ended and why, or the day its
-    candidate took a seat over (`scrapers.kbw`); none where nothing dates it."""
+    candidate took a seat over (`scrapers.kbw`). An end nothing dates has its
+    reason alone, `UNKNOWN_END_REASON` where there is none either; a seat taken
+    over on a day nobody gives has nothing."""
     if changes is None or changes.empty:
         return pkw.assign(**{column: None for column in MANDATE_COLUMNS})
-    dated = _keyed(changes[changes["day"].notna()])
-    ended = dated[dated["role"] == "ended"].rename(
+    keyed = _keyed(changes)
+    ended = keyed[keyed["role"] == "ended"].rename(
         columns={"day": "mandate_end", "reason": "end_reason"}
     )[[*_CANDIDACY, "mandate_end", "end_reason"]]
+    said = ended["mandate_end"].notna() | ended["end_reason"].notna()
+    ended["end_reason"] = ended["end_reason"].where(said, UNKNOWN_END_REASON)
+    dated = keyed[keyed["day"].notna()]
     took_over = dated[dated["role"] == "took_over"].rename(
         columns={"day": "seat_from"}
     )[[*_CANDIDACY, "seat_from"]]
