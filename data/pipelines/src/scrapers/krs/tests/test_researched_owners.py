@@ -94,6 +94,17 @@ def test_a_researched_company_keeps_no_known_gap():
     )
 
 
+def test_the_expected_file_holds_the_night_to_every_researched_company():
+    """Each company here has a row, on this basis or an earlier one, and each
+    `researched_owner` row is a company here: without one it fails the night."""
+    with EXPECTED.open(newline="", encoding="utf-8") as file:
+        basis = {row["krs"]: row["basis"] for row in csv.DictReader(file)}
+
+    assert RESEARCHED_OWNERS.keys() <= basis.keys()
+    researched = {krs for krs, why in basis.items() if why == "researched_owner"}
+    assert researched <= RESEARCHED_OWNERS.keys()
+
+
 def test_a_researched_company_is_public_and_joined_to_its_owner():
     p = pipeline(POSTDATA, POCZTA)
 
