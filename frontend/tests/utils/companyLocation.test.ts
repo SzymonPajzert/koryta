@@ -133,6 +133,10 @@ describe("townInCompanyName", () => {
     expect(townInCompanyName("ZGK (Nowe Miasto nad Pilicą)")).toBe(
       "Nowe Miasto nad Pilicą",
     );
+    expect(townInCompanyName("Elfarm (m. Nowy Sącz)")).toBe("m. Nowy Sącz");
+    expect(townInCompanyName("MS Wind (m.st. Warszawa)")).toBe(
+      "m.st. Warszawa",
+    );
   });
 
   it("leaves a name with no town after it alone", () => {
@@ -143,8 +147,8 @@ describe("townInCompanyName", () => {
   });
 
   it("does not take a bracket that is part of the name for a town", () => {
-    // Names are in capitals and towns are not, so an abbreviation or a
-    // lower-case remark cannot be a town the pipelines added.
+    // A town has a capital and then small letters, so an abbreviation or a
+    // lower-case remark cannot be one the pipelines added.
     expect(
       townInCompanyName("POLSKA GRUPA ENERGETYCZNA (PGE)"),
     ).toBeUndefined();

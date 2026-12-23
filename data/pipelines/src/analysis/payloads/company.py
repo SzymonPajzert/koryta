@@ -224,7 +224,7 @@ def company_payload(row: dict, krs: str) -> dict:
         name = krs
     else:
         city = row.get("city")
-        name = display_name(name, city if isinstance(city, str) else None)
+        name = display_name(name, city if isinstance(city, str) else None, krs)
 
     activity = row.get("activity")
     if not isinstance(activity, (list, np.ndarray)):

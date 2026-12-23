@@ -91,6 +91,37 @@ def test_parents_are_split_when_the_payload_has_no_owners():
     assert payload["owner_teryts"] == ["2261011", "22"]
 
 
+def test_a_company_straight_from_the_pipeline_is_named_as_the_site_names_it():
+    """The `Companies` shape has the register's capitals and the town apart."""
+    instance = uploader()
+    instance.submit_company(
+        "0000095420",
+        {
+            "krs": "0000095420",
+            "name": "ZAKŁAD UTYLIZACJI ODPADÓW",
+            "city": "Gilwa Mała",
+        },
+    )
+    assert sent(instance)["name"] == "Zakład Utylizacji Odpadów (Gilwa Mała)"
+
+
+def test_a_word_a_company_writes_its_own_way_is_read_by_its_number():
+    instance = uploader()
+    instance.submit_company(
+        "0000187742", {"krs": "0000187742", "name": "ECO KUTNO", "city": "Kutno"}
+    )
+    assert sent(instance)["name"] == "ECO Kutno"
+
+
+def test_a_name_already_made_for_the_site_goes_as_it_is():
+    """The night's import sends back the name a page has, capitals and all."""
+    instance = uploader()
+    name = "ZAKŁAD UTYLIZACJI ODPADÓW (Gilwa Mała)"
+    for given in (name, "ZAKŁAD UTYLIZACJI ODPADÓW"):
+        instance.submit_company("0000095420", {"krs": "0000095420", "name": given})
+        assert sent(instance)["name"] == given
+
+
 def test_the_supervisory_organ_is_filled_in_from_the_legal_form():
     """The `Companies` shape again: a hospital created because somebody sits on
     its rada spoleczna arrives with a `form` and nothing worked out from it."""

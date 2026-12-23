@@ -1136,8 +1136,8 @@ def test_person_names_are_capitalised(nodes, within_budget):
     whitespace it was created with - and all three are left to whoever typed
     them, exactly as `format_person_name` leaves them.
 
-    Only person nodes are asked. A company is named as the register names it and
-    "PKP CARGO S.A." is its own spelling, not a mistake.
+    Only person nodes are asked. "PKP CARGO" is a company's own spelling, not a
+    mistake, and a name `title_case` is unsure of stays in capitals.
     """
     # The people uploaded in full capitals before `format_person_name` was added
     # to the pipeline on 2026-09-12. Counted on 2026-10-09 there are 30 live,

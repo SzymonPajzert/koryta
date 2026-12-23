@@ -1,0 +1,171 @@
+# How `entities.company.title_case` writes a short word or an acronym of a
+# company's name. With a dot: only before one.
+ABB Abbey ABC ABCLUB ABMEDIA ABSOURCE Abyss Acta ACXMED Ad Adam Adama ADINVEST ADM Admin
+ADPHARMA Adres Adria ADVADIS Aegir Aero Agapa Agata Agaty AGD Agent AGH AGICORP Agora
+Agram Agro AgroOZE Agros AI AIDIGIO Air AISEEMO Akces Akcja Akogo Akwen al. Alba Aleje
+Alfa ALFABC Alina Aliny Alior Alko Alkor Alma Alpol Alter Altum Altus Ambra AMHOLD Amici
+Amiga Amon AMW and Andy Aneks Angus Ania Anima Anna Anny Anwil AOH ap. Apex APN APP
+Apple Apsys Aptek Aqua AR ArcelorMittal Arcus Ardea Ardua Areał Arena Argo Argus Arion
+Arka Arkan Armed Armii Arno ARP ARR Ars Arson Art Arte Artim Artis Artom Artur ASAPGROUP
+ASI Asset Aster Astra Astri Atena Atlas ATM Atol Atom Aton Attis Atton Audio Audit Audyt
+Aura Aurea Aurum Autel Auto Autor Avena Avia Avis Aviva AWF Axel Axial Azja Azji Azory
+Azoty AZS Babka Baby Badań Balt Bank Banku Bara Baran Barco Barda Barka Bary Basen Basia
+Bay Baza Bazy BCPOWER BDINWEST Be Becka Bella Bema Bemke Benz Berty Besku Best Besta
+Beton bez Bezeg BGE Bi Biała Biały Bieg Big Bike Bila Bilet Bill BillBird Bimet Bingo
+Bio BIOTMI BIOZEC Bis Bison Bit Bitum Bitwy Biura Biuro Biz Bizon Blach Blok Blu Blue
+BME Boats Bobru Boksa Bomi Bona BondSpot Boned Bono Bonum Bonus Books Boost Bora Borki
+Borze Borów Bosch Boss Bot Box BOŚ Bożej bpa Brama Bramą Brand Brands Branż Brata Bravo
+Brać Breva Breś Bright Broni Brora Bross Bruk bryg. Bryza Brzeg Brześć Bud Budus Buena
+Buffo Bug Buk Bulk Buma Bumar Bunge Bus Busko Busku Buteo Buy bValue Bydła Bytom Bytów
+Być Bzury Bólu Bór Bąk bł. Cabin Cable Calor Camel Campi Campo Candy Car Carbo Card
+Cargo Cars Cash CEBEA Cech Cedry Cekop Celia Cell Celma Celna Celne Celny Celsa Cemex
+Cente Ceres Ceron Cesje Cetus CEZAMAT CFOSERVICES Champ Champs Chata Chem Chemi CHEMZAK
+Chełm Chifa ChipCraft Chocz Chrztu Chudy Chór Ciech CIFAL Cito City Clary Clean Clima
+Clocks Close Cloud Club Cmoch CMPROMED Co Coach COBRABiD Coco Code Cofix COIG Com Combi
+Comex Comp ConnectPoint Cools Corde Corp Corso COSCO Cosel Crane Credo Crew Crime Crisp
+Crist Crowd CSTORE Cube Cud Cudne Cukru Curie Cyber Cyclo Cydru Cynk Cz. Czai Czas Czasu
+Czchów Czop Czumy Czynu Daaba Dachy Daisy Dajmy Dakar Dal Dalia Dam Dar Dark Data Dbaj
+de Decor Dedal Deep Degi Delia Delta Deniz Dent Denta Depot Detal Deter Diab Diana Diehl
+Dione Diora Dipol Dirty DKE dla do Dobra Dobre Dobro Dobry Doceo Dodo Dolna Dolne Dolny
+Dom Domel Domem Domex Domu Domus Domy Domów Donum Doral dr dra Dream Drew Drive Droga
+Drogi Drogą Drony Drugi Druh Druku Drutu Dry Dróg ds. Duc Ducha Dukli Dumny Duo Duon
+Dust Duży Dużym Dwie Dwory Dwór Dziki Dziko Dąbie Dębie Eagle East EBROKER EC ECB
+ECEAUTO ECEREMONT ECI Eco Edeka Edge EDP Edyta EEIG Efekt EFL Egida Ego Eiger Eko EKOPEC
+EKOZEC EKOZUK El Elana Elano ElektroEko Elmen Elmet Elpis ELQ ELSA Elsen EMAG Emapa
+EMARKET Ember EMC EMEDICINA Emila Empik EN End Endo Enea ENERGIAOK ENERGIAON ENERGOPEP
+Engie Enion Enjoy Enter EORBITA EPF eProdukty EPW ePłatności EQUNICO Era Erath Erbay
+Erbud Ergo Ernst Erste Ertel ESCO eService Eska Ester Estis ESV et Etap EthosEnergy
+Etosu Etron Etyka EU EUCOCAR EUCOVIPCAR Euro Euvic Event Ever EW Ewa Ewan Ewy Exalo Exp
+Expo EY EZIG Ezra Ełk Ełku Fadom Fair Fakro Faktu Falck Fale Fali Famed Famor Fanar Fani
+FAPA Farm farm. Farma Farms Farmy Faros Farze Fast Fate Fazy FBSerwis FCA Feber Fenix
+Ferie Ferma Fermy Ferro Fest Fiber Fidea Fides Fidus Field Figur Film Films Finat Fine
+Finow Firm Firma Firmy First Fish Fit Fizjo Fleet Flex Flota Fluid Fly Fobos Focus Food
+Foods for Forca Force Form Forma Fort Forte Forum Forza Foto Foton Fox Frame Free Fresh
+From Fruit Fuel Fuels Fulko Fund Funka Fux Fuzja Gaia Gaik Gajda Gal Gala Galon Game
+Games Gamma Gamów GaN Garaż Garda Gas Gases Gate Gaude Gaz Gazem Gazet Gazu Gazy Gazów
+Gać Gdańsk Gdyni GE Gecco Gekko Gemar Gemma gen. Genes Geo Georg Gepol Gest Getin
+GGPREDICT Gieca GieKSa Giełd GIG GIWK Glass Globe GmbH Gmin Gmina Gminy Gniew Goal Gochy
+Godne Godła Goju Gold Golda Golf Golfa Goma GOPS Goran Gorce GOSiR GPEC Gra Gradi Grand
+Grant Grasp Grass Green Gremi Group Growth Grucy Grup Grupa Grupy Gryf Grys Grzyb GSU
+Guard Guben Gubin GUGALI GUS GVNETWORKS Gwda Gym GZE Gór Góra Góral Górce Górka Górki
+Górna Górno Góry Górze Górą Głos Głusk hab Hajto Hala Halal Hani Hanko Hanna Hanny Happy
+Hasa Heart Heat Heban Hebe Hefra Hel Help Helu Henry Heros Hertz HES Hi High Hills Hokej
+Hol Holby Holda Holza Home Homes Hoone Hope Hotel House Hoz HRE HREIT Hub Hucie Hugo
+Human Hurt Hurtu Huta Huty Hydro i IBAKTERIA Ibis IBOS ICAMPUS ICB Ich Icon Icons ICSO
+Ida Idea Ideal Idee Idei Ideon IDH IDS iGenerate Ignis Igora IHAR IKROPKA Ile im Imagi
+IMETERS imienia imieniem Impel Impet Impex in Ineko Info Infra ING Innej Inni Inno
+INNOAGH INNOPM Inout Inovo Insol Insta Inter INTERPEP InvestGDA inż IOSWIATA
+IoTArchitects IPANTERM IPHARM iPlacement Iplay IPM IPOPEMA ISD Iskra ISN ISO IT Ital
+ITECH ITP ITSERWIS ITSURANCE ITVATIONS ITWL Ius iWisher Izba Izby Iłży Jacek Jacht Jadów
+Jajko Jakob Jamas Jan Jana Jany Janów Jar Jasło Jaw Jawa Jawna Jawor Jaśle Jedna Jelcz
+Jerzy Jest Jet Jezus Job Joint Joker Josse Judo Julia Juma Jura Just Jutro Józef ka
+Kabel Kable Kadr Kadra Kadry Kajki Kan Kania Kanin Kappa Karaś kard. Kargo Karm Karmy
+Karol Kart Karya Kasa Kasy KCI Kcyni Kids Kina Kinga Kings Kino Klary Klub Klubu Klucz
+Knauf Knight Knights Kocie Koffi Koger Koks Kolei Kolej Kolor Kom Koma KOMAG KOMEL Komet
+Koni Konia Konin Kopel Kopex Korab Kos Kosko Kosmo Kosz Kotli Kotra Kowal KOWR Kozak
+Kozła Koło Kośka Koźle Koźlu kpt KraFOS Kraj Kraju Krak Kreon Kresy KROEKO Krok Krot
+Kruk Krupa Krupe KRUS Kruse Krusz Krwi Krys Kryta Krzyż Króla Krąg ks. Książ Kujaw KUKE
+Kukiz Kultu Kupno Kurek Kurpi Kurs Kurów Kutno Kwit Kóz Kółek Kółko Kęcki Kępno Kęty
+Kłaj Lab Labor Labs Lacka Lacus Lakes Land Landl Laris Larix Las Laser Lasu Lasów Lato
+Law Lead Lease Lech Lecha lecia LED Legal Legia Leier Lek Leków Lelis Leman Len Lena
+Leona Lesie Lesko Lesku Let letniego Level Lewin Lex Lexus Leśny Liber Lider Life
+LifeScience Liga Light Lights Likom Lilie Lin Line Lines Linia Linie Link Links Lion
+Lions Lipa Lipka Lipno Liqui Liski Lite Litex Litwy Live Livio Liwca LKE Loans Lobby
+Locum Log Logic Logis Lokal Lokon Lokum Lolek Longa Look LOSiR LOT Lotos Lotto Lotus
+Lotów Louis Loża Ltd Lubań Lubin Lubię LUBZEL Lucre Lud Ludzi Ludów Lumen Lux Lwowa
+Lądek Lądku MACTIVITY Made Madex Magia Magic Magis Magma Magna Maj Major Malow Malt
+Malta Mam Mama Mamut Man Manor Mar Marat Marek Maria Marie Marii Maris Mark Marka Marki
+MARR Mars Marty Martz Maryi Masz Mat Matek Mater Matic Matki Matką Max Maxa Maxus Mazur
+Mała Małe Małej Mały Małym Małą MBA mBank MBDA MCAA MCI Mebel Meble Mebli Med med. Medea
+Meden Medi Media Medic Medis Medyk Mega MEGAZEC Mera Mesko Met Meta Metal Meteo Metod
+Metro Mezzo Mełno mFaktoring MFENIKS mgr Miast MICE Micro Midas Miedź Miele Mieni Mind
+Minex Mint Minte Mir Mircu Mirsk Misji Miss Mitra Miły Mińsk Miś mjr MKLEGAL mLeasing
+Mlecz Mleka Mleko MNI Moc Mocap Moda Mode Modne Mogul Moja Moje MOL Molo MON Mondi Money
+Monto Moore MOPS Mordy More Morgi Morze MOS Mosek Mosio MOSiR Most Mosty Mot Motor Motyl
+Mount Mouse Movie Moćko MPGKiM MPGO MPRESTAR MPWiK Mróz Mstów MSWiA Multi Mundo Music My
+Mydła myORLEN Mysia Myśl Myśli MZUM MZWiK Mój Mórz Młoda Młode Młot Młp Młyny na nad
+Nafis Nafta Nafty Naj Najem Nakle Nakło Nano Narew Nas NASK Nasz Nasza Nasze Naszą Nauk
+Nauka Nauki Nauta Naval nazwą Nekla Nemo Neo Nero Nest Net Netia Neuro New Newag Next
+Nexto Nexus NFOŚiGW Nida Nie NIK Nikt NILU Nim Ninja Nisko Nisku Niwa No Noble Noela
+Nomar Non Nopea Nord Norda Norm North NOT Nova Novum Nowa Nowak Nowe Nowej Nowem Nowy
+Nowym Nox Nożna nr Nu Nueve Numer Nysa Nysie Nyska Nyski Nysy NZOZ o Obozu Obraz Obrót
+Obwód Ocean Oceny Ocice Oczki od odpowiedzialnością Odra Odry Odrą of Ofiar Ogniw
+ograniczoną Ogród OHP OIGR Oil Ojca Okane Okrąg Okręg OKS Okuć Old Olech Olimp Olsza
+Omega Omnes One Onyx OOHlife OPEC Open OpenApp Opera Opoka Opola Opole Opolu Opraw
+OPTeam Optic OPTIGIS Optyk Opus oraz Orbis Orca Orion Orlen Orlik Orląt Orzeł Orły Osada
+OSAGENCY Osica Osie OSiR Osiu Osią Osowa OSP Osób OT OTP Ovid Owiec OZE Oława Pack Paged
+Pagi PAK Paker Palet Pali Paliw Pana Panel Pani Panny PAP Paper Park Parki Parku Pary
+Pasaż Pasek Pasja Pasją Pasym Pasz Pasów Patio PAUDIO Paulo Paweł Pawła Pay PayPro Pazim
+Pałac PCO Peace Peak Pearl PeBeKa PEC Pegaz Pekao Pen Pepe PERN PESA Petek Petro PEW
+Pełna PGE PGKiM PGNiG PGU Pharm PIAP Piast PIB Pick Pikes Pile Pio Piotr Pipes Piszu PIT
+Pióro Piła Piłka Piłki PKO Plac Plan Plant Plast Play PLAYMAKERSTV Plaza Pless Plon Plus
+po pod Pogoń Pokój Pol Pola Polan Pole Polfa Polki Polmo Polna PolTREG Polu Poluk POM
+Pomoc Pomóż ponad Ponar Ponte Pora Porad Poraj Porem Port Porta Porto Portu Porty Post
+Power ppłk Prac Praca Pracy Praga Prasa Prasy Pratt Praw Prawa Prawo Prawy Prego Press
+PreZero Prime Primo Print Pro Probe PROCAD prof Profi Prom Proma Promy PROZAP Prusa
+Prusy przez Prześć przy Przód Psary PSE PSSE Ptak PTE Puck Pucka Pucki PUH PUK Pulse PUM
+Punkt PUP Purum Puł Pułk Pułku PWCAPITAL PWiK PWSFTviT PZU Pól płk Płock Płuc QSystems
+Queen Quest Quick Quota Raba Rabat Rabce Rabka Racer Rad Rada Radan Radca Radcy Radia
+Radio Radom Rady Rail Raj Rajd Rak Raka Raków RAMB Ran Rapid Rara Rat Raty Raval Raven
+Rawie Razem RCEKOENERGIA RCPALIWA RCREMO Ready Real Rebel Recta Reda Redor Regio Reign
+Rejon Relax Reliz Rem Remar Remat Remis REMZAP Rene Rent Resko Rest Reves Rewal Rewii
+Rights Ring Risk Robot Robót Rocha Rodeo Rodia Rodów Rogau Rogi Rojek Roku Rol Rolka
+Rolna Rolne Rolno Rolny Roman Romeo Rondo Roots Rosco Rosja Roto Royal Ruch Ruchu Ruda
+Rudno Rudy Rueda Rugby Ruka Rumi Rumia Run Rupik Rur Ruścu Ryb Rybak Rybka Rybna Rybny
+Ryki Rynek Rynia Rynie Rynki Rynku Rypin Rytro Ryu Ryś rzecz Rzeki Róża Różan SA SAcorp
+Saczu Safe Sagar Saint Sale Salus Salve Salwa Sam SAMKOL Samul San Sando Sanem Sanki
+Sanok Sanos Sanus SARP SARUAV Saski Sat Sater Satus Scan Scope Sea SEC SECAPITAL Senso
+Serby Serca Serce Sercu Serek Serum Seven Sezam Sfera Sfinks Shark Shelf Shoes SiDLY
+Sieci siedzibą Sieć Sień Sigma Sigra Silka Silny Silva SIM Simon Sinus Sipma Sirio SITA
+się Siła Skale Skarb Skawa Skała Skill Skills Sklep Skra Skrypt skrót Sky Skóry Smaga
+Smak Smaki Smaku Small Smart SmartLunch Smile Smuga Smyk Snack Soda Soft Soho Sokół Sol
+Solar Solcu Solec Solem Soleo Soli Solid Solis Solne Solum Song Songs Sopla Sopot Sort
+Sound South Sowa Spa Space Spark Speed Spes SPIE Spin Spine Splot Sport SPOWER Spraw
+Sprint SPZOZ Squad St. Stado Staje Stal Stali Stan STANLED STAOIL Star Stara Stare Start
+Stary Staw Stawy Stay Steel Stem Sten Stena Ster Sting Sto Stoen Stone Stop Store
+STPOWER Strajk Straż Study Styl Suche Suchy Sudol Suez Sun Super Supon Supra Surge Susła
+Suścu Swing Swiss Swoim Syta Sz. Szans Szkód Szkół Szkła Szlak Szmidt SZPZOZ Sztuk Szyce
+Sól są Sącz Sączu Sączy Sława Słowo Słupi Słupsk Tabor Tacho Tagma Tak Talex Talia Talty
+TAMEH Tango Tanie Tank Tarcz Targ Targi Targu Taris Tatra Tatry Tax Tańca Tczew Tczów
+Team Teatr Tech Tedom Tegea Tek Tel Telco Tele TELEPL Temer Ten Tenet Tenis Teraz Teren
+Term Terma Termo Termy Terra Terus Texom TFI the Theor Therm Thing Think Thorn Time
+Titan Titz TNE Tokai Tomma Ton Tongo Tonic Tools Top Topaz Topol Tor Torba Toruń Tory
+Toto Touch Tour Tours Tower Toxic Track Trade Train Traks Trakt Trans Tras Trasa Trata
+Tree Trefl Trend Trends Trevi Tribe Truck Truly Truso Trust Try Trzech Trzy TULVENTURE
+Tur Turku Turów Twoja Twoje Twój Tyble Tychy Tylko Tyska Tyski Tyńcu Tęcza UJ Ujazd UKSW
+ul Ulic ulicy Ulmus Ulmów Ultra UMCS UMED UMK UML Uni Unia UNICEF Unii Union UNIQA Unity
+Up Urbi Urbis Uriel Uroda Ursus Ustce Ustka Ustki Usług Utech UW UWM Value VAT Vatra
+VATRADE Vega Veles Velma Vento Venus Vera Verde Verdi Verto Vetro Via Vicco Vicor Video
+Villa Vinci VIP Viper Vires Vis Vista Visus Vita Vitae Vital Vito Viva Vivid Vivus Voice
+Voigt Volio Volka Volta von Voxel VRDESIGN VRITICS VRTECHNOLOGY w Wag Wagon Walce Walki
+Wall Wanda Wanic Warce Wars Warsz Warta Warto Warty Wash Waste Water Wawel Wawer Wawra
+Way Wał Wałcz WDO we Wega Weird Wempe Wena Wenta West WeTheGraphene WFOŚiGW Wheat White
+Widmo Widok Wiek Wieku Wieś Wieża Wieże Wieży Wigor Wigry Wilda Willa Wind Wings Wins
+Wir Wisła Wisłą Witt Witów Więź WJATECH Wlkp WMSERWIS Wnętrz Wod Woda Wodna Wodne Wodno
+Wodny Wody Wodza Wodór woj. Wojny Wojsk wokół Wola Wolff Woli Wolin Wolne Wolny Women
+Wonga Wood Woods Work Works World WOSiR Wołów WOŚP Woźny Wschód Wsi WUP WWA Wydmą Wydro
+Wyspa Wyżna Wód Wódek Wólce Wólka Węgla Węgry Wł. Yacht You Young z za Zabór ZAK ZAKSA
+Zalew Zamek Zamet Zamku ZANAM Zapel Zazna Zbroj Zbytu Zbóż Zdrój ZEC Zefir Zelów Zeman
+Zenit Zero ZETO Zeus ZEW ZGKiM ZGO Zgoda ZGOK ZIAD Ziem Ziemi Zioła ZIT Zjawa Zlota
+Zofia Zofii Zonen Zoo Zoom ZOZ ZPAS ZPUE Zremb Zryw ZSO ZUK ZUOK ZUS ZUT ZWiK ZWUS Ząbek
+Ząbki Zębcu Złota Złote Złoty Łada Łagów Łany Łapy Łask Łasku Łazy Łeba Łebie Łeby Łodzi
+Łomża Łomży Łubna Łuków Łużyc Łyna Łysoń Łódź Łąck Łącka Łącko Łącku Łączy ŚFUP Śl.
+Ślepsk Śląsk Ślęża Śrem Środa Środy Śrub św Świat Świt Żagań Żaka Żar Żarów Żdany Żel
+Żerań Żnin Żory Żuraw Żużla Życia Życie Żywca Żywcu
+# Before KRS numbers: a word written so in the names of those companies alone.
+CO 0000168421
+DO 0000168421
+Do 0000011755
+DOM 0000027669
+ECO 0000016151 0000033858 0000034550 0000056631 0000088168 0000120875 0000187742
+ECO 0000321123 0000334015 0000441535 0000849081 0001177712
+EGO 0000199443
+EnTra 0000015677
+firmy 0000045073
+GET 0000015677
+IN 0000074512
+Mr 0000044100 0000399942
+Na 0000246433 0000258897 0000735534
+o 0000286552
+Pit 0000343875
+W 0000721528

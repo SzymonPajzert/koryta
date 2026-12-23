@@ -16,6 +16,7 @@ from entities.company import (
     WikiShareholder,
     on_the_treasury_list,
     short_name,
+    town_case,
 )
 from scrapers.krs.data import CompaniesHardcoded
 from scrapers.krs.graph import CompanyGraph
@@ -286,9 +287,7 @@ class CompanyMerger:
     @property
     def city(self) -> str | None:
         name = attr(self.wiki, "city") or attr(self.krs, "city")
-        if name is not None and isinstance(name, str):
-            return name.title()
-        return None
+        return town_case(name) if isinstance(name, str) else None
 
     @property
     def sources(self) -> list[Source]:

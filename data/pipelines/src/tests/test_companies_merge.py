@@ -188,3 +188,9 @@ def test_a_name_only_an_article_gives_is_shortened():
 
     assert CompanyMerger(None, article).name == "Orlen"
     assert CompanyMerger(KrsCompany(krs="0000028860"), article).name == "Orlen"
+
+
+def test_a_town_on_a_river_is_spelled_with_a_small_nad():
+    club = KrsCompany(krs="0000032942", city="kostrzyn nad odrą")
+
+    assert CompanyMerger(club, None).city == "Kostrzyn nad Odrą"

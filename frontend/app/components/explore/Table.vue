@@ -740,17 +740,8 @@ function sortOn(key: string) {
   emit("update:sortBy", [{ key, order }]);
 }
 
-const shortCompanyName = (companyName: string | undefined) => {
-  if (!companyName) return "";
-  const spolkaIndex = companyName.indexOf(
-    "SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ",
-  );
-  if (spolkaIndex !== -1) {
-    companyName =
-      companyName.slice(0, spolkaIndex) + companyName.slice(spolkaIndex + 39);
-  }
-  return companyName;
-};
+const shortCompanyName = (companyName: string | undefined) =>
+  (companyName ?? "").replace(/SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ/i, "");
 
 /** Whether the page draws a „Wybory” column of its own, which decides which
  * copy of the chips is visible and not whether one is rendered. Read off the

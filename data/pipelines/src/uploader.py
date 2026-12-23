@@ -846,9 +846,13 @@ class CompanyUploader(Uploader):
         if "legal_form" not in payload and form:
             payload["legal_form"] = form
         # A company created because a person works there comes straight from
-        # the Companies pipeline rather than through CompaniesPayloads, so it
-        # needs the same disambiguation.
-        payload["name"] = display_name(payload.get("name"), payload.get("city"))
+        # the Companies pipeline, town and all, rather than through
+        # CompaniesPayloads, so it needs the same naming. A name with no town
+        # beside it goes as it is: the night's import sends the site's own.
+        if "city" in payload:
+            payload["name"] = display_name(
+                payload.get("name"), payload["city"], payload.get("krs")
+            )
         return self.submit_payload(current_target_url, payload, fail=fail)
 
 

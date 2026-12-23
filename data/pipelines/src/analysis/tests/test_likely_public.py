@@ -253,6 +253,13 @@ def test_a_foundation_named_after_a_public_body_carries_a_founder_hint():
     assert founder_hint(None, "FUNDACJA") is None
 
 
+def test_a_founder_hint_reads_the_site_s_names_in_title_case_too():
+    assert founder_hint("Fundacja Orlen (Płock)", "FUNDACJA") == "company: ORLEN"
+    assert founder_hint("Fundacja Orlen", None) == "company: ORLEN"
+    assert founder_hint("Fundacja Rozwoju Gminy Zelów", None) == "local government"
+    assert founder_hint("Fundacja Kropla Życia (Mysłowice)", "FUNDACJA") is None
+
+
 def test_a_foundation_with_a_founder_hint_ranks_with_an_owner_that_left():
     nodes = pd.DataFrame(
         [

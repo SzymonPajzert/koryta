@@ -110,6 +110,7 @@ def founder_hint(name: object, form: str | None) -> str | None:
     """The public body a foundation's name points to as its founder, if any."""
     if not isinstance(name, str):
         return None
+    name = name.upper()  # As the patterns are; most of the site's names are not.
     if not (form == "FUNDACJA" or "FUNDACJ" in name or "FUNDUSZ GRANTOWY" in name):
         return None
     if found := PUBLIC_NAMESAKES.search(name):

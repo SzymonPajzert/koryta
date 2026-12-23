@@ -113,6 +113,21 @@ describe("ExploreTable's merged person and history cells", () => {
     );
   });
 
+  /** Most names are in title case, and one the pipelines are unsure of is still
+   * in the register's capitals. */
+  it.each([
+    "FIRMA SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ W PILE",
+    "Firma Spółka z ograniczoną odpowiedzialnością w Pile",
+  ])("takes the legal form out of %s", async (company) => {
+    const wrapper = await mountTable({
+      items: [{ ...person(), companies: [company] }],
+    });
+
+    const history = flat(wrapper.findAll("tbody td")[1]!.text());
+    expect(history).toMatch(/firma w pile/i);
+    expect(history).not.toMatch(/ograniczoną/i);
+  });
+
   /** Five e2e specs treat `a.text-primary.cursor-pointer` in the first row as
    * "the table has finished loading", and the drawer opens off its click. The
    * merge moved the link inside a flex wrapper; it must not have moved it out

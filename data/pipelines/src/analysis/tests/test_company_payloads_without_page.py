@@ -8,7 +8,12 @@ import pandas as pd
 import pytest
 
 from analysis.payloads import CompaniesPayloads
-from analysis.payloads.company import live_krss, owners_first, struck_off_by_odpis
+from analysis.payloads.company import (
+    company_payload,
+    live_krss,
+    owners_first,
+    struck_off_by_odpis,
+)
 from entities.company_categories import SPZOZ
 from scrapers.stores import Context, Pipeline, ProcessPolicy
 
@@ -145,6 +150,12 @@ def test_a_new_page_carries_what_an_existing_one_would(monkeypatch, ctx):
     assert by_krs[NEW]["teryt_code"] == "1465"
     assert by_krs[NEW]["categories"] == ["wodociagi"]
     assert by_krs[SUBSIDIARY]["owners"] == [PARENT]
+
+
+def test_a_word_a_company_writes_its_own_way_is_read_by_its_number():
+    heating = company_payload(company("0000187742", name="ECO KUTNO"), "0000187742")
+
+    assert heating["name"] == "ECO Kutno (Testowo)"
 
 
 def test_without_the_flag_only_the_site_s_companies_are_emitted(monkeypatch, ctx):

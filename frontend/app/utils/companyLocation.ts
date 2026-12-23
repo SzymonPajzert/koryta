@@ -112,21 +112,20 @@ export function employmentPlaceIds(edges: EmploymentEdge[]): string[] {
  * `data/pipelines/src/entities/company.py` - because a register full of
  * „Zakład Gospodarki Komunalnej" cannot be told apart otherwise. So the town is
  * already in hand wherever the name is, which is what the person page's
- * employment rows print: „WOJEWÓDZKIE CENTRUM SZPITALNE KOTLINY JELENIOGÓRSKIEJ
+ * employment rows print: „Wojewódzkie Centrum Szpitalne Kotliny Jeleniogórskiej
  * (Jelenia Góra)".
  *
- * Only a bracket that closes the name, and only one written the way the
- * register writes a town - a capital, then lower case - since the names
- * themselves are in capitals: an abbreviation such as „(PGE)" or a remark such
- * as „(w likwidacji)" is part of the name, not a place.
+ * Only a bracket that closes the name, and only one written the way a town is,
+ * a capital and then lower case, after the „m." or „m.st." the register has
+ * before some: an abbreviation such as „(PGE)" or a remark such as „(w
+ * likwidacji)" is part of the name, not a place.
  */
 export function townInCompanyName(
   name: string | undefined,
 ): string | undefined {
   const bracket = name?.match(/\(([^()]+)\)\s*$/)?.[1]?.trim();
   if (!bracket) return undefined;
-  if (!/^\p{Lu}/u.test(bracket) || !/\p{Ll}/u.test(bracket)) return undefined;
-  return bracket;
+  return /^(m\.(st\.?)? ?)?\p{Lu}.*\p{Ll}/u.test(bracket) ? bracket : undefined;
 }
 
 /** The towns of a person's employers, read off the employers' names, once each.
