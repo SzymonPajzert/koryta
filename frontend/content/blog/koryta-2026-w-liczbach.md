@@ -32,7 +32,7 @@ items:
 
 ## PiS i koalicja zamieniły się miejscami
 
-W listopadzie 2023 roku 78% osób z partią w spółkach Skarbu Państwa było z PiS, a 13% z partii dzisiejszej koalicji. Dziś jest odwrotnie: 78% jest z koalicji, a 13% z PiS.
+W listopadzie 2023 roku 78% osób z partią w spółkach Skarbu Państwa było z PiS, a 13% z partii dzisiejszej koalicji. Dziś jest odwrotnie: 78% jest z koalicji, a 13% z PiS. Liczymy tylko osoby, które mają u nas stronę.
 
 ::chart{title="Osoby z partią w spółkach Skarbu Państwa" source="koryta.pl, 9 grudnia 2026"}
 ---
@@ -79,13 +79,13 @@ unit: mln zł
 ---
 ::
 
-Najwięcej, 2,42 mln zł, zarobił wiceprezes Orlenu ([sprawozdanie Orlenu](https://www.orlen.pl/content/dam/internet/orlen/pl/pl/relacje-inwestorskie/akcje-i-obligacje/walne-zgromadzenie/dokumenty/09-06-2026/9.%20Sprawozdanie_RN_%20Wynagrodzenia_za_2025.pdf.coredownload.pdf), s. 10). Wszystkie nazwiska: [Zarobki](/?widok=zarobki).
+Najwięcej z nich, 2,42 mln zł, zarobił jeden z wiceprezesów Orlenu ([sprawozdanie Orlenu](https://www.orlen.pl/content/dam/internet/orlen/pl/pl/relacje-inwestorskie/akcje-i-obligacje/walne-zgromadzenie/dokumenty/09-06-2026/9.%20Sprawozdanie_RN_%20Wynagrodzenia_za_2025.pdf.coredownload.pdf), s. 10). Wszystkie nazwiska: [Zarobki](/?widok=zarobki).
 
 **W prasie:** [Sami swoi w spółkach Skarbu Państwa](https://www.rp.pl/polityka/art45514961-sami-swoi-w-spolkach-skarbu-panstwa-rz-ujawnia-na-liscie-ponad-200-nazwisk) („Rzeczpospolita”, 23 listopada). Punktem wyjścia była nasza baza.
 
 ## 4541 stanowisk objętych w 2026 roku
 
-W publicznych spółkach i instytucjach stanowiska objęły w tym roku 4053 osoby. To między innymi 2600 miejsc w radach, 1256 w zarządach i 625 prokur. 492 z nich mają już stronę na koryta.pl.
+W publicznych spółkach i instytucjach stanowiska objęły w tym roku 4053 osoby. To między innymi 2600 miejsc w radach, 1256 w zarządach i 625 prokur. 492 z tych osób mają już stronę na koryta.pl.
 
 ::chart{title="Objęte stanowiska według miesiąca" source="KRS, koryta.pl, 9 grudnia 2026"}
 ---
@@ -96,19 +96,19 @@ series:
 ---
 ::
 
-**W prasie:** [partyjne nominacje w Bielsku-Białej](https://bielsko.biala.pl/aktualnosci/61452/donald-tusk-oczekuje-odpolitycznienia-spolek-partyjni-nominaci-w-bielsku-bialej-maja-sie-dobrze) (bielsko.biala.pl, 6 lipca), [rodziny polityków w radach na Śląsku](https://www.portalsamorzadowy.pl/polityka-i-spoleczenstwo/corki-zony-i-partnerki-w-radach-nadzorczych-spolek-siec-powiazan-na-slasku,670296.html) (Portal Samorządowy, 28 lipca), [ludzie Lewicy w radach Polskiego Radia](https://wiadomosci.onet.pl/kraj/co-z-odpolitycznieniem-mediow-publicznych-ludzie-lewicy-przejmuja-rady-nadzorcze/hpgmqrp) (Onet, 19 sierpnia).
+**W prasie:** [partyjne nominacje w Bielsku-Białej](https://bielsko.biala.pl/aktualnosci/61452/donald-tusk-oczekuje-odpolitycznienia-spolek-partyjni-nominaci-w-bielsku-bialej-maja-sie-dobrze) (bielsko.biala.pl, 6 lipca), [rodziny polityków w radach na Śląsku](https://www.portalsamorzadowy.pl/polityka-i-spoleczenstwo/corki-zony-i-partnerki-w-radach-nadzorczych-spolek-siec-powiazan-na-slasku,670296.html) (Portal Samorządowy za WP, 28 lipca), [ludzie Lewicy w radach Polskiego Radia](https://wiadomosci.onet.pl/kraj/co-z-odpolitycznieniem-mediow-publicznych-ludzie-lewicy-przejmuja-rady-nadzorcze/hpgmqrp) (Onet, 19 sierpnia).
 
 ## 19 731 czytelników
 
 Rekord padł 23 listopada, w dniu publikacji „Rzeczpospolitej”: 2054 osoby. Wcześniej w listopadzie odwiedzało nas ok. 75 osób dziennie, w grudniu ok. 330.
 
-Od połowy października czytelnicy szukali u nas 11 253 razy. Najczęściej spółek: Orlenu, PGE, PKP, Tauronu i PZU, a z miast Sosnowca, Gniezna i Radomia.
+Od połowy października czytelnicy szukali u nas 11 253 razy. Ze spółek najczęściej Orlenu, PGE, PKP, Tauronu i PZU, a z miast Sosnowca, Gniezna i Radomia.
 
 444 czytelników przepisało 23 816 dat urodzenia z oświadczeń majątkowych. Dzięki nim opublikowaliśmy [1980 stron samorządowców](/blog/sprawdzamy-samorzadowcow). Kolejne skany czekają na [koryta.pl/oswiadczenia](/oswiadczenia).
 
 ::callout{title="Jak liczyliśmy"}
-- Stan na 9 grudnia 2026. Ruch: Plausible, od 24 kwietnia do 8 grudnia. Wyszukiwania: osoby bez konta, od 14 października.
-- Partie: osoby na stanowisku w danym miesiącu, które mają u nas opublikowaną stronę i partię. Osoba z kilkoma partiami liczy się po równo do każdej. Koalicja to PO, PSL, Polska 2050 i Lewica.
-- Zarobki: kwoty brutto, z oświadczeń majątkowych tak, jak je wpisano. Szacunki są oznaczone na stronie.
-- Stanowiska: daty z KRS, od 1 stycznia do 8 grudnia. KRS dopisuje zmiany z opóźnieniem, więc ostatnie tygodnie są niepełne.
+- Stan na 9 grudnia 2026. Ruch: Plausible, od 24 kwietnia do 8 grudnia. Kto wraca innego dnia, liczy się ponownie. Wyszukiwania: osoby bez konta, od 15 października.
+- Partia to powiązanie, zwykle start z jej listy, nie zawsze członkostwo. Osoba z kilkoma partiami, np. PSL i Polską 2050 z listy Trzeciej Drogi, liczy się po równo do każdej. Koalicja to PO, PSL, Polska 2050 i Lewica.
+- Zarobki: kwoty brutto ze sprawozdań spółek, uchwał i oświadczeń majątkowych, w oświadczeniach czasem netto. Szacunki są oznaczone na stronie.
+- Stanowiska: publiczne spółki i instytucje z naszej bazy, także z małym udziałem lub głosem państwa albo samorządu. Daty wpisu do KRS, od 1 stycznia do 8 grudnia. KRS dopisuje zmiany z opóźnieniem, więc ostatnie tygodnie są niepełne.
 ::
