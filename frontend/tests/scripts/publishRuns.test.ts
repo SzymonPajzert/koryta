@@ -137,7 +137,7 @@ function person(id: string, name: string, own: Doc = {}): PlanPage {
     ...own,
   });
   stored.set(`revisions/rev-${id}`, { node_id: id, data, status: "approved" });
-  return { page: id, name, runs: [] };
+  return { page: id, name, born: null, link: null, runs: [] };
 }
 
 /** A draft run of the page's in powiat 0217, waiting for its first review, and
@@ -185,8 +185,9 @@ const publish = (plan: readonly PlanPage[], commit = true) =>
 
 /** Undoes what the receipt says once it has been to the disk and back. */
 const undo = (commit = true) => {
-  const saved = { target: "emulator", at: "now", pages: receipt };
-  return undoRuns(db, parseReceipt(JSON.stringify(saved)).pages, commit);
+  const at = new Date().toISOString();
+  const saved = { target: "emulator", at, pages: receipt };
+  return undoRuns(db, parseReceipt(JSON.stringify(saved)), commit);
 };
 
 const reasons = (outcome: { refused: { run: string; why: string }[] }) =>
@@ -421,6 +422,15 @@ describe("a run that is refused", () => {
       "the page is marked as two people",
       () => change("nodes/anna", { needs_split: true }),
     ],
+    [
+      "the page is not as in the plan: name, birth date, register link",
+      () =>
+        change("nodes/anna", {
+          name: "Anna Lis",
+          birthDate: "1970-07-07",
+          rejestrIo: "https://rejestr.io/osoby/11111111",
+        }),
+    ],
   ])("with its whole page: %s", async (why, wrong) => {
     wrong();
     const before = read("edges/anna-2018");
@@ -434,6 +444,17 @@ describe("a run that is refused", () => {
     ]);
     for (const row of outcome.refused) expect(row.why).toContain(why);
     expect(read("edges/anna-2018")).toEqual(before);
+  });
+});
+
+describe("the person of the plan", () => {
+  it("is told by the number in the link, and no date from an empty one", async () => {
+    const link = "https://rejestr.io/osoby/11111111";
+    change("nodes/anna", { birthDate: "", rejestrIo: `${link}/anna-kowalska` });
+    expect(await publish([{ ...anna, link }], false)).toMatchObject({
+      runs: 2,
+      refused: [],
+    });
   });
 });
 
@@ -609,6 +630,51 @@ describe("--undo", () => {
     change("nodes/anna", { parties: ["PSL"], partiesSource: "manual" });
     expect(reasons(await undo())).toEqual(["party list: edited since"]);
     expect(read("nodes/anna")?.parties).toEqual(["PSL"]);
+    expect(isUp("edges/anna-2024")).toBe(false);
+  });
+});
+
+describe("--undo after somebody's work on the page", () => {
+  const audit = (action: string, user: string, at: string) =>
+    stored.set(`audit/${paths("audit/").length}`, {
+      action,
+      target_id: "anna-2018",
+      user,
+      at,
+    });
+
+  it("keeps a party another public run names", async () => {
+    await publish([anna]);
+    const kept = state();
+    run(anna, "by-hand", "2014", { party: "PSL" });
+    change("edges/by-hand", { published: true });
+
+    expect(reasons(await undo())).toEqual([
+      "party list: another public run names a party it adds",
+    ]);
+    expect(read("nodes/anna")?.parties).toEqual(["PO", "PSL"]);
+    expect(isUp("edges/anna-2024")).toBe(false);
+
+    // One the page named before keeps nothing.
+    stored = new Map(Object.entries(kept));
+    run(anna, "by-hand", "2014", { party: "PO" });
+    change("edges/by-hand", { published: true });
+    expect(await undo()).toMatchObject({ runs: 2, lists: 1, refused: [] });
+    expect(read("nodes/anna")?.parties).toEqual(["PO"]);
+  });
+
+  it("leaves a run a person has published since", async () => {
+    audit("publish", "owner", "2026-12-01T10:00:00.000Z");
+    await publish([anna]);
+    expect(await undo(false)).toMatchObject({ runs: 2, refused: [] });
+
+    audit("unpublish", "owner", "2026-12-29T12:00:00.000Z");
+    audit("publish", "owner", "2026-12-29T12:05:00.000Z");
+    expect(reasons(await undo())).toEqual([
+      "anna-2018: published by a person since",
+      "party list: a run of it stays up",
+    ]);
+    expect(isUp("edges/anna-2018")).toBe(true);
     expect(isUp("edges/anna-2024")).toBe(false);
   });
 });

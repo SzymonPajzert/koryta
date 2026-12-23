@@ -22,6 +22,8 @@ import {
   type PersonPage,
 } from "../../server/utils/pageParties";
 import { sameStoredValue } from "../../server/utils/revisions";
+import type { AuditEntry } from "../../shared/audit";
+import { registerEntry } from "../../shared/identifiers";
 import {
   approvedRevisionId,
   asArray,
@@ -29,7 +31,7 @@ import {
   type Edge,
   type Revision,
 } from "../../shared/model";
-import { isAutomatedUid } from "../../shared/stats";
+import { partiesAfterApproval } from "../../shared/pageParties";
 import {
   connect,
   firstOf,
@@ -40,6 +42,7 @@ import {
   partyNames,
   receiptBeside,
   runScript,
+  saidByPerson,
   UsageError,
   whyNotNow,
 } from "./publish-people";
@@ -56,7 +59,8 @@ import {
  * A run that is not what the plan says any more, or that somebody turned down,
  * hid or proposed to change, is refused with the reason, and the others go on
  * (`runRefusal`). So is one that would put the page in two places in one
- * election.
+ * election, and every run of a page that is somebody else's by now
+ * (`pageRefusal`).
  *
  * Signed as a migration, with no audit rows: /aktywnosc reads 20,000 of them
  * at most. The receipt, saved beside the plan before each page's commit, is
@@ -86,6 +90,9 @@ const planRunSchema = z.object({
 const planPageSchema = z.object({
   page: z.string().min(1),
   name: z.string().min(1),
+  /** Its birth date and register link, by which the runs were matched. */
+  born: z.string().nullable(),
+  link: z.string().nullable(),
   runs: z.array(planRunSchema).min(1).max(EDGE_PUBLISH_CHUNK),
 });
 
@@ -176,22 +183,33 @@ type Work = {
   refused: { run: string; why: string }[];
 };
 
-function pageRefusal(page: PersonPage | null): string | null {
+function pageRefusal(page: PersonPage | null, plan: PlanPage): string | null {
   if (!page) return "no person page there, or removed or merged away";
-  if (!pageIsPublic(page.data)) return "the page is not public";
-  return page.data.needs_split ? "the page is marked as two people" : null;
+  const { data } = page;
+  if (!pageIsPublic(data)) return "the page is not public";
+  if (data.needs_split) return "the page is marked as two people";
+  const changed = notSame({
+    name: data.name === plan.name,
+    "birth date": (data.birthDate || null) === (plan.born || null),
+    "register link": registerEntry(data.rejestrIo) === registerEntry(plan.link),
+  });
+  return changed.length > 0
+    ? `the page is not as in the plan: ${changed.join(", ")}`
+    : null;
 }
+
+const notSame = (same: Record<string, boolean>): string[] =>
+  Object.entries(same).flatMap(([field, kept]) => (kept ? [] : [field]));
 
 /** What the plan says of a run and the relation does not any more. */
 function changedFields(run: PlanRun, edge: Edge): string[] {
-  const same = {
+  return notSame({
     place: edge.target === run.target,
     year: edge.start_date?.slice(0, 4) === run.year,
     office: (edge.position || null) === (run.office || null),
     committee: (edge.committee || null) === (run.committee || null),
     result: (edge.elected === true) === run.elected,
-  };
-  return Object.entries(same).flatMap(([field, kept]) => (kept ? [] : [field]));
+  });
 }
 
 /** Why a listed draft stays one, or null. */
@@ -217,8 +235,7 @@ function runRefusal(
     return "a revision of it was rejected";
   }
   if (proposalWaits(revisions)) return "a person's proposal waits";
-  const last = known.words.get(run.edge);
-  return last?.action === "unpublish" && !isAutomatedUid(last.user)
+  return saidByPerson(known.words.get(run.edge), "unpublish")
     ? "hidden by a person"
     : null;
 }
@@ -268,7 +285,7 @@ async function publishing(db: Firestore, step: PlanPage): Promise<Work> {
     parties: null,
   };
   const label = ({ year, office }: PlanRun) => [year, office || "?"].join(" ");
-  const unfit = pageRefusal(page);
+  const unfit = pageRefusal(page, step);
   if (!page || unfit) {
     const refused = step.runs.map((run) => ({ run: label(run), why: unfit! }));
     return { batch, receipt, already: 0, refused };
@@ -358,9 +375,15 @@ function changedSince(
   left: ReceiptRun,
   edge: Edge | undefined,
   revisions: readonly StoredRevision[],
+  last: AuditEntry | undefined,
+  at: string,
 ): string | null {
   if (!edge) return "not a relation of the page any more";
   if (!pageIsPublic(edge)) return "not public any more";
+  // The run files no audit rows, so this is somebody putting it up again.
+  if (saidByPerson(last, "publish") && last!.at > at) {
+    return "published by a person since";
+  }
   const { approved, pointer } = left;
   const now = approvedRevisionId(edge.revision_id) ?? null;
   if (now !== (approved?.id ?? pointer)) return "edited since";
@@ -371,8 +394,12 @@ function changedSince(
     : "reviewed since";
 }
 
-/** The commit that puts a page of the receipt back as it was. */
-async function undoing(db: Firestore, left: ReceiptPage): Promise<Work> {
+/** The commit that puts a page of the receipt of `at` back as it was. */
+async function undoing(
+  db: Firestore,
+  left: ReceiptPage,
+  at: string,
+): Promise<Work> {
   const batch = db.batch();
   const work: Work = {
     batch,
@@ -382,16 +409,19 @@ async function undoing(db: Firestore, left: ReceiptPage): Promise<Work> {
   };
   const page = await readPersonPage(db, left.page);
   const relations = new Map(page?.relations.map(({ id, data }) => [id, data]));
-  const revisions = await edgeRevisionsForMany(
-    db,
-    left.runs.map(({ edge }) => edge),
-  );
+  const ids = left.runs.map(({ edge }) => edge);
+  const [revisions, words] = await Promise.all([
+    edgeRevisionsForMany(db, ids),
+    lastWords(db, ids),
+  ]);
   const revisionRef = (id: string) => db.collection("revisions").doc(id);
 
   let staysUp = false;
   for (const run of left.runs) {
-    const edge = relations.get(run.edge);
-    const why = changedSince(run, edge, revisions.get(run.edge) ?? []);
+    const { edge: id } = run;
+    const edge = relations.get(id);
+    const own = revisions.get(id) ?? [];
+    const why = changedSince(run, edge, own, words.get(id), at);
     if (why) {
       work.refused.push({ run: run.edge, why });
       staysUp ||= !!edge && pageIsPublic(edge);
@@ -410,10 +440,20 @@ async function undoing(db: Firestore, left: ReceiptPage): Promise<Work> {
 
   if (!left.parties) return work;
   const { before, after } = left.parties;
+  const others = page?.relations.filter(
+    ({ id, data }) =>
+      data.type === "election" && pageIsPublic(data) && !ids.includes(id),
+  );
+  const list = { parties: before.parties as string[] | null };
   if (!page || !sameStoredValue(partyState(page.data), after)) {
     work.refused.push({ run: "party list", why: "edited since" });
   } else if (staysUp) {
     work.refused.push({ run: "party list", why: "a run of it stays up" });
+  } else if (
+    partiesAfterApproval(list, others?.map(({ data }) => data) ?? [], false)
+  ) {
+    const why = "another public run names a party it adds";
+    work.refused.push({ run: "party list", why });
   } else {
     work.receipt.parties = { before: after, after: before };
     batch.update(page.ref, {
@@ -494,10 +534,10 @@ export function publishRuns(
 /** Puts the pages of a receipt back as they were. */
 export function undoRuns(
   db: Firestore,
-  pages: readonly ReceiptPage[],
+  { at, pages }: { at: string; pages: readonly ReceiptPage[] },
   commit: boolean,
 ): Promise<Outcome> {
-  return onEach(pages, commit, (page) => undoing(db, page));
+  return onEach(pages, commit, (page) => undoing(db, page, at));
 }
 
 /** What the run did, under the headings `did` and `left`: the refused by
@@ -545,7 +585,7 @@ async function main(): Promise<void> {
     }
     const pages = pickPages(receipt.pages, values);
     console.log(`${pages.length} of ${receipt.pages.length} pages:`);
-    const outcome = await undoRuns(db, pages, commit);
+    const outcome = await undoRuns(db, { at: receipt.at, pages }, commit);
     report(outcome, commit ? "Taken off" : "Would take off", "Left alone");
     return;
   }

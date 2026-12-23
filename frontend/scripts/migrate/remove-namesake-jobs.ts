@@ -25,6 +25,7 @@ import {
   connect,
   openFile,
   parseAs,
+  partyNames,
   receiptBeside,
   runScript,
   UsageError,
@@ -116,7 +117,8 @@ export { checkEdge, entryOf } from "./person-merges";
  *     namesake's candidacy. With `pin_parties: false` the list stays the
  *     night's to add to, and names „Inne” at least, as where an administrator
  *     takes a namesake's run off (decision on 2026-11-28, `fileRemovalParties`);
- *     a list pinned already stays pinned.
+ *     a list pinned already stays pinned. The list stays whole where a listed
+ *     run could not come off, or where it is not `expect_parties` any more.
  *   - `remove_mentions`: the relation to the list, removed like a job.
  *   - `unpublish`: hidden as `/api/nodes/publish` hides a page - its published
  *     relations first, then the page - for a page with no candidacy of its own
@@ -132,7 +134,8 @@ export { checkEdge, entryOf } from "./person-merges";
  *     other as `/api/nodes/merge` folds it, once its copies of runs the other
  *     has are off (`folds`, a commit of their own). A draft that a public
  *     relation folds onto goes up, so no public post or run is lost. The page
- *     that stays names the plan's `parties`, not both lists together.
+ *     that stays names the plan's `parties`, not both lists together, and takes
+ *     over the runs removed as a namesake's: the night reads them off the page.
  *
  * WHAT IT WILL NOT DO, each reported and skipped rather than guessed:
  *   - touch a page whose link is not the one the review saw - somebody has
@@ -142,20 +145,21 @@ export { checkEdge, entryOf } from "./person-merges";
  *   - touch a job or a candidacy that has moved, changed company or region,
  *     or carries a revision a person wrote: a reviewer's own edit outranks
  *     this list;
- *   - fold a run into one that is not there any more, or is another page's,
- *     another year's or in a hidden region;
+ *   - fold a run into one that is not there any more, is another page's, another
+ *     year's or in a hidden region, or would go up though a person hid it, nor,
+ *     in a merge, into one that says less: the merge fills that one in;
  *   - merge two pages of two register entries or two birth dates, a public page
- *     into a draft, a pair whose names or links are not what the review saw, or
- *     one that takes over 400 writes;
+ *     into a draft, a pair whose name, link, description or parties are not what
+ *     the review saw, or one that takes over 400 writes;
  *   - remove a job or a candidacy again, or write a link or a birth date the
  *     page already has. A second run writes nothing.
  *
  * A page is one commit. Its receipt is saved beside the plan before it is
  * made, and `--undo` puts the commits of a receipt back, the last one first,
- * but not a document that says something else by then (receipt.ts). The night
- * stops once scripts have changed more than ten party lists people pinned, so a
- * run says how many it would change, and how many its undo would, before it
- * writes anything.
+ * but not a document that says something else by then, nor half a merge
+ * (`undoing` in receipt.ts). The night stops once scripts have changed more than
+ * ten party lists people pinned, so a run says how many it would change, and how
+ * many its undo would, before it writes anything.
  *
  * Every write is signed `migration:remove-namesake-jobs` (`isMigrationUid`).
  * Each removed or created relation fires `onEdgeWritten`, which recomputes its
@@ -174,10 +178,11 @@ export { checkEdge, entryOf } from "./person-merges";
  *   ... --input plan.json --prod --commit                                # apply, PRODUCTION
  *   ... --undo plan-receipt-<time>.json --prod [--commit]                # put it back
  *
- * `--page <id>` does that one page and its merge, `--limit N` the first N pages
- * of the plan, then its merges, `--tiers 1,2` takes off only the candidacies of
- * those tiers, and `--verbose` prints what the shared server code logs as it
- * files each write. The plan and the receipt stay out of the repository.
+ * `--page <id>` does that one page, or both pages of its merge and the merge,
+ * `--limit N` the first N pages of the plan, then its merges, `--tiers 1,2`
+ * takes off only the candidacies of those tiers, and `--verbose` prints what the
+ * shared server code logs as it files each write. The plan and the receipt stay
+ * out of the repository.
  */
 
 /** A birth date as a page stores it. */
@@ -264,6 +269,8 @@ export const planSchema = z.object({
         expect_content: z.string().nullable().optional(),
         /** The description to leave, "" for none. */
         set_content: z.string().optional(),
+        /** The parties the page named when it was reviewed. */
+        expect_parties: z.array(z.string().min(1)).optional(),
         drop_parties: z.array(z.string().min(1)).default([]),
         /** Whether the list left is set by hand from then on. */
         pin_parties: z.boolean().default(true),
@@ -596,12 +603,15 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
     lines.push(`    remove the mention ${item.edge}`);
   }
 
+  const refusedBefore = counts.refused;
   for (const item of step.remove_runs) {
     if (!(await takeOff(item, "election"))) continue;
     counts.runs++;
     const run = [item.year, item.office].filter(Boolean).join(" ");
     lines.push(`    remove the candidacy ${item.edge} (${run})`);
   }
+
+  const runStays = counts.refused > refusedBefore;
 
   for (const { edge, target, elected } of step.set_elected) {
     const edgeRef = db.collection("edges").doc(edge);
@@ -876,10 +886,25 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
     );
   }
 
-  const parties =
-    verdict.partiesToWrite && !step.pin_parties
-      ? await flooredParties(db, work, step.page, verdict.partiesToWrite)
-      : verdict.partiesToWrite;
+  let parties = verdict.partiesToWrite;
+  if (parties && !step.pin_parties) {
+    parties = await flooredParties(db, work, step.page, parties);
+  }
+  const held = asArray<string>(page!.parties);
+  const seen = step.expect_parties ?? held;
+  const listStays =
+    parties === undefined
+      ? null
+      : runStays
+        ? "a run it goes with stays"
+        : sameParties(held, seen)
+          ? null
+          : `${partyNames(held)} now, the review saw ${partyNames(seen)}`;
+  if (listStays) {
+    counts.refused++;
+    lines.push(`    SKIP the parties: ${listStays}`);
+    parties = undefined;
+  }
   const pinning = parties !== undefined && step.pin_parties;
   const reviewed =
     linkToWrite !== undefined ||
@@ -950,7 +975,7 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
   if (step.set_content !== undefined && contentToWrite === undefined) {
     counts.done++;
   }
-  if (step.drop_parties.length > 0 && parties === undefined) counts.done++;
+  if (step.drop_parties.length > 0 && !parties && !listStays) counts.done++;
 
   // Last, and as `/api/nodes/publish` hides a page: the relations still
   // published first, so that none outlives its page, then the page.
@@ -1083,20 +1108,21 @@ export async function main(): Promise<void> {
     say(`${steps.length} commits of the receipt, the last one first:`);
   } else {
     const plan = planSchema.parse(JSON.parse(text));
+    const picked = plan.merges.filter(
+      (merge) => !only || [merge.duplicate, merge.survivor].includes(only),
+    );
+    // A merge is reviewed as its pages are once their steps are done.
+    const ids = [only, ...picked.flatMap((of) => [of.duplicate, of.survivor])];
     const pages = plan.pages
-      .filter((step) => !only || step.page === only)
+      .filter((step) => !only || ids.includes(step.page))
       .slice(0, limit);
-    const merges = plan.merges
-      .filter(
-        (merge) => !only || [merge.duplicate, merge.survivor].includes(only),
-      )
-      .slice(0, limit - pages.length);
-    const picked = pages.map((step) => ofTiers(step, tiers));
+    const merges = picked.slice(0, limit - pages.length);
+    const tiered = pages.map((step) => ofTiers(step, tiers));
     for (const [i, step] of pages.entries()) {
-      leftOut += step.remove_runs.length - picked[i]!.remove_runs.length;
+      leftOut += step.remove_runs.length - tiered[i]!.remove_runs.length;
     }
     steps = [
-      ...picked.map(
+      ...tiered.map(
         (step): Step =>
           (run) =>
             runPage(run, step),

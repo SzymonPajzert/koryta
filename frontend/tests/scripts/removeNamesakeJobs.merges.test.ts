@@ -224,6 +224,12 @@ function run(page: string, id: string, own: Doc = {}, published = true) {
   relation(id, data, published);
 }
 
+/** A line of the audit log on who may see a relation. */
+function audit(id: string, action: string, user: string, at: string) {
+  const row = { action, target_id: id, user, at };
+  stored.set(`audit/${paths("audit/").length}`, row);
+}
+
 /** A post at the waterworks, up unless it says not. */
 function post(page: string, id: string, published = true) {
   const data = {
@@ -284,6 +290,20 @@ const fold = (own: Doc = {}) => ({
   ...own,
 });
 
+/** The two pages of the merge as the review saw them. */
+const reviewed = (duplicate: Doc = {}, survivor: Doc = {}) => {
+  const page = { link: null, content: null };
+  return {
+    duplicate: {
+      ...page,
+      name: "Anna Maria Zmyślona",
+      parties: ["PSL"],
+      ...duplicate,
+    },
+    survivor: { ...page, name: "Anna Zmyślona", parties: ["PO"], ...survivor },
+  };
+};
+
 /** Folds „anna-maria” into „anna”. */
 const merge = (own: Doc = {}) => ({
   merges: [
@@ -291,10 +311,7 @@ const merge = (own: Doc = {}) => ({
       duplicate: "anna-maria",
       survivor: "anna",
       reason: "Ta sama osoba.",
-      expect: {
-        duplicate: { name: "Anna Maria Zmyślona", link: null },
-        survivor: { name: "Anna Zmyślona", link: null },
-      },
+      expect: reviewed(),
       folds: [],
       parties: ["PO"],
       ...own,
@@ -398,7 +415,8 @@ describe("parties that are not to be pinned", () => {
       reason: "Imiennik. Inny wiek.",
     };
     const plan = page({
-      drop_parties: ["PSL"],
+      expect_parties: ["PSL"],
+      drop_parties: ["PSL", "Inne"],
       pin_parties: false,
       remove_runs: [off],
     });
@@ -410,8 +428,58 @@ describe("parties that are not to be pinned", () => {
     change("edges/own", { published: true });
     await migrate(plan, "--commit");
     expect(node("anna")!.parties).toEqual(["Inne"]);
-    expect(remaining(await migrate(plan)).parties).toBe(0);
+    const again = await migrate(plan);
+    expect(remaining(again).parties).toBe(0);
+    expect(again).toContain("Already done: 2. Skipped: 0.");
   });
+
+  const namesake = {
+    edge: "namesake",
+    target: "teryt9901",
+    year: "2018",
+    office: "",
+    reason: "Imiennik. Inny wiek.",
+  };
+
+  it("keeps a list that is another one than the review saw", async () => {
+    person("anna", "Anna Zmyślona", { parties: ["PO", "PSL"] });
+    run("anna", "namesake");
+    const plan = page({
+      ...drop.pages[0],
+      expect_parties: ["PSL", "PO"],
+      remove_runs: [namesake],
+    });
+    change("nodes/anna", { parties: ["PiS", "PSL"], partiesSource: "manual" });
+    const report = await migrate(plan, "--commit");
+    expect(report).toContain(
+      "SKIP the parties: PiS, PSL now, the review saw PSL, PO",
+    );
+    expect(report).toContain(" 0 party lists,");
+    expect(report).toContain("Skipped: 1.");
+    expect(node("anna")!.parties).toEqual(["PiS", "PSL"]);
+    expect(edge("namesake")).toHaveProperty("deleted", true);
+
+    change("nodes/anna", { parties: ["PO", "PSL"] });
+    await migrate(plan, "--commit");
+    expect(node("anna")!.parties).toEqual(["PO"]);
+    // The list is another one after the run, and there is nothing to skip.
+    expect(await migrate(plan)).toContain("Already done: 2. Skipped: 0.");
+  });
+
+  it.each([true, false])(
+    "keeps the list where a run that names a party stays, pinned or not: %s",
+    async (pin_parties) => {
+      person("anna", "Anna Zmyślona", { parties: ["PO", "PSL"] });
+      run("anna", "namesake", { party: "PSL" });
+      change("revisions/rev-namesake", { update_automatic: false });
+      const plan = { drop_parties: ["PSL"], remove_runs: [namesake] };
+      const before = state();
+      const report = await migrate(page({ ...plan, pin_parties }), "--commit");
+      expect(report).toContain("SKIP the parties: a run it goes with stays");
+      expect(report).toContain("Already done: 0. Skipped: 2.");
+      expect(state()).toEqual(before);
+    },
+  );
 
   it("keeps a pinned list pinned, and counts it before anything is written", async () => {
     person("anna", "Anna Zmyślona", {
@@ -530,11 +598,21 @@ describe("a second copy of a run", () => {
   });
 
   it("is said to be all that names a win or a party", async () => {
-    change("edges/bare", { elected: true, party: "PO", committee: "KWW" });
-    change("edges/named", { elected: false, committee: "KWW Razem" });
+    const full = { elected: true, position: "Wójt", party: "PO" };
+    change("edges/bare", { ...full, committee: "KWW" });
+    change("edges/named", { position: "Samorząd", committee: "KWW Razem" });
     expect(await migrate(plan)).toContain(
-      "fold bare into named, put up. Only the copy said: elected, party",
+      "fold bare into named, put up. Only the copy said: elected, office, party",
     );
+  });
+
+  it("comes off a run that is up, or that only a script hid", async () => {
+    audit("named", "unpublish", "migration:some-repair", "2026-12-29");
+    expect(remaining(await migrate(plan)).copies).toBe(1);
+    audit("named", "unpublish", "owner", "2026-12-29T01:00");
+    expect(remaining(await migrate(plan)).copies).toBe(0);
+    change("edges/bare", { published: false });
+    expect(remaining(await migrate(plan)).copies).toBe(1);
   });
 
   it("goes down again with a page the same step hides", async () => {
@@ -577,6 +655,13 @@ describe("a second copy of a run", () => {
     [
       "a person wrote it",
       () => change("revisions/rev-bare", { update_automatic: false }),
+    ],
+    [
+      "named was hidden by a person",
+      () => {
+        audit("named", "publish", "owner", "2026-12-28");
+        audit("named", "unpublish", "owner", "2026-12-29");
+      },
     ],
   ])("stays where %s", async (why, edit) => {
     edit();
@@ -732,12 +817,6 @@ describe("a merge", () => {
   });
 
   const link = (entry: string) => `https://rejestr.io/osoby/${entry}`;
-  const expected = (duplicate: string | null, survivor: string | null) => ({
-    expect: {
-      duplicate: { name: "Anna Maria Zmyślona", link: duplicate },
-      survivor: { name: "Anna Zmyślona", link: survivor },
-    },
-  });
 
   it.each<[string, () => unknown, Doc]>([
     [
@@ -746,7 +825,12 @@ describe("a merge", () => {
         change("nodes/anna-maria", { rejestrIo: link("11111111") });
         change("nodes/anna", { rejestrIo: link("22222222") });
       },
-      expected(link("11111111"), link("22222222")),
+      {
+        expect: reviewed(
+          { link: link("11111111") },
+          { link: link("22222222") },
+        ),
+      },
     ],
     [
       "two birth dates",
@@ -788,6 +872,31 @@ describe("a merge", () => {
     ],
     ["named is on ewa", () => change("edges/named", { source: "ewa" }), {}],
     [
+      "anna-maria has another description now",
+      () => change("nodes/anna-maria", { content: "Z listy." }),
+      {},
+    ],
+    [
+      "anna names the parties PO, PSL now, the review saw PO",
+      () => change("nodes/anna", { parties: ["PO", "PSL"] }),
+      {},
+    ],
+    [
+      "named lacks the committee of its copy",
+      () => change("edges/bare", { committee: "KWW Razem" }),
+      {},
+    ],
+    [
+      "own-post was hidden by a person",
+      () => audit("own-post", "unpublish", "owner", "2026-12-29"),
+      {},
+    ],
+    [
+      "named was hidden by a person",
+      () => audit("named", "unpublish", "owner", "2026-12-29"),
+      {},
+    ],
+    [
       "writes, past the 400 of a commit",
       () => {
         for (let year = 1500; year < 1900; year++) {
@@ -809,6 +918,44 @@ describe("a merge", () => {
     expect(report).toContain("Already done: 0. Skipped: 1.");
     expect(state()).toEqual(before);
     expect(commits).toBe(0);
+  });
+
+  it("takes over the runs removed as a namesake's, and no other", async () => {
+    const removed = { deleted: true, published: false };
+    for (const [id, delete_reason] of [
+      ["namesake", "Imiennik. Inny wiek."],
+      ["twice", "Duplikat. Ta sama kandydatura."],
+    ] as const) {
+      run("anna-maria", id, { start_date: "2006-01-01" });
+      change(`edges/${id}`, { ...removed, delete_reason });
+    }
+    change("edges/their-post", { ...removed, delete_reason: "Inna osoba" });
+    const before = state();
+
+    const report = await migrate(plan, "--commit");
+    expect(report).toContain("removed runs of namesakes that go along: 1");
+    expect(edge("namesake")).toMatchObject({ source: "anna", deleted: true });
+    expect(edge("twice")).toHaveProperty("source", "anna-maria");
+    expect(edge("their-post")).toHaveProperty("source", "anna-maria");
+    await undo("--commit");
+    expect(state()).toEqual(before);
+  });
+
+  it("fills a run in from a fuller copy the plan does not fold", async () => {
+    change("edges/their-run", { elected: true });
+    change("edges/own-run", { position: "Samorząd" });
+    await migrate(plan, "--commit");
+    expect(edge("own-run")).toMatchObject({
+      elected: true,
+      position: "Rada powiatu",
+      committee: "KWW Razem",
+      published: true,
+    });
+  });
+
+  it("takes an empty description for none", async () => {
+    change("nodes/anna", { content: "" });
+    expect(remaining(await migrate(plan)).merges).toBe(1);
   });
 
   it("takes a draft into a draft, and into a public page", async () => {
@@ -891,13 +1038,7 @@ function everyKind(): Doc {
       { page: "jan", expect_link: null, unpublish: true },
     ],
     ...merge({
-      expect: {
-        duplicate: { name: "Anna Maria Zmyślona", link: null },
-        survivor: {
-          name: "Anna Zmyślona",
-          link: "https://rejestr.io/osoby/55555555",
-        },
-      },
+      expect: reviewed({}, { link: "https://rejestr.io/osoby/55555555" }),
       folds: [fold({ edge: "copy", into: "full" })],
       parties: ["PO", "Nowoczesna"],
     }),
@@ -1002,6 +1143,60 @@ describe("the receipt and --undo", () => {
     }
   });
 
+  it("puts a merge back whole or not at all, with what was done before it", async () => {
+    const plan = everyKind();
+    run("anna-maria", "off", { target: "teryt9902", start_date: "2006-01-01" });
+    const pages = plan.pages as Doc[];
+    pages.push({
+      page: "anna-maria",
+      expect_link: null,
+      remove_runs: [
+        {
+          edge: "off",
+          target: "teryt9902",
+          year: "2006",
+          office: null,
+          reason: "Imiennik. Inny wiek.",
+        },
+      ],
+    });
+    const before = state();
+    await migrate(plan, "--commit");
+    expect(edge("off")).toHaveProperty("source", "anna");
+    // The night learns something of the page that stays.
+    const night = { revision_id: new Ref("revisions", "later") };
+    change("nodes/anna", night);
+    const merged = ["nodes/anna", "nodes/anna-maria", "edges/own", "edges/off"];
+    const left = merged.map(read);
+
+    const report = await undo("--commit");
+
+    expect(report).toContain(
+      "SKIP nodes/anna-maria: a merge goes back whole, and nodes/anna changed since",
+    );
+    expect(report).toContain(
+      "SKIP nodes/anna-maria: still merged into another page",
+    );
+    expect(merged.map(read)).toEqual(left);
+    // Nor is the copy it folded back, on a page nobody can open.
+    expect(edge("copy")).toHaveProperty("deleted", true);
+    expect(isUp("full")).toBe(true);
+    // The other steps are back.
+    expect(isUp("shown")).toBe(true);
+    expect(isUp("bare")).toBe(true);
+
+    // With the page as the run left it, the rest goes back too.
+    const { revision_id } = JSON.parse(readFileSync(receipts()[0]!, "utf8"))
+      .pages.at(-1)
+      .documents.find(({ path }: Doc) => path === "nodes/anna").after as {
+      revision_id: { $ref: string };
+    };
+    const [collection, id] = revision_id.$ref.split("/") as [string, string];
+    change("nodes/anna", { revision_id: new Ref(collection, id) });
+    expect(await undo("--commit")).toContain("Skipped: 0.");
+    expect(state()).toEqual(before);
+  });
+
   it("passes over what only the site's own triggers changed", async () => {
     const plan = everyKind();
     await migrate(plan, "--commit");
@@ -1048,12 +1243,27 @@ describe("the command", () => {
     expect(edge("won")).toHaveProperty("elected", true);
   });
 
-  it("takes a merge with either of its pages, and undoes only whole receipts", async () => {
-    person("anna-maria", "Anna Maria Zmyślona");
+  it("takes a merge with either of its pages and the steps of both", async () => {
+    person("anna-maria", "Anna Maria Zmyślona", { parties: ["PSL"] });
+    person("ewa", "Ewa Inna");
+    const drop = { expect_link: null, drop_parties: ["PO", "PSL"] };
+    const plan = {
+      pages: ["anna", "anna-maria", "ewa"].map((id) => ({ ...drop, page: id })),
+      ...merge({
+        expect: reviewed({ parties: [] }, { parties: [] }),
+        parties: [],
+      }),
+    };
     for (const id of ["anna", "anna-maria"]) {
-      expect(remaining(await migrate(merge(), "--page", id)).merges).toBe(1);
+      const counts = remaining(await migrate(plan, "--page", id));
+      expect(counts).toMatchObject({ parties: 2, merges: 1 });
     }
-    expect(remaining(await migrate(merge(), "--page", "ewa")).merges).toBe(0);
+    const alone = remaining(await migrate(plan, "--page", "ewa"));
+    expect(alone).toMatchObject({ parties: 1, merges: 0 });
+  });
+
+  it("counts merges after pages, and undoes only whole receipts", async () => {
+    person("anna-maria", "Anna Maria Zmyślona", { parties: ["PSL"] });
     const both = { ...page({ drop_parties: ["PO"] }), ...merge() };
     expect(remaining(await migrate(both, "--limit", "1")).merges).toBe(0);
     await migrate(merge(), "--commit");
