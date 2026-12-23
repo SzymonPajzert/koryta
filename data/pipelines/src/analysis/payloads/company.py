@@ -9,7 +9,7 @@ from analysis.interesting import Companies
 from analysis.payloads.site import SiteSnapshot
 from entities.company import Owner, display_name, on_the_treasury_list
 from entities.company_bodies import supervisory_body
-from entities.company_categories import SPZOZ, categories_for, matches_form
+from entities.company_categories import categories_for
 from scrapers.koryta.download import KorytaCompanies
 from scrapers.krs.list import CompaniesKRS
 from scrapers.krs.odpis_history import KrsOdpisEntries
@@ -341,7 +341,7 @@ class CompaniesPayloads(Pipeline):
     (`company.post.ts` creates one for a KRS number it does not know). Without
     it a public company gets a page only when the people import uploads
     somebody who works there. Only the companies the register has not struck
-    off, and no SPZOZ (decision on 2026-12-09) - see `without_page`.
+    off; an SPZOZ is one of them (decision on 2026-12-23) - see `without_page`.
     """
 
     volatile = True
@@ -372,7 +372,7 @@ class CompaniesPayloads(Pipeline):
             "--public-without-page",
             help="Emit the public companies koryta.pl has no page for, in "
             "place of the ones it has, so that an upload creates their pages: "
-            "those the register has not struck off, no SPZOZ, owners first.",
+            "those the register has not struck off, owners first.",
             default=False,
             required=False,
             action=argparse.BooleanOptionalAction,
@@ -501,8 +501,8 @@ class CompaniesPayloads(Pipeline):
     ) -> list[tuple[str, dict]]:
         """The public companies of `rows` koryta.pl has no page for, with their
         KRS numbers, leaving out those struck off by `CompaniesKRS` or by
-        their odpis, those `CompaniesKRS` does not hold, the SPZOZ (decision on
-        2026-12-09), and any with no name to give the page.
+        their odpis, those `CompaniesKRS` does not hold, and any with no name to
+        give the page.
 
         A page counts under its KRS number trimmed: a few hold theirs with a
         leading space, which the ingest's exact lookup misses, so a payload for
@@ -522,11 +522,9 @@ class CompaniesPayloads(Pipeline):
                 continue
             if not (isinstance(is_public, (bool, np.bool_)) and is_public):
                 continue
-            name, form = row.get("name"), row.get("form")
+            name = row.get("name")
             if krs not in live:
                 left_out["struck off or not in company_krs"] += 1
-            elif matches_form(form if isinstance(form, str) else None, (SPZOZ,)):
-                left_out["SPZOZ"] += 1
             elif not isinstance(name, str) or not name.strip():
                 left_out["with no name"] += 1
             else:
