@@ -212,25 +212,12 @@
       {{ entity?.content }}
     </v-card-text>
   </v-card>
-
-  <v-card v-if="type == 'region'" width="100%" variant="flat">
-    <v-card-title class="headline px-0">
-      <v-icon start :icon="mdiMapMarkerRadiusOutline" />
-      <h1 class="text-h5 font-weight-bold d-inline">
-        {{ region?.name }}
-      </h1>
-    </v-card-title>
-    <v-card-text class="px-0">
-      {{ region?.content }}
-    </v-card-text>
-  </v-card>
 </template>
 
 <script setup lang="ts">
 import {
   mdiFileDocumentOutline,
   mdiHistory,
-  mdiMapMarkerRadiusOutline,
   mdiOfficeBuildingOutline,
 } from "@mdi/js";
 import type {
@@ -292,10 +279,6 @@ const identifiers = computed(() =>
 const article = computed(() =>
   props.type === "article" ? (props.entity as Article) : undefined,
 );
-const region = computed(() =>
-  props.type === "region" ? (props.entity as Region) : undefined,
-);
-
 const personEntity = computed(() =>
   props.type === "person" ? (props.entity as Person) : undefined,
 );

@@ -3,6 +3,7 @@ import page from "../../../server/api/nodes/[id].get";
 import teaser from "../../../server/api/nodes/[id]/teaser.get";
 import crops from "../../../server/api/nodes/[id]/declaration-crops.get";
 import mentions from "../../../server/api/nodes/[id]/mentions.get";
+import region from "../../../server/api/nodes/[id]/region.get";
 import nodeList from "../../../server/api/nodes/index.get";
 import nodesWithRevisions from "../../../server/api/nodes/revisions.get";
 import successions from "../../../server/api/edges/successions.get";
@@ -198,6 +199,9 @@ vi.mock("firebase-admin/firestore", () => {
 const REMOVED = "Zdjęty";
 const DRAFT = "Szkicowa";
 
+/** Everybody here worked at a company of one powiat's. */
+const TIES = { targetNodeIds: ["teryt2215", "woj:22"], experienceMonths: 1 };
+
 const person = (name: string, fields: Doc = {}): Doc => ({
   type: "person",
   name,
@@ -209,6 +213,7 @@ const person = (name: string, fields: Doc = {}): Doc => ({
     isApproved: fields.published !== false,
     nodeGroupSize: 1,
     queueTier: 1,
+    edges: { approved: TIES, all: TIES },
   },
   ...fields,
 });
@@ -255,6 +260,12 @@ beforeEach(() => {
   store.collections = {
     nodes: {
       firm: { type: "place", name: "MPWiK", published: true },
+      teryt2215: {
+        type: "region",
+        name: "Powiat wejherowski",
+        teryt: "2215",
+        published: true,
+      },
       article: {
         type: "article",
         name: "Artykuł",
@@ -312,6 +323,12 @@ beforeEach(() => {
         source: "removedArticle",
         target: "topic",
         type: "tagged",
+        published: true,
+      },
+      e10: {
+        source: "teryt2215",
+        target: "firm",
+        type: "owns",
         published: true,
       },
     },
@@ -384,6 +401,7 @@ const ROUTES: Record<string, [unknown, Request]> = {
   search: [search, { query: { q: REMOVED } }],
   "the list of people": [nodeList, { query: { type: "person" } }],
   "a page of the table": [nodeList, { query: { type: "person", limit: "50" } }],
+  "a region's people": [region, { params: { id: "teryt2215" } }],
   "the company's graph": [localGraph, { params: { id: "firm" } }],
   "the person's graph": [localGraph, { params: { id: "removed" } }],
   "the table's graph": [localGraphPost, { params: { id: "firm" } }],
@@ -573,6 +591,18 @@ describe("a draft", () => {
           { companyName: "MPWiK", predecessor: { personName: "Anna Nowak" } },
         ],
       });
+    }
+  });
+
+  it("is on a region's page for whoever is signed in", async () => {
+    const request = { params: { id: "teryt2215" } };
+    const named = async (reader: Reader) =>
+      ((await ask(region, reader, request)) as { people: Doc[] }).people.map(
+        (each) => each.name,
+      );
+    expect(await named("logged out")).toEqual(["Anna Nowak"]);
+    for (const reader of ["signed in", "admin"] as const) {
+      expect(await named(reader)).toEqual(["Anna Nowak", `Ewa ${DRAFT}`]);
     }
   });
 

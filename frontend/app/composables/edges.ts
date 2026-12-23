@@ -98,8 +98,7 @@ export function edgePerson(edge: EdgeNode): Person | undefined {
 }
 
 /** One row per node at the other end, for a list whose rows name nodes rather
- * than relations - „Właściciele" on a company's page, „Spółki zależne" on a
- * region's.
+ * than relations: „Właściciele" on a company's page.
  *
  * One relation can be stored twice, and `CardConnectionList` keys its rows by
  * the node. A published copy wins, so a draft duplicate does not mark a live

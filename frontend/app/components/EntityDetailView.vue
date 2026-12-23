@@ -119,15 +119,6 @@
           >.
         </v-alert>
 
-        <div v-if="entity?.type === 'region'" class="mb-4 d-flex">
-          <v-btn
-            variant="tonal"
-            :prepend-icon="mdiFormatListBulleted"
-            :to="`/eksploruj/tabela?teryt=${regionTeryt}`"
-          >
-            Eksploruj region
-          </v-btn>
-        </div>
         <EntityDetailsCard
           v-if="entity"
           :key="sourcePath"
@@ -152,38 +143,12 @@
         <PersonReadingAsk v-if="entity?.type === 'person' && !user" />
 
         <div class="mt-4">
-          <!-- A place is served by `place/DetailView.vue` and never reaches
-               here. The branch that used to draw one lived on for three months
-               after `generateNodeUrl` stopped routing anything to it, and its
-               relations rendered twice - once as rows, once again through the
-               `v-else` below, which binds to the person branch rather than to
-               the chain of them. -->
-          <template v-if="entity?.type === 'region'">
-            <CardConnectionList
-              :edges="owners"
-              title="Część regionu"
-              :can-remove="canRemoveRelations"
-              :subject-published="subjectPublished"
-              @remove="openRemove"
-              @published="refreshEdges()"
-            />
-            <CardConnectionList
-              :edges="subregions"
-              title="Regiony"
-              :can-remove="canRemoveRelations"
-              :subject-published="subjectPublished"
-              @remove="openRemove"
-              @published="refreshEdges()"
-            />
-            <CardConnectionList
-              :edges="subsidiaries"
-              title="Spółki zależne"
-              :can-remove="canRemoveRelations"
-              :subject-published="subjectPublished"
-              @remove="openRemove"
-              @published="refreshEdges()"
-            />
-          </template>
+          <!-- A place and a region have views of their own and never reach
+               here (`[seoType]/[slug].vue`). The branch that used to draw a
+               place lived on for three months after `generateNodeUrl` stopped
+               routing anything to it, and its relations rendered twice - once
+               as rows, once again through the `v-else` below, which binds to
+               the person branch rather than to the chain of them. -->
           <template v-if="entity?.type === 'person'">
             <CardEmploymentHistory
               :edges="edges"
@@ -274,10 +239,8 @@
              companies, regions, topics - stays open.
              `columns`: two notes to a row on a desktop, where one full-width
              column left half the screen empty beside each of them. A person's
-             page only - that is where it was asked for; a region's is drawn by
-             this component too and was not part of the request, and the
-             table's side panel mounts the same editor and was asked to stay a
-             single stack. -->
+             page only - that is where it was asked for; the table's side panel
+             mounts the same editor and was asked to stay a single stack. -->
         <NoteEditor
           v-if="user || entity?.type !== 'person'"
           :node-id="node"
@@ -466,18 +429,8 @@
 </template>
 
 <script setup lang="ts">
-import {
-  mdiArrowRight,
-  mdiFormatListBulleted,
-  mdiHome,
-  mdiRefresh,
-} from "@mdi/js";
-import {
-  employmentSpell,
-  onePerNode,
-  useEdges,
-  type EdgeNode,
-} from "~/composables/edges";
+import { mdiArrowRight, mdiHome, mdiRefresh } from "@mdi/js";
+import { employmentSpell, useEdges, type EdgeNode } from "~/composables/edges";
 import { edgeSentence } from "~/utils/edgeSentence";
 import { useEdgeRemoval } from "~/composables/edgeRemoval";
 import { useEdgeEditing } from "~/composables/edgeEditing";
@@ -660,13 +613,6 @@ const entity = computed(() => {
  * publishes them along with the page. */
 const subjectPublished = computed(() => entity.value?.published === true);
 
-const regionTeryt = computed(() => {
-  if (entity.value && entity.value.type === "region") {
-    return entity.value.teryt;
-  }
-  return undefined;
-});
-
 // Calculate edges and relationships
 const {
   sources,
@@ -729,25 +675,6 @@ const backed = computed(() =>
   backedParties(targets.value, { live: subjectPublished.value }),
 );
 
-const owners = computed(() => {
-  return sources.value.filter((e) => e.type === "owns");
-});
-const subregions = computed(() => {
-  return targets.value.filter(
-    (e) => e.type === "owns" && e.richNode.type === "region",
-  );
-});
-/** The companies the region holds shares in or set up, once each. Not the
- * ones merely registered there: the town is not their owner. See
- * `onePerNode`. */
-const subsidiaries = computed(() =>
-  onePerNode(
-    targets.value.filter(
-      (e) => e.type === "owns" && e.richNode.type == "place",
-    ),
-  ),
-);
-
 /** An entity page is the thing a reader actually shares, so it carries its own
  * card: the entity's own description rather than the site tagline, and an image,
  * without which every platform renders the link as bare text.
@@ -795,8 +722,7 @@ const seoDescription = computed(() =>
  *   not the thing it appears to be. `needs_split` most of all: the page is two
  *   people, and „4 obecne posady” would merge two lives into one claim.
  *
- * Only people get a card in this component; it also renders regions, articles
- * and topics, and those keep the static banner for now.
+ * Only people get a card in this component.
  */
 const ogCardEligible = computed(() => {
   // Left as the union `entity` actually is: casting it to `Person` first would

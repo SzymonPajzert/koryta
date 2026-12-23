@@ -294,6 +294,7 @@ export { default as strona_glowna_ma_koniec } from "./items/strona-glowna-ma-kon
 export { default as strona_ktora_jest_dwiema_osobami } from "./items/strona-ktora-jest-dwiema-osobami";
 export { default as strony_nie_podskakuja_przy_ladowaniu } from "./items/strony-nie-podskakuja-przy-ladowaniu";
 export { default as strony_publicznych_firm_bez_osob } from "./items/strony-publicznych-firm-bez-osob";
+export { default as strony_regionow } from "./items/strony-regionow";
 export { default as strzalki_na_liscie_regionu_w_jednej_linii } from "./items/strzalki-na-liscie-regionu-w-jednej-linii";
 export { default as szkic_na_stronie_encji } from "./items/szkic-na-stronie-encji";
 export { default as szkice_tylko_dla_zalogowanych } from "./items/szkice-tylko-dla-zalogowanych";

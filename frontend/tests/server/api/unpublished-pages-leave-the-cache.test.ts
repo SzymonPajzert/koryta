@@ -33,6 +33,8 @@ const caches = vi.hoisted(() => {
 /** The routes whose answer can turn into a 404, and how to load each. */
 const MAY_GO: Record<string, () => Promise<unknown>> = {
   "api/nodes/[id].get.ts": () => import("../../../server/api/nodes/[id].get"),
+  "api/nodes/[id]/region.get.ts": () =>
+    import("../../../server/api/nodes/[id]/region.get"),
   "api/nodes/[id]/teaser.get.ts": () =>
     import("../../../server/api/nodes/[id]/teaser.get"),
   "api/nodes/[id]/declarations.get.ts": () =>

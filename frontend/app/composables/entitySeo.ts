@@ -7,6 +7,8 @@ import { companyIdentifiers } from "~~/shared/identifiers";
 import { relationsPlural, type EdgeNode } from "~/composables/edges";
 import { polishCounting } from "~/composables/polish";
 import { isOwnParty } from "~~/shared/partyTags";
+import { listedChips } from "~~/shared/mainParty";
+import type { RegionPage } from "~~/shared/regionPage";
 import { townInCompanyName } from "~/utils/companyLocation";
 import { founderNoun } from "~/utils/founders";
 import { partiesOnlyBacked } from "~/utils/partyStatements";
@@ -121,6 +123,46 @@ export function entityDescription(
           `${entity.name} - kto jest w tej sprawie i jak te osoby są ze sobą powiązane, na podstawie artykułów w bazie Koryta.pl.`,
       );
   }
+}
+
+/** A region's page as a search result: who is on it, then its companies. The
+ * stock sentence of `entityDescription` where it has neither. */
+export function regionDescription(
+  name: string,
+  page:
+    | Pick<RegionPage, "people" | "peopleTotal" | "companies" | "moreSeated">
+    | undefined,
+): string {
+  const people = (page?.people ?? []).map((person) =>
+    // A party held through somebody else reads as a membership here.
+    withParties(
+      person.name,
+      listedChips(person)
+        .filter((chip) => !chip.tie)
+        .map((chip) => chip.party),
+    ),
+  );
+  const companies = (page?.companies ?? []).map((each) => oneLine(each.name));
+  const clauses: Clause[] = [];
+  if (people.length) {
+    const unlisted = Math.max(0, page!.peopleTotal - people.length);
+    clauses.push({
+      head: "Osoby: ",
+      items: people,
+      rest: (n) => morePeople(n + unlisted),
+    });
+  }
+  if (companies.length) {
+    clauses.push({
+      head: "Spółki: ",
+      items: companies,
+      rest: (n) => `jeszcze ${n + page!.moreSeated}`,
+    });
+  }
+  return (
+    compose(name, clauses) ??
+    entityDescription({ type: "region", name } as Region)
+  );
 }
 
 /** One sentence of a description: a heading and the names it lists. */

@@ -16,7 +16,23 @@
     "revision_id": "rev2",
     "krsNumber": "0000357114",
     "stats": {
-      "nodeGroupSize": 1
+      "nodeGroupSize": 1,
+      "edges": {
+        "all": {
+          "experienceMonths": 0,
+          "latestEmploymentStart": null,
+          "targetNodeIds": ["teryt22", "woj:22"],
+          "currentlyEmployed": false,
+          "seatNodeIds": []
+        },
+        "approved": {
+          "experienceMonths": 0,
+          "latestEmploymentStart": null,
+          "targetNodeIds": ["teryt22", "woj:22"],
+          "currentlyEmployed": false,
+          "seatNodeIds": []
+        }
+      }
     }
   },
   "3": {

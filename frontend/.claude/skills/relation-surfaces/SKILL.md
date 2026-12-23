@@ -11,10 +11,14 @@ one usually belongs on the others.
 | Surface                      | Component                             | Host                                                   |
 | ---------------------------- | ------------------------------------- | ------------------------------------------------------ |
 | Person page                  | `card/EmploymentHistory.vue`          | `EntityDetailView.vue`                                 |
-| Region page                  | `card/ConnectionList` + `ShortNode`   | `EntityDetailView.vue`                                 |
+| Region page                  | `card/ConnectionList` + `person/ListItem` | `region/DetailView.vue`                            |
 | Company page                 | `card/EmploymentHistory` + `ConnectionList` | `place/DetailView.vue`                           |
 | `/eksploruj/nowe`            | the person page, whole                | `EntityDetailView.vue`, in `pages/eksploruj/nowe.vue`  |
 | `/eksploruj/tabela`, `/admin/notatki` | `card/EmploymentHistory.vue` | `explore/NodeDrawer.vue`                               |
+
+A **region's page** only lists: the first rows of its companies and people
+(`server/utils/regionPage.ts`), with no control on a row. A relation is acted on
+at the company's or the person's page, one click away.
 
 An **article** (`article/DetailView.vue`) and a **topic**
 (`pages/temat/[slug].vue`) have views of their own and are deliberately not in

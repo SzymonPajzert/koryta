@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   entityDescription,
   entityOgType,
+  regionDescription,
   truncateDescription,
   type EntityNode,
 } from "../../app/composables/entitySeo";
@@ -594,6 +595,39 @@ describe("entityDescription for a person, from their rows", () => {
         ]),
       ).toContain("Jan Kowalski (PO, PSL).");
     });
+  });
+});
+
+describe("regionDescription", () => {
+  const people = Array.from({ length: 10 }, (_, i) => ({
+    id: `p${i}`,
+    name: `Anna Nowakowska-Przykładowa ${"ABCDEFGHIJ"[i]}`,
+    published: true,
+    line: "",
+  }));
+  const page = { people, peopleTotal: 1109, companies: [], moreSeated: 0 };
+
+  it("counts everybody the region has, not the ten its page lists", () => {
+    const text = regionDescription("Miasto Warszawa", page);
+    const named = text.match(/Nowakowska/g)!.length;
+    expect(text).toContain(`i jeszcze ${1109 - named} osób`);
+  });
+
+  it("counts the companies the page only counts too", () => {
+    const companies = Array.from({ length: 9 }, (_, i) => ({
+      id: `c${i}`,
+      name: `Przedsiębiorstwo Wodociągów i Kanalizacji ${i}`,
+      categories: [],
+      published: true,
+    }));
+    const text = regionDescription("Powiat x", {
+      people: [],
+      peopleTotal: 0,
+      companies,
+      moreSeated: 23,
+    });
+    const named = text.match(/Przedsiębiorstwo/g)!.length;
+    expect(text).toContain(`jeszcze ${9 + 23 - named}`);
   });
 });
 

@@ -7,7 +7,7 @@ import {
   parseEntityUrlSlug,
   slugRedirectCode,
 } from "../../shared/slugs";
-import type { Node } from "../../shared/model";
+import type { Node, Region } from "../../shared/model";
 
 /** A place node, with whatever identifiers the caller wants to give it. */
 function place(fields: Record<string, unknown>): Node {
@@ -32,6 +32,26 @@ describe("generateNodeUrl", () => {
         place({ id: "ministerstwo", name: "Ministerstwo Infrastruktury" }),
       ),
     ).toBe("/instytucja/ministerstwo-infrastruktury-ministerstwo");
+  });
+
+  it("opens a region's own page, a gmina's and Kraków's alike", () => {
+    // Every region but Kraków was the table filtered to it until December
+    // 2026, for want of a page.
+    const region = (id: string, name: string) =>
+      generateNodeUrl({ type: "region", id, name } as unknown as Node);
+    expect(region("teryt2215042", "Gmina Choczewo")).toBe(
+      "/region/gmina-choczewo-teryt2215042",
+    );
+    expect(region("teryt1261", "Kraków")).toBe("/region/krakow-teryt1261");
+  });
+
+  it("names a województwo in full, however it is stored", () => {
+    const stored = { type: "region", id: "teryt10", teryt: "10" } as Region;
+    const path = "/region/wojewodztwo-lodzkie-teryt10";
+    expect(generateNodeUrl({ ...stored, name: "łódzkie" })).toBe(path);
+    expect(generateNodeUrl({ ...stored, name: "Województwo łódzkie" })).toBe(
+      path,
+    );
   });
 
   it("has no url for a node that was never saved", () => {
@@ -145,19 +165,12 @@ describe("mangledIdKey", () => {
 });
 
 describe("isNodePageUrl", () => {
-  const regionUrl = (id: string) =>
-    generateNodeUrl({ type: "region", id, name: "Region" } as unknown as Node)!;
-
-  it("is false for the table a region opens for want of a page", () => {
-    expect(isNodePageUrl(regionUrl("teryt1862"))).toBe(false);
-  });
-
-  it("is true for the one region with a page", () => {
-    expect(isNodePageUrl(regionUrl("teryt1261"))).toBe(true);
+  it("is true for a region's page and false for the table filtered to it", () => {
+    expect(isNodePageUrl("/region/przemysl-teryt1862")).toBe(true);
+    expect(isNodePageUrl("/eksploruj/tabela?teryt=1862")).toBe(false);
   });
 
   it("is true for a blog post's place on the blog", () => {
-    // [seoType]/[slug].vue answers a crawler with a 404 for any other url.
     expect(isNodePageUrl("/blog/grupa-wzor")).toBe(true);
   });
 });
@@ -176,9 +189,8 @@ describe("slugRedirectCode", () => {
     expect(slugRedirectCode("/blog/grupa-wzor")).toBe(301);
   });
 
-  it("only borrows the table for a region with no page of its own", () => {
-    // A region is to get a page one day; a 301 would tell Google the table
-    // is where it lives.
+  it("only borrows an address that is no node's own page", () => {
+    // A 301 would tell Google that is where the node lives.
     expect(slugRedirectCode("/eksploruj/tabela?teryt=1862")).toBe(302);
   });
 });

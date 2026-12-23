@@ -51,6 +51,17 @@ export function wojewodztwoLabel(name: string): string {
   return `Województwo ${bare.charAt(0).toLowerCase()}${bare.slice(1)}`;
 }
 
+/** What the site calls a region: its name, and a województwo by the full one
+ * whichever way it is stored (`wojewodztwoLabel`). */
+export function regionDisplayName(region: {
+  name: string;
+  teryt?: string;
+}): string {
+  return isWojewodztwoTeryt(region.teryt ?? "")
+    ? wojewodztwoLabel(region.name)
+    : region.name;
+}
+
 /** Items for the region filter picker.
  *
  * The sixteen województwa come first - they cover a whole voivodeship, so they

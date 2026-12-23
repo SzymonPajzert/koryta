@@ -1,4 +1,5 @@
 import { isBlogPostNode, type NodeType, type Node } from "./model";
+import { regionDisplayName } from "./teryt";
 
 export type SeoType = "osoba" | "instytucja" | "region" | "artykul" | "temat";
 
@@ -10,9 +11,8 @@ export const seoTypes: readonly SeoType[] = [
   "temat",
 ] as const;
 
-/** Whether `url`, as `generateNodeUrl` gives it, is the node's own page. For
- * a region it is the table filtered to the region, for want of a page; for a
- * blog post written on the site, its place on the blog. */
+/** Whether `url`, as `generateNodeUrl` gives it, is the node's own page. For a
+ * blog post written on the site that is its place on the blog. */
 export function isNodePageUrl(url: string): boolean {
   return /^\/(osoba|instytucja|region|artykul|temat|blog)\/[^?#]+$/.test(url);
 }
@@ -103,7 +103,12 @@ export function generateEntityUrl(
 ): string {
   if (!name) return `/entity/${type}/${id}`;
   const prefix = nodeTypeToSlugPrefix(type);
-  const slug = createSlug(name);
+  // Nine województwa are stored as „łódzkie”: the address names all in full.
+  const slug = createSlug(
+    type === "region"
+      ? regionDisplayName({ name, teryt: id.replace("teryt", "") })
+      : name,
+  );
   return `/${prefix}/${slug}-${id}`;
 }
 
@@ -131,15 +136,8 @@ export function generateNodeUrl(node: Node): string | undefined {
     case "person":
     case "topic":
     case "place":
+    case "region":
       return generateEntityUrl(node.type, node.id, node.name);
-
-    case "region": {
-      if (node.id == "teryt1261") {
-        return "/region/krakow-teryt1261";
-      }
-      const teryt = node.id.replace("teryt", "");
-      return `/eksploruj/tabela?teryt=${teryt}`;
-    }
 
     // A type the front end does not know about yet keeps whatever url it was
     // reached by, rather than being sent somewhere wrong.

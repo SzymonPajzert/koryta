@@ -87,37 +87,42 @@ test.describe("Entity page", () => {
     });
   });
 
-  test("a region with no page is a 404 that still opens the table", async ({
+  test("a region has a page of its own, with the companies seated there", async ({
     page,
-  }) => {
-    // Redirected, Google kept the region's url as the page's own, with nothing
-    // to show for it: robots.txt keeps a crawler out of the table.
-    const response = await page.goto(
-      "/region/wojewodztwo-pomorskie-teryt22?party=PO",
-      { waitUntil: "domcontentloaded" },
-    );
-    expect(response?.status()).toBe(404);
-
-    await expect(page).toHaveURL(/\/eksploruj\/tabela\?party=PO&teryt=22$/, {
-      timeout: 30_000,
-    });
-    await expect(page.locator(".v-data-table")).toBeVisible({
-      timeout: 30_000,
-    });
-  });
-
-  test("the /entity url of such a region ends at the same 404", async ({
     request,
   }) => {
+    // Until December 2026 every region but Kraków was a 404 here, and a browser
+    // was moved on to the table filtered to it.
     const moved = await request.get("/entity/region/teryt22", {
       maxRedirects: 0,
     });
-
     expect(moved.status()).toBe(301);
-    const region = moved.headers()["location"]!;
-    expect(region).toBe("/region/wojewodztwo-pomorskie-teryt22");
-    const answer = await request.get(region, { maxRedirects: 0 });
-    expect(answer.status()).toBe(404);
+    const url = moved.headers()["location"]!;
+    expect(url).toBe("/region/wojewodztwo-pomorskie-teryt22");
+
+    const response = await page.goto(url, { waitUntil: "domcontentloaded" });
+    expect(response?.status()).toBe(200);
+    expect(response?.headers()["x-robots-tag"]).toMatch(/^index/);
+    await expect(
+      page.getByRole("heading", { name: "Województwo pomorskie" }),
+    ).toBeVisible({ timeout: 30_000 });
+    await expect(
+      page.locator(".region-companies").getByText("Orlen"),
+    ).toBeVisible();
+  });
+
+  test("a region with nothing on it opens too, and stays out of Google", async ({
+    page,
+  }) => {
+    const response = await page.goto("/region/wojewodztwo-lodzkie-teryt10", {
+      waitUntil: "domcontentloaded",
+    });
+    expect(response?.status()).toBe(200);
+    expect(response?.headers()["x-robots-tag"]).toBe("noindex, follow");
+    await expect(page.getByTestId("region-empty")).toHaveText(
+      "Nie mamy jeszcze spółek ani osób stąd.",
+      { timeout: 30_000 },
+    );
   });
 
   test("a link that kept the full stop of its sentence opens the page", async ({
