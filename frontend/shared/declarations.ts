@@ -1297,10 +1297,26 @@ export type DeclarationReviewRow = {
   updatedAt: string;
 };
 
-/** A crop that gives a held page another date, as its row lists it: whether
- * an admin can still decide it here, or it was settled already, as another
+/** A crop that gives a page another date, as its row lists it: whether an
+ * admin can still decide it here, or it was settled already, as another
  * page's declaration with that page's date. */
 export type HeldCropRow = DeclarationReviewRow & { decidable: boolean };
+
+/** A page some of whose declarations give another birth date than its own, as
+ * /admin/oswiadczenia lists it. The crops themselves are asked for when the
+ * row opens (`HeldCropRow`). */
+export type AnotherDateRow = {
+  personId: string;
+  name: string;
+  published: boolean;
+  /** The page's birth date. */
+  birthDate: string;
+  /** The other date, the one most of its declarations give. */
+  reading: string;
+  /** Declarations that give another date, and those that give the page's. */
+  different: number;
+  same: number;
+};
 
 /** A person published from the queue, waiting in it, held or declined: by the
  * automation, at an admin's press of „Opublikuj z kolejki”, or by hand while
@@ -1402,7 +1418,9 @@ export type DeclarationOverview = {
   };
   lists: {
     disputed: DeclarationReviewRow[];
-    different: DeclarationReviewRow[];
+    /** Every such page, the most pressing first (`mostPressing` in
+     * server/utils/declarationOverview.ts). */
+    different: AnotherDateRow[];
     held: DeclarationPublicationRow[];
     setAside: DeclarationPublicationRow[];
     recent: DeclarationPublicationRow[];

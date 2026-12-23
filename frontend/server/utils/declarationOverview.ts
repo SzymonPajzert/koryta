@@ -11,13 +11,16 @@ import {
   extractStatuses,
   publicationSetAside,
   settledBy,
+  type AnotherDateRow,
   type DeclarationOverview,
   type DeclarationPublicationRow,
   type DeclarationReviewRow,
   type ExtractStatus,
+  type PageOutcome,
   type PublicationHoldReason,
   type SettledBy,
 } from "~~/shared/declarations";
+import { chunksOf, inParallel } from "./parallel";
 import { pagesWithAPublicPost } from "./publicPosts";
 
 /** Why a search found nothing, in the crawler's words
@@ -324,29 +327,55 @@ type PersonFacts = {
   gone: boolean;
 };
 
+/** Documents one `getAll` takes, and requests in flight at once: the lists
+ * read a page or a record for each of a thousand people. */
+const GET_ALL_CHUNK = 100;
+const IN_PARALLEL = 8;
+
+/** The documents among these that exist, with these fields alone. */
+async function documentsById(
+  db: Firestore,
+  collection: string,
+  ids: readonly string[],
+  fieldMask: string[],
+): Promise<DocumentSnapshot[]> {
+  const found: DocumentSnapshot[] = [];
+  await inParallel(
+    chunksOf([...new Set(ids)], GET_ALL_CHUNK),
+    IN_PARALLEL,
+    async (chunk) => {
+      const snapshots = await db.getAll(
+        ...chunk.map((id) => db.collection(collection).doc(id)),
+        { fieldMask },
+      );
+      found.push(...snapshots.filter((snapshot) => snapshot.exists));
+    },
+  );
+  return found;
+}
+
 export async function peopleById(
   db: Firestore,
   ids: readonly string[],
 ): Promise<Map<string, PersonFacts>> {
-  const unique = [...new Set(ids)];
-  if (unique.length === 0) return new Map();
-  const snapshots = await db.getAll(
-    ...unique.map((id) => db.collection("nodes").doc(id)),
-  );
+  const snapshots = await documentsById(db, "nodes", ids, [
+    "name",
+    "published",
+    "birthDate",
+    "deleted",
+    "merged_into",
+  ]);
   return new Map(
-    snapshots
-      .filter((snapshot) => snapshot.exists)
-      .map((snapshot) => [
-        snapshot.id,
-        {
-          id: snapshot.id,
-          name: String(snapshot.get("name") ?? snapshot.id),
-          published: pageIsPublic(snapshot.data() ?? {}),
-          birthDate: (snapshot.get("birthDate") as string | undefined) || null,
-          gone:
-            snapshot.get("deleted") === true || !!snapshot.get("merged_into"),
-        },
-      ]),
+    snapshots.map((snapshot) => [
+      snapshot.id,
+      {
+        id: snapshot.id,
+        name: String(snapshot.get("name") ?? snapshot.id),
+        published: pageIsPublic(snapshot.data() ?? {}),
+        birthDate: (snapshot.get("birthDate") as string | undefined) || null,
+        gone: snapshot.get("deleted") === true || !!snapshot.get("merged_into"),
+      },
+    ]),
   );
 }
 
@@ -469,7 +498,100 @@ function millisOf(value: unknown): number {
   return iso ? Date.parse(iso) : 0;
 }
 
-/** The lists an admin works through, read whole: what is disputed, what
+/** What a crop's settled reading said of each page. */
+function outcomesOf(crop: DocumentSnapshot): [string, PageOutcome][] {
+  return Object.entries(
+    (crop.get("pageOutcomes") as Record<string, PageOutcome> | undefined) ?? {},
+  );
+}
+
+/** The value most of these are, the smallest of a draw. */
+function mostCommon(values: readonly string[]): string {
+  const times = (value: string) =>
+    values.filter((each) => each === value).length;
+  return [...values].sort(
+    (a, b) => times(b) - times(a) || a.localeCompare(b),
+  )[0]!;
+}
+
+/** A page none of its declarations confirms before one that some do, one
+ * everybody can open before a draft, then by how many contradict it. */
+function mostPressing(a: AnotherDateRow, b: AnotherDateRow): number {
+  return (
+    Number(a.same > 0) - Number(b.same > 0) ||
+    Number(b.published) - Number(a.published) ||
+    b.different - a.different ||
+    a.name.localeCompare(b.name, "pl")
+  );
+}
+
+/**
+ * The pages a settled reading gives another birth date, each once, however
+ * many of its declarations do.
+ *
+ * By what was said of each page (`pageOutcomes`), not of the crop: one with a
+ * namesake's date counts as a match (`pageMatch`). A crop that left any page
+ * so is marked for a later comparison (`pageRecheck`), which finds them all.
+ */
+async function pagesOfAnotherDate(db: Firestore): Promise<AnotherDateRow[]> {
+  const extracts = db.collection("declarationExtracts");
+  const [marked, settledByAdmin] = await Promise.all([
+    extracts
+      .where("pageRecheck", "==", true)
+      .select("agreed", "pageOutcomes")
+      .get(),
+    extracts.where("agreed.by", "==", "admin").select("pageOutcomes").get(),
+  ]);
+  const dates = new Map<string, string[]>();
+  for (const crop of marked.docs) {
+    for (const [page, outcome] of outcomesOf(crop)) {
+      if (outcome !== "different") continue;
+      const read = String(crop.get("agreed.value"));
+      dates.set(page, [...(dates.get(page) ?? []), read]);
+    }
+  }
+
+  const pages = [...dates.keys()];
+  const [people, records] = await Promise.all([
+    peopleById(db, pages),
+    documentsById(db, "declarationPublications", pages, ["extractIds"]),
+  ]);
+  // The crops with the page's date: those on its record, and an admin's date
+  // for a public page, which no record lists (`matchPages`).
+  const same = new Map(
+    records.map((record) => [
+      record.id,
+      new Set((record.get("extractIds") as string[] | undefined) ?? []),
+    ]),
+  );
+  for (const crop of settledByAdmin.docs) {
+    for (const [page, outcome] of outcomesOf(crop)) {
+      if (outcome !== "held") continue;
+      same.set(page, (same.get(page) ?? new Set()).add(crop.id));
+    }
+  }
+
+  const rows: AnotherDateRow[] = [];
+  for (const [personId, read] of dates) {
+    const page = people.get(personId);
+    if (!page?.birthDate || page.gone) continue;
+    // The page's date may have been corrected since the comparison.
+    const others = read.filter((date) => date !== page.birthDate);
+    if (others.length === 0) continue;
+    rows.push({
+      personId,
+      name: page.name,
+      published: page.published,
+      birthDate: page.birthDate,
+      reading: mostCommon(others),
+      different: others.length,
+      same: same.get(personId)?.size ?? 0,
+    });
+  }
+  return rows.sort(mostPressing);
+}
+
+/** The lists an admin works through, read whole: what is disputed, whom
  * another date contradicts, every hold, and the latest publications. */
 export async function reviewLists(
   db: Firestore,
@@ -482,11 +604,7 @@ export async function reviewLists(
       .orderBy("updatedAt", "desc")
       .limit(LIST_SIZE)
       .get(),
-    extracts
-      .where("pageMatch", "==", "different")
-      .orderBy("updatedAt", "desc")
-      .limit(LIST_SIZE)
-      .get(),
+    pagesOfAnotherDate(db),
     // Every hold, declined ones included: these are what an admin works
     // through, and a cut would leave people out of both lists and their
     // counts. One equality, which no composite index has to serve.
@@ -499,7 +617,7 @@ export async function reviewLists(
   ]);
   const [people, paid] = await Promise.all([
     peopleById(db, [
-      ...[...disputed.docs, ...different.docs].flatMap(
+      ...disputed.docs.flatMap(
         (doc) => (doc.get("personIds") as string[] | undefined) ?? [],
       ),
       ...[...held.docs, ...recent.docs].map((doc) => doc.id),
@@ -521,7 +639,7 @@ export async function reviewLists(
     .sort((a, b) => b.at.localeCompare(a.at));
   return {
     disputed: disputed.docs.map((doc) => reviewRow(doc, people)),
-    different: different.docs.map((doc) => reviewRow(doc, people)),
+    different,
     held: rows.filter((row) => !publicationSetAside(row)),
     // An admin's no first, the newest at the top, where it is taken back.
     setAside: [

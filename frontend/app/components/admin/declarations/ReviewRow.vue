@@ -11,19 +11,15 @@
     <template #summary>
       <!-- Disputed: what the readers typed, since that is the dispute.
            Different: the settled reading against the page's date, the digits
-           that differ marked - which is the decision. -->
+           that differ marked - which is the decision - and where the
+           declaration is from: the row it is listed under names the person. -->
       <template v-if="kind === 'different' && row.agreed">
         <AdminDeclarationsDateCompare
           class="arow-fixed"
           :reading="row.agreed"
           :stored="firstPerson?.birthDate ?? null"
         />
-        <span class="arow-grow drev__who">
-          {{ firstPerson?.name ?? row.unit }}
-          <span v-if="row.people.length > 1" class="text-medium-emphasis">
-            i {{ row.people.length - 1 }}
-          </span>
-        </span>
+        <span class="arow-grow drev__where">{{ where }}</span>
         <span
           v-if="difference"
           class="arow-tag drev__difference"
@@ -448,17 +444,13 @@ const answersText = computed(() =>
  * alone is figures and "×3", which a screen reader says as "razy trzy". */
 const toggleLabel = computed(() => {
   const row = props.row;
+  const place = [row.unit, row.office].filter(Boolean).join(", ");
   if (props.kind === "different" && row.agreed) {
-    const who = firstPerson.value?.name ?? row.unit;
-    const others =
-      row.people.length > 1
-        ? ` i ${polishCounting(row.people.length - 1, "inna strona", "inne strony", "innych stron")}`
-        : "";
     const stored = firstPerson.value?.birthDate;
     const kind = difference.value
       ? `, ${declarationDifferenceLabels[difference.value]}`
       : "";
-    return `${who}${others}: odczyt z wycinka ${declarationDateText(row.agreed)}, na stronie ${stored ? declarationDateText(stored) : "brak daty"}${kind}`;
+    return `${place}: odczyt z wycinka ${declarationDateText(row.agreed)}, na stronie ${stored ? declarationDateText(stored) : "brak daty"}${kind}`;
   }
   const readings = row.readings.map(
     (r) =>
@@ -469,7 +461,6 @@ const toggleLabel = computed(() => {
       `nieczytelne: ${polishCounting(row.unreadable, "osoba", "osoby", "osób")}`,
     );
   }
-  const place = [row.unit, row.office].filter(Boolean).join(", ");
   return `Sporny wycinek, ${place}. Odczyty: ${readings.join("; ") || "brak"}. ${answersText.value}`;
 });
 
@@ -586,7 +577,6 @@ const withdrawQuestion = computed(() =>
 </script>
 
 <style scoped>
-.drev__who,
 .drev__where {
   font-size: 0.875rem;
 }
@@ -763,10 +753,9 @@ const withdrawQuestion = computed(() =>
   }
 }
 
-/* On a phone the line breaks in two - the dates first, who or where under
- * them - and the crop keeps its own size and scrolls sideways rather than
- * shrinking past reading. The empty item ordered between the halves forces
- * the break. */
+/* On a phone the line breaks in two - the dates first, where under them - and
+ * the crop keeps its own size and scrolls sideways rather than shrinking past
+ * reading. The empty item ordered between the halves forces the break. */
 @media (max-width: 599.98px) {
   /* A flex item keeps its content's width unless told otherwise, and the
    * dates, the tag and a long name would push the page sideways. */
@@ -783,13 +772,11 @@ const withdrawQuestion = computed(() =>
   }
 
   .drev__where,
-  .drev__who,
   .drev__difference {
     order: 2;
   }
 
-  .drev__where,
-  .drev__who {
+  .drev__where {
     flex: 1 1 0;
     padding-inline-start: 28px;
     white-space: normal;

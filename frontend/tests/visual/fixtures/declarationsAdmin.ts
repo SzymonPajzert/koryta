@@ -4,6 +4,7 @@ import type { NodeMentions } from "../../../server/api/nodes/[id]/mentions.get";
 import {
   DAILY_AUTO_PUBLISH_LIMIT,
   RULED_OUT,
+  type AnotherDateRow,
   type DeclarationOverview,
   type DeclarationPublicationRow,
   type DeclarationReviewRow,
@@ -276,42 +277,101 @@ function disputedRows(n: number): DeclarationReviewRow[] {
   ];
 }
 
-function differentRows(n: number): DeclarationReviewRow[] {
-  return Array.from({ length: n }, (_, i) => {
-    const place = unitAt(i);
-    const agreed = fakeDate(i + 100);
-    // Most are day and month swapped on the page; every fourth is a namesake.
-    const pageDate = i % 4 === 3 ? fakeDate(i + 300) : swapped(agreed);
-    const readers = 2 + (i % 3);
-    return {
-      id: cropId(100 + i),
-      unit: place.unit,
-      office: place.office,
-      declarationYear: place.year,
-      documentUrl: documentUrl(place.year, 100 + i),
-      status: "agreed",
-      readings:
-        i % 2 === 0
-          ? [{ value: agreed, readers }]
-          : [
-              { value: agreed, readers: readers + 1 },
-              { value: fakeDate(i + 200), readers: 1 },
-            ],
-      unreadable: i % 5 === 4 ? 1 : 0,
-      agreed,
-      agreedBy: "readers",
-      machine: i % 3 === 0 ? { birthDate: null, confidence: null } : null,
-      people: [
-        {
-          id: fakeId(500 + i),
-          name: fakeName(500 + i),
-          published: i % 5 === 0,
-          birthDate: pageDate,
-        },
-      ],
-      updatedAt: hoursAgo(0.8 + i * 2.9),
-    };
-  });
+/** REAL, on 2026-12-23: the people whose declarations give another birth date
+ * than their page, in the server's order - those none of theirs confirms, then
+ * those some do, public pages before drafts. */
+const OTHER_DATE_BY = [
+  { people: 20, published: true, same: 0 },
+  { people: 904, published: false, same: 0 },
+  { people: 59, published: true, same: 2 },
+  { people: 100, published: false, same: 1 },
+];
+
+/** How the date differs, down the real list's first twenty: another year,
+ * another day of the same one, the day and the month the other way round, one
+ * digit. */
+const DIFFERS = "yydsyydyyyydgdydddyy";
+
+/** The page's date for a declaration's, of that kind. */
+function pageDateFor(reading: string, i: number): string {
+  const [y = "", m = "", d = ""] = reading.split("-");
+  const kind = DIFFERS[i % DIFFERS.length];
+  if (kind === "s") return `${y}-${d}-${m}`;
+  if (kind === "g") return `${y.slice(0, 3)}${9 - Number(y[3])}-${m}-${d}`;
+  const day = `${pad(1 + ((Number(m) + 4 + i) % 12))}-${pad(1 + ((Number(d) + 9) % 28))}`;
+  return kind === "y" ? `${Number(y) - 1 - (i % 8)}-${day}` : `${y}-${day}`;
+}
+
+function otherDateRows(): AnotherDateRow[] {
+  let i = 0;
+  return OTHER_DATE_BY.flatMap(({ people, published, same }) =>
+    Array.from({ length: people }, (_, place): AnotherDateRow => {
+      const n = i++;
+      // The only pair read the other way round needs a day that is a month.
+      const reading = DIFFERS[n % 20] === "s" ? "1957-04-11" : fakeDate(n + 5);
+      return {
+        personId: fakeId(5000 + n),
+        name: fakeName(5000 + n * 3),
+        published,
+        birthDate: pageDateFor(reading, n),
+        reading,
+        // As many as the real first twenty have: 4, six with 3, seven with 2.
+        different:
+          [0.05, 0.35, 0.7].filter((s) => place < people * s).length + 1,
+        same,
+      };
+    }),
+  );
+}
+
+/** One crop that gives a page another date than its own. */
+const OTHER_DATE_CROP: DeclarationReviewRow = {
+  id: cropId(100),
+  unit: unitAt(0).unit,
+  office: unitAt(0).office,
+  declarationYear: unitAt(0).year,
+  documentUrl: documentUrl(unitAt(0).year, 100),
+  status: "agreed",
+  readings: [{ value: fakeDate(100), readers: 2 }],
+  unreadable: 0,
+  agreed: fakeDate(100),
+  agreedBy: "readers",
+  machine: { birthDate: null, confidence: null },
+  people: [
+    {
+      id: fakeId(500),
+      name: fakeName(500),
+      published: true,
+      birthDate: swapped(fakeDate(100)),
+    },
+  ],
+  updatedAt: hoursAgo(0.8),
+};
+
+/** `GET /api/declarations/publications/<id>/crops` for a person on the list
+ * of other dates: their declarations of the years one after another. */
+export function otherDateCrops(row: AnotherDateRow): HeldCropRow[] {
+  const place = unitAt(1);
+  return Array.from({ length: row.different }, (_, k): HeldCropRow => ({
+    ...OTHER_DATE_CROP,
+    id: cropId(5000 + k),
+    unit: place.unit,
+    office: place.office,
+    declarationYear: 2024 - k,
+    documentUrl: documentUrl(2024 - k, 500 + k),
+    readings: [{ value: row.reading, readers: 2 + (k % 2) }],
+    agreed: row.reading,
+    people: [
+      {
+        id: row.personId,
+        name: row.name,
+        published: row.published,
+        birthDate: row.birthDate,
+      },
+    ],
+    updatedAt: hoursAgo(30 + k * 5),
+    decidable: true,
+  }));
 }
 
 /** REAL, on 2026-11-18: why the 249 pages that wait for an admin are held. */
@@ -407,14 +467,13 @@ function setAsideRows(): DeclarationPublicationRow[] {
 /** `GET /api/declarations/publications/<id>/crops`: the crop that gives a page
  * held for a conflicting reading another day, for any row. */
 export function heldCrops(row: DeclarationPublicationRow): HeldCropRow[] {
-  const [crop] = differentRows(1);
   return [
     {
-      ...crop!,
+      ...OTHER_DATE_CROP,
       decidable: true,
       unit: row.unit,
       documentUrl: row.documentUrl,
-      people: crop!.people.map((person) => ({
+      people: OTHER_DATE_CROP.people.map((person) => ({
         ...person,
         id: row.personId,
         name: row.name,
@@ -609,9 +668,10 @@ export const BY_HAND = fakeId(2907);
  *     different
  *   publications: 74 published over 11 days at no more than 10 a day, 7 of
  *     them today; 9 queued
- * REAL, on 2026-11-18, for the lists an admin works through
- *   249 held with a paid post, by reason; 315 with none, with 3 declined
- *   beside them
+ * REAL, for the lists an admin works through
+ *   on 2026-11-18: 249 held with a paid post, by reason; 315 with none, with
+ *   3 declined beside them
+ *   on 2026-12-23: 1,083 people whose declarations give another date
  */
 export const declarationOverview: DeclarationOverview = {
   at: hoursAgo(5 / 60),
@@ -669,7 +729,7 @@ export const declarationOverview: DeclarationOverview = {
   },
   lists: {
     disputed: disputedRows(14),
-    different: differentRows(20),
+    different: otherDateRows(),
     held: heldRows(),
     setAside: setAsideRows(),
     recent: recentRows(),

@@ -1,5 +1,8 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { countEverything } from "../../../server/utils/declarationOverview";
+import {
+  countEverything,
+  reviewRow,
+} from "../../../server/utils/declarationOverview";
 import { expectResumable } from "../resumable";
 
 /** A Timestamp double good enough for ranges and `toDate`. */
@@ -143,6 +146,8 @@ beforeEach(() => {
       {
         status: "agreed",
         pageMatch: "different",
+        pageOutcomes: { nowak: "different" },
+        pageRecheck: true,
         agreed: {
           value: "1980-01-01",
           kind: "date",
@@ -552,13 +557,17 @@ describe("countEverything", () => {
         ],
       }),
     ]);
-    // Whose date it is, so the row does not take an admin's for the readers'.
-    expect(lists.different[0]).toMatchObject({
-      id: "x2",
-      unit: "TERYT 021704",
-      agreed: "1980-01-01",
-      agreedBy: "admin",
-    });
+    expect(lists.different).toEqual([
+      {
+        personId: "nowak",
+        name: "Jan Nowak",
+        published: true,
+        birthDate: "1979-07-15",
+        reading: "1980-01-01",
+        different: 1,
+        same: 0,
+      },
+    ]);
     expect(lists.setAside).toEqual([
       expect.objectContaining({
         personId: "kowalska",
@@ -575,11 +584,7 @@ describe("countEverything", () => {
     ]);
   });
 
-  it("says whose a date is, readers' or the job's, and whether a held page is public by now", async () => {
-    stored.set("declarationExtracts/x2", {
-      ...stored.get("declarationExtracts/x2")!,
-      agreed: { value: "1980-01-01", kind: "date", by: "machine" },
-    });
+  it("says whether a held page is public by now", async () => {
     // Published by hand while it waited.
     stored.set("nodes/kowalska", {
       ...stored.get("nodes/kowalska")!,
@@ -589,23 +594,152 @@ describe("countEverything", () => {
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const { lists } = await countEverything(db as any, 0, NOW);
 
-    expect(lists.different[0]).toMatchObject({ agreedBy: "machine" });
     expect(lists.held[0]).toMatchObject({
       personId: "kowalska",
       pagePublic: true,
     });
+  });
 
-    stored.set("declarationExtracts/x2", {
-      ...stored.get("declarationExtracts/x2")!,
-      agreed: { value: "1980-01-01", kind: "date", by: "readers" },
-    });
-    const again = await countEverything(
+  describe("the people whose declarations give another date", () => {
+    const page = (id: string, fields: Data = {}) =>
+      stored.set(`nodes/${id}`, {
+        type: "person",
+        name: `Osoba ${id}`,
+        published: false,
+        birthDate: "1979-07-15",
+        ...fields,
+      });
+
+    /** A settled crop, and what its date is to each page. */
+    const crop = (
+      id: string,
+      value: string,
+      pageOutcomes: Record<string, string>,
+      by = "readers",
+    ) =>
+      stored.set(`declarationExtracts/${id}`, {
+        status: "agreed",
+        agreed: { value, kind: "date", by },
+        personIds: Object.keys(pageOutcomes),
+        pageOutcomes,
+        pageRecheck: Object.values(pageOutcomes).some((outcome) =>
+          ["different", "no_date"].includes(outcome),
+        ),
+        updatedAt: at("2026-10-28T09:00:00Z"),
+      });
+
+    /** The page's record, with the crops that have its date. */
+    const record = (id: string, status: string, ...extractIds: string[]) =>
+      stored.set(`declarationPublications/${id}`, {
+        status,
+        extractIds,
+        queuedAt: at("2026-10-28T09:00:00Z"),
+        publishedAt: at("2026-10-28T09:00:00Z"),
+        declarations: [],
+      });
+
+    const listed = async () =>
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
-      db as any,
-      0,
-      NOW,
-    );
-    expect(again.lists.different[0]).toMatchObject({ agreedBy: "readers" });
+      (await countEverything(db as any, 0, NOW)).lists.different;
+
+    beforeEach(() => stored.delete("declarationExtracts/x2"));
+
+    it("lists each once: whom none confirms first, public pages before drafts, the most contradicted first", async () => {
+      page("draft-some");
+      page("public-some", { published: true });
+      page("draft-none");
+      page("public-one", { published: true });
+      page("public-two", { published: true });
+      for (const id of ["draft-some", "public-some"]) {
+        crop(`${id}-1`, "1981-02-03", { [id]: "different" });
+        record(id, id === "draft-some" ? "held" : "published", `${id}-0`);
+      }
+      crop("a", "1981-02-03", { "draft-none": "different" });
+      crop("b", "1981-02-03", { "draft-none": "different" });
+      crop("c", "1981-02-04", { "draft-none": "different" });
+      crop("d", "1981-02-03", { "public-one": "different" });
+      crop("e", "1982-05-06", { "public-two": "different" });
+      crop("f", "1981-02-03", { "public-two": "different" });
+      crop("g", "1982-05-06", { "public-two": "different" });
+
+      const rows = await listed();
+
+      expect(
+        rows.map((row) => [row.personId, row.different, row.same]),
+      ).toEqual([
+        ["public-two", 3, 0],
+        ["public-one", 1, 0],
+        ["draft-none", 3, 0],
+        ["public-some", 1, 1],
+        ["draft-some", 1, 1],
+      ]);
+      // The date most of them give.
+      expect(rows[0]).toMatchObject({
+        reading: "1982-05-06",
+        birthDate: "1979-07-15",
+        published: true,
+      });
+    });
+
+    it("finds a page whose declaration is a namesake's, which its crop counts as a match", async () => {
+      page("hers");
+      page("his", { published: true, birthDate: "1981-02-03" });
+      crop("his-crop", "1981-02-03", { his: "confirmed", hers: "different" });
+
+      expect(await listed()).toEqual([
+        expect.objectContaining({ personId: "hers", reading: "1981-02-03" }),
+      ]);
+    });
+
+    it("counts an admin's date as the page's, though no record of a public page lists it", async () => {
+      page("up", { published: true });
+      crop("read", "1981-02-03", { up: "different" });
+      crop("corrected", "1979-07-15", { up: "held" }, "admin");
+
+      expect(await listed()).toMatchObject([
+        { personId: "up", different: 1, same: 1 },
+      ]);
+    });
+
+    it("leaves out a page merged, removed, without a date, or corrected since", async () => {
+      page("merged", { merged_into: "kowalska" });
+      page("removed", { deleted: true });
+      page("undated", { birthDate: "" });
+      page("corrected", { birthDate: "1981-02-03" });
+      crop("x", "1981-02-03", {
+        merged: "different",
+        removed: "different",
+        undated: "different",
+        corrected: "different",
+        nobody: "different",
+      });
+
+      expect(await listed()).toEqual([]);
+    });
+
+    it("lists every one of them, not the newest twenty", async () => {
+      for (let i = 0; i < 250; i++) {
+        page(`p${i}`);
+        crop(`crop-${i}`, "1981-02-03", { [`p${i}`]: "different" });
+      }
+
+      expect(await listed()).toHaveLength(250);
+    });
+  });
+});
+
+describe("reviewRow", () => {
+  it("says whose a crop's date is, so an admin's is not taken for the readers'", () => {
+    for (const by of ["readers", "machine", "admin"]) {
+      stored.set("declarationExtracts/x2", {
+        ...stored.get("declarationExtracts/x2")!,
+        agreed: { value: "1980-01-01", kind: "date", by },
+      });
+      expect(
+        // eslint-disable-next-line @typescript-eslint/no-explicit-any
+        reviewRow(snapshot("declarationExtracts/x2") as any, new Map()),
+      ).toMatchObject({ unit: "TERYT 021704", agreedBy: by });
+    }
   });
 });
 

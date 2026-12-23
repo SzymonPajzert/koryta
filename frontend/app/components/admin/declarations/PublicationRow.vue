@@ -47,48 +47,24 @@
       Czeka na miejsce w dziennym limicie.
     </p>
 
-    <!-- What a conflicting reading is held for, in place: the list of other
-         dates shows only the newest, and these are usually further down it.
-         The decisions on them are the same ones. -->
+    <!-- What a conflicting reading is held for, in place, with the decisions
+         the list of other dates offers on it. -->
     <p v-if="cropsGone" class="dpub__reason" data-hold-crops-empty>
       Żaden wycinek nie podaje już innej daty. Sprawdź ponownie.
     </p>
-    <template v-else-if="showCrops">
-      <p v-if="cropsOthers" class="dpub__reason" data-hold-crops-others>
-        Inną datę podają wycinki innych stron. Opublikuj ręcznie albo nie
-        publikuj.
-      </p>
-      <section
-        class="dpub__crops"
-        aria-label="Wycinki z inną datą"
-        data-hold-crops
-      >
-        <h3 class="dpub__subhead">Wycinki z inną datą</h3>
-        <v-skeleton-loader v-if="cropsLoading" type="list-item-two-line" />
-        <p v-else-if="cropsError" class="dpub__reason" data-hold-crops-error>
-          {{ cropsError }}
-          <v-btn size="small" variant="text" @click="loadCrops">
-            Spróbuj ponownie
-          </v-btn>
-        </p>
-        <AdminRowList v-else-if="crops?.length">
-          <AdminDeclarationsReviewRow
-            v-for="crop in crops"
-            :key="crop.id"
-            v-model:expanded="openCrops[crop.id]"
-            kind="different"
-            :row="crop"
-            :page-id="row.personId"
-            :decidable="crop.decidable"
-            :now="now"
-            :busy="cropBusy?.(crop.id) ?? null"
-            @settle="(value: string) => emit('crop', crop, 'settle', value)"
-            @unreadable="emit('crop', crop, 'unreadable')"
-            @withdraw="emit('crop', crop, 'withdraw')"
-          />
-        </AdminRowList>
-      </section>
-    </template>
+    <p v-else-if="cropsOthers" class="dpub__reason" data-hold-crops-others>
+      Inną datę podają wycinki innych stron. Opublikuj ręcznie albo nie
+      publikuj.
+    </p>
+    <AdminDeclarationsPageCrops
+      v-if="showCrops"
+      v-show="!cropsGone"
+      v-model:crops="crops"
+      :page="row"
+      :now="now"
+      :crop-busy="cropBusy"
+      @crop="(...decided) => emit('crop', ...decided)"
+    />
 
     <div class="dpub__links">
       <v-btn
@@ -178,7 +154,7 @@
 </template>
 
 <script setup lang="ts">
-import { computed, reactive, ref, watch } from "vue";
+import { computed, ref } from "vue";
 import {
   mdiAccountOutline,
   mdiCancel,
@@ -189,7 +165,6 @@ import {
   mdiRefresh,
   mdiUndoVariant,
 } from "@mdi/js";
-import { authRequest } from "~/composables/auth";
 import type { RowTone } from "~/composables/rowTone";
 import { polishCounting } from "~/composables/polish";
 import { toneClasses } from "~/utils/jobStyle";
@@ -200,6 +175,7 @@ import {
   declarationHoldNote,
   declarationHoldTone,
   declarationRecheckLabel,
+  type CropDecision,
 } from "~/utils/declarationsAdmin";
 import {
   publicationSetAside,
@@ -225,7 +201,7 @@ const props = defineProps<{
   /** The decision on this row being sent. */
   busy?: "recheck" | "decline" | "restore" | null;
   /** The decision being sent on one of the row's crops. */
-  cropBusy?: (id: string) => "settle" | "unreadable" | "withdraw" | null;
+  cropBusy?: (id: string) => CropDecision | null;
 }>();
 
 const emit = defineEmits<{
@@ -234,11 +210,7 @@ const emit = defineEmits<{
   decline: [];
   restore: [];
   /** A decision on one of the crops the row shows, for the page to send. */
-  crop: [
-    crop: DeclarationReviewRow,
-    decision: "settle" | "unreadable" | "withdraw",
-    value?: string,
-  ];
+  crop: [crop: DeclarationReviewRow, decision: CropDecision, value?: string];
 }>();
 
 const expanded = defineModel<boolean>("expanded", { default: false });
@@ -256,16 +228,10 @@ const showCrops = computed(
     props.row.reason === "conflicting_reading",
 );
 const crops = ref<HeldCropRow[] | null>(null);
-const cropsLoading = ref(false);
-const cropsError = ref<string | null>(null);
-/** The crops open, each by itself; the only one starts open. */
-const openCrops = reactive<Record<string, boolean>>({});
 
 /** The last crop is gone, withdrawn most likely, which is what the row asked
  * for: it stops asking, and what is left to do is to check the page again. */
-const cropsGone = computed(
-  () => showCrops.value && crops.value?.length === 0 && !cropsError.value,
-);
+const cropsGone = computed(() => showCrops.value && crops.value?.length === 0);
 
 /** Every crop that gives another date is another page's, settled already:
  * nothing here can be decided, and a recheck will hold the page again. */
@@ -282,32 +248,6 @@ const holdNote = computed(() =>
   !cropsOthers.value
     ? declarationHoldNote(props.row)
     : null,
-);
-
-async function loadCrops() {
-  cropsLoading.value = crops.value === null;
-  cropsError.value = null;
-  try {
-    crops.value = await authRequest<HeldCropRow[]>(
-      `/api/declarations/publications/${encodeURIComponent(props.row.personId)}/crops`,
-      { method: "GET" },
-    );
-    const [only, ...others] = crops.value;
-    if (only && others.length === 0) openCrops[only.id] ??= true;
-  } catch {
-    cropsError.value = "Nie udało się wczytać wycinków.";
-  } finally {
-    cropsLoading.value = false;
-  }
-}
-
-// On opening, and after the page reloads with a decision on one of them.
-watch(
-  () => [expanded.value, showCrops.value, props.row] as const,
-  ([open, wanted]) => {
-    if (open && wanted) loadCrops();
-  },
-  { immediate: true },
 );
 
 const tone = computed<RowTone>(() => {
@@ -374,16 +314,6 @@ const edgesText = computed(() => {
   display: flex;
   flex-wrap: wrap;
   gap: 8px;
-}
-
-.dpub__crops {
-  margin-bottom: 12px;
-}
-
-.dpub__subhead {
-  margin: 0 0 8px;
-  font-size: 0.8125rem;
-  font-weight: 600;
 }
 
 .dpub__decision {

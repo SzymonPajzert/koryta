@@ -4,6 +4,7 @@ import { flushPromises } from "@vue/test-utils";
 import { defineComponent, h, ref } from "vue";
 import OswiadczeniaPage from "../../../app/pages/admin/oswiadczenia.vue";
 import type {
+  AnotherDateRow,
   DeclarationOverview,
   DeclarationPeople,
   DeclarationPublicationRow,
@@ -108,6 +109,17 @@ const DIFFERENT: DeclarationReviewRow = {
   ],
 };
 
+/** Her page, on the list of other dates for that reading. */
+const HALINA: AnotherDateRow = {
+  personId: "fx0002",
+  name: "Halina Szablonowa",
+  published: false,
+  birthDate: "1971-03-09",
+  reading: "1971-09-03",
+  different: 1,
+  same: 0,
+};
+
 const published = (
   over: Partial<DeclarationPublicationRow>,
 ): DeclarationPublicationRow => ({
@@ -171,7 +183,7 @@ const overview = (over: Partial<DeclarationOverview> = {}) =>
     },
     lists: {
       disputed: [DISPUTED],
-      different: [DIFFERENT],
+      different: [{ ...HALINA }],
       held: [
         published({
           personId: "fx0004",
@@ -298,6 +310,17 @@ async function open(page: Wrapper, row: DeclarationReviewRow, list: string) {
   return page.get(`[data-testid="${list}"] [data-declaration-id="${row.id}"]`);
 }
 
+/** Opens a person on the list of other dates: their only declaration opens
+ * with them. */
+async function openPerson(page: Wrapper, row = HALINA, crop = DIFFERENT) {
+  const list = page.get('[data-testid="declarations-different"]');
+  await list
+    .get(`[data-person-id="${row.personId}"] [data-row-toggle]`)
+    .trigger("click");
+  await flushPromises();
+  return list.get(`[data-declaration-id="${crop.id}"]`);
+}
+
 describe("/admin/oswiadczenia", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -307,6 +330,7 @@ describe("/admin/oswiadczenia", () => {
       if (url === "/api/declarations/overview") return current();
       if (url === "/api/declarations/publish-queued") return drain();
       if (url.endsWith("/images")) return { date: CROP, name: null };
+      if (url.endsWith("/crops")) return [{ ...DIFFERENT, decidable: true }];
       return { id: "crop", status: "agreed", compare: false };
     });
   });
@@ -332,9 +356,7 @@ describe("/admin/oswiadczenia", () => {
       ),
     ).toHaveLength(1);
     expect(
-      page.findAll(
-        '[data-testid="declarations-different"] [data-declaration-row]',
-      ),
+      page.findAll('[data-testid="declarations-different"] [data-page-row]'),
     ).toHaveLength(1);
     expect(
       page.findAll('[data-testid="declarations-held"] [data-publication-row]'),
@@ -570,7 +592,7 @@ describe("/admin/oswiadczenia", () => {
 
   it("marks a crop unreadable", async () => {
     const page = await mountPage();
-    const row = await open(page, DIFFERENT, "declarations-different");
+    const row = await openPerson(page);
 
     await row.get("[data-unreadable]").trigger("click");
     await flushPromises();
@@ -590,7 +612,7 @@ describe("/admin/oswiadczenia", () => {
 
   it("withdraws a crop only once asked twice", async () => {
     const page = await mountPage();
-    const row = await open(page, DIFFERENT, "declarations-different");
+    const row = await openPerson(page);
 
     await row.get("[data-withdraw]").trigger("click");
     await flushPromises();
@@ -604,6 +626,56 @@ describe("/admin/oswiadczenia", () => {
     ]);
     expect(overviewLoads()).toBe(2);
     expect(snackbar(page)).toEqual({ text: "Wycinek wycofany.", color: null });
+  });
+
+  it("keeps a person open for the declarations they have left, read again", async () => {
+    const second = { ...DIFFERENT, id: `${"d".repeat(64)}-p0` };
+    let left = [DIFFERENT, second];
+    const before = mockAuthRequest.getMockImplementation()!;
+    mockAuthRequest.mockImplementation(async (url: string, options) =>
+      url === "/api/declarations/publications/fx0002/crops"
+        ? left.map((crop) => ({ ...crop, decidable: true }))
+        : before(url, options),
+    );
+    const page = await mountPage();
+    const row = await openPerson(page);
+    // Two of them, so neither opens by itself.
+    expect(row.find("[data-row-panel]").exists()).toBe(false);
+    await row.get("[data-row-toggle]").trigger("click");
+    await flushPromises();
+    left = [second];
+
+    await row.get("[data-unreadable]").trigger("click");
+    await flushPromises();
+
+    const crops = page
+      .get('[data-testid="declarations-different"]')
+      .findAll("[data-declaration-row]")
+      .map((line) => line.attributes("data-declaration-id"));
+    expect(crops).toEqual([second.id]);
+  });
+
+  it("starts the people with another date folded to the first twenty", async () => {
+    const people = Array.from({ length: 1084 }, (_, i) => ({
+      ...HALINA,
+      personId: `p${i}`,
+    }));
+    current = () =>
+      overview({ lists: { ...overview().lists, different: people } });
+    const page = await mountPage();
+    const section = page.get("#inna-data");
+    const shown = () =>
+      section
+        .findAll("[data-page-row]")
+        .map((line) => line.attributes("data-person-id"));
+
+    // In the server's order, with how many there are, here and in the chain.
+    expect(shown()).toEqual(people.slice(0, 20).map((row) => row.personId));
+    expect(section.get("[data-section-count]").text()).toMatch(/^1.?084$/);
+    expect(page.get('[data-line="different"]').text()).toMatch(/^1.?084/);
+
+    await section.get("[data-show-all]").trigger("click");
+    expect(shown()).toHaveLength(1084);
   });
 
   it("publishes from the queue past today's limit, once asked twice", async () => {
@@ -730,7 +802,7 @@ describe("/admin/oswiadczenia", () => {
 
   it("says a decision failed when the server gives no reason", async () => {
     const page = await mountPage();
-    const row = await open(page, DIFFERENT, "declarations-different");
+    const row = await openPerson(page);
     mockAuthRequest.mockImplementation(async (url: string) => {
       if (url.endsWith("/withdraw")) throw new Error("fetch failed");
       return current();
@@ -776,10 +848,10 @@ describe("/admin/oswiadczenia", () => {
         "W czasie importu osób, w tym nocnego od 1:00 do 7:00, nie publikuje się nikogo, także przyciskiem. " +
         "Data przyjęta przez administratora nikogo nie publikuje: szkic z nią czeka w sekcji „Wstrzymane publikacje” na publikację ręczną.",
     );
-    // Not every date on the list is one readers agreed on.
+    // Whom the list starts with, and what a difference usually is.
     expect(info("Inna data niż na stronie")).toBe(
-      "Data z wycinka nie zgadza się z datą na stronie osoby. " +
-        "Tę datę uzgodnili czytelnicy, odczytało zadanie albo przyjął administrator; kto, widać w otwartym wierszu. " +
+      "Osoby, których oświadczenie podaje inną datę urodzenia niż ich strona. " +
+        "Najpierw te, których daty nie potwierdza żadne oświadczenie, a wśród nich strony publiczne. " +
         "Jedna cyfra różnicy to zwykle źle odczytany wycinek albo literówka na stronie; inny rok to częściej oświadczenie innej osoby, i wtedy wycinek się wycofuje. " +
         "Przyjęta tu data, która dalej różni się od strony, wraca na tę listę, a szkic z tą samą datą trafia do sekcji „Wstrzymane publikacje”.",
     );
@@ -1293,7 +1365,7 @@ describe("/admin/oswiadczenia", () => {
 
         expect(line.find("[data-hold-note]").exists()).toBe(true);
         expect(line.find("[data-hold-recheck]").exists()).toBe(true);
-        expect(line.find("[data-hold-crops] [data-settle]").exists()).toBe(
+        expect(line.find("[data-page-crops] [data-settle]").exists()).toBe(
           true,
         );
         expect(line.find("[data-hold-crops-others]").exists()).toBe(false);
@@ -1330,7 +1402,7 @@ describe("/admin/oswiadczenia", () => {
         expect(line.get("[data-crop-settled]").text()).toBe(
           "To wycinek strony Jan Imiennik: zgadza się z jej datą.",
         );
-        expect(line.find("[data-hold-crops] [data-settle]").exists()).toBe(
+        expect(line.find("[data-page-crops] [data-settle]").exists()).toBe(
           false,
         );
       });

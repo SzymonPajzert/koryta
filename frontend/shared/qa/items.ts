@@ -102,6 +102,7 @@ export { default as import_zostawia_jedna_propozycje } from "./items/import-zost
 export { default as info_bubble_opens_on_a_tap } from "./items/info-bubble-opens-on-a-tap";
 export { default as informacja_rodo_i_wnioski_osob } from "./items/informacja-rodo-i-wnioski-osob";
 export { default as ingest_bez_pustych_rewizji } from "./items/ingest-bez-pustych-rewizji";
+export { default as inna_data_wedlug_osob } from "./items/inna-data-wedlug-osob";
 export { default as inne_dla_kandydatow_z_posada } from "./items/inne-dla-kandydatow-z-posada";
 export { default as inne_nazwy_instytucji } from "./items/inne-nazwy-instytucji";
 export { default as instytucja_ma_wlasna_strone } from "./items/instytucja-ma-wlasna-strone";

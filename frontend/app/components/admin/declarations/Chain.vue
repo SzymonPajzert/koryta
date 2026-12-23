@@ -201,7 +201,8 @@ const stages = computed<Stage[]>(() => {
       lines: [
         {
           key: "different",
-          count: o.pages.different,
+          // People, as the list below counts them, not their declarations.
+          count: o.lists.different.length,
           label: "inna data na stronie",
           href: "#inna-data",
           tone: "danger",

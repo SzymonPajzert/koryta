@@ -17,6 +17,7 @@ import {
   heldCrops,
   heldCropsOfAnother,
   heldRelations,
+  otherDateCrops,
   proposalRevisions,
 } from "./fixtures/declarationsAdmin";
 import { readyForFullPage } from "./fullPage";
@@ -42,6 +43,7 @@ import { SEEDED_DECLARATION_PEOPLE as declarationPeople } from "../../scripts/de
 
 const OSWIADCZENIA = { tag: pageTag("admin/oswiadczenia") };
 
+const OTHER_DATE = declarationOverview.lists.different;
 const HELD = declarationOverview.lists.held;
 /** The newest held row of a reason. */
 const heldFor = (reason: string) => HELD.find((row) => row.reason === reason)!;
@@ -75,6 +77,8 @@ async function openOverview(page: Page, overview: DeclarationOverview) {
       path,
     );
     if (request.method() === "GET" && crops) {
+      const person = OTHER_DATE.find((other) => other.personId === crops[1]);
+      if (person) return route.fulfill({ json: otherDateCrops(person) });
       const row = HELD.find((held) => held.personId === crops[1]) ?? HELD[0]!;
       return route.fulfill({
         json:
@@ -248,6 +252,39 @@ async function openRow(page: Page, section: string, personId: string) {
   await row.locator("[data-row-toggle]").first().click();
   return row;
 }
+
+/** A public page three declarations give another birth date, opened, and one
+ * of them in it: the crop, the reading and the decisions. */
+test(
+  "admin-oswiadczenia-inna-data",
+  OSWIADCZENIA,
+  async ({ page }, testInfo) => {
+    test.setTimeout(120_000);
+    await openOverview(page, declarationOverview);
+
+    const row = await openRow(page, "#inna-data", OTHER_DATE[1]!.personId);
+    const crops = row.locator("[data-declaration-row]");
+    await expect(crops).toHaveCount(3);
+    await crops.first().locator("[data-row-toggle]").click();
+    const image = row.locator('[data-crop="date"] img');
+    await expect(image).toBeVisible({ timeout: 30_000 });
+    await expect
+      .poll(() =>
+        image.evaluate(
+          (img: HTMLImageElement) => img.complete && img.naturalWidth > 0,
+        ),
+      )
+      .toBe(true);
+
+    // A window the whole row fits in under its scroll margin: what sticks out
+    // of the window comes out blank.
+    await page.setViewportSize({ ...page.viewportSize()!, height: 1000 });
+    await readyForElementShot(page);
+    await expect(row).toHaveScreenshot("admin-oswiadczenia-inna-data.png");
+
+    await expectFitsThePhone(page, testInfo);
+  },
+);
 
 /** A page held for standing in two places, opened: what holds it, what to do
  * about it, and the decisions (round oswiadczenia-wstrzymane-r3). */

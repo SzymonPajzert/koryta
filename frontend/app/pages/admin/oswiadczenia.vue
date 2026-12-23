@@ -117,25 +117,28 @@
         <section id="inna-data" class="dsection">
           <AdminSectionHead
             title="Inna data niż na stronie"
-            :count="overview.lists.different.length"
-            info="Data z wycinka nie zgadza się z datą na stronie osoby. Tę datę uzgodnili czytelnicy, odczytało zadanie albo przyjął administrator; kto, widać w otwartym wierszu. Jedna cyfra różnicy to zwykle źle odczytany wycinek albo literówka na stronie; inny rok to częściej oświadczenie innej osoby, i wtedy wycinek się wycofuje. Przyjęta tu data, która dalej różni się od strony, wraca na tę listę, a szkic z tą samą datą trafia do sekcji „Wstrzymane publikacje”."
-          />
+            :count="formatCount(overview.lists.different.length)"
+            info="Osoby, których oświadczenie podaje inną datę urodzenia niż ich strona. Najpierw te, których daty nie potwierdza żadne oświadczenie, a wśród nich strony publiczne. Jedna cyfra różnicy to zwykle źle odczytany wycinek albo literówka na stronie; inny rok to częściej oświadczenie innej osoby, i wtedy wycinek się wycofuje. Przyjęta tu data, która dalej różni się od strony, wraca na tę listę, a szkic z tą samą datą trafia do sekcji „Wstrzymane publikacje”."
+          >
+            <AdminDeclarationsShowAll
+              v-model="showAllDifferent"
+              :total="overview.lists.different.length"
+              :limit="DIFFERENT_LIMIT"
+            />
+          </AdminSectionHead>
           <div data-testid="declarations-different">
-            <AdminRowList v-if="overview.lists.different.length">
-              <AdminDeclarationsReviewRow
-                v-for="row in overview.lists.different"
-                :key="row.id"
-                kind="different"
+            <AdminRowList v-if="differentShown.length">
+              <AdminDeclarationsPageRow
+                v-for="row in differentShown"
+                :key="row.personId"
                 :row="row"
                 :now="now"
-                :busy="busy.get(row.id) ?? null"
-                :expanded="openRows.has(`different:${row.id}`)"
+                :crop-busy="(id: string) => busy.get(id) ?? null"
+                :expanded="openRows.has(`different:${row.personId}`)"
                 @update:expanded="
-                  (open: boolean) => setOpen(`different:${row.id}`, open)
+                  (open: boolean) => setOpen(`different:${row.personId}`, open)
                 "
-                @settle="(value: string) => decide(row, 'settle', value)"
-                @unreadable="decide(row, 'unreadable')"
-                @withdraw="decide(row, 'withdraw')"
+                @crop="decide"
               />
             </AdminRowList>
             <p v-else class="dsection__empty">
@@ -326,6 +329,7 @@ import {
   declarationHoldLabel,
   declarationRecheckText,
   groupDeclarationRuns,
+  type CropDecision,
 } from "~/utils/declarationsAdmin";
 import {
   DISPUTED_AFTER,
@@ -463,6 +467,16 @@ const runCount = computed(() =>
   overview.value ? groupDeclarationRuns(overview.value.runs).length : 0,
 );
 
+/** A thousand pages: the ones to start with are the first. */
+const DIFFERENT_LIMIT = 20;
+const showAllDifferent = ref(false);
+const differentShown = computed(() => {
+  const different = overview.value?.lists.different ?? [];
+  return showAllDifferent.value
+    ? different
+    : different.slice(0, DIFFERENT_LIMIT);
+});
+
 /** The recent publications start folded to a screenful: they are the record,
  * not the work. */
 const RECENT_LIMIT = 10;
@@ -569,14 +583,12 @@ function notify(text: string, isError = false) {
   snackbar.value = true;
 }
 
-type Decision = "settle" | "unreadable" | "withdraw";
-
 /** The decision on each crop being sent, by id. */
-const busy = reactive(new Map<string, Decision>());
+const busy = reactive(new Map<string, CropDecision>());
 
 async function decide(
   row: DeclarationReviewRow,
-  decision: Decision,
+  decision: CropDecision,
   value?: string,
 ) {
   if (busy.has(row.id)) return;
@@ -600,9 +612,8 @@ async function decide(
       notify(`Przyjęto ${declarationDateText(value)}.`);
     }
     // The row leaves its list with the decision; the next one is where the
-    // eye already is.
+    // eye already is. A person's stays open for the crops they have left.
     openRows.delete(`disputed:${row.id}`);
-    openRows.delete(`different:${row.id}`);
     await load();
   } catch (err) {
     notify(errorText(err, "Nie udało się zapisać decyzji."), true);

@@ -17,8 +17,8 @@ import type { DeclarationOverview } from "~~/shared/declarations";
  * admins for two minutes (`OVERVIEW_CACHE`): they cost most of the reads and
  * do not depend on who asks. The lists are read on every request, so a
  * decision shows on the next load wherever it was made, on any instance;
- * they cost a few thousand reads, an eighth of the whole. Admins see the
- * readers' readings and the pages' dates, which readers never do.
+ * they cost some 8,500 reads (December 2026), a quarter of the whole. Admins
+ * see the readers' readings and the pages' dates, which readers never do.
  */
 export default defineEventHandler(
   async (event): Promise<DeclarationOverview> => {

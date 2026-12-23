@@ -222,6 +222,10 @@ export function declarationHoldTone(
     : "warning";
 }
 
+/** What an admin decides about a crop: its date, that nobody can read it, or
+ * that it is not the person's. */
+export type CropDecision = "settle" | "unreadable" | "withdraw";
+
 /** Who settled the date of a crop on an admin list, for its open row. */
 export const declarationSettledByLabels: Record<SettledBy, string> = {
   readers: "czytelnicy",
