@@ -18,6 +18,11 @@ export type GraphOptions = {
   source?: string;
 };
 
+/** More nodes than this next to a company with no people are not drawn: Skarb
+ * Państwa holds 226 companies, which a canvas shows as a blot and the page
+ * already lists. */
+const BESIDE_LIMIT = 100;
+
 export function useGraph(opts: GraphOptions) {
   const url = computed(() => {
     if (opts.source) return opts.source;
@@ -60,15 +65,39 @@ export function useGraph(opts: GraphOptions) {
   const edges = useEntitiesFiltering(edgesRaw);
   const nodesFiltered1 = useEntitiesFiltering(nodes);
 
+  /** The page's own company where nobody is known to work there, and what
+   * stands next to it: its owners, its subsidiaries, its seat. They are all
+   * its graph has to show, so they are drawn with no people of their own. */
+  const besideCompany = computed<string[]>(() => {
+    const all = nodesFiltered1.value ?? {};
+    const company = opts.focusNodeId;
+    if (all[company]?.type !== "rect") return [];
+    // Asked of the relations: a person „Rozwiń” was clicked on is a step away
+    // by `depth`, whoever they work for.
+    const staffed = graph.value?.edges.some(
+      ({ source, target }) =>
+        (source === company && all[target]?.type === "circle") ||
+        (target === company && all[source]?.type === "circle"),
+    );
+    if (staffed) return [];
+    return Object.entries(all)
+      .filter(([, node]) => node.depth !== undefined && node.depth <= 1)
+      .map(([id]) => id);
+  });
+
   const interestingNodes = computed<
     Record<string, GraphNode & { stats: NodeStats }>
   >(() => {
+    const beside = besideCompany.value;
+    const kept = new Set(
+      beside.length > BESIDE_LIMIT ? [opts.focusNodeId] : beside,
+    );
     return Object.fromEntries(
-      Object.entries(nodesFiltered1.value ?? {}).filter(([_, node]) => {
+      Object.entries(nodesFiltered1.value ?? {}).filter(([id, node]) => {
         if (!node) return false;
         // Only show circles (people), documents (articles/regions) or rects (places) with people
         if (node.type === "rect") {
-          return node.stats?.people > 0;
+          return node.stats?.people > 0 || kept.has(id);
         }
         return true;
       }),
@@ -120,10 +149,16 @@ export function useGraph(opts: GraphOptions) {
     return Array.from(unique.values());
   });
 
-  /** How many nodes at the outer ring the server left out. See
-   * `pruneOuterRing` - the canvas says so rather than pretending the ring it
-   * drew is all there is. */
-  const omitted = computed(() => graph.value?.omitted ?? 0);
+  /** How many nodes at the outer ring the server left out, see
+   * `pruneOuterRing`, and how many around a company with no people are left
+   * out here - the canvas says so rather than pretending what it drew is all
+   * there is. */
+  const omitted = computed(() => {
+    const pruned = graph.value?.omitted ?? 0;
+    if (besideCompany.value.length === 0) return pruned;
+    const all = Object.keys(nodesFiltered1.value ?? {});
+    return pruned + all.filter((id) => !nodesFiltered.value[id]).length;
+  });
 
   return {
     nodesFiltered,

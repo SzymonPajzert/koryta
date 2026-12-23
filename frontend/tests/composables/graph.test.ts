@@ -83,16 +83,20 @@ describe("useGraph with an explicit source", () => {
    * setup - which is why the tests above assert on `url` alone. Anything that
    * reads the layout has to be mounted. */
   async function layoutFrom(opts: Record<string, unknown>) {
-    const seen: { nodes: string[]; edges: number; ready: boolean } = {
-      nodes: [],
+    const seen = {
+      nodes: [] as string[],
       edges: 0,
+      omitted: 0,
       ready: false,
     };
     await mountSuspended(
       defineComponent({
         setup() {
-          const { nodesFiltered, edgesFiltered, ready } = useGraph(opts as any);
+          const { nodesFiltered, edgesFiltered, omitted, ready } = useGraph(
+            opts as any,
+          );
           watchEffect(() => {
+            seen.omitted = omitted.value;
             seen.ready = ready.value;
             seen.nodes = Object.keys(nodesFiltered.value ?? {}).sort();
             seen.edges = (edgesFiltered.value ?? []).length;
@@ -144,5 +148,158 @@ describe("useGraph with an explicit source", () => {
 
     expect(seen.nodes).not.toContain("F");
     expect(seen.edges).toBe(3);
+  });
+
+  describe("around a company", () => {
+    const company = (depth: number, people = 0) => ({
+      type: "rect",
+      depth,
+      stats: { people },
+    });
+    const someone = (depth: number) => ({
+      type: "circle",
+      depth,
+      stats: { people: 0 },
+    });
+    const region = (depth: number) => ({
+      type: "document",
+      depth,
+      stats: { people: 0 },
+    });
+
+    /** What the graph of `focus` draws out of `nodes`, given these relations. */
+    async function drawnAround(
+      focus: string,
+      nodes: Record<string, unknown>,
+      relations: [string, string, string][],
+    ) {
+      registerEndpoint(`/api/graph/local/${focus}`, () => ({
+        nodes,
+        edges: relations.map(([source, target, type]) => ({
+          source,
+          target,
+          type,
+        })),
+        nodeGroups: [],
+      }));
+      return layoutFrom({ focusNodeId: focus });
+    }
+
+    it("draws it with nobody working there, and everything next to it", async () => {
+      const seen = await drawnAround(
+        "bare",
+        {
+          bare: company(0),
+          owner: company(1),
+          subsidiary: company(1),
+          powiat: region(1),
+        },
+        [
+          ["owner", "bare", "owns"],
+          ["bare", "subsidiary", "owns"],
+          ["powiat", "bare", "seat"],
+        ],
+      );
+
+      expect(seen.nodes).toEqual(["bare", "owner", "powiat", "subsidiary"]);
+      expect(seen.edges).toBe(3);
+      expect(seen.omitted).toBe(0);
+    });
+
+    it("draws it alone past a hundred neighbours, and says how many it left out", async () => {
+      const held = Array.from({ length: 120 }, (_, i) => `held-${i}`);
+      const seen = await drawnAround(
+        "treasury",
+        {
+          treasury: company(0),
+          ...Object.fromEntries(held.map((id) => [id, company(1)])),
+        },
+        held.map((id) => ["treasury", id, "owns"]),
+      );
+
+      expect(seen.nodes).toEqual(["treasury"]);
+      expect(seen.omitted).toBe(120);
+    });
+
+    it("keeps what is next to it when the reader asks for two steps", async () => {
+      // The owner's people are in the layout now. The far company nobody in it
+      // works at is still left out.
+      const seen = await drawnAround(
+        "bare-wide",
+        {
+          "bare-wide": company(0),
+          owner: company(1, 1),
+          subsidiary: company(1),
+          director: someone(2),
+          far: company(2),
+        },
+        [
+          ["owner", "bare-wide", "owns"],
+          ["bare-wide", "subsidiary", "owns"],
+          ["director", "owner", "employed"],
+          ["owner", "far", "owns"],
+        ],
+      );
+
+      expect(seen.nodes).toEqual([
+        "bare-wide",
+        "director",
+        "owner",
+        "subsidiary",
+      ]);
+      expect(seen.omitted).toBe(1);
+    });
+
+    it("keeps it when the reader expands somebody who works for the owner", async () => {
+      // An expanded node comes back a step away, wherever it stands.
+      const seen = await drawnAround(
+        "bare-expanded",
+        {
+          "bare-expanded": company(0),
+          owner: company(1, 1),
+          director: someone(1),
+          elsewhere: company(2, 1),
+        },
+        [
+          ["owner", "bare-expanded", "owns"],
+          ["director", "owner", "employed"],
+          ["director", "elsewhere", "employed"],
+        ],
+      );
+
+      expect(seen.nodes).toEqual([
+        "bare-expanded",
+        "director",
+        "elsewhere",
+        "owner",
+      ]);
+    });
+
+    it("leaves a subsidiary with nobody out of a graph that has people", async () => {
+      const seen = await drawnAround(
+        "staffed",
+        {
+          staffed: company(0, 1),
+          subsidiary: company(1),
+          director: someone(1),
+        },
+        [
+          ["staffed", "subsidiary", "owns"],
+          ["director", "staffed", "employed"],
+        ],
+      );
+
+      expect(seen.nodes).toEqual(["director", "staffed"]);
+    });
+
+    it("draws no company on a region's graph for being in it", async () => {
+      const seen = await drawnAround(
+        "gmina",
+        { gmina: region(0), spolka: company(1) },
+        [["gmina", "spolka", "seat"]],
+      );
+
+      expect(seen.nodes).toEqual(["gmina"]);
+    });
   });
 });

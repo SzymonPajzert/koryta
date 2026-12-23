@@ -38,4 +38,16 @@ test.describe("Local graph", () => {
       timeout: 30_000,
     });
   });
+
+  test("a company with no people is on its own graph", async ({ page }) => {
+    test.setTimeout(60_000);
+
+    await page.goto("/graf?miejsce=company-empty", {
+      waitUntil: "domcontentloaded",
+    });
+
+    await expect(label(page, "Firma Pusta").first()).toBeVisible({
+      timeout: 30_000,
+    });
+  });
 });

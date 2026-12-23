@@ -80,6 +80,7 @@ export { default as firma_z_wikipedii } from "./items/firma-z-wikipedii";
 export { default as formularz_spolki_branze_bez_skarbu_panstwa } from "./items/formularz-spolki-branze-bez-skarbu-panstwa";
 export { default as fundator_wsrod_wlascicieli } from "./items/fundator-wsrod-wlascicieli";
 export { default as gminy_o_tej_samej_nazwie } from "./items/gminy-o-tej-samej-nazwie";
+export { default as graf_instytucji_bez_osob } from "./items/graf-instytucji-bez-osob";
 export { default as graf_legenda_bez_zwijania } from "./items/graf-legenda-bez-zwijania";
 export { default as graf_legenda_kolorow_partii } from "./items/graf-legenda-kolorow-partii";
 export { default as graf_legenda_rodzajow_linii } from "./items/graf-legenda-rodzajow-linii";
