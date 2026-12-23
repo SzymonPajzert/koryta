@@ -14,9 +14,10 @@ import { openInApp } from "./openInApp";
 import { pageTag } from "./pageTags";
 import { expectFitsThePhone } from "./phoneWidth";
 
-/** The line under a candidacy whose mandate ended early or was taken over from
- * the list (board round mandate-ended-r2, picked 2026-12-23), and the pencil on
- * such a row, which has when and why.
+/** The days a mandate was held, on the row of the candidacy that won it, and
+ * the line under one that ended early or was taken over from the list (board
+ * rounds mandate-ended-r1 and -r2, picked 2026-12-23). And the pencil on such a
+ * row, which has when and why it ended.
  *
  * The seed has no candidacy, so the page is answered by route handlers from
  * ./fixtures/mandates.ts and reached by a client-side navigation. */
@@ -28,7 +29,7 @@ async function openCareer(
   career: typeof councillor,
   user?: (typeof USERS)[keyof typeof USERS],
 ) {
-  // The bars are scaled to today.
+  // The bars are scaled to today, and a seat of this term runs to it.
   await freezeClock(page);
   await page.route(
     (url) => url.pathname === `/api/nodes/${MANDATES_PERSON}`,
@@ -66,14 +67,15 @@ test("mandat-radnej", PERSON, async ({ page }, testInfo) => {
   await expect(page.getByTestId("edge-mandate-vismandat2024")).toHaveText(
     "Mandat do 2024-10-31 zrzeczenie się mandatu",
   );
+  await expect(row("vismandat2024")).toContainText("2024-04-07 - 2024-10-31");
   await expect(page.getByTestId("edge-mandate-vismandat2018")).toHaveText(
-    "Mandat od 2023-03-23",
+    "Mandat od 2023-03-23 wybory 2018-10-21",
   );
   await expect(page.getByTestId("edge-mandate-vismandat2014")).toContainText(
     "Mandat wygasł naruszenie",
   );
-  // Held to the end of its term: the row says no more than that it was won.
-  await expect(row("vismandat2010")).toContainText("2010-11-21");
+  // Held to the end of its term: the dates say it, and no line does.
+  await expect(row("vismandat2010")).toContainText("2010-11-21 - 2014-11-21");
   await expect(page.getByTestId("edge-mandate-vismandat2010")).toHaveCount(0);
   await expect(relations).toHaveScreenshot("mandat-radnej.png");
 
@@ -82,13 +84,20 @@ test("mandat-radnej", PERSON, async ({ page }, testInfo) => {
 
 test("mandat-posla", PERSON, async ({ page }, testInfo) => {
   test.setTimeout(120_000);
-  const { relations } = await openCareer(page, deputy);
+  const { relations, row } = await openCareer(page, deputy);
 
+  await expect(row("vismandateuro")).toContainText("2024-06-09 - obecnie");
+  // Left for the seat above, on a day the site does not know.
+  await expect(row("vismandatsejm2023")).not.toContainText("obecnie");
+  await expect(row("vismandatsejm2019")).toContainText(
+    "2019-10-13 - 2023-11-12",
+  );
+  await expect(row("vismandatsenat")).toContainText("2005-09-25 - 2007-11-04");
   await expect(page.getByTestId("edge-mandate-vismandatburmistrz")).toHaveText(
     "Mandat do 2019-06-16 odwołanie w referendum",
   );
   await expect(page.getByTestId("edge-mandate-vismandatpowiat")).toHaveText(
-    "Mandat 2015-01-19 - 2015-03-23 zrzeczenie się mandatu",
+    "Mandat 2015-01-19 - 2015-03-23 zrzeczenie się mandatu wybory 2014-11-16",
   );
   await expect(relations).toHaveScreenshot("mandat-posla.png");
 

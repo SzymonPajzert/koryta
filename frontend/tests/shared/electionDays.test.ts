@@ -8,7 +8,9 @@ import {
   electionResultKey,
   electionResultOptions,
   mandateEnd,
+  mandateSpell,
   shownDates,
+  UNKNOWN_END_REASON,
 } from "../../shared/electionDays";
 import { isoDay } from "../../shared/dates";
 import { electionPositions } from "../../shared/misc";
@@ -279,4 +281,181 @@ describe("mandateEnd", () => {
       expect(mandateEnd(end, start, position, byElection)).toBe(expected);
     },
   );
+});
+
+describe("mandateSpell", () => {
+  type Run = Parameters<typeof mandateSpell>[0];
+  const won = (
+    position: string,
+    day: string,
+    fields: Partial<Run> = {},
+  ): Run => ({
+    type: "election",
+    source: "osoba",
+    position,
+    start_date: day,
+    elected: true,
+    ...fields,
+  });
+  /** The days `run` is drawn over beside the person's `others`. */
+  const spell = (run: Run, ...others: Run[]) =>
+    mandateSpell(run, [run, ...others]);
+
+  it.each([
+    ["Senat", "1989-06-04", "1991-11-25"],
+    ["Sejm", "1991-10-27", "1993-05-31"],
+    ["Senat", "1993-09-19", "1997-10-20"],
+    ["Sejm", "1997-09-21", "2001-10-18"],
+    ["Senat", "2001-09-23", "2005-10-18"],
+    ["Sejm", "2005-09-25", "2007-11-04"],
+    ["Senat", "2007-10-21", "2011-11-07"],
+    ["Sejm", "2011-10-09", "2015-11-11"],
+    ["Senat", "2015-10-25", "2019-11-11"],
+    ["Sejm", "2019-10-13", "2023-11-12"],
+    ["Parlament Europejski", "2004-06-13", "2009-07-13"],
+    ["Parlament Europejski", "2009-06-07", "2014-06-30"],
+    ["Parlament Europejski", "2014-05-25", "2019-07-01"],
+    ["Parlament Europejski", "2019-05-26", "2024-07-15"],
+    ["Rada gminy", "1990-05-27", "1994-05-27"],
+    ["Samorząd", "1994-06-19", "1998-06-19"],
+    ["Sejmik", "1998-10-11", "2002-10-11"],
+    ["Wójt", "2002-10-27", "2006-10-27"],
+    ["Rada miasta", "2006-11-12", "2010-11-12"],
+    ["Burmistrz", "2010-11-21", "2014-11-21"],
+    ["Rada powiatu", "2014-11-16", "2018-11-16"],
+    ["Prezydent", "2018-10-21", "2024-04-30"],
+  ])("runs a seat of the %s won on %s to %s", (position, day, end) => {
+    expect(spell(won(position, day))).toEqual({ start: day, end });
+  });
+
+  it.each([
+    ["Sejm", "2023-10-15"],
+    ["Senat", "2023-10-15"],
+    ["Parlament Europejski", "2024-06-09"],
+    ["Rada dzielnicy", "2024-04-07"],
+  ])("leaves a seat of the %s won on %s with no end", (position, day) => {
+    expect(spell(won(position, day))).toEqual({ start: day, end: undefined });
+  });
+
+  it("knows the end of every term but the newest of each kind", () => {
+    // A day added to the calendar for the next election needs the end of the
+    // term before it: without one, seats of that term read „obecnie”.
+    const office = {
+      parliament: "Sejm",
+      european: "Parlament Europejski",
+      local: "Rada gminy",
+    } as const;
+    for (const [kind, position] of Object.entries(office)) {
+      const days = electionOptions
+        .filter(({ value }) => value.startsWith(kind))
+        .map(({ value }) => candidacyDay(value.split("-")[1]!, position))
+        .sort();
+      const ends = days.map((day) => spell(won(position, day))?.end);
+      expect(ends.pop()).toBeUndefined();
+      ends.forEach((end, n) => {
+        // Within four months of the next vote, before it or after it.
+        const apart = Date.parse(end!) - Date.parse(days[n + 1]!);
+        expect(Math.abs(apart) / 86_400_000).toBeLessThan(120);
+        expect(end! > days[n]!).toBe(true);
+      });
+    }
+  });
+
+  it("ends on the day the mandate did", () => {
+    const left = {
+      mandate_end: "2024-10-31",
+      end_reason: "zrzeczenie się mandatu",
+    };
+    expect(spell(won("Rada gminy", "2024-04-07", left))).toEqual({
+      start: "2024-04-07",
+      end: "2024-10-31",
+    });
+  });
+
+  it("starts on the day a seat was taken over from the list", () => {
+    const taken = { seat_from: "2023-03-23" };
+    expect(spell(won("Rada miasta", "2018-10-21", taken))).toEqual({
+      start: "2023-03-23",
+      end: "2024-04-30",
+    });
+    expect(
+      spell(
+        won("Rada miasta", "2018-10-21", {
+          ...taken,
+          mandate_end: "2023-06-30",
+        }),
+      ),
+    ).toEqual({ start: "2023-03-23", end: "2023-06-30" });
+    expect(
+      spell(won("Sejmik", "2024-04-07", { seat_from: "2024-09-27" })),
+    ).toEqual({ start: "2024-09-27", end: undefined });
+  });
+
+  it("draws no days for a seat that ended on a day nobody gives", () => {
+    for (const end_reason of ["zrzeczenie się mandatu", UNKNOWN_END_REASON]) {
+      expect(
+        spell(won("Rada miasta", "2018-10-21", { end_reason })),
+      ).toBeUndefined();
+    }
+  });
+
+  it.each([
+    // A councillor elected town head on the same day.
+    ["Rada miasta", "2024-04-07", "Burmistrz", "2024-04-07"],
+    // Into parliament from a council and from a town hall, and out of it.
+    ["Rada powiatu", "2018-10-21", "Sejm", "2019-10-13"],
+    ["Wójt", "2018-10-21", "Senat", "2023-10-15"],
+    ["Sejm", "2023-10-15", "Prezydent", "2024-04-07"],
+    ["Sejm", "2023-10-15", "Parlament Europejski", "2024-06-09"],
+  ])(
+    "draws no days for a seat of the %s of %s left for %s of %s",
+    (from, since, to, day) => {
+      const next = won(to, day);
+      expect(spell(won(from, since), next)).toBeUndefined();
+      expect(spell(next, won(from, since))).toMatchObject({ start: day });
+      // Where KBW dates the end, that is the day it is drawn to.
+      expect(
+        spell(won(from, since, { mandate_end: "2024-07-01" }), next)?.end,
+      ).toBe("2024-07-01");
+    },
+  );
+
+  it("takes no other run for the end of a seat", () => {
+    const seat = won("Rada miasta", "2018-10-21");
+    const whole = { start: "2018-10-21", end: "2024-04-30" };
+    const mayor = won("Burmistrz", "2018-10-21");
+    for (const other of [
+      // Lost, or somebody else's: a region's list has everybody who ran there.
+      { ...mayor, elected: undefined },
+      { ...mayor, source: "inna-osoba" },
+      // Of the terms before and after this one.
+      won("Burmistrz", "2024-04-07"),
+      won("Rada miasta", "2014-11-16"),
+      won("Sejm", "2015-10-25"),
+      won("Parlament Europejski", "2024-06-09"),
+      // Another council's on the same day: a namesake's, or stored twice.
+      won("Rada powiatu", "2018-10-21"),
+      { type: "employed", source: "osoba", start_date: "2019-01-01" },
+    ]) {
+      expect(spell(seat, other)).toEqual(whole);
+    }
+    // Won before the person took this seat over.
+    expect(
+      spell(
+        { ...seat, seat_from: "2023-12-04" },
+        won("Parlament Europejski", "2019-05-26"),
+      ),
+    ).toEqual({ start: "2023-12-04", end: "2024-04-30" });
+  });
+
+  it("draws no days for anything but a seat won in an election it knows", () => {
+    const seat = won("Rada gminy", "2024-04-07");
+    expect(spell({ ...seat, elected: false })).toBeUndefined();
+    expect(spell({ ...seat, elected: undefined })).toBeUndefined();
+    expect(spell({ ...seat, type: "employed" })).toBeUndefined();
+    // Its term is the council's, and only the by-election's day is known.
+    expect(spell({ ...seat, by_election: true })).toBeUndefined();
+    expect(spell(won("Rada gminy", "2023"))).toBeUndefined();
+    expect(spell({ ...seat, start_date: undefined })).toBeUndefined();
+  });
 });

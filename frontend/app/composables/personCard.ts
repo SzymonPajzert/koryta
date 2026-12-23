@@ -11,6 +11,10 @@
  * covers every relation the person has - on the card the hidden ones would
  * only push the shown bars into a corner.
  *
+ * A candidacy stays on its election's day here, whatever mandate it came to:
+ * the row says „kandydatura” and nothing on it says that the run was won, as
+ * the page's row does beside the days the mandate was held.
+ *
  * Only relations to an institution or a place are drawn: a row naming another
  * person stays on the page, for the reason the company card names nobody.
  *

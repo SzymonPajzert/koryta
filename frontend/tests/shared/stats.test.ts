@@ -634,6 +634,42 @@ describe("shared/stats.ts", () => {
       });
     });
 
+    it("counts no mandate as a job, however long it was held", () => {
+      const job = {
+        type: "employed",
+        source: "osoba",
+        target: "spolka",
+        start_date: "2020-01-01",
+        end_date: "2021-01-01",
+        published: true,
+      } as Edge;
+      const run = {
+        type: "election",
+        source: "osoba",
+        target: "teryt1465",
+        position: "Rada powiatu",
+        start_date: "2018-01-01",
+        published: true,
+      } as Edge;
+      const places = new Set(["spolka", "teryt1465"]);
+      const numbers = (...edges: Edge[]) => {
+        const { all, approved } = computeEdgeStats(edges, places);
+        // What the elections filter reads is about the seat, and nothing else.
+        return [all, approved].map(({ elections: _, ...rest }) => rest);
+      };
+
+      const lost = numbers(job, run);
+      expect(lost[0]).toMatchObject({ currentlyEmployed: false });
+      for (const mandate of [
+        { elected: true },
+        { elected: true, end_date: "2022-05-31", end_reason: "śmierć" },
+        { elected: true, seat_from: "2022-06-14" },
+        { elected: true, end_reason: "nieznany" },
+      ]) {
+        expect(numbers(job, { ...run, ...mandate })).toEqual(lost);
+      }
+    });
+
     describe("removed relations", () => {
       // A relation an admin deleted, or one a merge collapsed into the
       // survivor's copy, keeps its document with `deleted: true`. The

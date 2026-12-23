@@ -59,6 +59,48 @@ const ELECTION_DAYS: Record<ElectionKind, Readonly<Record<string, string>>> = {
   },
 };
 
+/** The last day of the term each election opened. One without a day here is
+ * running: its day is added with the next election's above.
+ *
+ * - Local: four years from the vote, five since 2018 (ustawa o samorządzie
+ *   gminnym, art. 16; a town head's term ends with the council's, art. 26 ust.
+ *   2). The one of 2018 was prolonged by statute (Dz.U. 2022 poz. 2418, art. 1).
+ * - The Sejm and the Senate: the day before the next Sejm first sits
+ *   (Konstytucja, art. 98 ust. 1), off „Kadencje Senatu w latach 1989-2026” of
+ *   the Kancelaria Senatu, which has the terms from before 1997 too.
+ * - The European Parliament: the day before the next one first sits (Act of 20
+ *   September 1976, art. 5), as its pages of members date a term. */
+const TERM_ENDS: Record<ElectionKind, Readonly<Record<string, string>>> = {
+  parliament: {
+    "1989": "1991-11-25",
+    "1991": "1993-05-31",
+    "1993": "1997-10-20",
+    "1997": "2001-10-18",
+    "2001": "2005-10-18",
+    "2005": "2007-11-04",
+    "2007": "2011-11-07",
+    "2011": "2015-11-11",
+    "2015": "2019-11-11",
+    "2019": "2023-11-12",
+  },
+  european: {
+    "2004": "2009-07-13",
+    "2009": "2014-06-30",
+    "2014": "2019-07-01",
+    "2019": "2024-07-15",
+  },
+  local: {
+    "1990": "1994-05-27",
+    "1994": "1998-06-19",
+    "1998": "2002-10-11",
+    "2002": "2006-10-27",
+    "2006": "2010-11-12",
+    "2010": "2014-11-21",
+    "2014": "2018-11-16",
+    "2018": "2024-04-30",
+  },
+};
+
 /** Where to look for the day of a candidacy stored without its office: 1,549
  * of the 16,880 live ones on the 2026-10-15 export, from the uploads before
  * the ingest wrote one, and hand-made ones whose form left it empty.
@@ -129,9 +171,10 @@ export function candidacyDay(
   return year;
 }
 
-/** The dates a page prints for a stored relation. A candidacy's are its
+/** The dates a stored relation is served with. A candidacy's are its
  * election's day at both ends; the day the mandate it won ended is not one of
- * them (`mandateEnd`). */
+ * them (`mandateEnd`), and the days it was held are drawn by the history card
+ * alone (`mandateSpell`). */
 export function shownDates(edge: {
   type?: string;
   start_date?: string;
@@ -210,6 +253,87 @@ export function candidacyElection(
     if (ELECTION_DAYS[each][year]) return `${each}-${year}`;
   }
   return null;
+}
+
+/** A candidacy as a page is served it, as much of it as `mandateSpell` reads. */
+type ServedRun = {
+  type?: string;
+  /** Whose run it is. */
+  source?: string;
+  start_date?: string;
+  position?: string | null;
+  by_election?: boolean | null;
+  elected?: boolean | null;
+  seat_from?: string;
+  mandate_end?: string;
+  end_reason?: string;
+};
+
+/** The days a mandate was held: from the election, or the day the seat was
+ * taken over from the list, to the day it ended. Where nothing says that it
+ * ended early, that is the end of its term, and no end while the term runs.
+ *
+ * Undefined for any other relation, and for a seat that ended early on a day
+ * nobody recorded: one with a reason and no day, or one the person left for
+ * another of `runs` (`leftFor`).
+ *
+ * For drawing only. Whatever counts posts reads a relation's own dates, and a
+ * candidacy's are its election's day at both ends (`shownDates`). */
+export function mandateSpell(
+  run: ServedRun,
+  runs: readonly ServedRun[],
+): { start?: string; end?: string } | undefined {
+  if (run.type !== "election" || run.elected !== true) return undefined;
+  const start = run.seat_from || run.start_date;
+  if (run.mandate_end) return { start, end: run.mandate_end };
+  if (run.end_reason) return undefined;
+  const term = termOf(run);
+  if (!term || runs.some((other) => leftFor(run, term, other))) {
+    return undefined;
+  }
+  return { start, end: term.end };
+}
+
+type Term = { kind: ElectionKind; year: string; end?: string };
+
+/** The term a candidacy stood for, or null for an election the site has no day
+ * for (`candidacyElection`). */
+function termOf(run: ServedRun): Term | null {
+  const election = candidacyElection(
+    run.start_date,
+    run.position,
+    run.by_election,
+  );
+  if (!election) return null;
+  const [kind, year] = election.split("-") as [ElectionKind, string];
+  return { kind, year, end: TERM_ENDS[kind][year] };
+}
+
+const TOWN_HEADS: ReadonlySet<string> = new Set([
+  "Wójt",
+  "Burmistrz",
+  "Prezydent",
+]);
+
+/** Whether the seat of `run` was left for the one the same person won in
+ * `other`, since nobody may hold two: the town hall, for a councillor elected to
+ * both on one day, or a seat won inside this one's term in an election of
+ * another kind. */
+function leftFor(run: ServedRun, term: Term, other: ServedRun): boolean {
+  if (other.source !== run.source) return false;
+  if (other.type !== "election" || other.elected !== true) return false;
+  const next = termOf(other);
+  if (!next) return false;
+  if (next.kind === term.kind) {
+    return (
+      next.year === term.year &&
+      TOWN_HEADS.has(other.position ?? "") &&
+      !TOWN_HEADS.has(run.position ?? "")
+    );
+  }
+  const won = other.start_date ?? "";
+  const since = run.seat_from || run.start_date || "";
+  return won > since && (!term.end || won < term.end);
 }
 
 /** What each kind of election is called: by what it elected where that is

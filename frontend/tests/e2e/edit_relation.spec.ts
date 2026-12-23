@@ -325,7 +325,9 @@ test.describe("Correcting a relation", () => {
     await open();
     await field("elected").check();
     await save();
+    // In the term that runs now.
     await expect(won).toBeVisible({ timeout: 30_000 });
+    await expect(candidacy).toContainText("2024-04-07 - obecnie");
     await expect(mandate).toHaveCount(0);
 
     // Lost since, which KBW does not publish of a town head.
@@ -338,6 +340,7 @@ test.describe("Correcting a relation", () => {
       "Mandat do 2025-05-11 odwołanie w referendum",
       { timeout: 30_000 },
     );
+    await expect(candidacy).toContainText("2024-04-07 - 2025-05-11");
 
     // The year the pipeline knows the candidacy by is as it was.
     const stored = async () =>

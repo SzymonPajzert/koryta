@@ -693,6 +693,81 @@ describe("EmploymentHistory, what became of a seat", () => {
     expect(won({ end_reason: UNKNOWN_END_REASON })).toBe("success");
   });
 
+  /** What each row draws, in the order the rows stand: the office, or the
+   * post, and the days. */
+  const drawn = (...edges: Record<string, unknown>[]) =>
+    mountHistory(edges.map((each, n) => seat({ id: `row${n}`, ...each })))
+      .findAll(".history-row")
+      .map((row) => {
+        const office = row.find('[data-testid^="edge-office-"]');
+        const days = row.get("[data-nosnippet]").text();
+        // The phone's copy of them, in the row's own text.
+        expect(row.text().replace(/\s+/g, " ")).toContain(days);
+        return `${office.exists() ? office.text() : "praca"}: ${days}`;
+      });
+  const on = (day: string) => ({ start_date: day, end_date: day });
+
+  it("runs a seat won to the end of its term, and to „obecnie” in this one", () => {
+    expect(
+      drawn(
+        { position: "Sejm", ...on("2023-10-15") },
+        { position: "Senat", ...on("2019-10-13") },
+        // A row with no committee, as some of PKW's lists leave it.
+        { position: "Rada gminy", ...on("2010-11-21"), committee: undefined },
+        { position: "Rada gminy", ...on("2006-11-12"), elected: undefined },
+      ),
+    ).toEqual([
+      "Sejm: 2023-10-15 - obecnie",
+      "Senat: 2019-10-13 - 2023-11-12",
+      "Rada gminy: 2010-11-21 - 2014-11-21",
+      "Rada gminy: 2006-11-12",
+    ]);
+  });
+
+  it("starts one taken over on its own day, and says when the vote was", () => {
+    const taken = { seat_from: "2023-03-23" };
+    // Newest first by the day the row draws, not by the vote.
+    expect(
+      drawn(taken, {
+        type: "employed",
+        start_date: "2021-01-01",
+        end_date: undefined,
+      }),
+    ).toEqual([
+      "Rada powiatu: 2023-03-23 - 2024-04-30",
+      "praca: 2021-01-01 - obecnie",
+    ]);
+    expect(line(taken)).toBe("Mandat od 2023-03-23 wybory 2018-10-21");
+    expect(
+      line({ ...taken, mandate_end: "2023-06-30", end_reason: "śmierć" }),
+    ).toBe("Mandat 2023-03-23 - 2023-06-30 śmierć wybory 2018-10-21");
+  });
+
+  it("stops on the day the mandate ended, and stays on the vote where nobody gives it", () => {
+    const end_reason = "zrzeczenie się mandatu";
+    expect(drawn({ mandate_end: "2019-05-31", end_reason })).toEqual([
+      "Rada powiatu: 2018-10-21 - 2019-05-31",
+    ]);
+    for (const undated of [end_reason, UNKNOWN_END_REASON]) {
+      expect(drawn({ end_reason: undated })).toEqual([
+        "Rada powiatu: 2018-10-21",
+      ]);
+    }
+  });
+
+  it("leaves a seat given up for the town hall on the vote, one person at a time", () => {
+    const mayor = { position: "Burmistrz" };
+    expect(drawn(mayor, {})).toEqual([
+      "Burmistrz: 2018-10-21 - 2024-04-30",
+      "Rada powiatu: 2018-10-21",
+    ]);
+    // On a region's list, in the table's drawer, they are two people.
+    expect(drawn({ ...mayor, source: "person2" }, {})).toEqual([
+      "Burmistrz: 2018-10-21 - 2024-04-30",
+      "Rada powiatu: 2018-10-21 - 2024-04-30",
+    ]);
+  });
+
   it("says nothing on a run nobody marked as won, or on a job", () => {
     const ended = { mandate_end: "2019-05-31", end_reason: "śmierć" };
     expect(line({ ...ended, elected: undefined })).toBeUndefined();

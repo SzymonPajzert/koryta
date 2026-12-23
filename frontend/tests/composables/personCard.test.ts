@@ -156,6 +156,23 @@ describe("personPageCardProps", () => {
     expect(props.row1Period).toBe("2024-04-07");
   });
 
+  it("keeps a seat won on its election's day", () => {
+    // Its row says „kandydatura” and nothing of the win, so four years there
+    // would read as a campaign.
+    const day = "2018-10-21";
+    const seat = post("Powiat wołowski", {
+      type: "election",
+      name: "kandydatura",
+      position: "Rada powiatu",
+      start_date: day,
+      end_date: day,
+      elected: true,
+    });
+    for (const mandate of [{}, { mandate_end: "2019-05-31" }]) {
+      expect(card([{ ...seat, ...mandate }]).row1Period).toBe(day);
+    }
+  });
+
   it("names no other person", () => {
     const props = card([
       {

@@ -155,7 +155,7 @@
           >
             <template
               v-for="day in periodDays(
-                relationPeriodLabel(edge.start_date, edge.end_date),
+                relationPeriodLabel(periodOf(edge).start, periodOf(edge).end),
               )"
               :key="day"
             >
@@ -183,6 +183,9 @@
           <span v-if="mandate.reason" class="history-row__rail-gap">
             {{ ` ${mandate.reason}` }}
           </span>
+          <span v-if="mandate.vote" class="history-row__rail-gap">
+            {{ " wybory " }}<span class="text-no-wrap">{{ mandate.vote }}</span>
+          </span>
         </div>
 
         <template #append>
@@ -192,8 +195,8 @@
                  search result read every period twice. -->
             <div v-if="isDated(edge)" class="d-none d-md-flex" data-nosnippet>
               <ChipRelativeDuration
-                :start="edge.start_date"
-                :end="edge.end_date"
+                :start="periodOf(edge).start"
+                :end="periodOf(edge).end"
                 :min-start="minStart"
                 :max-end="maxEnd"
               />
@@ -277,7 +280,7 @@ import {
 import { entityIcon } from "~/utils/entityIcon";
 import { periodDays, relationPeriodLabel } from "~/utils/relationPeriod";
 import { displayRole } from "~~/shared/companyBodies";
-import { UNKNOWN_END_REASON } from "~~/shared/electionDays";
+import { mandateSpell, UNKNOWN_END_REASON } from "~~/shared/electionDays";
 import type { Company } from "~~/shared/model";
 import { withoutRedundantRoleless } from "~~/shared/rolelessSpells";
 import { placeClashes, type PlaceClash } from "~~/shared/twoPlaces";
@@ -429,18 +432,42 @@ const clashOf = computed(() => {
   return byRow;
 });
 
+type Period = { start?: string; end?: string };
+
+/** The days each row draws, printed on a phone and as the bar elsewhere: of a
+ * mandate the days it was held, of any other relation its own. */
+const periods = computed(() => {
+  const byRow = new Map<EdgeNode, Period>();
+  for (const edge of listedEdges.value) {
+    byRow.set(
+      edge,
+      mandateSpell(edge, listedEdges.value) ?? {
+        start: edge.start_date,
+        end: edge.end_date,
+      },
+    );
+  }
+  return byRow;
+});
+
+function periodOf(edge: EdgeNode): Period {
+  return periods.value.get(edge) ?? {};
+}
+
 const edgesSorted = computed(() => {
   return listedEdges.value.toSorted((a, b) => {
-    if (!a.start_date) return -1;
-    if (!b.start_date) return 1;
+    const first = periodOf(a).start;
+    const second = periodOf(b).start;
+    if (!first) return -1;
+    if (!second) return 1;
 
-    return b.start_date.localeCompare(a.start_date);
+    return second.localeCompare(first);
   });
 });
 
 const minStart = computed(() => {
   return edgesSorted.value
-    .map((e) => e.start_date)
+    .map((e) => periodOf(e).start)
     .filter((d): d is string => !!d)
     .toSorted((a, b) => a?.localeCompare(b))[0];
 });
@@ -535,7 +562,8 @@ function leftEarly(edge: EdgeNode): boolean {
 
 /** The mandate a candidacy came to, where it did not run from the vote to the
  * end of the term: its holder took it over from the list, or was out of it
- * early. Nought or one of them, for the template's `v-for`. */
+ * early. With why it ended, and the day of the vote where the row starts on
+ * another. Nought or one of them, for the template's `v-for`. */
 function mandateOf(edge: EdgeNode) {
   if (edge.type !== "election" || edge.elected !== true) return [];
   const { seat_from: from, mandate_end: to } = edge;
@@ -547,6 +575,7 @@ function mandateOf(edge: EdgeNode) {
       label: from ? (to ? "Mandat" : "Mandat od") : until,
       days: [from, to].filter(Boolean).join(" - "),
       reason,
+      vote: from && edge.start_date,
     },
   ];
 }
@@ -558,7 +587,8 @@ function mandateOf(edge: EdgeNode) {
  * has no date fields in the schema. Drawing a full-width bar for those claims a
  * span nobody recorded, so they get the label and nothing else. */
 function isDated(edge: EdgeNode): boolean {
-  return !!(edge.start_date || edge.end_date);
+  const { start, end } = periodOf(edge);
+  return !!(start || end);
 }
 
 /** The parties of the person a row leads to.

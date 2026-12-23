@@ -186,6 +186,7 @@ export { default as odczyty_oswiadczen_w_statystykach } from "./items/odczyty-os
 export { default as okno_publikacji_propozycja_zmiany } from "./items/okno-publikacji-propozycja-zmiany";
 export { default as okno_publikacji_wspolne_listy } from "./items/okno-publikacji-wspolne-listy";
 export { default as okragly_staz_w_instytucjach_publicznych } from "./items/okragly-staz-w-instytucjach-publicznych";
+export { default as okres_mandatu } from "./items/okres-mandatu";
 export { default as omnisearch_opuszcza_podglad_rewizji } from "./items/omnisearch-opuszcza-podglad-rewizji";
 export { default as opinie_kolejka } from "./items/opinie-kolejka";
 export { default as opinie_linijki_i_problemy_qa } from "./items/opinie-linijki-i-problemy-qa";
