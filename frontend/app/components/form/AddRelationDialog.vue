@@ -181,11 +181,6 @@ const saving = ref(false);
 const error = ref<string | null>(null);
 const details = ref<RelationDetails>(emptyDetails());
 const publish = ref(false);
-
-const publishable = computed(
-  () => props.nodePublished !== false && other.value?.published !== false,
-);
-
 /** The institution a post "in" a region was held in, once one is chosen. */
 const workplace = ref<RegionWorkplace | undefined>(undefined);
 /** Places this dialog has proposed for an urząd, by REGON.
@@ -274,6 +269,21 @@ const choice = computed(() =>
   choiceIndex.value === undefined
     ? undefined
     : choices.value[choiceIndex.value],
+);
+
+/** Whether the page at the far end is live. A post in a region joins the
+ * institution it was held in, and one proposed with the post is a draft. */
+const farEndLive = computed(() => {
+  if (!choice.value?.viaOffice) return other.value?.published !== false;
+  const pick = workplace.value;
+  if (!pick) return true;
+  return "place" in pick
+    ? pick.place.published !== false
+    : pick.office.node?.published === true;
+});
+
+const publishable = computed(
+  () => props.nodePublished !== false && farEndLive.value,
 );
 
 const option = computed(() =>

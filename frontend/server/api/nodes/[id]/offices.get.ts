@@ -10,6 +10,7 @@ import {
   indexOffices,
   officesFor,
   storedOffices,
+  type OfficePlace,
   type RegionOffices,
 } from "~~/shared/offices";
 
@@ -35,7 +36,7 @@ export default defineEventHandler(async (event): Promise<RegionOffices> => {
   const db = getFirestore(getApp(), "koryta-pl");
   const region = await db.collection("nodes").doc(id).get();
   const data = region.data();
-  if (!region.exists || data?.type !== "region") {
+  if (!region.exists || data?.type !== "region" || data.deleted === true) {
     throw createError({ statusCode: 404, message: "Nie ma takiego regionu." });
   }
 
@@ -82,7 +83,7 @@ function slices<T>(values: T[]): T[][] {
 async function placesByRegon(
   db: Firestore,
   regons: string[],
-): Promise<Map<string, { id: string; name: string }>> {
+): Promise<Map<string, OfficePlace>> {
   const candidates: { id: string; place: DocumentData }[] = [];
   for (const slice of slices(regons)) {
     const snapshot = await db
@@ -113,14 +114,18 @@ async function placesByRegon(
     .map(({ id }) => id);
   const standing = await withStandingRevision(db, drafts);
 
-  const byRegon = new Map<string, { id: string; name: string }>();
+  const byRegon = new Map<string, OfficePlace>();
   for (const { id, place } of candidates) {
     if (drafts.includes(id) && !standing.has(id)) continue;
     const regon = String(place.regonNumber);
     // Two live places with one REGON are a duplicate nobody has merged yet;
     // the published one is the one a reader would find.
     if (byRegon.has(regon) && place.published !== true) continue;
-    byRegon.set(regon, { id, name: String(place.name ?? "") });
+    byRegon.set(regon, {
+      id,
+      name: String(place.name ?? ""),
+      published: place.published === true,
+    });
   }
   return byRegon;
 }

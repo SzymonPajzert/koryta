@@ -161,7 +161,11 @@ describe("GET /api/nodes/[id]/offices", () => {
 
     const { offices } = await call("teryt2215031");
 
-    expect(offices[0]!.node).toEqual({ id: "urzad", name: "UM Wejherowo" });
+    expect(offices[0]!.node).toEqual({
+      id: "urzad",
+      name: "UM Wejherowo",
+      published: true,
+    });
   });
 
   it("does not point at a removed page", async () => {
@@ -210,7 +214,11 @@ describe("GET /api/nodes/[id]/offices", () => {
 
     const { offices } = await call("teryt2215031");
 
-    expect(offices[0]!.node?.id).toBe("proposed");
+    // Said to be a draft, so nothing filed under it can go live yet.
+    expect(offices[0]!.node).toMatchObject({
+      id: "proposed",
+      published: false,
+    });
   });
 
   it("does not point at a proposal that was turned down", async () => {
@@ -306,5 +314,13 @@ describe("GET /api/nodes/[id]/offices", () => {
   it("refuses anything that is not a region", async () => {
     await expect(call("person")).rejects.toMatchObject({ statusCode: 404 });
     await expect(call("missing")).rejects.toMatchObject({ statusCode: 404 });
+  });
+
+  it("refuses a region that was removed", async () => {
+    nodes.teryt2215031!.deleted = true;
+
+    await expect(call("teryt2215031")).rejects.toMatchObject({
+      statusCode: 404,
+    });
   });
 });

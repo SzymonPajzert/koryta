@@ -6,7 +6,7 @@ import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
 import AddRelationDialog from "../../../app/components/form/AddRelationDialog.vue";
 import type { Link, NodeType } from "~~/shared/model";
-import type { RegionOfficeOption } from "~~/shared/offices";
+import type { OfficePlace, RegionOfficeOption } from "~~/shared/offices";
 
 const { mockAuthRequest, auth } = vi.hoisted(() => ({
   mockAuthRequest: vi.fn(),
@@ -358,7 +358,7 @@ describe("AddRelationDialog", () => {
 
     /** The server, as far as this flow talks to it: the offices of the
      * region, a proposal for a new place, and relations. */
-    function serve(node: { id: string; name: string } | null) {
+    function serve(node: OfficePlace | null) {
       mockAuthRequest.mockImplementation(async (url: string) => {
         if (url === "/api/nodes/teryt2215031/offices") {
           return { offices: [{ ...urzad, node }] };
@@ -435,7 +435,7 @@ describe("AddRelationDialog", () => {
 
     it("says nothing beside an urząd the site does not have yet", async () => {
       // Adding it with the relation is what happens; only the exception, an
-      // urząd already there, is said (Szymon, 2026-11-11).
+      // urząd already there, is said (decision on 2026-11-11).
       serve(null);
       const wrapper = mountDialog();
       await chooseOffice(wrapper);
@@ -448,7 +448,11 @@ describe("AddRelationDialog", () => {
     });
 
     it("files the post under the urząd the site already has", async () => {
-      serve({ id: "urzad-1", name: "Urząd Miejski w Wejherowie" });
+      serve({
+        id: "urzad-1",
+        name: "Urząd Miejski w Wejherowie",
+        published: true,
+      });
       const wrapper = mountDialog();
       await chooseOffice(wrapper);
 
@@ -606,6 +610,45 @@ describe("AddRelationDialog", () => {
       await chooseOffice(wrapper);
 
       expect(noneShown()).toBeUndefined();
+    });
+
+    // The region is live either way: what counts is the urząd's own page.
+    describe("„Opublikuj od razu”", () => {
+      const live: Link<NodeType> = { ...wejherowo, published: true };
+      const publishSwitch = () =>
+        document.querySelector<HTMLInputElement>(
+          '[data-testid="relation-publish"] input',
+        )!;
+
+      beforeEach(() => {
+        auth.isAdmin = true;
+      });
+
+      it("puts a post on the site under an urząd that is live", async () => {
+        serve({ id: "urzad-1", name: urzad.name, published: true });
+        const wrapper = mountDialog({ nodePublished: true });
+        await chooseOffice(wrapper, live);
+        publishSwitch().click();
+        await flushPromises();
+        await submit();
+
+        expect(created()).toMatchObject({ target: "urzad-1", publish: true });
+      });
+
+      it.each([
+        ["the site has no page for", null],
+        [
+          "is still a draft",
+          { id: "urzad-1", name: urzad.name, published: false },
+        ],
+      ])("cannot be turned on when the urząd %s", async (_what, node) => {
+        serve(node);
+        const wrapper = mountDialog({ nodePublished: true });
+        await chooseOffice(wrapper, live);
+
+        expect(publishSwitch().disabled).toBe(true);
+        expect(document.body.textContent).toContain("Jedna ze stron to szkic.");
+      });
     });
   });
 

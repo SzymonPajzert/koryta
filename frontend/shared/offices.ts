@@ -33,11 +33,14 @@ export type RegionOffice = {
   nip: string | null;
 };
 
+/** An urząd's page on the site, a draft until somebody publishes it. */
+export type OfficePlace = { id: string; name: string; published: boolean };
+
 /** An office as the relation dialog offers it. */
 export type RegionOfficeOption = RegionOffice & {
   /** The place already on the site under this REGON, when there is one - the
    * one to record the post against, rather than proposing a second copy. */
-  node: { id: string; name: string } | null;
+  node: OfficePlace | null;
   /** The region a place proposed for the office is seated in: the region
    * asked about, or for a town's or the villages' half of a gmina the gmina
    * whose urząd it is. */
