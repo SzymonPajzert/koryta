@@ -166,6 +166,7 @@ type StoredRun = Run & {
   start_date?: unknown;
   position?: unknown;
   by_election?: unknown;
+  deleted?: unknown;
 };
 
 function candidacyOf(run: StoredRun): Candidacy | undefined {
