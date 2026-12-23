@@ -18,6 +18,8 @@ type Doc = Record<string, unknown>;
 /** The stored documents, by collection and id, and every write committed. */
 let store: Record<string, Record<string, Doc>> = {};
 let writes: { op: string; collection: string; id: string; data: Doc }[] = [];
+/** The commits left before one fails; undefined while none does. */
+let commitsLeft: number | undefined;
 
 const ref = (collection: string, id: string) => ({ collection, id });
 
@@ -68,6 +70,8 @@ vi.mock("firebase-admin/firestore", () => ({
         set: add("set"),
         update: add("update"),
         commit: async () => {
+          if (commitsLeft === 0) throw new Error("UNAVAILABLE");
+          if (commitsLeft !== undefined) commitsLeft--;
           for (const write of pending) {
             writes.push(write);
             const docs = (store[write.collection] ??= {});
@@ -183,6 +187,7 @@ const officesWritten = () =>
 describe("POST /api/ingest/region", () => {
   beforeEach(() => {
     writes = [];
+    commitsLeft = undefined;
     mockGetUser.mockResolvedValue({ uid: "uploader", datascience: true });
     store = {
       nodes: {
@@ -499,6 +504,31 @@ describe("POST /api/ingest/region", () => {
           waiting: { count: 1, named: ["2215102 Gmina wiejska Wejherowo"] },
         });
       });
+    });
+
+    it("leaves no region without its edge when an upload breaks off", async () => {
+      // One rename first, so that the pairs of writes start at an odd place.
+      store.nodes!.teryt2215031 = region("2215031", { name: "Gmina Reda" });
+      const codes = Array.from({ length: 300 }, (_, i) => `2215${300 + i}`);
+      const regions = [
+        payload("2215031", "Gmina miejska Reda", "2215", ["Gmina Reda"]),
+        ...codes.map((code) => payload(code, `Gmina ${code}`, "2215")),
+      ];
+
+      commitsLeft = 1;
+      await expect(upload({ regions })).rejects.toThrow("UNAVAILABLE");
+      const before = Object.keys(store.nodes!).length;
+      commitsLeft = undefined;
+      await upload({ regions });
+
+      expect(before).toBeGreaterThan(200);
+      for (const code of codes) {
+        expect(store.nodes![`teryt${code}`], code).toBeDefined();
+        expect(
+          store.edges![`edge_teryt2215_teryt${code}_owns`],
+          code,
+        ).toBeDefined();
+      }
     });
 
     it("creates a region whose parent the site lacks, without the edge", async () => {

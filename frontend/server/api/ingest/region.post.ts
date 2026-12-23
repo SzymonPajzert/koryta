@@ -54,14 +54,21 @@ const named = (items: string[]) => ({
 function batchWriter(db: Firestore) {
   let batch = db.batch();
   let pending = 0;
-  const added = async () => {
-    pending++;
-    if (pending < BATCH_LIMIT) return;
+  const flush = async () => {
+    if (pending === 0) return;
     await batch.commit();
     batch = db.batch();
     pending = 0;
   };
+  const added = async () => {
+    pending++;
+    if (pending === BATCH_LIMIT) await flush();
+  };
   return {
+    /** Makes sure the next `writes` land in one batch. */
+    async room(writes: number) {
+      if (pending + writes > BATCH_LIMIT) await flush();
+    },
     async set(ref: DocumentReference, data: Record<string, unknown>) {
       batch.set(ref, data);
       await added();
@@ -70,12 +77,7 @@ function batchWriter(db: Firestore) {
       batch.update(ref, data);
       await added();
     },
-    async flush() {
-      if (pending === 0) return;
-      await batch.commit();
-      batch = db.batch();
-      pending = 0;
-    },
+    flush,
   };
 }
 type BatchWriter = ReturnType<typeof batchWriter>;
@@ -249,6 +251,9 @@ async function placeRegions(
 
     const ref = db.collection("nodes").doc(payload.node_id);
     const offices = officesFor(index, payload.teryt);
+    // The region and its edge go together: once the region is there, no later
+    // upload looks whether the edge is.
+    await writer.room(2);
     await writer.set(
       ref,
       withSeededNodeStats({
