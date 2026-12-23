@@ -628,6 +628,9 @@ NODE_FIELDS = [
     "categoriesSource",
     "isPublic",
     "isPublicSource",
+    "paidSeats",
+    "paidSeatsReason",
+    "paidSeatsSource",
     "supervisoryBody",
     "supervisoryOrgan",
     "legalForm",
@@ -646,6 +649,10 @@ NODE_FIELDS = [
 #: `categories` are lists and `isPublic` a boolean, and pinning any of them to
 #: `str` on the way back off disk turns them into `"['PiS']"` and `"True"`.
 NODE_LIST_FIELDS = frozenset({"parties", "activity", "categories", "isPublic"})
+
+#: The other node columns that are booleans. Unpinned they come back as 1.0,
+#: 0.0 and NaN, as the edges' do.
+NODE_BOOLEAN_FIELDS = frozenset({"paidSeats"})
 
 #: What an edge has to carry to be compared with one the pipeline is about to
 #: send: the pair and type it is looked up by, and every discriminator and
@@ -718,7 +725,11 @@ class KorytaNodes(KorytaExport):
 
     collection_name = "nodes"
     fields = NODE_FIELDS
-    dtype = {name: str for name in NODE_FIELDS if name not in NODE_LIST_FIELDS}
+    dtype = {
+        name: str
+        for name in NODE_FIELDS
+        if name not in NODE_LIST_FIELDS | NODE_BOOLEAN_FIELDS
+    }
 
 
 class KorytaEdges(KorytaExport):
