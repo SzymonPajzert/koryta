@@ -43,6 +43,7 @@ from datetime import datetime
 import pandas as pd
 
 from scrapers.krs.columns import iso_dates, normalise, padded_krs
+from scrapers.krs.list import owner_krs
 from scrapers.krs.updates import KRSUpdates
 from scrapers.map.jst import normalise as normalise_name
 from scrapers.stores import CloudStorage, Context, Pipeline
@@ -89,9 +90,10 @@ class RegisterEntry:
     powiat: str | None = None
     gmina: str | None = None
     #: Every owner that is not a person: `{"name", "krs", "regon", "shares",
-    #: "whole"}`, `krs` None where the register writes 0000000000 or nothing,
-    #: which is how it writes a gmina, a województwo or the Treasury. `shares`
-    #: is the register's own text; `owner_share` reads a fraction out of it.
+    #: "whole"}`, `krs` None where the register writes no owner's number
+    #: (`owner_krs`), which is how it writes a gmina, a województwo or the
+    #: Treasury. `shares` is the register's own text; `owner_share` reads a
+    #: fraction out of it.
     owners: list[dict] = field(default_factory=list)
     #: People are masked in api-krs and say nothing about public ownership, so
     #: they are counted rather than kept.
@@ -135,13 +137,10 @@ def summarise_odpis(krs: str, rejestr: str, data: dict, swept: str) -> RegisterE
         if "nazwisko" in row or "imiona" in row:
             person_owners += 1
             continue
-        owner_krs = ((row.get("krs") or {}).get("krs")) or None
-        if owner_krs == "0000000000":
-            owner_krs = None
         owners.append(
             {
                 "name": row.get("nazwa"),
-                "krs": owner_krs,
+                "krs": owner_krs(row, krs),
                 "regon": ((row.get("identyfikator") or {}).get("regon")) or None,
                 "shares": row.get("posiadaneUdzialy"),
                 "whole": bool(
