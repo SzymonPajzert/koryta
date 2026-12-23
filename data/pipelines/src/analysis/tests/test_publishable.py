@@ -63,8 +63,10 @@ NODES = pd.DataFrame(
         node("beata", "person", parties=["PSL"]),
         node("celina", "person"),
         node("dorota", "person"),
+        node("ewa", "person"),
         node("wodociagi", "place", isPublic=True),
         node("szpital", "place", isPublic=True, supervisoryBody="rada-spoleczna"),
+        node("zwiazek", "place", isPublic=True, paidSeats=False),
         node("sklep", "place", isPublic=False),
         node("teryt1261", "region"),
         node("teryt2261", "region"),
@@ -96,6 +98,8 @@ EDGES = pd.DataFrame(
         edge("employed", "anna", "wodociagi", name="Zarząd", start_date="2025-02-01"),
         # Beata: never stood; only a seat on a hospital's rada społeczna.
         edge("employed", "beata", "szpital", name="Rada Nadzorcza"),
+        # Ewa: only a post at a union of gminas whose statute pays nobody.
+        edge("employed", "ewa", "zwiazek", name="Zarząd"),
         # Celina: lost in Gdańsk long ago, works in a private shop; her win was removed.
         edge(
             "election",
@@ -146,6 +150,11 @@ class TestSiteFacts:
         # Never stood, but the page names a party.
         assert beata.on_a_list_or_party
         assert beata.years_since_stood == MAX_YEARS_SINCE_STOOD
+
+    def test_a_post_the_statute_pays_nobody_for_is_not_a_paid_one(self):
+        ewa = self.facts()["ewa"]
+
+        assert (ewa.paid_post, ewa.rada_spoleczna_only) == (False, True)
 
     def test_a_removed_candidacy_counts_for_nothing(self):
         celina = self.facts()["celina"]
