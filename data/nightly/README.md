@@ -710,7 +710,7 @@ afterwards, without it. Then remove the copy:
 At list prices in europe-central2: the VM, e2-highmem-4, is $0.218 an hour.
 The first full night (2026-10-05, caches warm) took 110 minutes - 67 of them
 the rebuild, 27 the pipeline tests - and peaked at 17.6 GB, so with the boot
-about $13 a month. Its 30 GB balanced disk is $3.90 a month whether it runs
+about $13 a month. Its 60 GB balanced disk is $7.80 a month whether it runs
 or not. Bucket traffic is under a dollar. The
 shared cache grows by the night's backups as `main`; how long it keeps them is
 `decide-sharedcache-backup-retention`. rejestr.io is at most 50 calls a night,

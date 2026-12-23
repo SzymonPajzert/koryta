@@ -21,8 +21,9 @@ vm=${VM:-koryta-nightly}
 # output until the end - so 16 GB is not enough. The extra cores help DuckDB
 # and the odpis parser's process pool. $0.218/h against e2-highmem-2's $0.109.
 machine=${MACHINE:-e2-highmem-4}
-# versioned/ (~3 GB), the download cache, the venv, the odpis PDFs and memo.
-disk_gb=${DISK_GB:-30}
+# 24 GB were used on 2026-12-20, 16 of them in data/pipelines, which grows
+# (README.md, "When the disk fills up").
+disk_gb=${DISK_GB:-60}
 sa_name=${SA_NAME:-koryta-nightly}
 sa="$sa_name@$project.iam.gserviceaccount.com"
 pesel_secret=${PESEL_SECRET:-koryta-pesel-salt}
