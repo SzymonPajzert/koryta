@@ -822,7 +822,7 @@ OBRONNOSC = Category(
     # Lotniczej, a research institute.
     pkd_main_prefixes=("25.40", "30.40"),
     # Read only for a company nothing else places. 4 companies in the
-    # 2026-10-20 crawl: WB Electronics and Hertz Systems, both private, ZURAD,
+    # 2026-10-20 crawl: WB Electronics and Hertz Systems, outside PGZ, ZURAD,
     # which plwiki files under PGZ's group, and Osrodek Badawczo-Rozwojowy
     # Sprzetu Mechanicznego. Every other company filed under either is in the
     # list below or reached by its code.

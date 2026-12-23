@@ -33,8 +33,10 @@ defence companies 2026-10-20, Energa Elektrownie Ostrołęka 2026-10-30, the 31
 the likely-public read found 2026-11-19, the KRUS fund's two mutuals and the
 companies Szymon asked about 2026-11-29, the state groups' S.A.s 2026-12-08,
 the last of PGZ's, two found on Każdy Musi Gdzieś Pracować, eight research
-institutes and the leads still open 2026-12-23; a sale changes it, so a source
-older than a year or two is worth reading again before a page quotes it.
+institutes, PGE's companies merged away in 2010 and the leads still open
+2026-12-23, WB Electronics, CRIST and the four with a public owner under 10%
+2026-12-24; a sale changes it, so a source older than a year or two is worth
+reading again before a page quotes it.
 """
 
 import dataclasses
@@ -83,6 +85,7 @@ ORLEN = ResearchedOwner("ORLEN S.A.", "0000028860")
 PZU = ResearchedOwner("POWSZECHNY ZAKŁAD UBEZPIECZEŃ S.A.", "0000009831")
 GPW = ResearchedOwner("GIEŁDA PAPIERÓW WARTOŚCIOWYCH W WARSZAWIE S.A.", "0000082312")
 ENEA = ResearchedOwner("ENEA S.A.", "0000012483")
+PGE = ResearchedOwner("PGE POLSKA GRUPA ENERGETYCZNA S.A.", "0000059307")
 SKARB_PANSTWA = ResearchedOwner("SKARB PAŃSTWA")
 KRUS_FUND = ResearchedOwner("FUNDUSZ SKŁADKOWY UBEZPIECZENIA SPOŁECZNEGO ROLNIKÓW")
 #: A state legal person outside KRS, so it draws no edge.
@@ -885,7 +888,7 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
         (
             ENEA,
             ResearchedOwner("ENERGA S.A.", "0000271591"),
-            ResearchedOwner("PGE POLSKA GRUPA ENERGETYCZNA S.A.", "0000059307"),
+            PGE,
             ResearchedOwner("ORLEN TECHNOLOGIE S.A.", "0000422566"),
         ),
         "https://www.bankier.pl/gielda/notowania/akcje/POLIMEXMS/akcjonariat",
@@ -1050,6 +1053,113 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
     "0000720064": Researched(
         (ResearchedOwner("MIASTO SUWAŁKI", share="200 shares"),),
         "https://bip.um.suwalki.pl/resource/162438/97585/Raport+o+stanie+miasta+2025_v2.pdf",
+    ),
+    # PGE ENERGIA, PGE's holding company for sales and distribution, merged into
+    # it on 2010-08-31: PGE's report 5/2010.
+    "0000267235": Researched(
+        (dataclasses.replace(PGE, share="85%"),),
+        "https://www.gkpge.pl/en/for-investors/current-reports/signing-of-the-merger-plan-with-pge-g-243-rnictwo-i-energetyka-s.a.-and-pge-energia-s.a",
+    ),
+    # The companies PGE merged into two of its subsidiaries that September, each
+    # named in its report of 2010-08-27. The register names the Treasury as their
+    # shareholder until it put them into the group, and nobody after: employees
+    # kept the rest. The five distribution companies follow their owners here.
+    **dict.fromkeys(
+        (
+            "0000033581",  # PGE ZAKŁAD ENERGETYCZNY BIAŁYSTOK
+            "0000036526",  # PGE ZAKŁAD ENERGETYCZNY WARSZAWA-TEREN
+            "0000021271",  # PGE ŁÓDZKI ZAKŁAD ENERGETYCZNY
+            "0000017660",  # PGE LUBELSKIE ZAKŁADY ENERGETYCZNE
+            "0000041427",  # PGE ZAMOJSKA KORPORACJA ENERGETYCZNA
+            "0000078995",  # PGE KOPALNIA WĘGLA BRUNATNEGO BEŁCHATÓW
+            "0000010171",  # PGE ZESPÓŁ ELEKTROWNI DOLNA ODRA
+        ),
+        Researched(
+            (PGE,),
+            "https://www.gkpge.pl/en/for-investors/current-reports/approval-of-information-memorandum-of-pge-polska-grupa-energetyczna-s.a",
+        ),
+    ),
+    # Struck off with the owner below, which their own odpis pełny names without
+    # a KRS number or, for an S.A., only in the entry on its merger.
+    # LEGNICKI PARK TECHNOLOGICZNY LETIA, merged into its only shareholder in 2019.
+    "0000287082": Researched(
+        (
+            ResearchedOwner(
+                "LEGNICKA SPECJALNA STREFA EKONOMICZNA S.A.", "0000033018", "100%"
+            ),
+        ),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000287082?rejestr=P&format=json",
+    ),
+    # SPÓŁKA MIESZKANIOWA MYSŁOWICE, 2012: miners' flats.
+    "0000113047": Researched(
+        (ResearchedOwner("KATOWICKI HOLDING WĘGLOWY S.A.", "0000046994", "100%"),),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000113047?rejestr=P&format=json",
+    ),
+    # LOTNICZY CATERING SERVICE, 2015: Katowice Airport's subsidiary, beside LOT's
+    # catering company, DO & CO's from 2013.
+    "0000070099": Researched(
+        (ResearchedOwner("GTL-SERVICE SP. Z O.O.", "0000087930", "49%"),),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000070099?rejestr=P&format=json",
+    ),
+    # ALUKON, 2009.
+    "0000006630": Researched(
+        (dataclasses.replace(ARP, share="100%"),),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000006630?rejestr=P&format=json",
+    ),
+    # WARMIŃSKO-MAZURSKI FUNDUSZ "PORĘCZENIA KREDYTOWE", whose register lists only
+    # Działdowska Agencja Rozwoju: the voivodeship's report on 2025, p. 177. NIK
+    # (LOL.410.15.3.2024) also names the Olsztyn environmental fund, Elbląg and
+    # the powiaty of Działdowo, Ełk and Giżycko, without their stakes.
+    "0000217603": Researched(
+        (ResearchedOwner("WOJEWÓDZTWO WARMIŃSKO-MAZURSKIE", share="7.27%"),),
+        "https://strategia.warmia.mazury.pl/wp-content/uploads/2019/06/Raport-o-stanie-Wojewodztwa-Warminsko-Mazurskiego-w-2025-roku.pdf",
+    ),
+    # WB ELECTRONICS, the drone maker, through the last of `FUND_HOLDERS`. Its
+    # subsidiaries follow it: RADMOR, MindMade, WB Centrum Kompozytów.
+    "0000369722": Researched(
+        (dataclasses.replace(PFR, share="26.44%"),),
+        "https://www.wbgroup.pl/en/akcjonariat",
+    ),
+    # CRIST, the Gdynia shipyard, p. 4. In October 2024 a PGZ board member still
+    # called it 65% private. The fund has no KRS number, so it draws no edge.
+    "0000363752": Researched(
+        (ResearchedOwner("MARS FUNDUSZ INWESTYCYJNY ZAMKNIĘTY", share="35%"),),
+        "https://gospodarka.pomorskie.eu/wp-content/uploads/2022/05/CRIST-02-2022-presentation.pdf",
+    ),
+    # Four with a public owner under 10%, whom the register does not name: those
+    # it lists are private. GRABINEX, a granite quarry:
+    "0000060824": Researched(
+        (
+            ResearchedOwner(
+                "SPÓŁKA RESTRUKTURYZACJI KOPALŃ S.A.", "0000027497", "4.89%"
+            ),
+        ),
+        "https://www.srk.com.pl/o-nas/udzialy-i-akcje",
+    ),
+    # ENMAG-EG, energy services in Piekary Śląskie: the town's list for 2023.
+    "0000060240": Researched(
+        (ResearchedOwner("GMINA PIEKARY ŚLĄSKIE", share="4.21%"),),
+        "https://piekaryslaskie.bip.net.pl/kategorie/51-spolki-z-udzialem-gminy/artykuly/1486-wykaz-udzialow-gminy-piekary-slaskie-w-spolkach-prawa-handlowego-wraz-z-informacja-o-numerach-identyfikacyjnych-za-rok-2023",
+    ),
+    # FUNDUSZ PORĘCZEŃ KREDYTOWYCH, the guarantee fund of Jelenia Góra.
+    "0000057552": Researched(
+        (
+            ResearchedOwner(
+                "KARKONOSKA AGENCJA ROZWOJU REGIONALNEGO S.A.", "0000073772", "5.76%"
+            ),
+            ResearchedOwner("GMINA MIEJSKA ZŁOTORYJA", share="5.76%"),
+            ResearchedOwner("GMINA LWÓWEK ŚLĄSKI", share="1.73%"),
+            ResearchedOwner("GMINA LEŚNA", share="0.29%"),
+            ResearchedOwner("GMINA MYSŁAKOWICE", share="0.29%"),
+        ),
+        "https://fpkjg.pl/wladze-firmy/",
+    ),
+    # CHŁODNIE KIELECKIE, a cold store, bankrupt from 2012 to its strike-off in
+    # 2015: NIK (P/14/019, p. 3) counts the voivodeship among its owners at the
+    # end of 2013. The stake is the odpis's, 300 000 of 7 809 500 PLN.
+    "0000257836": Researched(
+        (ResearchedOwner("WOJEWÓDZTWO ŚWIĘTOKRZYSKIE", share="3.84%"),),
+        "https://nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,lki~p_14_019_201404250756291398412589~id2~01,typ,kj.pdf",
     ),
 }
 
