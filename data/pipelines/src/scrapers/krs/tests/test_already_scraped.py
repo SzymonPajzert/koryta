@@ -1,7 +1,12 @@
 """What counts as a company having been scraped."""
 
-import pandas as pd
+from typing import Any
+from unittest.mock import patch
 
+import pandas as pd
+import pytest
+
+from scrapers.krs import scrape
 from scrapers.krs.scrape import (
     KRSAlreadyScraped,
     KRSScraped,
@@ -213,11 +218,18 @@ def rejestrio(krs: str, day: str, kind: str = "aktualne") -> str:
     )
 
 
-def missing_register_entries(blobs, named: tuple[str, ...] = ()) -> set[str]:
+#: Our own tables of owners, founders and members.
+TABLES = ("RESEARCHED_OWNERS", "PUBLIC_FOUNDERS", "PUBLIC_MEMBERS")
+
+
+def missing_register_entries(
+    blobs, named: tuple[str, ...] = (), table: str | None = None
+) -> set[str]:
     """What `companies_without_register_entry` asks for, given these blobs.
 
     `named` are the companies `CompaniesKRS` knows, blob or not - a feed
-    naming a company is enough to put it there.
+    naming a company is enough to put it there. `table` is which of `TABLES`
+    names KRS; the others are empty.
     """
     ctx = Context(
         io=ListingIO(blobs),
@@ -236,7 +248,11 @@ def missing_register_entries(blobs, named: tuple[str, ...] = ()) -> set[str]:
     companies.read_or_process = lambda _ctx: pd.DataFrame(  # type: ignore[assignment]
         {"krs": list(named)}, dtype=str
     )
-    return {krs.id for krs in pipeline.companies_without_register_entry(ctx)}
+    tables: dict[str, Any] = {
+        name: {KRS: None} if name == table else {} for name in TABLES
+    }
+    with patch.multiple(scrape, **tables):
+        return {krs.id for krs in pipeline.companies_without_register_entry(ctx)}
 
 
 def test_a_company_met_only_through_rejestrio_is_asked_for_its_entry():
@@ -277,3 +293,12 @@ def test_a_named_company_with_an_entry_is_not_asked_again():
         missing_register_entries({odpis("P", "2026-07-18"): 4096}, named=(KRS,))
         == set()
     )
+
+
+@pytest.mark.parametrize("table", TABLES)
+def test_a_company_only_our_own_tables_name_is_asked_for_its_entry(table):
+    """`PUBLIC_FOUNDERS` alone named Wodny Park Warszawianka, and with no row in
+    `company_krs` the rule about its founder never reached its page."""
+    another = odpis("P", "2026-07-18").replace(KRS, "0000000111")
+
+    assert missing_register_entries({another: 4096}, table=table) == {KRS}
