@@ -187,12 +187,6 @@
           @removed="onEdgeRemoved()"
         />
       </div>
-
-      <v-divider />
-
-      <div v-if="user" class="pa-4">
-        <CommentsSection :node-id="nodeId" />
-      </div>
     </v-card>
   </div>
 </template>
@@ -209,7 +203,7 @@
  * What the page is for, in order: what this institution is, who sits in it now,
  * and who they took over from. The last of those is the reason the page came
  * back; the rest of it - owners, subsidiaries, the full relation history, the
- * graph, notes and comments - is what the unreachable branch already had.
+ * graph and notes - is what the unreachable branch already had.
  */
 import {
   mdiFormatListBulleted,
@@ -235,7 +229,6 @@ import {
 import { useAuthState, authFetch, authRequest } from "@/composables/auth";
 import type { Company, Revision } from "~~/shared/model";
 import { companyCardProps } from "~/composables/ogCard";
-import CommentsSection from "@/components/comment/CommentsSection.vue";
 import FormAddRelationDialog from "~/components/form/AddRelationDialog.vue";
 import type { edgeTypeExt } from "~/composables/useEdgeTypes";
 

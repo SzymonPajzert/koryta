@@ -40,7 +40,6 @@ const notYetPhotographed: Record<string, string> = {
   "ekstrakcje/index": "signed in; the seed has extractions",
   "ekstrakcje/kategoryzacja": "signed in; the seed has extractions",
   graf: "a force-directed canvas that settles differently every run",
-  leads: "signed in",
   rozszerzenie: "signed in",
   "temat/[slug]": "the seed has no topic",
   tematy: "the seed has no topic",

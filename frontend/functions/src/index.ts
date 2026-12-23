@@ -181,7 +181,6 @@ export const scheduledFirestoreExport = onSchedule(
         name: databaseName,
         outputUriPrefix: outputUriPrefix,
         collectionIds: [
-          "comments",
           "edges",
           "nodes",
           "notes",

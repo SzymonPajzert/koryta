@@ -100,7 +100,7 @@ async function mountFor(
   return mountSuspended(EntityDetailView, {
     props: { node, type },
     route,
-    // Every child stubbed - the relations, the graph and the comments each
+    // Every child stubbed - the relations, the graph and the notes each
     // fetch on their own - but the card's content still drawn, since the
     // notes sit inside it.
     shallow: true,

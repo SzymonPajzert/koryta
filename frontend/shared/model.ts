@@ -879,19 +879,6 @@ export interface Link<T extends NodeType> {
   published?: boolean;
 }
 
-export interface Comment {
-  id: string;
-  content: string;
-  authorId: string;
-  authorName?: string; // Currently not strictly enforced, might rely on user fetching
-  createdAt: string; // ISO string
-
-  isLead: boolean; // True if no nodeId, edgeId, parentId
-  nodeId?: string; // Optional: attached to a node (Person, Company, Article)
-  edgeId?: string; // Optional: attached to an edge
-  parentId?: string; // Optional: reply to another comment
-}
-
 export type NoteAdminStatus = "resolved" | "unresolved";
 
 /** What the user meant by an entry: a source they read, a correction they want

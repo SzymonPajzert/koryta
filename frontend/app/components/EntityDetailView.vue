@@ -361,14 +361,6 @@
           @update="onEdgeUpdate"
         />
       </div -->
-
-      <v-divider />
-
-      <template v-if="!!user">
-        <div class="pa-4">
-          <CommentsSection :node-id="node" />
-        </div>
-      </template>
     </v-card>
   </div>
 </template>
@@ -399,7 +391,6 @@ import { withoutRedundantRoleless } from "~~/shared/rolelessSpells";
 import { personPageCardProps } from "~/composables/personCard";
 import { employmentTowns } from "~/utils/companyLocation";
 import { backedParties } from "~/utils/partyStatements";
-import CommentsSection from "@/components/comment/CommentsSection.vue";
 import FormAddRelationDialog from "~/components/form/AddRelationDialog.vue";
 import type { edgeTypeExt } from "~/composables/useEdgeTypes";
 import type { PersonTeaser } from "~~/shared/personTeaser";

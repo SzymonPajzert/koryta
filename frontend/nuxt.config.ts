@@ -180,7 +180,6 @@ export default defineNuxtConfig({
       "/login",
       "/cli-login",
       "/profil",
-      "/leads",
       "/crawler",
       "/ekstrakcje",
       "/plik",

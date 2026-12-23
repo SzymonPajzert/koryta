@@ -152,7 +152,7 @@ export const REPORT_FIXES: ReportFix[] = [
   },
   {
     change:
-      "Nowy komentarz widać od razu po dodaniu, a pod „Dyskusja” jedno zdanie mówi, do czego służą komentarze, a co wpisać do notatki.",
+      "Sekcji „Dyskusja” już nie ma: uwagi wpisuje się w „Notatki” i widać je od razu.",
     fixes: ["ETKk2tRaOZef2UhAb2NV"],
   },
   {

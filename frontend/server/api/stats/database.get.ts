@@ -48,7 +48,6 @@ export type DatabaseStats = {
     /** Facts a human has already ruled on. */
     reviewed: number;
   };
-  comments: number;
 };
 
 /** The state of the database in one response: how much is in it, how much of it
@@ -98,7 +97,6 @@ async function countDatabase(db: Firestore): Promise<DatabaseStats> {
     votesCast,
     extractionCount,
     reviewedExtractionCount,
-    commentCount,
   ] = await Promise.all([
     nodes
       .where("type", "==", "person")
@@ -132,7 +130,6 @@ async function countDatabase(db: Firestore): Promise<DatabaseStats> {
     count(
       db.collection("extractions").where("stats.votes.humanVoted", "==", true),
     ),
-    count(db.collection("comments")),
   ]);
 
   const peopleRows = peopleSnap.docs.map((doc) => ({
@@ -179,7 +176,6 @@ async function countDatabase(db: Firestore): Promise<DatabaseStats> {
       total: extractionCount,
       reviewed: reviewedExtractionCount,
     },
-    comments: commentCount,
   };
 }
 

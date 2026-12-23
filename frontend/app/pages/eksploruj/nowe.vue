@@ -256,8 +256,8 @@
       <!-- The person's own page, as /osoba draws it, rather than cards built
            for the queue. Those were kept up by hand beside the page and kept
            falling behind it: adding a relation, citing one, who held the seat
-           before, the articles, the facts, the graph and the comments were all
-           on the profile and none of them here.
+           before, the articles, the facts and the graph were all on the
+           profile and none of them here.
 
            Its own `<Suspense>`, keyed by the person, as on
            /admin/notatki/kategoryzacja. The view awaits its reads, which makes

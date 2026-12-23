@@ -30,14 +30,6 @@ declare global {
        */
       pickEntity(name: string, testId?: string): Chainable<void>;
       /**
-       * Posts a comment in the comments section.
-       */
-      postComment(text: string): Chainable<void>;
-      /**
-       * Replies to a specific comment.
-       */
-      replyToComment(parentText: string, replyText: string): Chainable<void>;
-      /**
        * Verifies a label exists on the page.
        */
       verifyLabelExists(label: string | RegExp): Chainable<void>;
@@ -308,42 +300,6 @@ Cypress.Commands.add(
     cy.get(".v-overlay").should("be.visible").contains(optionText).click();
   },
 );
-
-Cypress.Commands.add("postComment", (text) => {
-  cy.get(".comments-section", { timeout: 10000 }).then(($section) => {
-    if ($section.find("textarea:visible").length === 0) {
-      cy.wrap($section).contains("button", "Dodaj komentarz").click();
-    }
-  });
-  // Fresh lookup to handle re-renders/detachment
-  // Filter for visible and pick the first to avoid measuring textareas
-  cy.get(".comments-section")
-    .find("textarea")
-    .filter(":visible")
-    .first()
-    .should("be.visible")
-    .type(text);
-  cy.get(".comments-section").contains("button", "Wyślij").click();
-});
-
-Cypress.Commands.add("replyToComment", (parentText, replyText) => {
-  cy.contains(".comment-item", parentText)
-    .first()
-    .contains("button", "Odpowiedz")
-    .click();
-  // Fresh lookup
-  cy.contains(".comment-item", parentText)
-    .first()
-    .find("textarea")
-    .filter(":visible")
-    .first()
-    .should("be.visible")
-    .type(replyText);
-  cy.contains(".comment-item", parentText)
-    .first()
-    .contains("button", "Wyślij")
-    .click();
-});
 
 Cypress.Commands.add("verifyLabelExists", (label) => {
   cy.contains("label", label).should("exist");

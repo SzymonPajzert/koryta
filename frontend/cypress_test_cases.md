@@ -10,12 +10,6 @@ This document outlines all test cases grouped by their respective files.
 
 - should create a new person with a Wikipedia link and display it
 
-## `e2e/_implementations/comments.ts`
-
-- allows posting a comment on an entity page
-- allows replying to a comment
-- allows posting a lead in leads page and replying to it
-
 ## `e2e/_implementations/toolbar_workflow.ts`
 
 - shows toolbar only when logged in

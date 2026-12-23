@@ -341,12 +341,6 @@
 
         <NoteEditor :node-id="nodeId" node-type="article" class="mt-4" />
       </div>
-
-      <v-divider />
-
-      <div v-if="user" class="pa-4">
-        <CommentsSection :node-id="nodeId" />
-      </div>
     </v-card>
   </div>
 </template>
@@ -383,7 +377,6 @@ import type {
   ArticleRelations,
 } from "~~/server/api/articles/[id]/relations.get";
 import type { SourcedEdge } from "~~/server/api/edges/byReference.get";
-import CommentsSection from "@/components/comment/CommentsSection.vue";
 
 const props = defineProps<{ nodeId: string }>();
 

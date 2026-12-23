@@ -85,7 +85,7 @@ async function mountWith(
   } as never);
   return mountSuspended(PlaceDetailView, {
     props: { nodeId: COMPANY },
-    // Every child stubbed: the lists, the graph and the comments each fetch on
+    // Every child stubbed: the lists, the graph and the notes each fetch on
     // their own, and what is under test is what the page hands them. The
     // card's content is still drawn, since the lists sit inside it.
     shallow: true,

@@ -307,6 +307,7 @@ export { default as stopka_ma_kontakt } from "./items/stopka-ma-kontakt";
 export { default as strona_eksploruj } from "./items/strona-eksploruj";
 export { default as strona_glowna_ma_koniec } from "./items/strona-glowna-ma-koniec";
 export { default as strona_ktora_jest_dwiema_osobami } from "./items/strona-ktora-jest-dwiema-osobami";
+export { default as strony_bez_dyskusji } from "./items/strony-bez-dyskusji";
 export { default as strony_nie_podskakuja_przy_ladowaniu } from "./items/strony-nie-podskakuja-przy-ladowaniu";
 export { default as strony_publicznych_firm_bez_osob } from "./items/strony-publicznych-firm-bez-osob";
 export { default as strony_regionow } from "./items/strony-regionow";

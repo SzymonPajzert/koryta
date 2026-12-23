@@ -82,7 +82,7 @@ export const EDGE_SEMANTICS: Record<string, EdgeSemantics> = {
     identicalMeansSame: true,
     enrichable: false,
   },
-  // A pointer to a document in the `comments` collection, which holds the text.
+  // A comment from the site's first version: its text is in a `blob` node.
   comment: {
     kind: "state",
     discriminators: [],
