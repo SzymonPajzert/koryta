@@ -80,7 +80,13 @@ export default editorFreshCachedEventHandler(async (event) => {
   const typeOf = (nodeId: string) =>
     (nodes.get(nodeId)?.type as NodeType | undefined) ?? null;
 
-  const sourced: SourcedEdge[] = edges.map((edge) => ({
+  // A relation of a removed page goes with it, for every reader.
+  const isRemoved = (nodeId: string) => nodes.get(nodeId)?.deleted === true;
+  const shown = edges.filter(
+    (edge) => !isRemoved(edge.source) && !isRemoved(edge.target),
+  );
+
+  const sourced: SourcedEdge[] = shown.map((edge) => ({
     id: edge.id,
     type: edge.type,
     name: typeof edge.name === "string" && edge.name ? edge.name : null,

@@ -138,15 +138,39 @@ describe("resolveFeedTargets", () => {
     expect(place?.href).toBe("/instytucja/pkp-sa-c1");
   });
 
-  it("gives a removed page no link", async () => {
+  it("gives a removed person neither a link nor their name", async () => {
     const { db } = fakeDb({ nodes: NODES });
 
     const [gone] = await resolveFeedTargets(db, [
       { collection: "nodes", id: "gone" },
     ]);
 
-    expect(gone).toMatchObject({ name: "Usunięta Osoba", href: null });
+    expect(gone).toMatchObject({ name: "bez nazwy", href: null });
     expect(gone?.deleted).toBe(true);
+  });
+
+  it("names nobody by a page merged into a removed person's", async () => {
+    const { db } = fakeDb({
+      nodes: {
+        ...NODES,
+        dup: {
+          name: "U. Osoba",
+          type: "person",
+          deleted: true,
+          merged_into: "gone",
+        },
+      },
+    });
+
+    const targets = await resolveFeedTargets(db, [
+      { collection: "nodes", id: "dup" },
+      { collection: "nodes", id: "dup", exact: true },
+    ]);
+
+    expect(targets.map((target) => target?.name)).toEqual([
+      "bez nazwy",
+      "bez nazwy",
+    ]);
   });
 
   it("follows merged_into to the page that survived, hop by hop", async () => {
