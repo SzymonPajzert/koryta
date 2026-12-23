@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import {
   identify,
   listNewAdmins,
+  listOwners,
   readPublicProfiles,
 } from "../../../server/utils/contributors";
 
@@ -175,5 +176,19 @@ describe("listNewAdmins", () => {
     expect(found).toHaveLength(10);
     expect(warn).toHaveBeenCalledOnce();
     warn.mockRestore();
+  });
+});
+
+describe("listOwners", () => {
+  it("finds the owner by the claim, whatever else is held", async () => {
+    mockListUsers.mockResolvedValue({
+      users: [
+        { uid: "est", customClaims: { admin: true, datascience: true } },
+        { uid: "own", customClaims: { admin: true, owner: true } },
+        { uid: "plain" },
+      ],
+    });
+
+    expect(await listOwners()).toEqual(["own"]);
   });
 });

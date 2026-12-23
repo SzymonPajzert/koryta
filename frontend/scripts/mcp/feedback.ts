@@ -30,6 +30,7 @@ import type {
 } from "../../shared/model";
 import { QA_ITEMS, type QaCheck, type QaItem } from "../../shared/qa";
 import { REPORT_FIXES, type ReportFix } from "../../shared/reportFixes";
+import { TRUSTED_REVIEWERS } from "../../shared/reviewers";
 import type { Doc, FirestoreReader } from "./firestore-reader";
 
 /** Every field of a report the tools read. Not `contact`, an address the
@@ -54,12 +55,14 @@ export const FEEDBACK_FIELDS = [
 /** Whose report it is, as much as an agent needs to know. */
 export type Reporter = "owner" | "trusted" | "signed-in" | "anonymous";
 
-/** The site owner, whose reports are requests to act on, and a reviewer whose
- * reports the owner wants worked before the rest. Both are admins in
+/** The site owner, whose reports are requests to act on, and the reviewers
+ * whose reports the owner wants worked before the rest. All are admins in
  * data/pipelines/src/set_auth_claims.py. */
 const REPORTERS: Readonly<Record<string, Reporter>> = {
   of0BKlwqWLX21Cuml4NMHZ18xoC3: "owner",
-  REdyYP4uvMSgCEjdSoiEHqy360G3: "trusted",
+  ...Object.fromEntries(
+    [...TRUSTED_REVIEWERS].map((uid): [string, Reporter] => [uid, "trusted"]),
+  ),
 };
 
 export function reporterOf(uid: unknown): Reporter {

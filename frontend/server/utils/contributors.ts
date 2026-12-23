@@ -11,7 +11,7 @@ const PROFILE_READ_CHUNK = 300;
 /** `listUsers` hands out at most 1000 accounts per page. */
 const LIST_USERS_PAGE = 1000;
 
-/** How many pages `listNewAdmins` walks before it stops. Ten thousand accounts
+/** How many pages `accountsWith` walks before it stops. Ten thousand accounts
  * is far past what the site has; the bound is there so a runaway sign-up wave
  * cannot turn one memo refresh into an unbounded walk of the auth service. */
 const LIST_USERS_MAX_PAGES = 10;
@@ -123,29 +123,42 @@ export async function readPublicProfiles(
   return allowed;
 }
 
-/** Every administrator on trial right now, whether or not they did anything.
+/** Every administrator on trial right now, whether or not they did anything. */
+export const listNewAdmins = (): Promise<string[]> =>
+  accountsWith("listNewAdmins", isNewAdmin);
+
+/** Whoever holds the `owner` claim, for telling the owner's own work from
+ * everybody else's. `requireOwner` reads the claim off a token, which only
+ * says who is asking. */
+export const listOwners = (): Promise<string[]> =>
+  accountsWith("listOwners", (claims) => claims?.owner === true);
+
+/** The uids of the accounts whose claims pass `test`.
  *
  * The auth service cannot be queried by claim, so this walks the account list.
- * The claim lives there rather than in `users/{uid}` because that document is
+ * The claims live there rather than in `users/{uid}` because that document is
  * writable by its owner - a flag in it would be one anybody could clear on
  * themselves.
  */
-export async function listNewAdmins(): Promise<string[]> {
+async function accountsWith(
+  caller: string,
+  test: (claims: Record<string, unknown> | undefined) => boolean,
+): Promise<string[]> {
   const found: string[] = [];
   let pageToken: string | undefined;
 
   for (let page = 0; page < LIST_USERS_MAX_PAGES; page++) {
     const result = await getAuth().listUsers(LIST_USERS_PAGE, pageToken);
     for (const user of result.users) {
-      if (isNewAdmin(user.customClaims)) found.push(user.uid);
+      if (test(user.customClaims)) found.push(user.uid);
     }
     pageToken = result.pageToken;
     if (!pageToken) return found;
   }
 
   console.warn(
-    `listNewAdmins: stopped after ${LIST_USERS_MAX_PAGES} pages of ` +
-      `${LIST_USERS_PAGE} accounts; administrators on trial past that are missing`,
+    `${caller}: stopped after ${LIST_USERS_MAX_PAGES} pages of ` +
+      `${LIST_USERS_PAGE} accounts; the ones past that are missing`,
   );
   return found;
 }
