@@ -18,6 +18,7 @@ import { recordAudit } from "./audit";
 // also loaded by scripts/migrate/merge-duplicate-people.ts under plain tsx,
 // where there is no auto-import and a missing one is a ReferenceError at
 // runtime that typecheck cannot see.
+import { registerEntry } from "../../shared/identifiers";
 import { sortParties } from "../../shared/misc";
 import { asArray } from "../../shared/model";
 import { isPipelineUid } from "../../shared/stats";
@@ -512,6 +513,23 @@ export function mergeRefusal(
   }
   if (typeof duplicateData.merged_into === "string") {
     return `Strona ${plan.duplicate_id} została już scalona z ${duplicateData.merged_into}.`;
+  }
+
+  // One register entry is one person. Merged, the two would be one page under
+  // the survivor's link, with the other person's facts on it.
+  const duplicateEntry = registerEntry(duplicateData.rejestrIo);
+  const survivorEntry = registerEntry(survivorData.rejestrIo);
+  if (
+    survivorData.type === "person" &&
+    duplicateEntry &&
+    survivorEntry &&
+    duplicateEntry !== survivorEntry
+  ) {
+    return (
+      `Strony mają różne wpisy w rejestr.io: ${duplicateEntry} (duplikat) i ` +
+      `${survivorEntry}. Jeden wpis to jedna osoba. Jeśli któryś link jest ` +
+      `błędny, najpierw go popraw.`
+    );
   }
   return undefined;
 }

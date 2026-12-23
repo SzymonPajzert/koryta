@@ -346,6 +346,29 @@ describe("api/nodes/merge", () => {
     expect(mockCommit).not.toHaveBeenCalled();
   });
 
+  it("refuses two people's register entries before it plans anything", async () => {
+    // Read off the page the survivor leads to: the one named here links the
+    // duplicate's entry, and was merged into another person's page.
+    stored["nodes/surv"]!.merged_into = "final";
+    stored["nodes/final"] = {
+      type: "person",
+      name: "Andrzej Golimont",
+      rejestrIo: "https://rejestr.io/osoby/111111",
+    };
+    request({
+      duplicate_id: "dup",
+      survivor_id: "surv",
+      reason: "Powód",
+      dry_run: true,
+    });
+
+    await expect(handler({} as never)).rejects.toMatchObject({
+      statusCode: 400,
+      message: expect.stringMatching(/383093 .*111111/),
+    });
+    expect(mockCommit).not.toHaveBeenCalled();
+  });
+
   it("refuses a duplicate that has already been merged away", async () => {
     stored["nodes/dup"] = {
       type: "person",
