@@ -673,6 +673,12 @@ EDGE_FIELDS = [
     "party",
     "committee",
     "term",
+    # What a candidacy restates (`restated`): PKW's words on the candidate's
+    # party and on who backed them, with the parties read off each.
+    "party_member",
+    "member_parties",
+    "supported_by",
+    "backing_parties",
     # A candidacy's annotation: whether it took the seat. Left out, every win
     # already stored read as one the payload would add.
     "elected",
@@ -682,8 +688,10 @@ EDGE_FIELDS = [
     "deleted",
 ]
 
-#: The edge columns that are booleans rather than strings.
+#: The edge columns that are booleans rather than strings, and the ones that
+#: are lists.
 EDGE_BOOLEAN_FIELDS = frozenset({"deleted", "elected"})
+EDGE_LIST_FIELDS = frozenset({"member_parties", "backing_parties"})
 
 
 class KorytaExport(Pipeline):
@@ -742,7 +750,11 @@ class KorytaEdges(KorytaExport):
     #: `deleted` and `elected` are booleans; pinning them to `str` on the way
     #: back off disk would make every edge's flags the truthy string "False".
     #: Unpinned they come back as 1.0, 0.0 and NaN (`site.FLAG_FIELDS`).
-    dtype = {name: str for name in EDGE_FIELDS if name not in EDGE_BOOLEAN_FIELDS}
+    dtype = {
+        name: str
+        for name in EDGE_FIELDS
+        if name not in EDGE_BOOLEAN_FIELDS | EDGE_LIST_FIELDS
+    }
     fields = EDGE_FIELDS
 
 
