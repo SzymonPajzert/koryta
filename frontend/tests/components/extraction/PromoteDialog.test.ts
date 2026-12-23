@@ -43,13 +43,13 @@ const fact: ExtractionFact = {
   id: "fact-1",
   url: "example.com/a",
   articleUrl: "example.com/a",
-  justification: "prezes Spółki Wodnej Piotr Gajda",
+  justification: "prezes Spółki Wodnej Piotr Kartajda",
   fact_type: "employment",
-  person: "Piotr Gajda",
+  person: "Piotr Kartajda",
   organization: "Spółka Wodna",
   role: "prezes zarządu",
   personNodeId: "person-1",
-  personNodeName: "Piotr Gajda",
+  personNodeName: "Piotr Kartajda",
   tag: "v26",
 };
 

@@ -32,7 +32,7 @@ const page = (name: string) =>
       await Promise.resolve();
       return () =>
         h("article", { class: name }, [
-          h(PersonChanges, { personId: "p1", personName: "Marzena Słomka" }),
+          h(PersonChanges, { personId: "p1", personName: "Marzena Szufladka" }),
         ]);
     },
   });

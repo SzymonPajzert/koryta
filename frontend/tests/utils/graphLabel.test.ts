@@ -58,22 +58,24 @@ describe("personLabel", () => {
   it("draws the first name and the surname, not the middle one", () => {
     // The page carries every given name the register knows; the caption is
     // what the press would call him.
-    expect(personLabel("Sławomir Andrzej Nowicki", RING)).toBe(
-      "Sławomir\nNowicki",
+    expect(personLabel("Sławomir Andrzej Próbnicki", RING)).toBe(
+      "Sławomir\nPróbnicki",
     );
   });
 
   it("does so where the page's own node has room for more", () => {
-    expect(personLabel("Sławomir Andrzej Nowicki")).toBe("Sławomir Nowicki");
+    expect(personLabel("Sławomir Andrzej Próbnicki")).toBe(
+      "Sławomir Próbnicki",
+    );
   });
 
   it("keeps both halves of a double surname written with a space", () => {
-    // "Benc" is nobody's first name, so it is not taken for a middle one.
-    expect(personLabel("Zuzanna Benc Szczepaniak", RING)).toBe(
-      "Zuzanna Benc\nSzczepaniak",
+    // "Klekt" is nobody's first name, so it is not taken for a middle one.
+    expect(personLabel("Zuzanna Klekt Przykładna", RING)).toBe(
+      "Zuzanna Klekt\nPrzykładna",
     );
-    expect(personLabel("Urszula Lucyna Wach Górny", RING)).toBe(
-      "Urszula Wach\nGórny",
+    expect(personLabel("Urszula Lucyna Wzór Modelak", RING)).toBe(
+      "Urszula Wzór\nModelak",
     );
   });
 

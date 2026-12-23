@@ -139,9 +139,9 @@ describe("SuccessionCompanyChanges", () => {
   it("draws a board that turned over on one day as one card", async () => {
     response = {
       successions: turnover("2024-04-12", [
-        ["Radosław Pobol", "Barbara Hanczarek"],
-        ["Jakub Dziedzic", "Leszek Kosiorek"],
-        ["Tomasz Jachna", "Marcin Marzyński"],
+        ["Radosław Klockorek", "Barbara Kartoniarek"],
+        ["Jakub Bajkowiak", "Leszek Modelorek"],
+        ["Tomasz Naklejka", "Marcin Wymyślicki"],
       ]),
       current: [],
       hidden: 0,
@@ -163,8 +163,8 @@ describe("SuccessionCompanyChanges", () => {
   it("keeps handovers on different days in separate cards", async () => {
     response = {
       successions: [
-        ...turnover("2024-04-12", [["Tomasz Jachna", "Marcin Marzyński"]]),
-        ...turnover("2023-06-30", [["Waldemar Skomudek", "Maciej Mróz"]]),
+        ...turnover("2024-04-12", [["Tomasz Naklejka", "Marcin Wymyślicki"]]),
+        ...turnover("2023-06-30", [["Waldemar Kartonik", "Maciej Ekierski"]]),
       ],
       current: [],
       hidden: 0,
@@ -180,8 +180,8 @@ describe("SuccessionCompanyChanges", () => {
 
   it("tallies the parties of the people leaving on one day", async () => {
     const [first, second] = turnover("2024-04-12", [
-      ["Tomasz Jachna", "Marcin Marzyński"],
-      ["Jakub Dziedzic", "Leszek Kosiorek"],
+      ["Tomasz Naklejka", "Marcin Wymyślicki"],
+      ["Jakub Bajkowiak", "Leszek Modelorek"],
     ]);
     first!.left.parties = ["PiS"];
     second!.left.parties = ["PiS"];
@@ -200,10 +200,10 @@ describe("SuccessionCompanyChanges", () => {
       successions: [
         ...turnover(
           "2024-05-13",
-          [["Wojciech Lutek", "Grzegorz Kuca"]],
+          [["Wojciech Latawczyk", "Grzegorz Cyrkielski"]],
           "Rada Nadzorcza",
         ),
-        ...turnover("2024-04-12", [["Tomasz Jachna", "Marcin Marzyński"]]),
+        ...turnover("2024-04-12", [["Tomasz Naklejka", "Marcin Wymyślicki"]]),
       ],
       current: [],
       hidden: 0,
@@ -311,7 +311,7 @@ describe("SuccessionCompanyChanges", () => {
   it("says how many handovers it will not name", async () => {
     response = {
       successions: turnover("2024-04-12", [
-        ["Tomasz Jachna", "Marcin Marzyński"],
+        ["Tomasz Naklejka", "Marcin Wymyślicki"],
       ]),
       current: [],
       hidden: 4,
@@ -327,26 +327,26 @@ describe("SuccessionCompanyChanges", () => {
   it("names the current board and how long it has sat", async () => {
     response = {
       successions: turnover("2024-04-12", [
-        ["Krzysztof Durkalec", "Marcin Marzyński"],
+        ["Krzysztof Ołówkowski", "Marcin Wymyślicki"],
       ]),
-      current: [post("Marcin Marzyński")],
+      current: [post("Marcin Wymyślicki")],
       hidden: 0,
     };
 
     const wrapper = await mountChanges();
 
     const composition = wrapper.get('[data-testid="successions-current"]');
-    expect(composition.text()).toContain("Marcin Marzyński");
+    expect(composition.text()).toContain("Marcin Wymyślicki");
     expect(composition.text()).toContain("od 12 kwietnia 2024");
     // The card names whoever the handover put out of that same seat.
     expect(composition.text()).toContain("wcześniej na tym stanowisku");
-    expect(composition.text()).toContain("Krzysztof Durkalec");
+    expect(composition.text()).toContain("Krzysztof Ołówkowski");
   });
 
   it("says nobody holds an open post rather than heading an empty grid", async () => {
     response = {
       successions: turnover("2024-04-12", [
-        ["Tomasz Jachna", "Marcin Marzyński"],
+        ["Tomasz Naklejka", "Marcin Wymyślicki"],
       ]),
       current: [],
       hidden: 0,
@@ -362,8 +362,8 @@ describe("SuccessionCompanyChanges", () => {
     response = {
       successions: [
         succession(
-          side("Jerzy Rzemyszkiewicz", { start: null, end: "2018-01-17" }),
-          side("Krzysztof Durkalec", { start: "2018-01-16", end: null }),
+          side("Jerzy Papierzyk", { start: null, end: "2018-01-17" }),
+          side("Krzysztof Ołówkowski", { start: "2018-01-16", end: null }),
           { date: "2018-01-16", gapDays: -1 },
         ),
       ],

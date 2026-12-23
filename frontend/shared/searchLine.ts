@@ -1,12 +1,11 @@
 /** The short line the search box draws under every person it offers, so that
  * two people of one name can be told apart before either is opened.
  *
- * Seen 2026-11-10: a reader walking Mielec's town council typed „robert wó”
- * and opened Robert Wójcik of TAURON rather than the Mielec councillor, and
- * „wiśniewski jac” opened a Jacek Wiśniewski of KRAK GAZ rather than Mielec's
- * mayor. Two of the walk's six picks, and nothing on the menu said which was
- * which: `/api/search` sent a person's id, name and type, and the box drew a
- * line under parties only.
+ * Seen 2026-11-10: a reader walking Mielec's town council searched for a
+ * councillor and for the mayor, and opened a namesake of each. Two of the
+ * walk's six picks, and nothing on the menu said which was which:
+ * `/api/search` sent a person's id, name and type, and the box drew a line
+ * under parties only.
  *
  * One line, the town first, under every person: decided 2026-11-18 on board
  * rounds search-same-name-r1 and -r2. The town is what a reader looking
@@ -405,7 +404,7 @@ export function personSearchLine(
  * post too, as the logged out one does, and names a run only where there is
  * no post (decision on 2026-11-18). Its runs are PKW matches nobody has
  * checked, and one run often sits on several namesakes: on the 11-18 export,
- * three Paweł Wiśniewski drafts all read „powiat brodnicki · Rada gminy 2024”,
+ * three drafts of one name all read the same powiat and „Rada gminy 2024”,
  * and lines led by the run told 96% of same-name pairs apart against 99% for
  * the post. A published person's line is unchanged. */
 export function storedSearchLines(

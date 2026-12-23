@@ -29,7 +29,7 @@ import { reportRemaining } from "../remaining";
  *
  * Measured against the 2026-10-28 export, of 22,806 people, places and
  * regions: 6,839 to re-index - 6,811 places, 25 regions (a powiat's seat, a
- * Warsaw district's city) and 3 people („D'obyrn”, „ks. Michał”, a pseudonym
+ * Warsaw district's city) and 3 people („D'atraly”, „ks. Michał”, a pseudonym
  * in brackets). Every other stored index already matched the cut before this
  * one, the hyphen re-index (`reindex-hyphenated-names.ts`) included. The index
  * shrinks, 1,019,242 chunks to 989,041, of which 55,728 are towns' marked ones.

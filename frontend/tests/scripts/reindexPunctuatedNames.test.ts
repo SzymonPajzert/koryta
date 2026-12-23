@@ -46,7 +46,7 @@ describe("plan", () => {
   it("re-indexes a region and a person the same way", () => {
     const rewrites = plan([
       stored("r", "Powiat świdnicki (Świdnica)", "region"),
-      stored("p", "Kajetan Ludwik D'obyrn", "person"),
+      stored("p", "Kajetan Ludwik D'atraly", "person"),
     ]);
     expect(rewrites.map((one) => [one.id, one.punctuated])).toEqual([
       ["r", true],
@@ -60,7 +60,7 @@ describe("plan", () => {
       plan([
         stored("a", "Anna Nowak", "person"),
         stored("o", "ORLEN"),
-        stored("e", "Ewa Kukulska - Zając", "person"),
+        stored("e", "Ewa Makietka - Zając", "person"),
       ]),
     ).toEqual([]);
   });

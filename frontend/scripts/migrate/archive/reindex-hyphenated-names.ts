@@ -33,7 +33,7 @@ import { reportRemaining } from "../remaining";
  * regions: 658 hyphenated names to re-index (41 people, 586 places, 31
  * regions) and 25 others (24 places, 1 person), 683 writes. 262 hyphenated
  * names keep their index, the hyphen standing alone between two spaces
- * ("Ewa Kukulska - Zając"). The index grows by 4,804 chunks over 777,634.
+ * ("Ewa Makietka - Zając"). The index grows by 4,804 chunks over 777,634.
  *
  * Deploy the function first: run before it, this is still correct, but the
  * old trigger would index every page the ingest renames afterwards the old

@@ -1,8 +1,8 @@
 /** A role nobody recorded, next to the same person's role that somebody did.
  *
- * „Joanna Dudek jest wypisana dwa razy - jedno jako funkcja niepodana w
- * rejestrze a drugie jako prokurent” is the report, about PZO Gliwice. She is
- * one appointment stored twice. Until 2026-07-30 the KRS pipeline knew two
+ * „… jest wypisana dwa razy - jedno jako funkcja niepodana w rejestrze a
+ * drugie jako prokurent” is the report, about one company's page. She is one
+ * appointment stored twice. Until 2026-07-30 the KRS pipeline knew two
  * kinds of rejestr.io connection, the zarząd and the rada nadzorcza, and wrote
  * every other kind - prokura among them - as employment with no role; an upload
  * on 2026-08-01 stored her post that way. Once `KRS_RELATION_ROLES` named each

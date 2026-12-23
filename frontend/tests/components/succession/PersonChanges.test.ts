@@ -80,7 +80,7 @@ const ERROR = '[data-testid="person-successions-error"]';
  * take the focus. */
 function mountFolded(props: Record<string, unknown> = {}) {
   return mountSuspended(PersonChanges, {
-    props: { personId: "marzena", personName: "Marzena Słomka", ...props },
+    props: { personId: "marzena", personName: "Marzena Szufladka", ...props },
     attachTo: document.body,
   });
 }
@@ -118,7 +118,7 @@ describe("SuccessionPersonChanges", () => {
         post({
           companyName: "Pomorskie Hurtowe Centrum Rolno-Spożywcze",
           role: "Rada Nadzorcza",
-          predecessor: side("Hubert Grzegorczyk", {
+          predecessor: side("Hubert Pędzelkowski", {
             parties: ["PiS"],
             start: "2021-03-01",
             end: "2024-05-16",
@@ -132,18 +132,18 @@ describe("SuccessionPersonChanges", () => {
     const card = wrapper.get('[data-testid="succession-predecessor"]');
 
     expect(card.text()).toContain("Wcześniej na tym stanowisku");
-    expect(card.text()).toContain("Hubert Grzegorczyk");
+    expect(card.text()).toContain("Hubert Pędzelkowski");
     expect(card.text()).toContain("PiS");
     // The person whose page this is, on the other side of the arrow.
     expect(card.text()).toContain("Ta osoba");
-    expect(card.text()).toContain("Marzena Słomka");
+    expect(card.text()).toContain("Marzena Szufladka");
     expect(card.text()).toContain("Pomorskie Hurtowe Centrum Rolno-Spożywcze");
     expect(card.text()).toContain("Rada Nadzorcza");
     // `gapLabel` from shared/succession.ts, so the page and the score agree.
     expect(card.text()).toContain("tego samego dnia");
     const links = card.findAll("a").map((a) => a.attributes("href"));
     expect(links[0]).toContain("/instytucja/");
-    expect(links[1]).toContain("/osoba/hubert-grzegorczyk-");
+    expect(links[1]).toContain("/osoba/hubert-pedzelkowski-");
     // This person's own name is not a link back to the page they are on.
     expect(links).toHaveLength(2);
   });
@@ -152,7 +152,7 @@ describe("SuccessionPersonChanges", () => {
     response = {
       posts: [
         post({
-          successor: side("Mirosław Antoni Gornowicz", {
+          successor: side("Mirosław Antoni Afiszewski", {
             start: "2024-07-02",
             gapDays: 38,
           }),
@@ -165,7 +165,7 @@ describe("SuccessionPersonChanges", () => {
     const card = wrapper.get('[data-testid="succession-successor"]');
 
     expect(card.text()).toContain("Następnie na tym stanowisku");
-    expect(card.text()).toContain("Mirosław Antoni Gornowicz");
+    expect(card.text()).toContain("Mirosław Antoni Afiszewski");
     expect(card.text()).toContain("po 38 dniach przerwy");
     expect(
       wrapper.find('[data-testid="succession-predecessor"]').exists(),
@@ -176,14 +176,14 @@ describe("SuccessionPersonChanges", () => {
     response = {
       posts: [
         post({
-          predecessor: side("Hubert Grzegorczyk", { end: "2024-05-16" }),
+          predecessor: side("Hubert Pędzelkowski", { end: "2024-05-16" }),
         }),
         post({
           companyId: "mpec",
           companyName: "MPEC",
           start: "2006-12-15",
           end: "2008-12-05",
-          predecessor: side("Mirosław Gornowicz", { end: "2006-12-15" }),
+          predecessor: side("Mirosław Afiszewski", { end: "2006-12-15" }),
         }),
       ],
       hidden: 0,
@@ -207,10 +207,10 @@ describe("SuccessionPersonChanges", () => {
     response = {
       posts: [
         post({
-          predecessor: side("Hubert Grzegorczyk", { end: "2024-05-16" }),
+          predecessor: side("Hubert Pędzelkowski", { end: "2024-05-16" }),
         }),
         post({
-          successor: side("Mirosław Gornowicz", { start: "2024-07-02" }),
+          successor: side("Mirosław Afiszewski", { start: "2024-07-02" }),
         }),
       ],
       hidden: 0,
@@ -255,7 +255,7 @@ describe("SuccessionPersonChanges", () => {
         post({
           start: null,
           end: null,
-          predecessor: side("Hubert Grzegorczyk", { end: null }),
+          predecessor: side("Hubert Pędzelkowski", { end: null }),
         }),
       ],
       hidden: 0,

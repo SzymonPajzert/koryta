@@ -260,8 +260,8 @@ async function readPeople(
 /** One article's confirmed people, keyed by the names a fact may call them.
  *
  * Each under their whole name and the shorter ones an article uses for a name
- * with a middle one in it (`personNameKeys`): a fact about Antoni Ignacy Sikoń
- * says "Antoni Sikoń".
+ * with a middle one in it (`personNameKeys`): a fact about Antoni Ignacy Atrapoń
+ * says "Antoni Atrapoń".
  *
  * A key that two of them share is dropped rather than guessed at: the whole
  * point of the flag on the card is that a namesake is easy to match wrongly, so

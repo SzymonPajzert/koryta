@@ -31,7 +31,7 @@ describe("normalizePersonName", () => {
   });
 
   it("keeps different people apart", () => {
-    expect(normalizePersonName("Piotr Gajda")).not.toBe(
+    expect(normalizePersonName("Piotr Kartajda")).not.toBe(
       normalizePersonName("Krzysztof Kozłowski"),
     );
     // A surname on its own is not the same key as the full name, so a fact
@@ -52,13 +52,13 @@ describe("addsMiddleNames", () => {
   // rename by that one, and the two must not disagree.
   it.each([
     // The register's two spellings of one entry, the reason this exists.
-    ["Antoni Ignacy Sikoń", "Antoni Sikoń"],
+    ["Antoni Ignacy Atrapoń", "Antoni Atrapoń"],
     ["Jan Maria Józef Kowalski", "Jan Kowalski"],
     ["Jan Maria Józef Kowalski", "Jan Maria Kowalski"],
     // What is written in is not checked for being a given name: a double
     // surname written with a space is a fuller spelling of the same woman too.
     ["Anna Nowak Kowalska", "Anna Kowalska"],
-    ["Piotr Jan van der Coghen", "Piotr van der Coghen"],
+    ["Piotr Jan van der Nibylok", "Piotr van der Nibylok"],
   ])("takes %s as more of %s", (full, short) => {
     expect(addsMiddleNames(full, short)).toBe(true);
   });
@@ -70,7 +70,7 @@ describe("addsMiddleNames", () => {
     ["Kamil Sebastian Barczyk", "KAMIL BARCZYK"],
     ["Jan Kowalski Nowak", "Jan Kowalski"],
     // A slip of the register's, not a middle name.
-    ["Mirosław Dywan Dywan", "Mirosław Dywan"],
+    ["Mirosław Próbniak Próbniak", "Mirosław Próbniak"],
     ["Jan Jan Kowalski", "Jan Kowalski"],
     // Nothing added, or nothing to add to.
     ["Jan Kowalski", "Jan Kowalski"],
@@ -129,7 +129,7 @@ describe("spacedSurname", () => {
 describe("learnsName", () => {
   it.each([
     // A middle name, as before.
-    ["Antoni Ignacy Sikoń", "Antoni Sikoń", true],
+    ["Antoni Ignacy Atrapoń", "Antoni Atrapoń", true],
     // The hyphen the register cannot write, the reason this exists.
     ["Anna Nowak-Rudnik", "Anna Nowak Rudnik", true],
     ["Władysław Kosiniak-Kamysz", "Władysław Kosiniak Kamysz", true],
@@ -186,17 +186,17 @@ describe("personNameKeys", () => {
   });
 
   it("adds the name an article uses for one with a middle name", () => {
-    expect(personNameKeys("Antoni Ignacy Sikoń")).toEqual([
-      "antoni ignacy sikon",
-      "antoni sikon",
+    expect(personNameKeys("Antoni Ignacy Atrapoń")).toEqual([
+      "antoni ignacy atrapon",
+      "antoni atrapon",
     ]);
   });
 
   it("keeps both halves of a double surname written with a space", () => {
-    expect(personNameKeys("Urszula Lucyna Wach Górny")).toEqual([
-      "urszula lucyna wach gorny",
-      "urszula wach gorny",
-      "urszula gorny",
+    expect(personNameKeys("Urszula Lucyna Wzór Modelak")).toEqual([
+      "urszula lucyna wzor modelak",
+      "urszula wzor modelak",
+      "urszula modelak",
     ]);
   });
 
@@ -213,23 +213,23 @@ describe("personNameKeys", () => {
 
 describe("shortPersonName", () => {
   it.each([
-    ["Antoni Ignacy Sikoń", "Antoni Sikoń"],
+    ["Antoni Ignacy Atrapoń", "Antoni Atrapoń"],
     ["Jan Maria Józef Kowalski", "Jan Kowalski"],
     // Read without regard to case; the name keeps its own.
     ["KAMIL SEBASTIAN BARCZYK", "KAMIL BARCZYK"],
     // The middle name goes, both halves of the surname stay.
-    ["Urszula Lucyna Wach Górny", "Urszula Wach Górny"],
+    ["Urszula Lucyna Wzór Modelak", "Urszula Wzór Modelak"],
   ])("shortens %s to %s", (name, short) => {
     expect(shortPersonName(name)).toBe(short);
   });
 
   it.each([
-    // A double surname written with a space: "Benc" is nobody's first name.
-    "Zuzanna Benc Szczepaniak",
+    // A double surname written with a space: "Klekt" is nobody's first name.
+    "Zuzanna Klekt Przykładna",
     "Anna Kowalska-Nowak",
-    "Piotr van der Coghen",
+    "Piotr van der Nibylok",
     // A title is not a first name, so what follows it is not a middle one.
-    "ks. Michał Olszewski",
+    "ks. Jan Przykładowy",
     "Jan Kowalski",
   ])("leaves %s whole", (name) => {
     expect(shortPersonName(name)).toBe(name);

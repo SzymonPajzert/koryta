@@ -6,7 +6,7 @@ export default {
   description:
     "Niezalogowanym wyszukiwarka podpowiadała tylko te nieopublikowane osoby, które dodał import albo zatwierdziła redakcja, więc nie znajdowali nikogo dodanego ręcznie, także osób dodanych dlatego, że ktoś ich szukał. Teraz podpowiada każdą nieopublikowaną osobę, a jej strona prosi o zalogowanie.",
   steps: [
-    "Wyloguj się i wpisz w wyszukiwarkę nazwisko osoby dodanej ręcznie, której strona czeka na zatwierdzenie (np. „Borys Budka”) - podpowiedź ją pokazuje, a jej strona prosi o zalogowanie.",
+    "Wyloguj się i wpisz w wyszukiwarkę nazwisko osoby dodanej ręcznie, której strona czeka na zatwierdzenie - podpowiedź ją pokazuje, a jej strona prosi o zalogowanie.",
   ],
   link: "/",
   area: "public",

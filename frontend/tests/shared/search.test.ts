@@ -45,7 +45,7 @@ describe("searchableText", () => {
     expect(searchableText("Władysław Kosiniak-Kamysz")).toBe(
       "władysław kosiniak-kamysz",
     );
-    expect(searchableText("Ewa Kukulska - Zając")).toBe("ewa kukulska - zając");
+    expect(searchableText("Ewa Makietka - Zając")).toBe("ewa makietka - zając");
   });
 
   it("composes a letter stored with its accent as a separate mark", () => {
@@ -57,7 +57,7 @@ describe("searchableText", () => {
     // Which keeps every such name's stored index from reading as out of date.
     for (const name of [
       "Anna Nowak",
-      "   \t Grzegorz Franciszek Franczak",
+      "   \t Grzegorz Franciszek Zszywek",
       "PEC SPÓŁKA Z OGRANICZONĄ \nODPOWIEDZIALNOŚCIĄ",
       "Bielsko-Biała",
     ]) {
@@ -108,9 +108,9 @@ describe("generateChunksLower", () => {
     // their full style across two lines. Split on the literal space, the word
     // after the break kept the break on its front and nothing anybody could
     // type ever reached it.
-    const chunks = generateChunksLower("   \t Grzegorz Franciszek Franczak");
+    const chunks = generateChunksLower("   \t Grzegorz Franciszek Zszywek");
     expect(chunks).toContain("grzegorz");
-    expect(chunks).toContain("grzegorz franciszek franczak");
+    expect(chunks).toContain("grzegorz franciszek zszywek");
 
     expect(
       generateChunksLower("PEC SPÓŁKA Z OGRANICZONĄ \nODPOWIEDZIALNOŚCIĄ"),
@@ -150,11 +150,11 @@ describe("generateChunksLower", () => {
     // A hyphen standing for a dash, between two spaces, adds nothing: every
     // chunk is a prefix of the name or of one of its words, as before, as
     // written or with its Polish letters written plain.
-    const dashed = "ewa kukulska - zając";
+    const dashed = "ewa makietka - zając";
     const spellings = [dashed, plainLetters(dashed)];
     const words = spellings.flatMap((spelling) => spelling.split(" "));
     expect(
-      generateChunksLower("Ewa Kukulska - Zając").every(
+      generateChunksLower("Ewa Makietka - Zając").every(
         (chunk) =>
           spellings.some((spelling) => spelling.startsWith(chunk)) ||
           words.some((word) => word.startsWith(chunk)),
@@ -781,8 +781,8 @@ describe("indexedWords", () => {
   });
 
   it("cuts a surname at an apostrophe, as the index does", () => {
-    expect(indexedWords("Kajetan Ludwik D'obyrn", "person").at(-1)).toBe(
-      "obyrn",
+    expect(indexedWords("Kajetan Ludwik D'atraly", "person").at(-1)).toBe(
+      "atraly",
     );
   });
 
@@ -871,15 +871,15 @@ describe("anchorToken", () => {
   });
 
   it("breaks a tie towards the surname", () => {
-    // "Piotr" is on four hundred people, "Pięta" on a handful.
-    expect(anchorToken(["piotr", "pięta"])).toBe("pięta");
+    // "Piotr" is on four hundred people, "Kłoni" on a handful.
+    expect(anchorToken(["piotr", "kłoni"])).toBe("kłoni");
   });
 });
 
 describe("anchorChunk", () => {
   it("anchors as anchorToken does where nothing is hyphenated", () => {
     expect(anchorChunk(["andrzej", "namysło"])).toBe("namysło");
-    expect(anchorChunk(["piotr", "pięta"])).toBe("pięta");
+    expect(anchorChunk(["piotr", "kłoni"])).toBe("kłoni");
   });
 
   it("picks the word as typed, then the longest of its parts", () => {
@@ -896,8 +896,8 @@ describe("anchorChunk", () => {
   });
 
   it("does not anchor on a hyphen standing alone", () => {
-    expect(anchorChunk(["kukulska", "-------------", "zając"])).toBe(
-      "kukulska",
+    expect(anchorChunk(["makietka", "-------------", "zając"])).toBe(
+      "makietka",
     );
   });
 });
@@ -995,10 +995,10 @@ describe("nameMatchesTokens", () => {
   });
 
   it("does not take a lone hyphen for a word on either side", () => {
-    expect(nameMatchesTokens("Ewa Kukulska - Zając", ["kukulska-zając"])).toBe(
+    expect(nameMatchesTokens("Ewa Makietka - Zając", ["makietka-zając"])).toBe(
       true,
     );
-    expect(nameMatchesTokens("Ewa Kukulska - Zając", ["ewa", "-"])).toBe(true);
+    expect(nameMatchesTokens("Ewa Makietka - Zając", ["ewa", "-"])).toBe(true);
   });
 
   it("finds a company by the word in its quotes", () => {
@@ -1037,9 +1037,9 @@ describe("nameWords", () => {
   });
 
   it("keeps no empty word where a hyphen stands alone or at an end", () => {
-    expect(nameWords("Ewa Kukulska - Zając")).toEqual([
+    expect(nameWords("Ewa Makietka - Zając")).toEqual([
       "ewa",
-      "kukulska",
+      "makietka",
       "zając",
     ]);
     expect(nameWords("nowak-")).toEqual(["nowak"]);

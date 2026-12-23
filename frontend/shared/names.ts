@@ -56,16 +56,16 @@ export function namesAgree(one: string, other: string): boolean {
 /** Whether `full` is `short` with given names written in after the first.
  *
  * rejestr.io spells one register entry the way each company's filing has it,
- * with the middle name and without - "Antoni Sikoń" at one company, "Antoni
- * Ignacy Sikoń" at the next - and a page made from the short form used to stay
+ * with the middle name and without - "Antoni Atrapoń" at one company, "Antoni
+ * Ignacy Atrapoń" at the next - and a page made from the short form used to stay
  * short. The longer one is the same name, more of it: it begins and ends with
  * the words `short` does and keeps every one of them, in order and exactly as
  * written, adding words only in between. A spelling that changes anything -
  * another surname, a typo, the case of a word - is a different spelling, and
  * the page's may be a reviewer's.
  *
- * A word the register typed twice is not a middle name either: "Mirosław Dywan
- * Dywan" is a filing's slip, not a man whose middle name is his surname.
+ * A word the register typed twice is not a middle name either: "Mirosław Próbniak
+ * Próbniak" is a filing's slip, not a man whose middle name is his surname.
  *
  * `adds_middle_names` in `data/pipelines/src/util/polish.py` is the same rule,
  * and the two have to agree: the ingest renames a page by this one, and the
@@ -153,10 +153,10 @@ function inOneCase(name: string): boolean {
 /** The keys a fact's spelling of a person may meet their page's name under.
  *
  * A page carries every given name the register knows, and an article almost
- * never does: it writes "Antoni Sikoń" about Antoni Ignacy Sikoń, and matched
+ * never does: it writes "Antoni Atrapoń" about Antoni Ignacy Atrapoń, and matched
  * on the whole name alone the fact was left off his page. So besides the whole
- * name, the name without its second word - "Urszula Lucyna Wach Górny" is
- * Urszula Wach Górny in print, a double surname written with a space - and
+ * name, the name without its second word - "Urszula Lucyna Wzór Modelak" is
+ * Urszula Wzór Modelak in print, a double surname written with a space - and
  * the first word with the last.
  *
  * Loose, and only where looseness is safe: the keys are compared against the
@@ -180,16 +180,16 @@ export function personNameKeys(name: string): string[] {
 /** A person's name without the given names after the first, for a view with
  * no room for them.
  *
- * A page carries every given name the register knows - "Antoni Ignacy Sikoń" -
+ * A page carries every given name the register knows - "Antoni Ignacy Atrapoń" -
  * and a label on the graph has room for about two words. The middle names are
  * what a reader can spare: the first name and the surname are what the press
  * uses, and the surname is what tells two Antonis apart.
  *
- * Which words are middle names the string does not say - "Zuzanna Benc
- * Szczepaniak" is a double surname written with a space - so a word is dropped
+ * Which words are middle names the string does not say - "Zuzanna Klekt
+ * Przykładna" is a double surname written with a space - so a word is dropped
  * only while it is a given name somebody in the register is called
- * (`GIVEN_NAMES`), and only after a first word that is one as well: "ks. Michał
- * Olszewski" keeps both. A name it cannot read that way comes back whole.
+ * (`GIVEN_NAMES`), and only after a first word that is one as well: "ks. Jan
+ * Przykładowy" keeps both. A name it cannot read that way comes back whole.
  */
 export function shortPersonName(name: string): string {
   const words = name.trim().split(/\s+/).filter(Boolean);

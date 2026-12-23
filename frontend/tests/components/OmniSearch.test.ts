@@ -614,13 +614,13 @@ describe("OmniSearch", () => {
   });
 
   it("draws who each person is under their name: the town, the party, the post", async () => {
-    // Two Robert Wójciks used to read the same, and a reader walking Mielec's
-    // council opened the wrong one. Under every person the server sends a
+    // Two people of one name used to read the same, and a reader walking
+    // Mielec's council opened the wrong one. Under every person the server sends a
     // line for, namesake or not (board round search-same-name-r2).
     searched = [
       {
         id: "radny",
-        name: "Robert Wójcik",
+        name: "Robert Wózkarski",
         type: "person",
         published: true,
         line: {
@@ -631,13 +631,13 @@ describe("OmniSearch", () => {
         },
       },
       {
-        id: "tauron",
-        name: "Robert Wójcik",
+        id: "imiennik",
+        name: "Robert Wózkarski",
         type: "person",
         published: false,
         line: { where: "Jelenia Góra", what: "„WODNIK”", when: "do 2025" },
       },
-      { id: "nikt", name: "Robert Wójtowicz", type: "person" },
+      { id: "nikt", name: "Robert Wójtuczak", type: "person" },
     ];
     const wrapper = mountSearch();
     await flushPromises();

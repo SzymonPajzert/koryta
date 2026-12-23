@@ -6,7 +6,7 @@
  *
  * It exists for `shortPersonName`, which has to tell a middle name from the
  * first half of a double surname written with a space, and the name itself
- * does not say: "Antoni Ignacy Sikoń" and "Zuzanna Benc Szczepaniak" are both
+ * does not say: "Antoni Ignacy Atrapoń" and "Zuzanna Klekt Przykładna" are both
  * three words. Of the person pages with three words and a register entry to
  * check them against, 2,729 of the 2,749 middle names are in this list, and 2
  * of the 334 surname halves.

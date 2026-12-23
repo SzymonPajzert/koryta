@@ -56,7 +56,7 @@ describe("plan", () => {
     expect(
       plan([
         stored("a", "Anna Nowak"),
-        stored("e", "Ewa Kukulska - Zając"),
+        stored("e", "Ewa Makietka - Zając"),
         stored("p", "TOTO - SPORT", "place"),
       ]),
     ).toEqual([]);

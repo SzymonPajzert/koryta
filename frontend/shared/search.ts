@@ -76,7 +76,7 @@ export function beginsWord(word: string, typed: string): boolean {
  * besides the town (`reachesBeyondTown`). So „wodociągów myślibórz”, „sanikom
  * lubawka” and „orlen płock” find the companies based there, and „jelenia
  * góra” the town. „chmiel” alone, though, is not answered by GMINNE PRZEDSIĘBIORSTWO
- * KOMUNALNE (Chmielno), which as a word of the name took Piotr Łukasz Chmiel
+ * KOMUNALNE (Chmielno), which as a word of the name took a Chmiel
  * off a logged-out reader's twenty, nor „kraków” by the companies merely based
  * there, which took ARENA KRAKÓW and twelve more off it. Replayed over the
  * 10-28 export, a town indexed as a word of the name took a hit away from 17
@@ -398,7 +398,7 @@ export function holdsLegalForm(name: string): boolean {
  * "Kupczak-Wiśniowska" is two words, so "kupczak wiśniowska" finds her as
  * much as the hyphen does, and so does a page still titled the register's
  * way, "Kupczak Wiśniowska", for somebody who types the hyphen. A hyphen
- * standing alone - "Ewa Kukulska - Zając" - is no word at all.
+ * standing alone - "Ewa Makietka - Zając" - is no word at all.
  */
 export function nameWords(text: string): string[] {
   return searchableText(text)
@@ -431,7 +431,7 @@ export function krsNumberQuery(query: string): string | undefined {
  * in front of it, and a query still being typed ends in a fragment shorter
  * than whatever came before it - so mid-word the anchor stays on the word that
  * is already complete. Ties go to the later token, which for a Polish name is
- * the surname: "Piotr Pięta" is worth anchoring on "pięta", a handful of
+ * the surname: "Piotr Kłoni" is worth anchoring on "kłoni", a handful of
  * people, rather than "piotr", four hundred of them.
  */
 export function anchorToken(tokens: string[]): string {

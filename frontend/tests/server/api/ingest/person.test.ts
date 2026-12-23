@@ -2332,10 +2332,10 @@ describe("api/ingest/person", () => {
     it("writes in the middle name the register knows and the page left out", async () => {
       // The pipeline used to name a page with the shortest spelling the
       // register had, and nothing wrote the rest in afterwards: 492 pages were
-      // "Antoni Sikoń" for Antoni Ignacy Sikoń on 2026-10-09.
-      personExists({ name: "Antoni Sikoń", type: "person", parties: [] });
+      // "Antoni Atrapoń" for Antoni Ignacy Atrapoń on 2026-10-09.
+      personExists({ name: "Antoni Atrapoń", type: "person", parties: [] });
       mockReadBody.mockResolvedValue({
-        name: "Antoni Ignacy Sikoń",
+        name: "Antoni Ignacy Atrapoń",
         companies: [],
         elections: [],
       });
@@ -2347,7 +2347,7 @@ describe("api/ingest/person", () => {
         expect.anything(),
         expect.objectContaining({ uid: "test-user-id" }),
         expect.anything(),
-        expect.objectContaining({ name: "Antoni Ignacy Sikoń" }),
+        expect.objectContaining({ name: "Antoni Ignacy Atrapoń" }),
         expect.objectContaining({ automatic: true }),
       );
     });
@@ -2406,7 +2406,7 @@ describe("api/ingest/person", () => {
 
     it.each([
       // The page has more than the payload: a name is never shortened.
-      ["Antoni Ignacy Sikoń", "Antoni Sikoń"],
+      ["Antoni Ignacy Atrapoń", "Antoni Atrapoń"],
       // Another spelling, which may be a reviewer's.
       ["Anna Kowalska", "Anna Maria Nowak"],
       ["Kamil Barczyk", "KAMIL SEBASTIAN BARCZYK"],
@@ -2969,18 +2969,18 @@ describe("api/ingest/person, one register entry is one human", () => {
     // survivor is the one to write to whichever comes back first.
     nodes.duplicate = {
       type: "person",
-      name: "TAIDA MUCHLA JASTRZĘBSKA",
-      rejestrIo: "3532381",
+      name: "TAMARA NIBYLA PRZYKŁADECKA",
+      rejestrIo: "9000601",
       deleted: true,
       merged_into: "survivor",
     };
     nodes.survivor = {
       type: "person",
-      name: "Taida Muchla Jastrzębska",
-      rejestrIo: "3532381",
+      name: "Tamara Nibyla Przykładecka",
+      rejestrIo: "9000601",
       parties: [],
     };
-    payload({ name: "Taida Muchla Jastrzębska", rejestrIo: "3532381" });
+    payload({ name: "Tamara Nibyla Przykładecka", rejestrIo: "9000601" });
 
     const result = await handler({} as any);
 
@@ -3028,38 +3028,38 @@ describe("api/ingest/person, one register entry is one human", () => {
   });
 
   describe("a page the korytaId names that stores another birth date", () => {
-    // Krzysztof Hetman's page, as the 2026-10-10 export has it: the MEP, live,
+    // Krzysztof Latawiecki's page, as the 2026-10-10 export has it: an MEP, live,
     // no register link. The night's payload tied it by name to a namesake.
     beforeEach(() => {
-      nodes.hetman = {
+      nodes.latawiecki = {
         type: "person",
-        name: "Krzysztof Hetman",
-        birthDate: "1974-06-27",
+        name: "Krzysztof Latawiecki",
+        birthDate: "1974-09-05",
         rejestrIo: "",
-        wikipedia: "https://pl.wikipedia.org/wiki/Krzysztof_Hetman",
+        wikipedia: "https://pl.wikipedia.org/wiki/Krzysztof_Latawiecki",
         parties: ["PSL"],
         published: true,
       };
       nodes.company = {
         type: "place",
         name: "Spółka",
-        krsNumber: "0000087470",
+        krsNumber: "0000012346",
         published: true,
       };
     });
 
     function namesake(body: Record<string, unknown> = {}) {
       payload({
-        name: "Krzysztof Hetman",
-        korytaId: "hetman",
-        rejestrIo: "https://rejestr.io/osoby/1203566",
-        birthDate: "1963-10-10",
+        name: "Krzysztof Latawiecki",
+        korytaId: "latawiecki",
+        rejestrIo: "https://rejestr.io/osoby/9000501",
+        birthDate: "1963-04-22",
         companies: [
           {
-            krs: "0000087470",
+            krs: "0000012346",
             role: "Zarząd",
-            start: "2006-11-24",
-            end: "2021-06-24",
+            start: "2007-02-01",
+            end: "2020-09-30",
           },
         ],
         ...body,
@@ -3071,7 +3071,7 @@ describe("api/ingest/person, one register entry is one human", () => {
 
       await expect(handler({} as any)).rejects.toMatchObject({
         statusCode: 409,
-        message: expect.stringContaining("(hetman) stores 1974-06-27"),
+        message: expect.stringContaining("(latawiecki) stores 1974-09-05"),
       });
       // Neither the link nor the date nor the namesake's board seat.
       expect(createRevisionTransaction).not.toHaveBeenCalled();
@@ -3084,8 +3084,8 @@ describe("api/ingest/person, one register entry is one human", () => {
       // night.
       nodes.other = {
         type: "person",
-        name: "Krzysztof Hetman",
-        birthDate: "1963-10-10",
+        name: "Krzysztof Latawiecki",
+        birthDate: "1963-04-22",
         parties: [],
       };
       namesake();
@@ -3097,7 +3097,7 @@ describe("api/ingest/person, one register entry is one human", () => {
     });
 
     it("holds it back where the page stores only a year, and another", async () => {
-      nodes.hetman = { ...nodes.hetman, birthDate: "1974" };
+      nodes.latawiecki = { ...nodes.latawiecki, birthDate: "1974" };
       namesake();
 
       await expect(handler({} as any)).rejects.toMatchObject({
@@ -3106,30 +3106,30 @@ describe("api/ingest/person, one register entry is one human", () => {
     });
 
     it("takes a payload born in the year the page stores alone", async () => {
-      nodes.hetman = { ...nodes.hetman, birthDate: "1963" };
+      nodes.latawiecki = { ...nodes.latawiecki, birthDate: "1963" };
       namesake();
 
       const result = await handler({} as any);
 
-      expect(result.personId).toBe("hetman");
+      expect(result.personId).toBe("latawiecki");
     });
 
     it("takes the payload where the page stores no birth date", async () => {
       // 106 pages of the 10-10 export store "" - no date is no contradiction.
-      nodes.hetman = { ...nodes.hetman, birthDate: "" };
+      nodes.latawiecki = { ...nodes.latawiecki, birthDate: "" };
       namesake();
 
       const result = await handler({} as any);
 
-      expect(result.personId).toBe("hetman");
+      expect(result.personId).toBe("latawiecki");
     });
 
     it("takes the payload born on the day the page stores", async () => {
-      namesake({ birthDate: "1974-06-27" });
+      namesake({ birthDate: "1974-09-05" });
 
       const result = await handler({} as any);
 
-      expect(result.personId).toBe("hetman");
+      expect(result.personId).toBe("latawiecki");
     });
 
     it("takes a payload with no birth date, as before", async () => {
@@ -3137,28 +3137,28 @@ describe("api/ingest/person, one register entry is one human", () => {
 
       const result = await handler({} as any);
 
-      expect(result.personId).toBe("hetman");
+      expect(result.personId).toBe("latawiecki");
     });
 
     it("takes the payload of the register entry the page links, keeping its date", async () => {
-      // One entry is one human: Jarosław Andrzej Marszałek's page links his
-      // entry and stores 1967-11-21, the register 1967-01-21. The date stays
-      // the page's, as a stored one always does.
-      nodes.hetman = {
-        ...nodes.hetman,
-        rejestrIo: "https://rejestr.io/osoby/1203566/krzysztof-hetman",
+      // One entry is one human: one page links its entry and stores
+      // 1967-11-21, the register 1967-01-21. The date stays the page's, as a
+      // stored one always does.
+      nodes.latawiecki = {
+        ...nodes.latawiecki,
+        rejestrIo: "https://rejestr.io/osoby/9000501/krzysztof-latawiecki",
       };
       namesake();
 
       const result = await handler({} as any);
 
-      expect(result.personId).toBe("hetman");
+      expect(result.personId).toBe("latawiecki");
       expect(createRevisionTransaction).not.toHaveBeenCalledWith(
         mockDb,
         expect.anything(),
         expect.anything(),
         expect.anything(),
-        expect.objectContaining({ birthDate: "1963-10-10" }),
+        expect.objectContaining({ birthDate: "1963-04-22" }),
         expect.anything(),
       );
     });
@@ -3184,16 +3184,16 @@ describe("api/ingest/person, one register entry is one human", () => {
   });
 
   describe("a page reached by its id under another entry's link", () => {
-    // Tadeusz Rozpara's, as the 10-06 plan had it: `people_merged` grouped him
+    // Tadeusz Bajkora's, as the 10-06 plan had it: `people_merged` grouped him
     // with a namesake born a year earlier, and the payload for his page went
     // out under the namesake's entry.
-    const OWN = "https://rejestr.io/osoby/1220490";
-    const NAMESAKE = "https://rejestr.io/osoby/670747";
+    const OWN = "https://rejestr.io/osoby/9000511";
+    const NAMESAKE = "https://rejestr.io/osoby/9000512";
 
     beforeEach(() => {
-      nodes.rozpara = {
+      nodes.bajkora = {
         type: "person",
-        name: "Tadeusz Rozpara",
+        name: "Tadeusz Bajkora",
         rejestrIo: OWN,
         parties: ["SLD"],
         published: true,
@@ -3214,10 +3214,10 @@ describe("api/ingest/person, one register entry is one human", () => {
 
     function namesake(body: Record<string, unknown> = {}) {
       payload({
-        name: "Tadeusz Rozpara",
-        korytaId: "rozpara",
+        name: "Tadeusz Bajkora",
+        korytaId: "bajkora",
         rejestrIo: NAMESAKE,
-        birthDate: "1953-12-01",
+        birthDate: "1953-06-14",
         companies: [{ krs: "0000012345", role: "Zarząd", start: "2010-01-01" }],
         ...body,
       });
@@ -3229,8 +3229,8 @@ describe("api/ingest/person, one register entry is one human", () => {
       await expect(handler({} as any)).rejects.toMatchObject({
         statusCode: 409,
         message:
-          "Tadeusz Rozpara, rejestr.io entry 670747: the page the payload " +
-          "names (rozpara) links entry 1220490; held",
+          "Tadeusz Bajkora, rejestr.io entry 9000512: the page the payload " +
+          "names (bajkora) links entry 9000511; held",
       });
       // Neither the link nor the birth date nor the namesake's seat.
       expect(createRevisionTransaction).not.toHaveBeenCalled();
@@ -3240,7 +3240,7 @@ describe("api/ingest/person, one register entry is one human", () => {
     it("holds a draft's payload back as well", async () => {
       // The revision would wait for a reviewer, but the node is rewritten with
       // it, and the link is what the page's own entry finds it by next run.
-      nodes.rozpara!.published = false;
+      nodes.bajkora!.published = false;
       namesake();
 
       await expect(handler({} as any)).rejects.toMatchObject({
@@ -3251,11 +3251,11 @@ describe("api/ingest/person, one register entry is one human", () => {
 
     it("does not look for another page instead", async () => {
       // The namesake's own page, which the register lookup would find: the
-      // payload was planned onto Rozpara's, so where it belongs is a
+      // payload was planned onto Bajkora's, so where it belongs is a
       // reviewer's question.
       nodes.namesake = {
         type: "person",
-        name: "Tadeusz Rozpara",
+        name: "Tadeusz Bajkora",
         rejestrIo: NAMESAKE,
         parties: [],
       };
@@ -3269,12 +3269,12 @@ describe("api/ingest/person, one register entry is one human", () => {
 
     it("says the page stores another birth date first, where it does", async () => {
       // The two guards together: the date is asked about first.
-      nodes.rozpara!.birthDate = "1953-12-01";
-      namesake({ birthDate: "1952-04-25" });
+      nodes.bajkora!.birthDate = "1953-06-14";
+      namesake({ birthDate: "1952-09-07" });
 
       await expect(handler({} as any)).rejects.toMatchObject({
         statusCode: 409,
-        message: expect.stringContaining("(rozpara) stores 1953-12-01; held"),
+        message: expect.stringContaining("(bajkora) stores 1953-06-14; held"),
       });
     });
 
@@ -3283,51 +3283,51 @@ describe("api/ingest/person, one register entry is one human", () => {
       // else's page; none of the 173 merged people of the 10-10 export is.
       nodes.tombstone = {
         type: "person",
-        name: "Tadeusz Rozpara",
+        name: "Tadeusz Bajkora",
         rejestrIo: NAMESAKE,
         deleted: true,
-        merged_into: "rozpara",
+        merged_into: "bajkora",
       };
       namesake({ korytaId: undefined });
 
       await expect(handler({} as any)).rejects.toMatchObject({
         statusCode: 409,
         message: expect.stringContaining(
-          "the page its entry was merged into (rozpara) links entry 1220490",
+          "the page its entry was merged into (bajkora) links entry 9000511",
         ),
       });
       expect(createRevisionTransaction).not.toHaveBeenCalled();
     });
 
     it.each([
-      ["the person's name after the number", `${OWN}/tadeusz-rozpara`],
+      ["the person's name after the number", `${OWN}/tadeusz-bajkora`],
       ["a trailing slash", `${OWN}/`],
     ])(
       "writes the bare link over the same entry spelled with %s",
       async (_, spelled) => {
         // Eight published pages in the 10-06 plan: the same entry, and the
         // write only normalises it.
-        nodes.rozpara!.rejestrIo = spelled;
+        nodes.bajkora!.rejestrIo = spelled;
         payload({
-          name: "Tadeusz Rozpara",
-          korytaId: "rozpara",
+          name: "Tadeusz Bajkora",
+          korytaId: "bajkora",
           rejestrIo: OWN,
         });
 
         const result = await handler({} as any);
 
-        expect(result.personId).toBe("rozpara");
+        expect(result.personId).toBe("bajkora");
         expect(writtenPerson()).toMatchObject({ rejestrIo: OWN });
       },
     );
 
     it("still adopts a link onto a page that has none", async () => {
-      delete nodes.rozpara!.rejestrIo;
-      payload({ name: "Tadeusz Rozpara", korytaId: "rozpara", rejestrIo: OWN });
+      delete nodes.bajkora!.rejestrIo;
+      payload({ name: "Tadeusz Bajkora", korytaId: "bajkora", rejestrIo: OWN });
 
       const result = await handler({} as any);
 
-      expect(result.personId).toBe("rozpara");
+      expect(result.personId).toBe("bajkora");
       expect(writtenPerson()).toMatchObject({ rejestrIo: OWN });
     });
   });
@@ -3401,12 +3401,12 @@ describe("api/ingest/person, somebody only an odpis names: the name and the birt
   });
 
   it("finds the page of a surname the index cuts at an apostrophe", async () => {
-    // Indexed as „d” and „obyrn”, so the surname as written is no chunk of it.
+    // Indexed as „d” and „atraly”, so the surname as written is no chunk of it.
     nodes.kajetan = person({
-      name: "Kajetan Ludwik D'obyrn",
+      name: "Kajetan Ludwik D'atraly",
       birthDate: "1971-03-14",
     });
-    payload({ name: "Kajetan Ludwik D'obyrn" });
+    payload({ name: "Kajetan Ludwik D'atraly" });
 
     const result = await handler({} as any);
 

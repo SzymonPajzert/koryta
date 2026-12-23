@@ -20,7 +20,7 @@ vi.mock("vuefire", async (importOriginal) => ({
 
 async function mount(props: Record<string, unknown> = {}) {
   return mountSuspended(WrongPersonButton, {
-    props: { id: "fact-1", personName: "Piotr Gajda", ...props },
+    props: { id: "fact-1", personName: "Piotr Kartajda", ...props },
   });
 }
 

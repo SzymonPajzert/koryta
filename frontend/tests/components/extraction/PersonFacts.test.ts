@@ -60,12 +60,12 @@ function fact(fields: Partial<ExtractionFact> = {}): ExtractionFact {
     url: "example.com/a",
     articleUrl: "example.com/a",
     articleDomain: "example.com",
-    justification: "radny PiS Piotr Gajda",
+    justification: "radny PiS Piotr Kartajda",
     fact_type: "party_membership",
-    person: "Piotr Gajda",
+    person: "Piotr Kartajda",
     party: "Prawo i Sprawiedliwość",
     personNodeId: "abc123",
-    personNodeName: "Piotr Gajda",
+    personNodeName: "Piotr Kartajda",
     tag: "v26",
     ...fields,
   } as ExtractionFact;
@@ -136,11 +136,11 @@ describe("ExtractionPersonFacts", () => {
     expect(line.find("[data-testid='person-fact-meta']").text()).toBe(
       "example.com",
     );
-    expect(line.text()).not.toContain("radny PiS Piotr Gajda");
+    expect(line.text()).not.toContain("radny PiS Piotr Kartajda");
     expect(line.find("[data-testid='verdict-buttons']").exists()).toBe(false);
 
     await openAll(section);
-    expect(lines(section)[0]!.text()).toContain("radny PiS Piotr Gajda");
+    expect(lines(section)[0]!.text()).toContain("radny PiS Piotr Kartajda");
   });
 
   it("offers a verdict in every opened line, without opening a listener", async () => {
@@ -755,7 +755,7 @@ describe("ExtractionPersonFacts", () => {
       const section = await mount();
 
       expect(section.findAll("[data-testid='person-fact']")).toHaveLength(0);
-      expect(section.text()).not.toContain("Piotr Gajda");
+      expect(section.text()).not.toContain("Piotr Kartajda");
       expect(section.text()).not.toContain("radny PiS");
       expect(section.html()).not.toContain("Prawo i Sprawiedliwość");
     });

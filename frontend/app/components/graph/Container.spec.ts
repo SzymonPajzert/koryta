@@ -102,7 +102,7 @@ describe("GraphContainer unit tests", () => {
       // more PiS and no second „Inne”.
       "6": { name: "Adam Nowicki", type: "circle", parties: ["Inne", "PiS"] },
       // Its own wine since 2026-11-28.
-      "7": { name: "Marta Zając", type: "circle", parties: ["Razem"] },
+      "7": { name: "Marta Zszywka", type: "circle", parties: ["Razem"] },
     };
 
     const component = await mountSuspended(Container, {

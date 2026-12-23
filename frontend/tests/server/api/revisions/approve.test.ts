@@ -453,7 +453,7 @@ describe("api/revisions/approve", () => {
       // the relation is missing.
       storeEdgeRevision({ source: "node-a", target: "node-b" });
       stored["nodes/node-a"] = { name: "Anna Nowak" };
-      stored["nodes/node-b"] = { name: "Bogdan Lis", published: true };
+      stored["nodes/node-b"] = { name: "Bogdan Testowski", published: true };
       requestApproval({ publish: true });
 
       await expect(handler({} as never)).rejects.toMatchObject({
@@ -468,12 +468,12 @@ describe("api/revisions/approve", () => {
     it("refuses to publish a relation whose target page is still a draft", async () => {
       storeEdgeRevision({ source: "node-a", target: "node-b" });
       stored["nodes/node-a"] = { name: "Anna Nowak", published: true };
-      stored["nodes/node-b"] = { name: "Bogdan Lis" };
+      stored["nodes/node-b"] = { name: "Bogdan Testowski" };
       requestApproval({ publish: true });
 
       await expect(handler({} as never)).rejects.toMatchObject({
         statusCode: 400,
-        message: expect.stringContaining("Bogdan Lis"),
+        message: expect.stringContaining("Bogdan Testowski"),
       });
       expect(mockCommit).not.toHaveBeenCalled();
     });
@@ -481,18 +481,18 @@ describe("api/revisions/approve", () => {
     it("names both pages when neither of them is live", async () => {
       storeEdgeRevision({ source: "node-a", target: "node-b" });
       stored["nodes/node-a"] = { name: "Anna Nowak" };
-      stored["nodes/node-b"] = { name: "Bogdan Lis" };
+      stored["nodes/node-b"] = { name: "Bogdan Testowski" };
       requestApproval({ publish: true });
 
       await expect(handler({} as never)).rejects.toMatchObject({
-        message: expect.stringMatching(/Anna Nowak.*Bogdan Lis/),
+        message: expect.stringMatching(/Anna Nowak.*Bogdan Testowski/),
       });
     });
 
     it("publishes a relation whose two pages are both live", async () => {
       storeEdgeRevision({ source: "node-a", target: "node-b" });
       stored["nodes/node-a"] = { name: "Anna Nowak", published: true };
-      stored["nodes/node-b"] = { name: "Bogdan Lis", published: true };
+      stored["nodes/node-b"] = { name: "Bogdan Testowski", published: true };
       requestApproval({ publish: true });
 
       const result = await handler({} as never);
@@ -515,11 +515,11 @@ describe("api/revisions/approve", () => {
         },
       );
       stored["nodes/node-a"] = { name: "Anna Nowak", published: true };
-      stored["nodes/node-b"] = { name: "Bogdan Lis", published: false };
+      stored["nodes/node-b"] = { name: "Bogdan Testowski", published: false };
 
       await expect(handler({} as never)).rejects.toMatchObject({
         statusCode: 400,
-        message: expect.stringContaining("Bogdan Lis"),
+        message: expect.stringContaining("Bogdan Testowski"),
       });
       expect(mockCommit).not.toHaveBeenCalled();
     });
@@ -531,7 +531,7 @@ describe("api/revisions/approve", () => {
       // relation between two drafts.
       storeEdgeRevision({ source: "node-a", target: "node-b", type: "owns" });
       stored["nodes/node-a"] = { name: "Anna Nowak" };
-      stored["nodes/node-b"] = { name: "Bogdan Lis" };
+      stored["nodes/node-b"] = { name: "Bogdan Testowski" };
 
       const result = await handler({} as never);
 
@@ -547,7 +547,7 @@ describe("api/revisions/approve", () => {
         { source: "node-a", target: "node-b", published: true },
       );
       stored["nodes/node-a"] = { name: "Anna Nowak" };
-      stored["nodes/node-b"] = { name: "Bogdan Lis" };
+      stored["nodes/node-b"] = { name: "Bogdan Testowski" };
       requestApproval({ publish: false });
 
       const result = await handler({} as never);
@@ -564,7 +564,7 @@ describe("api/revisions/approve", () => {
         { source: "node-a", target: "node-c", published: true },
       );
       stored["nodes/node-a"] = { name: "Anna Nowak", published: true };
-      stored["nodes/node-b"] = { name: "Bogdan Lis", published: true };
+      stored["nodes/node-b"] = { name: "Bogdan Testowski", published: true };
       stored["nodes/node-c"] = { name: "Celina Mak" };
 
       await expect(handler({} as never)).rejects.toMatchObject({

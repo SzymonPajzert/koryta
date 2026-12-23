@@ -10,9 +10,9 @@ function fact(fields: Partial<ExtractionFact> = {}): ExtractionFact {
     url: "example.com/a",
     articleUrl: "example.com/a",
     articleDomain: "example.com",
-    justification: "radny PiS Piotr Gajda",
+    justification: "radny PiS Piotr Kartajda",
     fact_type: "party_membership",
-    person: "Piotr Gajda",
+    person: "Piotr Kartajda",
     party: "Prawo i Sprawiedliwość",
     tag: "v26",
     ...fields,
@@ -23,7 +23,7 @@ describe("ExtractionCard", () => {
   it("says nothing about the graph when nobody was matched", async () => {
     const card = await mountSuspended(Card, { props: { fact: fact() } });
 
-    expect(card.text()).toContain("Piotr Gajda");
+    expect(card.text()).toContain("Piotr Kartajda");
     expect(card.text()).toContain("osoba");
     expect(card.text()).not.toContain("osoba w bazie");
     // No match, nothing to dispute.
@@ -36,14 +36,16 @@ describe("ExtractionCard", () => {
       props: {
         fact: fact({
           personNodeId: "KIZV3jJgniMdX7AoRxN9",
-          personNodeName: "Piotr Gajda",
+          personNodeName: "Piotr Kartajda",
         }),
       },
     });
 
     expect(card.text()).toContain("osoba w bazie");
     expect(
-      card.find("a[href='/osoba/piotr-gajda-KIZV3jJgniMdX7AoRxN9']").exists(),
+      card
+        .find("a[href='/osoba/piotr-kartajda-KIZV3jJgniMdX7AoRxN9']")
+        .exists(),
     ).toBe(true);
   });
 
@@ -73,7 +75,7 @@ describe("ExtractionCard", () => {
       props: {
         fact: fact({
           personNodeId: "KIZV3jJgniMdX7AoRxN9",
-          personNodeName: "Piotr Gajda",
+          personNodeName: "Piotr Kartajda",
         }),
       },
     });
@@ -86,7 +88,7 @@ describe("ExtractionCard", () => {
       props: {
         fact: fact({
           personNodeId: "KIZV3jJgniMdX7AoRxN9",
-          personNodeName: "Piotr Gajda",
+          personNodeName: "Piotr Kartajda",
           stats: { votes: { wrongPerson: 1 } } as ExtractionFact["stats"],
         }),
       },
@@ -103,7 +105,7 @@ describe("ExtractionCard", () => {
         fact: fact({
           id: undefined,
           personNodeId: "KIZV3jJgniMdX7AoRxN9",
-          personNodeName: "Piotr Gajda",
+          personNodeName: "Piotr Kartajda",
         }),
       },
     });
@@ -140,7 +142,7 @@ describe("ExtractionCard", () => {
         organization: "Spółka Wodna",
         role: "prezes zarządu",
         personNodeId: "KIZV3jJgniMdX7AoRxN9",
-        personNodeName: "Piotr Gajda",
+        personNodeName: "Piotr Kartajda",
         ...fields,
       });
 
@@ -170,7 +172,7 @@ describe("ExtractionCard", () => {
         props: {
           fact: fact({
             personNodeId: "KIZV3jJgniMdX7AoRxN9",
-            personNodeName: "Piotr Gajda",
+            personNodeName: "Piotr Kartajda",
           }),
           canPromote: true,
         },
@@ -233,7 +235,9 @@ describe("ExtractionCard", () => {
     it("asks for a short quote whole, in one directive", async () => {
       const card = await mountSuspended(Card, {
         props: {
-          fact: fact({ justification_in_text: "prezes banku Mariola Nowak" }),
+          fact: fact({
+            justification_in_text: "prezes banku Mariola Próbnicka",
+          }),
         },
       });
 
@@ -269,7 +273,7 @@ describe("ExtractionCard", () => {
             justification_in_text:
               "Rafał Trzaskowski (Koalicja Obywatelska) Warszawiak i prezydent " +
               "stolicy od 2018 roku. Trzaskowski wychował się w rodzinie " +
-              "artystycznej. Przyrodnim bratem Trzaskowskiego jest Piotr Ferster.",
+              "artystycznej. Przyrodnim bratem Trzaskowskiego jest Piotr Kartonster.",
           }),
         },
       });
@@ -294,7 +298,8 @@ describe("ExtractionCard", () => {
       const card = await mountSuspended(Card, {
         props: {
           fact: fact({
-            justification_in_text: "prezes banku Mariola Nowak , radna miasta",
+            justification_in_text:
+              "prezes banku Mariola Próbnicka , radna miasta",
           }),
         },
       });
@@ -304,7 +309,7 @@ describe("ExtractionCard", () => {
       // Normalised the same way the fragment is: what the article renders is
       // what a reader will be searching for.
       expect(writeText).toHaveBeenCalledWith(
-        "prezes banku Mariola Nowak, radna miasta",
+        "prezes banku Mariola Próbnicka, radna miasta",
       );
     });
 

@@ -190,7 +190,7 @@ describe("api/ingest/extraction", () => {
               url: "https://example.com/a",
               justification: "kierował zorganizowaną grupą",
               fact_type: "affair_involvement",
-              person: "Zbigniew Ziobro",
+              person: "Zbigniew Fikcjusz",
               role: "kierujący zorganizowaną grupą przestępczą",
               affair: "Fundusz Sprawiedliwości",
             },
@@ -206,7 +206,7 @@ describe("api/ingest/extraction", () => {
       expect.anything(),
       expect.objectContaining({
         fact_type: "affair_involvement",
-        person: "Zbigniew Ziobro",
+        person: "Zbigniew Fikcjusz",
         role: "kierujący zorganizowaną grupą przestępczą",
         affair: "Fundusz Sprawiedliwości",
       }),
@@ -252,7 +252,10 @@ describe("api/ingest/extraction", () => {
     // carries facts about several of them - so which fact belongs to which
     // person is settled here, by name.
     it("links each fact to the confirmed person its subject names", async () => {
-      personNodes.set("gajda-id", { name: "Piotr Gajda", type: "person" });
+      personNodes.set("kartajda-id", {
+        name: "Piotr Kartajda",
+        type: "person",
+      });
       personNodes.set("kozlowski-id", {
         name: "Krzysztof Kozłowski",
         type: "person",
@@ -265,13 +268,13 @@ describe("api/ingest/extraction", () => {
             title: null,
             publication_date: null,
             tag: "v26",
-            koryta_ids: ["gajda-id", "kozlowski-id"],
+            koryta_ids: ["kartajda-id", "kozlowski-id"],
             extracted_facts: [
               {
                 url: "sulejow.naszemiasto.pl/a",
-                justification: "radny PiS Piotr Gajda",
+                justification: "radny PiS Piotr Kartajda",
                 fact_type: "party_membership",
-                person: "Piotr Gajda",
+                person: "Piotr Kartajda",
                 party: "Prawo i Sprawiedliwość",
               },
               {
@@ -293,8 +296,8 @@ describe("api/ingest/extraction", () => {
         1,
         expect.anything(),
         expect.objectContaining({
-          personNodeId: "gajda-id",
-          personNodeName: "Piotr Gajda",
+          personNodeId: "kartajda-id",
+          personNodeName: "Piotr Kartajda",
         }),
       );
       // The node's own spelling is stored, not the article's, because it is
@@ -418,12 +421,12 @@ describe("api/ingest/extraction", () => {
     it("links a fact that leaves out the middle name the page carries", async () => {
       // The page has every given name the register knows; the article, as
       // articles do, has two of them.
-      personNodes.set("sikon-id", {
-        name: "Antoni Ignacy Sikoń",
+      personNodes.set("atrapon-id", {
+        name: "Antoni Ignacy Atrapoń",
         type: "person",
       });
-      personNodes.set("wach-id", {
-        name: "Urszula Lucyna Wach Górny",
+      personNodes.set("wzor-id", {
+        name: "Urszula Lucyna Wzór Modelak",
         type: "person",
       });
       mockReadBody.mockResolvedValue({
@@ -434,20 +437,20 @@ describe("api/ingest/extraction", () => {
             title: null,
             publication_date: null,
             tag: "v26",
-            koryta_ids: ["sikon-id", "wach-id"],
+            koryta_ids: ["atrapon-id", "wzor-id"],
             extracted_facts: [
               {
                 url: "example.com/a",
-                justification: "prezes Antoni Sikoń",
+                justification: "prezes Antoni Atrapoń",
                 fact_type: "employment",
-                person: "Antoni Sikoń",
+                person: "Antoni Atrapoń",
                 organization: "Orlen",
               },
               {
                 url: "example.com/a",
-                justification: "radna Urszula Wach-Górny",
+                justification: "radna Urszula Wzór-Modelak",
                 fact_type: "employment",
-                person: "Urszula Wach-Górny",
+                person: "Urszula Wzór-Modelak",
                 organization: "Rada Miasta",
               },
             ],
@@ -461,14 +464,14 @@ describe("api/ingest/extraction", () => {
         1,
         expect.anything(),
         expect.objectContaining({
-          personNodeId: "sikon-id",
-          personNodeName: "Antoni Ignacy Sikoń",
+          personNodeId: "atrapon-id",
+          personNodeName: "Antoni Ignacy Atrapoń",
         }),
       );
       expect(mockBatchSet).toHaveBeenNthCalledWith(
         2,
         expect.anything(),
-        expect.objectContaining({ personNodeId: "wach-id" }),
+        expect.objectContaining({ personNodeId: "wzor-id" }),
       );
     });
 
@@ -637,14 +640,19 @@ describe("api/ingest/extraction", () => {
     });
 
     it("writes the recounted total onto every person the batch named", async () => {
-      personNodes.set("gajda-id", { name: "Piotr Gajda", type: "person" });
+      personNodes.set("kartajda-id", {
+        name: "Piotr Kartajda",
+        type: "person",
+      });
       mockFactCount.mockResolvedValue({ data: () => ({ count: 7 }) });
-      mockReadBody.mockResolvedValue(batchAbout("gajda-id", "Piotr Gajda"));
+      mockReadBody.mockResolvedValue(
+        batchAbout("kartajda-id", "Piotr Kartajda"),
+      );
 
       const result = await handler({} as any);
 
       expect(result).toEqual({ status: "ok", count: 1, peopleUpdated: 1 });
-      expect(mockNodeUpdate).toHaveBeenCalledWith("gajda-id", {
+      expect(mockNodeUpdate).toHaveBeenCalledWith("kartajda-id", {
         "stats.factsCount": 7,
       });
     });
@@ -653,21 +661,28 @@ describe("api/ingest/extraction", () => {
      * batch would otherwise leave the table ordered by a number twice as big
      * as the facts behind it. Two facts about one person are one recount. */
     it("counts the collection once per person, not once per fact", async () => {
-      personNodes.set("gajda-id", { name: "Piotr Gajda", type: "person" });
+      personNodes.set("kartajda-id", {
+        name: "Piotr Kartajda",
+        type: "person",
+      });
       mockFactCount.mockResolvedValue({ data: () => ({ count: 2 }) });
-      mockReadBody.mockResolvedValue(batchAbout("gajda-id", "Piotr Gajda", 2));
+      mockReadBody.mockResolvedValue(
+        batchAbout("kartajda-id", "Piotr Kartajda", 2),
+      );
 
       await handler({} as any);
 
       expect(mockFactCount).toHaveBeenCalledTimes(1);
       expect(mockNodeUpdate).toHaveBeenCalledTimes(1);
-      expect(mockNodeUpdate).toHaveBeenCalledWith("gajda-id", {
+      expect(mockNodeUpdate).toHaveBeenCalledWith("kartajda-id", {
         "stats.factsCount": 2,
       });
     });
 
     it("touches nobody when no fact was matched to a person", async () => {
-      mockReadBody.mockResolvedValue(batchAbout("gajda-id", "Piotr Gajda"));
+      mockReadBody.mockResolvedValue(
+        batchAbout("kartajda-id", "Piotr Kartajda"),
+      );
 
       const result = await handler({} as any);
 
@@ -680,9 +695,14 @@ describe("api/ingest/extraction", () => {
      * pipeline would retry - and duplicate. /api/stats/computeNodes recomputes
      * the field from the collection anyway. */
     it("still reports success when the counter cannot be written", async () => {
-      personNodes.set("gajda-id", { name: "Piotr Gajda", type: "person" });
+      personNodes.set("kartajda-id", {
+        name: "Piotr Kartajda",
+        type: "person",
+      });
       mockNodeUpdate.mockRejectedValue(new Error("NOT_FOUND"));
-      mockReadBody.mockResolvedValue(batchAbout("gajda-id", "Piotr Gajda"));
+      mockReadBody.mockResolvedValue(
+        batchAbout("kartajda-id", "Piotr Kartajda"),
+      );
 
       const result = await handler({} as any);
 

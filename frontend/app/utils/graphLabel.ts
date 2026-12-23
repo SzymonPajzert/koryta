@@ -62,7 +62,7 @@ export function wrapLabel(
  *
  * A page carries every given name the register knows, and a circle on the
  * graph is captioned by the first name and the surname alone
- * (`shortPersonName`): "Antoni Ignacy Sikoń" is "Antoni Sikoń" there, as the
+ * (`shortPersonName`): "Antoni Ignacy Atrapoń" is "Antoni Atrapoń" there, as the
  * press would write him, and the page one click away says the rest.
  *
  * The outer ring of a two hop graph is drawn at fourteen characters over two

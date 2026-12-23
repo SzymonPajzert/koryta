@@ -20,13 +20,13 @@ function fact(fields: Partial<ExtractionFact> = {}): ExtractionFact {
     url: "example.com/a",
     articleUrl: "example.com/a",
     articleDomain: "example.com",
-    justification: "prezesem spółki został Piotr Gajda",
+    justification: "prezesem spółki został Piotr Kartajda",
     fact_type: "employment",
-    person: "Piotr Gajda",
+    person: "Piotr Kartajda",
     organization: "Wodociągi Miejskie",
     role: "prezes",
     personNodeId: "abc123",
-    personNodeName: "Piotr Gajda",
+    personNodeName: "Piotr Kartajda",
     tag: "v26",
     ...fields,
   } as ExtractionFact;
@@ -56,7 +56,7 @@ describe("ExtractionAddToNoteButton", () => {
         {
           kind: "source",
           url: "https://example.com/a",
-          note: "Zatrudnienie: Piotr Gajda - prezes - Wodociągi Miejskie. Cytat z artykułu: „prezesem spółki został Piotr Gajda”",
+          note: "Zatrudnienie: Piotr Kartajda - prezes - Wodociągi Miejskie. Cytat z artykułu: „prezesem spółki został Piotr Kartajda”",
         },
       ],
     });
@@ -93,7 +93,7 @@ describe("ExtractionAddToNoteButton", () => {
           // Matched on the quote inside the entry, not on the whole of it: the
           // note is the reader's own text and they may write around the
           // citation.
-          note: "Ważne: prezesem spółki został Piotr Gajda - sprawdzić KRS",
+          note: "Ważne: prezesem spółki został Piotr Kartajda - sprawdzić KRS",
         },
       ],
     };
@@ -136,7 +136,7 @@ describe("ExtractionAddToNoteButton", () => {
     expect(saveNote.mock.calls[0]![0].sources[0]).toEqual({
       kind: "source",
       url: "https://example.com/a",
-      note: "Zatrudnienie: Piotr Gajda - prezes - Wodociągi Miejskie.",
+      note: "Zatrudnienie: Piotr Kartajda - prezes - Wodociągi Miejskie.",
     });
   });
 });

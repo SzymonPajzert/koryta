@@ -627,7 +627,7 @@ describe("POST /api/stats/computeNodes", () => {
         id: "radny",
         data: () => ({
           type: "person",
-          name: "Robert Wójcik",
+          name: "Robert Wózkarski",
           published: true,
           revision_id: "rev-radny",
         }),
@@ -639,7 +639,7 @@ describe("POST /api/stats/computeNodes", () => {
       {
         // Nobody has published him, nor did an import write him.
         id: "imiennik",
-        data: () => ({ type: "person", name: "Robert Wójcik" }),
+        data: () => ({ type: "person", name: "Robert Wózkarski" }),
       },
       {
         id: "teryt1811",

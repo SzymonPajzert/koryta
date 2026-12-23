@@ -69,12 +69,12 @@ describe("/api/nodes listing", () => {
     state.docs = [
       node("survivor", {
         type: "person",
-        name: "TAIDA MUCHLA JASTRZĘBSKA",
+        name: "TAMARA NIBYLA PRZYKŁADECKA",
         stats: { isApproved: false },
       }),
       node("duplicate", {
         type: "person",
-        name: "TAIDA MUCHLA JASTRZĘBSKA",
+        name: "TAMARA NIBYLA PRZYKŁADECKA",
         stats: { isApproved: false },
         deleted: true,
         merged_into: "survivor",

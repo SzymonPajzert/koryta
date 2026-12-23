@@ -393,7 +393,7 @@ function updatedPerson(
   if (body.birthDate && !stored.birthDate) learned.birthDate = body.birthDate;
   // Written into, never rewritten. The pipeline names a person with every given
   // name the register knows, and a page made when it took the shortest spelling
-  // instead - "Antoni Sikoń" for Antoni Ignacy Sikoń - stayed short: 492 pages
+  // instead - "Antoni Atrapoń" for Antoni Ignacy Atrapoń - stayed short: 492 pages
   // on 2026-10-09, 73 of them live. So did the hyphen of a double surname,
   // which the register cannot write and the pipeline takes from PKW or
   // Wikipedia: 430 pages of 2026-10-11 were titled "Nowak Rudnik", and 99 of
@@ -1090,13 +1090,13 @@ async function lookupPersonDoc(
  * `people_merged` sends the id of a page it matched without having to choose
  * between two, and for a page with no register link that match is the name
  * alone (`koryta_candidates`), made until 2026-10-10 without a look at the
- * birth date the page stores. Krzysztof Hetman's is the case this was asked
- * about. His page - the PSL MEP, born 1974-06-27, published, linking
- * Wikipedia and no register entry - was tied by name to rejestr.io entry
- * 1203566, a Krzysztof Hetman born 1963-10-10 who sat on a board at KRS
- * 0000087470 in 2006-2021. Sent as planned on 10-10, the payload would have
- * linked the live page to the namesake in a revision approved because the
- * page is live, and left the namesake's seat on it for a reviewer.
+ * birth date the page stores. Krzysztof Latawiecki's is the case this was asked
+ * about. His page - an MEP, born 1974-09-05, published, linking Wikipedia
+ * and no register entry - was tied by name to rejestr.io entry 9000501, a
+ * Krzysztof Latawiecki born 1963-04-22 who had sat on a board. Sent as planned
+ * on 10-10, the payload would have linked the live page to the namesake in
+ * a revision approved because the page is live, and left the namesake's
+ * seat on it for a reviewer.
  *
  * Refused whole rather than written in part: a page of somebody born on
  * another day is somebody else's, so nothing the payload says - the link, the
@@ -1138,11 +1138,11 @@ function refuseAnotherBirthDate(
  * the 2026-10-10 export does. `people_merged` sends the id of the page it
  * matched a row to, and a row holding two entries is filed under one of them
  * (`one_register_entry`), so the page of one person was reached under the
- * other's link. Tadeusz Rozpara's is the case this was asked about. His page -
- * president of Bełchatów in 1994-2002 - links https://rejestr.io/osoby/1220490,
- * whose seats are in Bełchatów's companies and whose birth date, 1953-12-01,
+ * other's link. Tadeusz Bajkora's is the case this was asked about. His page -
+ * a town's former president - links https://rejestr.io/osoby/9000511,
+ * whose seats are in the town's companies and whose birth date, 1953-06-14,
  * the page stores too. The 10-06 `people_merged` grouped him by name and a
- * birth year within one with a namesake born 1952-04-25, entry 670747, and the
+ * birth year within one with a namesake born 1952-09-07, entry 9000512, and the
  * payload went out under the lower number. Written as it came, his live page
  * would have been linked to a stranger, and the revision approved because the
  * page is live. Of the 9,539 payloads of that run's plan, 12 reached a page
@@ -1153,8 +1153,7 @@ function refuseAnotherBirthDate(
  * register entry is one human, so nothing a payload of another entry says -
  * the date, the name, the jobs - is the page's. Keeping the page's link and
  * writing the rest, as this did first, would have given five of those 12
- * pages (Dzikowska, Matuszewska, Czaja, Wyszyński, Przybylska) the namesake's
- * birth date.
+ * pages the namesake's birth date.
  *
  * Every page that links an entry, not only the live ones. A draft's revision
  * waits for a reviewer, but the document is rewritten with it, and the link
@@ -1403,7 +1402,7 @@ function linksAnotherEntry(stored: unknown, sent: string | undefined): boolean {
  *
  * Compared to the precision both have: a year alone is compared with the
  * year of the other side, so a page storing "1974" is born on another day
- * than a payload born in 1963 but not than one born 1974-06-27. No date, ""
+ * than a payload born in 1963 but not than one born 1974-09-05. No date, ""
  * and a date in any other shape say nothing, and contradict nothing. Every
  * dated page of the 2026-10-10 export stores a full date (1,833; 106 store
  * ""), and both writers - this ingest and the edit form - take nothing else,
@@ -1439,8 +1438,8 @@ function isoBirthDate(value: unknown): string | undefined {
  * whose index predates that.
  *
  * And the last word as the index holds it (`indexedWords`), which drops an
- * apostrophe or a full stop the way a space would: „D'obyrn” is indexed as „d”
- * and „obyrn”, so the surname as written finds only a page indexed before
+ * apostrophe or a full stop the way a space would: „D'atraly” is indexed as „d”
+ * and „atraly”, so the surname as written finds only a page indexed before
  * that, and its last word every page since. */
 async function namesakes(
   ctx: Context,

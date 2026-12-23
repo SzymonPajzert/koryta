@@ -12,7 +12,7 @@ import { pageIsPublic } from "../../shared/model";
  * created between two runs had no `stats` at all and was silently absent from
  * search. The pages worked, the entries could be linked and voted on, and
  * typing the name found nothing: that is how a person the scrapers ingested on
- * 2026-08-21 (`/osoba/ZJNaVX4vvTNAiKfSLj8f`) came to be reported as unfindable.
+ * 2026-08-21 came to be reported as unfindable.
  *
  * Measured against production on 2026-08-23: 474 people and 204 companies were
  * invisible to search this way, plus 55 articles, which search does not read.

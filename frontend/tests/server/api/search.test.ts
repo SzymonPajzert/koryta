@@ -524,17 +524,17 @@ describe("/api/search", () => {
     // redirect, and puts the duplicate back in front of them under the very
     // name the merge was meant to stop showing twice.
     respondWith({
-      "roman ludwiczuk": [
-        doc("dup", "Roman Ludwiczuk", {
+      "roman nibylak": [
+        doc("dup", "Roman Nibylak", {
           deleted: true,
           merged_into: "keep",
           published: false,
         }),
-        doc("keep", "Roman Ludwiczuk"),
+        doc("keep", "Roman Nibylak"),
       ],
     });
 
-    expect((await search("Roman Ludwiczuk")).map((r: any) => r.id)).toEqual([
+    expect((await search("Roman Nibylak")).map((r: any) => r.id)).toEqual([
       "keep",
     ]);
   });
@@ -1113,14 +1113,14 @@ describe("/api/search", () => {
   });
 
   describe("the line under a person", () => {
-    /** Robert Wójcik with every scope of his line stored by computeNodes,
+    /** Robert Wózkarski with every scope of his line stored by computeNodes,
      * and edge stats that still hold every tie the lines name unless
      * `approvedTargets` says otherwise. */
-    const wojcik = (
+    const wozkarski = (
       extra: Record<string, unknown> = {},
       approvedTargets = ["teryt1811", "mzbm"],
     ) =>
-      doc("radny", "Robert Wójcik", {
+      doc("radny", "Robert Wózkarski", {
         parties: ["PiS", "Inne"],
         stats: {
           searchLine: {
@@ -1154,9 +1154,9 @@ describe("/api/search", () => {
       });
 
     it("sends a published person's line off the document the passes read", async () => {
-      respondWith({ "robert wójcik": [wojcik()] });
+      respondWith({ "robert wózkarski": [wozkarski()] });
 
-      const [hit] = await search("Robert Wójcik");
+      const [hit] = await search("Robert Wózkarski");
 
       expect(hit!.line).toEqual({
         where: "Mielec",
@@ -1170,9 +1170,9 @@ describe("/api/search", () => {
     });
 
     it("tells a logged out reader of a draft only what its teaser shows", async () => {
-      respondWith({ "robert wójcik": [wojcik({ published: false })] });
+      respondWith({ "robert wózkarski": [wozkarski({ published: false })] });
 
-      const [hit] = await search("Robert Wójcik");
+      const [hit] = await search("Robert Wózkarski");
       expect(hit!.line).toEqual({
         where: "Jelenia Góra",
         what: "„WODNIK”",
@@ -1180,17 +1180,17 @@ describe("/api/search", () => {
       });
 
       vi.clearAllMocks();
-      respondWith({ "robert wójcik": [wojcik({ published: false })] });
-      const [signedIn] = await searchSignedIn("Robert Wójcik");
+      respondWith({ "robert wózkarski": [wozkarski({ published: false })] });
+      const [signedIn] = await searchSignedIn("Robert Wózkarski");
       expect(signedIn!.line).toEqual({ where: "Rzeszów", what: "AGROHURT" });
     });
 
     it("drops a stored line whose tie the person has lost since", async () => {
       // The run the line names is gone from the edge stats, which the sweeper
       // keeps current: a namesake's run taken off the page.
-      respondWith({ "robert wójcik": [wojcik({}, ["mzbm"])] });
+      respondWith({ "robert wózkarski": [wozkarski({}, ["mzbm"])] });
 
-      const [hit] = await search("Robert Wójcik");
+      const [hit] = await search("Robert Wózkarski");
 
       expect(hit!.line).toEqual({ parties: ["PiS"] });
     });

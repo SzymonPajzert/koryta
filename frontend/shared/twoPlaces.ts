@@ -4,10 +4,8 @@
  * candidacies do is two people. The upload sends every PKW record nothing
  * contradicts since 2026-10-07, so several namesakes' records can sit on one
  * page, unpublished, for a reviewer to reject - and the publish click is where
- * they slip through. Mariusz Michał Wiśniewski's 2014 runs in Poznań and powiat
- * grójecki went live with his page on 2026-10-07, Jacek Wojciech Kowalski's
- * 2002 runs in powiat gnieźnieński and kozienicki with his on 2026-10-14, both
- * from the publish dialog with every relation ticked.
+ * they slip through. Two pages went live with such runs, on 2026-10-07 and
+ * 2026-10-14, both from the publish dialog with every relation ticked.
  *
  * The rule is `test_nobody_stands_in_two_places_at_once` in
  * data/pipelines/src/tests/pipelines/test_invariants.py, the night's check that
