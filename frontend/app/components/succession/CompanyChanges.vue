@@ -427,14 +427,15 @@ const NO_ROLE = "Funkcja niepodana w rejestrze";
 
 const route = useRoute();
 const router = useRouter();
-// See `usePersonSuccessions`: the current user, not the whole auth state,
-// which would open a Firestore subscription this never reads.
+// The current user, not the whole auth state, which would open a Firestore
+// subscription this never reads.
 const user = useCurrentUser();
 
 /** `latest` put in the query rather than left to `authFetch`, which adds it in
  * an `onRequest` that returns early on the server - so the SSR request goes
  * out anonymous and `useFetch`, already holding that answer, never repeats it
- * in the browser. See `usePersonSuccessions`, which says it at length. */
+ * in the browser. It watches a reactive query, so this one repeats once auth
+ * resolves there. */
 const query = computed(() => ({
   companyId: props.companyId,
   ...(user.value || route.query.latest !== undefined
