@@ -2,14 +2,13 @@ import { getFirestore } from "firebase-admin/firestore";
 import type { DocumentReference } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { requireAdmin } from "~~/server/utils/auth";
-import { recordAudit } from "~~/server/utils/audit";
 import { afterHandPublication } from "~~/server/utils/declarationDecisions";
 import { cascadeUnpublishEdges } from "~~/server/utils/edgePublication";
+import { setPagePublished } from "~~/server/utils/pagePublication";
 import {
   applyRevision,
   latestApplicableRevision,
 } from "~~/server/utils/revisions";
-import { CONTENT_CHANGED_AT } from "~~/shared/lastmod";
 import { notifyRevisionReviewed } from "~~/server/utils/revisionNotifications";
 import type { Revision } from "~~/shared/model";
 import { z } from "zod";
@@ -74,32 +73,8 @@ export default defineEventHandler(async (event) => {
     ? []
     : await cascadeUnpublishEdges(db, body.node_id, user);
 
-  // The node keeps only the answer, so without this nothing said who gave it
-  // or when - the one decision that settles what the public sees was the one
-  // decision leaving no trace.
   const batch = db.batch();
-  batch.update(nodeRef, {
-    published: body.published,
-    // The change this endpoint exists to make is the largest one a page ever
-    // undergoes, and it is the one the document records least: `published` is a
-    // boolean the next decision overwrites, and publishing writes no revision,
-    // so `revisions.latest_time` does not move either. Without this a page that
-    // reached the public today would advertise in the sitemap the date of the
-    // bulk ingest that created it - for most of the company pages, a 41-minute
-    // window on 2026-08-29. One more key on a write that was happening anyway,
-    // so it costs no operation. See shared/lastmod.ts.
-    [CONTENT_CHANGED_AT]: new Date().toISOString(),
-  });
-  recordAudit(
-    db,
-    {
-      action: body.published ? "publish" : "unpublish",
-      collection: "nodes",
-      target_id: body.node_id,
-      user: user.uid,
-    },
-    batch,
-  );
+  setPagePublished(db, batch, body.node_id, body.published, user);
   await batch.commit();
 
   // Every cached page that counts this node - the explore endpoints, the stats
