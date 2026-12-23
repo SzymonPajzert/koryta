@@ -458,7 +458,9 @@ def test_a_day_outside_its_term_dates_nothing():
     # A seat won beside a mayor's ends on the vote day; none is taken over then.
     vote_day = Event(one, "ended", date(2024, 4, 7), "effective", None, "pdf")
     assert merge([vote_day])[0].day == date(2024, 4, 7)
-    assert merge([replace(vote_day, role="took_over")])[0].day is None
+    (loser,) = [c for c in POOL._by_key[("14", "jaw")]]
+    took_over = replace(vote_day, candidacy=loser, role="took_over")
+    assert merge([took_over])[0].day is None
     # A term runs to its last day, past the vote for the next one.
     for year, day, dated in (
         (2018, date(2024, 4, 21), True),
@@ -468,6 +470,29 @@ def test_a_day_outside_its_term_dates_nothing():
     ):
         earlier = replace(vote_day, candidacy=replace(one, election_year=year), day=day)
         assert merge([earlier])[0].day == (day if dated else None)
+
+
+def test_a_change_goes_to_the_side_pkw_says_it_can_be():
+    (winner,) = [c for c in POOL._by_key[("14", "kra")]]
+    (loser,) = [c for c in POOL._by_key[("14", "jaw")]]
+    left = Event(winner, "ended", date(2024, 6, 26), "decided", None, "expiry")
+    filled = Event(winner, "took_over", date(2024, 7, 8), "decided", None, "filling")
+    # The decision filling the seat names who left it: they took nothing over.
+    assert [(c.role, c.day) for c in merge([left, filled])] == [
+        ("ended", date(2024, 6, 26))
+    ]
+    assert merge([filled]) == []
+
+    came_in = replace(filled, candidacy=loser)
+    cited = replace(left, candidacy=loser, day_kind="cited")
+    # And whoever came in did not leave before they did, or on that day.
+    for day in (date(2024, 6, 26), date(2024, 7, 8)):
+        assert [c.role for c in merge([came_in, replace(cited, day=day)])] == [
+            "took_over"
+        ]
+    # They may leave later.
+    gave_up = replace(cited, day=date(2025, 3, 31), day_kind="effective")
+    assert [c.role for c in merge([came_in, gave_up])] == ["took_over", "ended"]
 
 
 def test_merge_keeps_the_most_precise_day_and_any_reason():

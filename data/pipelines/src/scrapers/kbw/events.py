@@ -240,8 +240,8 @@ def merge(events: Iterable[Event]) -> list[Change]:
     grouped: dict[tuple, list[Event]] = {}
     for event in map(in_term, events):
         grouped.setdefault((event.candidacy.key, event.role), []).append(event)
-    out = []
-    for group in grouped.values():
+    changes = {}
+    for side, group in grouped.items():
         ranked = sorted(
             group, key=lambda e: (e.day is None, DAY_KINDS.index(e.day_kind))
         )
@@ -251,14 +251,32 @@ def merge(events: Iterable[Event]) -> list[Change]:
             (e.reason for e in ranked if e.reason), key=lambda r: r == OTHER_OFFICE
         )
         reason = reasons[0] if reasons else None
-        out.append(
-            Change(
-                candidacy=best.candidacy,
-                role=best.role,
-                day=best.day,
-                day_kind=best.day_kind if best.day else None,
-                reason=reason,
-                sources=tuple(sorted({e.source for e in group})),
-            )
+        changes[side] = Change(
+            candidacy=best.candidacy,
+            role=best.role,
+            day=best.day,
+            day_kind=best.day_kind if best.day else None,
+            reason=reason,
+            sources=tuple(sorted({e.source for e in group})),
         )
-    return out
+    return [
+        change
+        for (run, _), change in changes.items()
+        if not _the_other_ones(change, changes.get((run, TOOK_OVER)))
+    ]
+
+
+def _the_other_ones(change: Change, takeover: Change | None) -> bool:
+    """Whether the change happened to the other councillor its decision names:
+    one filling a seat names who left it too, and the wording does not always
+    tell them apart. Who won the vote has no seat to take over from the list,
+    and who came in from it has not left on that day or before."""
+    if change.role == TOOK_OVER:
+        return change.candidacy.won is True
+    return (
+        change.candidacy.won is not True
+        and takeover is not None
+        and change.day is not None
+        and takeover.day is not None
+        and change.day <= takeover.day
+    )
