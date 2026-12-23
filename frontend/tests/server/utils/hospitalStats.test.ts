@@ -47,6 +47,9 @@ function person(
   return { id, name: id, parties, published: true, ...overrides };
 }
 
+/** The organs in neither breakdown. */
+const OTHER_KINDS = ["komisja_rewizyjna", "inny", "nieznany", "brak"];
+
 const build = (input: {
   places: HospitalPlaceRow[];
   edges?: BoardEdgeRow[];
@@ -174,9 +177,9 @@ describe("buildHospitalStats", () => {
     expect(stats.unpaid.hospitals).toBe(1);
     expect(stats.unpaid.seats).toBe(1);
     // "no organ registered" is not evidence of a paid one: most SPZOZ never
-    // file their rada społeczna, so those sit out of both breakdowns.
-    expect(stats.other.hospitals).toBe(2);
-    expect(stats.other.seats).toBe(2);
+    // file their rada społeczna, so those sit out of both breakdowns. The page
+    // only counts them, so the response has their number and no rows.
+    expect(stats.other).toEqual({ kinds: OTHER_KINDS, hospitals: 2 });
     expect(stats.paid.byParty).toEqual([
       { party: "PiS", seats: 1, people: 1, hospitals: 1 },
     ]);
@@ -315,12 +318,7 @@ describe("buildHospitalStats", () => {
     const stats = build({ places: [] });
     expect(stats.paid.kinds).toEqual(["rada_nadzorcza"]);
     expect(stats.unpaid.kinds).toEqual(["rada_spoleczna"]);
-    expect(stats.other.kinds).toEqual([
-      "komisja_rewizyjna",
-      "inny",
-      "nieznany",
-      "brak",
-    ]);
+    expect(stats.other.kinds).toEqual(OTHER_KINDS);
   });
 
   it("sorts hospitals by seats and keeps the legal form for the exclusion note", () => {

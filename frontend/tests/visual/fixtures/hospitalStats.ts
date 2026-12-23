@@ -151,22 +151,12 @@ function unpaidGroup(): SupervisoryGroup {
   };
 }
 
-/** The hospitals with no organ in the register. Counted on the page, never
- * broken down, so the rows are empty on purpose. */
-function otherGroup(): SupervisoryGroup {
-  return {
-    kinds: ["komisja_rewizyjna", "inny", "nieznany", "brak"],
-    hospitals: 341,
-    hospitalsWithSeats: 0,
-    seats: 0,
-    endedSeats: 0,
-    seatsWithParty: 0,
-    unreviewed: 0,
-    byParty: [],
-    rows: [],
-    byRegion: [],
-  };
-}
+/** The hospitals with no organ in the register: counted on the page, never
+ * broken down. */
+const OTHER: HospitalStats["other"] = {
+  kinds: ["komisja_rewizyjna", "inny", "nieznany", "brak"],
+  hospitals: 341,
+};
 
 /** `generatedAt` is stamped at call time, not baked in: the page prints it
  * through `formatDaysAgo`, so a fixed date would read "dzisiaj" on the day the
@@ -177,6 +167,6 @@ export function hospitalStatsFixture(): HospitalStats {
     hospitals: 612,
     paid: paidGroup(),
     unpaid: unpaidGroup(),
-    other: otherGroup(),
+    other: OTHER,
   };
 }

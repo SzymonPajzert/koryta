@@ -219,8 +219,8 @@ export type HospitalStats = {
   /** Everything else: a hospital KRS records no supervisory organ for, one the
    * scrapers have not read since the field was added, and the few whose organ
    * is neither. Out of both breakdowns because there is no evidence either
-   * way. */
-  other: SupervisoryGroup;
+   * way, so the page gets their number and no rows. */
+  other: Pick<SupervisoryGroup, "kinds" | "hospitals">;
 };
 
 const PAID_KINDS: SupervisoryOrgan[] = ["rada_nadzorcza"];
@@ -629,9 +629,12 @@ export function buildHospitalStats(input: {
       );
   }
 
+  const { paid, unpaid, other } = groups;
   return {
     generatedAt: input.generatedAt,
     hospitals: hospitals.length,
-    ...groups,
+    paid,
+    unpaid,
+    other: { kinds: other.kinds, hospitals: other.hospitals },
   };
 }
