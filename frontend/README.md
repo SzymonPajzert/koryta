@@ -108,6 +108,9 @@ npm run check:duplication
 
 ```bash
 npm run typecheck
+
+# scripts/, which nuxt typecheck leaves out
+npm run typecheck:scripts
 ```
 
 ### Quick check (format + lint + types + tests)

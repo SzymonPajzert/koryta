@@ -1,0 +1,10 @@
+{
+  // `npm run typecheck:scripts`. The aliases are Nuxt's own, as the scripts
+  // read the site's modules.
+  "extends": "./.nuxt/tsconfig.server.json",
+  "compilerOptions": {
+    "types": ["node"],
+    "lib": ["esnext", "dom", "dom.iterable"]
+  },
+  "include": ["scripts/**/*.ts"]
+}

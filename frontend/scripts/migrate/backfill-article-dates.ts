@@ -292,12 +292,15 @@ async function migrate() {
   console.log(
     `\nFetching ${candidates.length} page(s), ${CONCURRENCY} at a time…`,
   );
-  const outcomes = await mapLimit(candidates, async (candidate, index) => {
+  const fetchOne = async (
+    candidate: Candidate,
+    index: number,
+  ): Promise<FetchOutcome> => {
     if ((index + 1) % 25 === 0) {
       console.log(`  fetched ${index + 1}/${candidates.length}`);
     }
     if (!candidate.sourceURL) {
-      return { kind: "failed", reason: "no sourceURL" } as FetchOutcome;
+      return { kind: "failed", reason: "no sourceURL" };
     }
     const outcome = await fetchPublishedDate(candidate.sourceURL);
     // A url that no longer answers may still say when it was captured, and
@@ -307,7 +310,8 @@ async function migrate() {
       if (fromUrl) return { kind: "dated", date: new Date(fromUrl) };
     }
     return outcome;
-  });
+  };
+  const outcomes = await mapLimit(candidates, fetchOne);
 
   const writes: { candidate: Candidate; date: Date; source: string }[] = [];
   const skipped: { candidate: Candidate; reason: string }[] = [];

@@ -49,3 +49,14 @@ jobs:
       - name: Typecheck
         run: npm run typecheck
         working-directory: frontend
+
+      # Two scripts read functions/src/pageMeta.ts, which needs cheerio.
+      - name: Install Functions Dependencies
+        run: npm ci
+        working-directory: frontend/functions
+
+      # nuxt typecheck does not read scripts/, and typescript-eslint turns
+      # no-undef off: without this an undeclared name there reaches main.
+      - name: Typecheck the scripts
+        run: npm run typecheck:scripts
+        working-directory: frontend

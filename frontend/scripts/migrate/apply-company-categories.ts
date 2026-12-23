@@ -81,7 +81,7 @@ const app = initializeApp({ projectId: "koryta-pl" });
 
 const AUTHOR = "migration:apply-company-categories";
 
-const KNOWN_CATEGORIES = new Set(companyCategories.map((c) => c.value));
+const KNOWN_CATEGORIES = new Set<string>(companyCategories.map((c) => c.value));
 
 function argValue(flag: string): string | undefined {
   const index = process.argv.indexOf(flag);
