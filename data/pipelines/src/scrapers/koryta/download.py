@@ -634,11 +634,14 @@ NODE_FIELDS = [
     "supervisoryBody",
     "supervisoryOrgan",
     "legalForm",
-    # Only ever read for whether it is there at all. A node with no approved
-    # revision to point at is written even where it already says the right
-    # thing, so a payload for one is never dropped - see
+    # Only ever read for whether it is there at all. A live page with no
+    # approved revision to point at is written even where it already says the
+    # right thing, so a payload for one is never dropped - see
     # `revisionChangesNothing` in `frontend/server/utils/revisions.ts`.
     "revision_id",
+    # What makes a page live: `pageIsPublic` in `frontend/shared/model.ts`.
+    "published",
+    "deleted",
     # The page a duplicate was merged into. A tombstone keeps its name and
     # birth date, so the ingest's name-and-date lookup follows it to the page
     # it stands for rather than counting the two as two people.
@@ -652,7 +655,7 @@ NODE_LIST_FIELDS = frozenset({"parties", "activity", "categories", "isPublic"})
 
 #: The other node columns that are booleans. Unpinned they come back as 1.0,
 #: 0.0 and NaN, as the edges' do.
-NODE_BOOLEAN_FIELDS = frozenset({"paidSeats"})
+NODE_BOOLEAN_FIELDS = frozenset({"paidSeats", "published", "deleted"})
 
 #: What an edge has to carry to be compared with one the pipeline is about to
 #: send: the pair and type it is looked up by, and every discriminator and
