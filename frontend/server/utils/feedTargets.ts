@@ -189,10 +189,9 @@ export function isFeedDocId(id: unknown): id is string {
  * exist anywhere, and one whose read failed: each chunk of reads is on its own,
  * so a failure costs the events behind that chunk and not the feed.
  *
- * Pages are followed along `merged_into` to the page a reader should land on,
- * since a merged duplicate does not redirect a signed-in reader and would show
- * its stale copy. A relation is named after the two pages it joins, as the
- * revision queue names it, and links to the page at its source.
+ * Pages are followed along `merged_into` to the page a reader should land on.
+ * A relation is named after the two pages it joins, as the revision queue
+ * names it, and links to the page at its source.
  */
 export async function resolveFeedTargets(
   db: Firestore,
@@ -202,14 +201,12 @@ export async function resolveFeedTargets(
   const valid = refs.map((ref) => (isFeedDocId(ref.id) ? ref : null));
 
   const nodeIds = new Set<string>();
-  const followed = new Set<string>();
   const edgeIds = new Set<string>();
   const factIds = new Set<string>();
   for (const ref of valid) {
     if (!ref) continue;
     if (ref.collection === "nodes") {
       nodeIds.add(ref.id);
-      if (!ref.exact) followed.add(ref.id);
     } else if (ref.collection === "edges") {
       edgeIds.add(ref.id);
     } else {
@@ -225,13 +222,10 @@ export async function resolveFeedTargets(
     // worth reading for it.
     const edge = read.edges.get(ref.id);
     if (edge === undefined) continue;
-    for (const end of endsOf(ref, edge) ?? []) {
-      nodeIds.add(end);
-      followed.add(end);
-    }
+    for (const end of endsOf(ref, edge) ?? []) nodeIds.add(end);
   }
 
-  await read.nodeChains([...nodeIds], followed);
+  await read.nodeChains(nodeIds);
   await read.proposals(
     [...nodeIds].filter((id) => read.nodes.get(id) === null),
     valid,
@@ -345,13 +339,13 @@ class Reads {
     );
   }
 
-  /** Reads every page, then the pages each followed one was merged into, until
-   * no chain has an unread link left. */
-  async nodeChains(ids: string[], followed: Set<string>): Promise<void> {
+  /** Reads every page, then the pages each was merged into, until no chain has
+   * an unread link left. */
+  async nodeChains(ids: ReadonlySet<string>): Promise<void> {
     await this.nodeDocs(ids);
     for (let hop = 0; hop < MAX_MERGE_HOPS; hop++) {
       const unread = new Set<string>();
-      for (const id of followed) {
+      for (const id of ids) {
         const next = this.walk(id).unread;
         if (next) unread.add(next);
       }
@@ -479,7 +473,8 @@ class Reads {
   }
 
   private page(id: string, follow: boolean): ResolvedFeedTarget | null {
-    const final = follow ? this.walk(id).id : id;
+    const end = this.walk(id).id;
+    const final = follow ? end : id;
     const node = this.nodes.get(final);
     if (node === undefined) return null;
     const info = node ?? this.proposed.get(final);
@@ -488,8 +483,10 @@ class Reads {
     const type = info.type;
     if (!isNodeType(type)) return null;
     // A page with no name still has a type and a link; its id is never shown
-    // in its place.
-    const name = info.name ?? "bez nazwy";
+    // in its place. A removed person has one no reader is told, and so has a
+    // page merged into theirs.
+    const removed = type === "person" && this.nodes.get(end)?.deleted === true;
+    const name = (removed ? null : info.name) ?? "bez nazwy";
     const deleted = node?.deleted === true;
     return {
       collection: "nodes",

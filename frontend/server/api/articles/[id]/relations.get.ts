@@ -82,6 +82,11 @@ export default editorFreshCachedEventHandler(async (event) => {
     };
   };
 
+  // A removed page is named to nobody, signed in or not.
+  const shown = edges.filter(
+    (edge) => nodes.get(farId(edge))?.deleted !== true,
+  );
+
   const byName = (a: ArticleRelation, b: ArticleRelation) =>
     (a.name ?? "").localeCompare(b.name ?? "", "pl");
 
@@ -102,12 +107,12 @@ export default editorFreshCachedEventHandler(async (event) => {
   };
 
   return {
-    topics: edges
+    topics: shown
       .filter((edge) => edge.type === "tagged")
       .map(toRelation)
       .sort(byName),
     mentions: dedupe(
-      edges.filter((edge) => edge.type === "mentions").map(toRelation),
+      shown.filter((edge) => edge.type === "mentions").map(toRelation),
     ).sort(byName),
   } satisfies ArticleRelations;
 });

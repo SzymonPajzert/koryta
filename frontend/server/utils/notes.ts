@@ -1,4 +1,5 @@
 import type { Firestore } from "firebase-admin/firestore";
+import { removedPageIds } from "~~/server/utils/removedPages";
 import { normalizeUpdateTime } from "~~/shared/revisions";
 import type { NodeType, Note, NoteRow, NoteSource } from "~~/shared/model";
 
@@ -115,9 +116,21 @@ async function resolveNodes(
     const refs = unknown
       .slice(i, i + NODE_BATCH)
       .map((id) => db.collection("nodes").doc(id));
-    for (const doc of await db.getAll(...refs)) {
+    const docs = await db.getAll(...refs);
+    const removed = await removedPageIds(
+      db,
+      docs.map((doc) => doc.data()?.merged_into),
+    );
+    for (const doc of docs) {
       const data = doc.data();
-      if (data?.name) known[doc.id] = { name: data.name, type: data.type };
+      const into = data?.merged_into;
+      // Resolved to nothing, so that the fallback below does not name a removed
+      // page, or one merged into it, from its last revision.
+      if (into ? removed.has(into) : data?.deleted === true) {
+        known[doc.id] = null;
+      } else if (data?.name) {
+        known[doc.id] = { name: data.name, type: data.type };
+      }
     }
   }
 

@@ -98,8 +98,9 @@ export default editorFreshCachedEventHandler(async (event) => {
     // Only articles. A `mentions` edge should have one at one end, but the
     // ingest paths have written a few pointing elsewhere, and a card built from
     // a person node would render as an article that is not one. A reference to
-    // a page since deleted resolves to nothing and goes the same way.
-    if (node?.type !== "article") continue;
+    // a page since deleted resolves to nothing and goes the same way, and so
+    // does a removed article.
+    if (node?.type !== "article" || node.deleted === true) continue;
     // A draft article is not something to show the public even when the edge
     // saying it is live.
     if (!includeDrafts && !pageIsPublic(node)) continue;
