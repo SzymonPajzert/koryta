@@ -38,6 +38,9 @@ export type RegionPagePerson = {
 } & PartyFields;
 
 export type RegionPage = {
+  /** What the page is called: the region's name, with its powiat where another
+   * region has the name too. */
+  title: string;
   /** The regions it lies in, the widest first. */
   above: RegionLink[];
   /** The powiaty of a województwo, the gminy of a powiat. */

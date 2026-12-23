@@ -16,6 +16,7 @@ const { mockCollection, mockWhere, mockOrderBy, mockLimit, mockGet } =
       orderBy: vi.fn(),
       limit: vi.fn(),
       get: mockGet,
+      doc: (id: string) => ({ id }),
     };
     query.where.mockReturnValue(query);
     query.orderBy.mockReturnValue(query);
@@ -31,8 +32,10 @@ const { mockCollection, mockWhere, mockOrderBy, mockLimit, mockGet } =
     };
   });
 
+const { getAll } = vi.hoisted(() => ({ getAll: vi.fn() }));
+
 vi.mock("firebase-admin/firestore", () => ({
-  getFirestore: vi.fn().mockReturnValue({ collection: mockCollection }),
+  getFirestore: vi.fn().mockReturnValue({ collection: mockCollection, getAll }),
 }));
 
 vi.mock("h3", () => ({
@@ -56,20 +59,24 @@ const doc = (
 ) => ({
   id,
   data: () => ({ name, type: "person", published: true, ...extra }),
+  get: (field: string) => ({ name, ...extra })[field],
 });
 
 /** The docs each `array-contains` chunk answers with, so a test can describe
  * the index rather than the order the endpoint happens to query it in. A
- * lookup by KRS number answers from the key `krsNumber=<number>`. */
+ * lookup by KRS number answers from the key `krsNumber=<number>`, and one for
+ * the regions of a name from `name=<name>`. */
 const respondWith = (byChunk: Record<string, ReturnType<typeof doc>[]>) => {
   let chunk = "";
   mockWhere.mockImplementation((field: string, _op: string, value: string) => {
     if (field === "nameChunksLower") chunk = value;
     if (field === "krsNumber") chunk = `krsNumber=${value}`;
+    if (field === "name") chunk = `name=${value}`;
     return {
       where: mockWhere,
       orderBy: mockOrderBy,
       limit: mockLimit,
+      select: () => ({ get: mockGet }),
       get: mockGet,
     };
   });
@@ -560,6 +567,56 @@ describe("/api/search", () => {
     respondWith({ kowalski: [doc("live", "Jan Kowalski")] });
     await searchSignedIn("Kowalski");
     expect(mockLimit).toHaveBeenCalledWith(20);
+  });
+
+  describe("a gmina", () => {
+    const gmina = (teryt: string, name: string) =>
+      doc(`teryt${teryt}`, name, { type: "region", teryt });
+    beforeEach(() => {
+      const powiaty: Record<string, string> = {
+        teryt0402: "Powiat brodnicki",
+        teryt2612: "Powiat staszowski",
+      };
+      getAll.mockImplementation(async (...asked: { id?: string }[]) =>
+        asked
+          .filter((ref) => ref.id !== undefined)
+          .map((ref) => doc(ref.id!, powiaty[ref.id!]!)),
+      );
+    });
+
+    it("comes with its powiat where another gmina has its name", async () => {
+      const osieki = [
+        gmina("0402082", "Gmina Osiek"),
+        gmina("2612043", "Gmina Osiek"),
+      ];
+      respondWith({ osiek: osieki, "name=Gmina Osiek": osieki });
+
+      const hits = await search("osiek");
+
+      expect(hits.map(({ name, label }) => [name, label])).toEqual([
+        ["Gmina Osiek", "Gmina Osiek (powiat brodnicki)"],
+        ["Gmina Osiek", "Gmina Osiek (powiat staszowski)"],
+      ]);
+    });
+
+    it("does so with its namesakes off the menu, and not with a name of its own", async () => {
+      respondWith({
+        gmina: [
+          gmina("0402082", "Gmina Osiek"),
+          gmina("0402102", "Gmina Świedziebnia"),
+        ],
+        "name=Gmina Osiek,Gmina Świedziebnia": [
+          gmina("0402082", "Gmina Osiek"),
+          gmina("2612043", "Gmina Osiek"),
+          gmina("0402102", "Gmina Świedziebnia"),
+        ],
+      });
+
+      const hits = await search("gmina");
+
+      expect(hits[0]!.label).toBe("Gmina Osiek (powiat brodnicki)");
+      expect(hits[1]).not.toHaveProperty("label");
+    });
   });
 
   describe("the line under a person", () => {

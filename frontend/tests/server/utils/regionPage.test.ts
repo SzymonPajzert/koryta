@@ -165,6 +165,28 @@ beforeEach(() => {
 });
 
 describe("regionPage", () => {
+  it("is called by the region's name, with its powiat where another has the name", async () => {
+    expect((await regionPage(db, GMINA, false))?.title).toBe(
+      "Gmina miejska Wejherowo",
+    );
+    nodes.teryt22!.name = "pomorskie";
+    expect((await regionPage(db, "teryt22", false))?.title).toBe(
+      "Województwo pomorskie",
+    );
+
+    region("2213", "Powiat starogardzki");
+    region("2213082", "Gmina Osiek");
+    region("0402082", "Gmina Osiek");
+    expect((await regionPage(db, "teryt2213082", false))?.title).toBe(
+      "Gmina Osiek (powiat starogardzki)",
+    );
+    // One taken down shares its name with nobody.
+    nodes.teryt0402082!.deleted = true;
+    expect((await regionPage(db, "teryt2213082", false))?.title).toBe(
+      "Gmina Osiek",
+    );
+  });
+
   it("names where a region lies, the widest first", async () => {
     expect((await regionPage(db, GMINA, false))?.above).toEqual([
       { id: "teryt22", name: "Województwo pomorskie" },
@@ -366,7 +388,8 @@ describe("regionPage", () => {
     reads = 0;
     region("2215042", "Gmina Choczewo");
     await regionPage(db, "teryt2215042", false);
-    // The region, the two above, and nothing found for each of the rest.
-    expect(reads).toBe(6);
+    // The region by its id and by its name, the two above, and nothing found
+    // for each of the rest.
+    expect(reads).toBe(7);
   });
 });

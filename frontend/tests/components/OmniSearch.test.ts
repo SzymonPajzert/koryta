@@ -37,6 +37,7 @@ vi.mock("vuefire", async (importOriginal) => ({
 let searched: {
   id: string;
   name: string;
+  label?: string;
   type: string;
   published?: boolean;
   query?: Record<string, string>;
@@ -876,6 +877,36 @@ describe("OmniSearch", () => {
         wrapper.unmount();
       },
     );
+
+    it("tells two gminy of one name apart, and opens the one picked", async () => {
+      searched = [
+        {
+          id: "teryt0402082",
+          name: "Gmina Osiek",
+          label: "Gmina Osiek (powiat brodnicki)",
+          type: "region",
+        },
+        {
+          id: "teryt2612043",
+          name: "Gmina Osiek",
+          label: "Gmina Osiek (powiat staszowski)",
+          type: "region",
+        },
+      ];
+      const wrapper = mountSearch();
+      await flushPromises();
+      await searchFor(wrapper, "osiek");
+      expect(hasRow("Gmina Osiek (powiat brodnicki)")).toBe(true);
+
+      await pick("Gmina Osiek (powiat staszowski)");
+      // The address is made of the name alone, as the page's own is.
+      expect(push).toHaveBeenCalledWith({
+        path: "/region/gmina-osiek-teryt2612043",
+        query: {},
+      });
+
+      wrapper.unmount();
+    });
 
     it("takes a name typed straight after a pick as a new search", async () => {
       searched = [{ id: "anna", name: "Anna Nowak", type: "person" }];

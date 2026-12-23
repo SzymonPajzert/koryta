@@ -17,6 +17,8 @@ import {
   townChunk,
 } from "~~/shared/search";
 import { hitLine, type SearchLineNode } from "~~/shared/searchLine";
+import { nameInPowiat } from "~~/shared/teryt";
+import { powiatOfNamesakes } from "~~/server/utils/regionNames";
 
 const queryValidator = z.object({
   q: z.string().optional().default(""),
@@ -228,7 +230,12 @@ export default editorFreshCachedEventHandler(async (event) => {
     ...publishedFirst(byTown),
   ];
 
-  return ranked.slice(0, query.limit).map((node) => {
+  const hits = ranked.slice(0, query.limit);
+  const powiaty = await powiatOfNamesakes(
+    db,
+    hits.filter((node) => node.type === "region"),
+  );
+  return hits.map((node) => {
     // The query that opens the table on this hit, for the node kinds whose
     // page *is* the table. A region is one. A place stopped being one when
     // companies got their pages back: `generateEntityUrl` sends a search hit
@@ -240,10 +247,14 @@ export default editorFreshCachedEventHandler(async (event) => {
     // So the box can tell two people of one name apart, from the document the
     // passes above have already read (`shared/searchLine.ts`).
     const line = hitLine(node, includeDrafts);
+    const powiat = powiaty.get(node.id);
 
     return {
       id: node.id,
       name: node.name,
+      // What to show for a gmina whose name another has. The name stays as
+      // it is stored, which is what its page's address is made of.
+      ...(powiat ? { label: nameInPowiat(node.name, powiat) } : {}),
       type: node.type,
       // So the search box can tell a logged out reader which hits are a
       // teaser rather than a page, before they click.

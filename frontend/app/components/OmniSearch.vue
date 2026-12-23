@@ -464,6 +464,8 @@ const searchData = ref<
   Array<{
     id: string;
     name: string;
+    /** The name with its powiat, on a gmina whose name another has. */
+    label?: string;
     type: string;
     /** False for a page nobody has published. */
     published?: boolean;
@@ -629,7 +631,7 @@ const items = computed<ListItem[]>(() => {
       // teaser is the page's to explain, not the search box's to label.
       result.push({
         id: `entity-${item.id}`,
-        title: item.name,
+        title: item.label ?? item.name,
         icon,
         // The type /api/search returned, not the url it produced: a company
         // with a krs filter and a company page both mean "place".

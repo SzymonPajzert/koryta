@@ -3,6 +3,7 @@ import {
   isWojewodztwoTeryt,
   wojewodztwoOf,
   isInWojewodztwo,
+  nameInPowiat,
   wojewodztwoLabel,
   regionFilterOptions,
   powiatOf,
@@ -97,6 +98,26 @@ describe("wojewodztwoLabel", () => {
   });
 });
 
+describe("nameInPowiat", () => {
+  it("adds the powiat in brackets, without the seat its own name carries", () => {
+    expect(nameInPowiat("Gmina Osiek", "Powiat brodnicki")).toBe(
+      "Gmina Osiek (powiat brodnicki)",
+    );
+    expect(nameInPowiat("Gmina Dębno", "Powiat brzeski (Brzesko)")).toBe(
+      "Gmina Dębno (powiat brzeski)",
+    );
+  });
+
+  it("calls a city that is a powiat of its own a city", () => {
+    expect(nameInPowiat("Gmina Grudziądz", "Grudziądz")).toBe(
+      "Gmina Grudziądz (miasto Grudziądz)",
+    );
+    expect(nameInPowiat("Wola", "Miasto Warszawa")).toBe(
+      "Wola (miasto Warszawa)",
+    );
+  });
+});
+
 describe("regionFilterOptions", () => {
   const regions = [
     { name: "Radom", teryt: "1425" },
@@ -111,6 +132,23 @@ describe("regionFilterOptions", () => {
       { title: "Województwo mazowieckie", value: "14" },
       { title: "Kraków", value: "1261" },
       { title: "Radom", value: "1425" },
+    ]);
+  });
+
+  it("names the powiat of a gmina whose name another has, and of no other", () => {
+    const options = regionFilterOptions([
+      { name: "Powiat brodnicki", teryt: "0402" },
+      { name: "Powiat staszowski", teryt: "2612" },
+      { name: "Gmina Osiek", teryt: "0402082" },
+      { name: "Gmina Osiek", teryt: "2612043" },
+      { name: "Gmina Świedziebnia", teryt: "0402102" },
+    ]);
+    expect(options.map((option) => option.title)).toEqual([
+      "Gmina Osiek (powiat brodnicki)",
+      "Gmina Osiek (powiat staszowski)",
+      "Gmina Świedziebnia",
+      "Powiat brodnicki",
+      "Powiat staszowski",
     ]);
   });
 

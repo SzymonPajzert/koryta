@@ -4,6 +4,7 @@ import type {
   Query,
 } from "firebase-admin/firestore";
 import { chunksOf } from "~~/server/utils/parallel";
+import { powiatOfNamesakes } from "~~/server/utils/regionNames";
 import { readRegionStats } from "~~/server/utils/regionStats";
 import { displayRole } from "~~/shared/companyBodies";
 import { partyFieldsOf } from "~~/shared/mainParty";
@@ -19,6 +20,7 @@ import { companyName } from "~~/shared/searchLine";
 import { spellDate } from "~~/shared/succession";
 import {
   isWojewodztwoTeryt,
+  nameInPowiat,
   regionDisplayName,
   WOJEWODZTWO_MARKER,
 } from "~~/shared/teryt";
@@ -38,7 +40,7 @@ const GET_ALL_LIMIT = 100;
  * reader.
  *
  * Built so that no region costs more than about 150 reads - Gdańsk 106, a
- * gmina with nothing six. The region's own graph (`/api/graph/local`) is every
+ * gmina with nothing seven. The region's own graph (`/api/graph/local`) is every
  * candidacy in it and every company seated there: 870 reads for Gdańsk and
  * 6,365 for Warszawa (2026-12-23). `showDrafts` is a signed-in reader. */
 export async function regionPage(
@@ -55,22 +57,27 @@ export async function regionPage(
   const scope = showDrafts ? "all" : "approved";
   const seated = asArray<string>(region.stats?.edges?.[scope]?.seatNodeIds);
 
-  const [above, inside, [companies, moreSeated], total] = await Promise.all([
-    regionsAbove(db, teryt),
-    regionsInside(db, teryt),
-    companiesOf(db, id, seated, showDrafts),
-    // As the table counts them: a województwo's are those of every region in
-    // it, by its marker.
-    tiedTo(
-      db,
-      "person",
-      isWojewodztwoTeryt(teryt) ? `${WOJEWODZTWO_MARKER}${teryt}` : id,
-      showDrafts,
-    )
-      .count()
-      .get(),
-  ]);
+  const [namesakes, above, inside, [companies, moreSeated], total] =
+    await Promise.all([
+      powiatOfNamesakes(db, [{ id, name: region.name, teryt }]),
+      regionsAbove(db, teryt),
+      regionsInside(db, teryt),
+      companiesOf(db, id, seated, showDrafts),
+      // As the table counts them: a województwo's are those of every region in
+      // it, by its marker.
+      tiedTo(
+        db,
+        "person",
+        isWojewodztwoTeryt(teryt) ? `${WOJEWODZTWO_MARKER}${teryt}` : id,
+        showDrafts,
+      )
+        .count()
+        .get(),
+    ]);
+  const name = regionDisplayName({ name: region.name, teryt });
+  const powiat = namesakes.get(id);
   return {
+    title: powiat ? nameInPowiat(name, powiat) : name,
     above,
     inside,
     companies: companies.map((company) => ({

@@ -21,6 +21,7 @@ const POMORSKIE = { id: "teryt22", name: "Województwo pomorskie" };
 const POWIAT = { id: "teryt2215", name: "Powiat wejherowski" };
 
 const EMPTY: RegionPage = {
+  title: "Gmina Choczewo",
   above: [POMORSKIE, POWIAT],
   inside: [],
   companies: [],
@@ -246,12 +247,13 @@ describe("region/DetailView", () => {
     ).toBe("Gminy i dzielnice");
   });
 
-  it("calls a województwo by its full name", async () => {
+  it("is called what the server calls it", async () => {
+    // With the powiat, where another gmina has the name.
     const view = await mountRegion(
-      { above: [], people: [person("p1", "Anna Nowak")] },
-      { id: "teryt10", name: "łódzkie", teryt: "10" },
+      { title: "Gmina Osiek (powiat brodnicki)" },
+      { id: "teryt0402082", name: "Gmina Osiek", teryt: "0402082" },
     );
-    expect(view.find("h1").text()).toBe("Województwo łódzkie");
+    expect(view.find("h1").text()).toBe("Gmina Osiek (powiat brodnicki)");
   });
 
   it("takes notes on the region", async () => {

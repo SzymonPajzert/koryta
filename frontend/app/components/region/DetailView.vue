@@ -133,7 +133,9 @@ if (error.value) {
   });
 }
 
-const title = computed(() => regionDisplayName(props.region));
+const title = computed(
+  () => page.value?.title ?? regionDisplayName(props.region),
+);
 
 const urlOf = (region: RegionLink) =>
   generateEntityUrl("region", region.id, region.name);

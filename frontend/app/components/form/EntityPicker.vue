@@ -213,7 +213,14 @@ async function search_(term: string) {
     // offers a logged out reader unpublished people, whose pages are a teaser
     // - something to land on from the search box, not something to pick.
     const response = await $fetch<
-      Array<{ id: string; name: string; type: string; published?: boolean }>
+      Array<{
+        id: string;
+        name: string;
+        /** The name with its powiat, on a gmina whose name another has. */
+        label?: string;
+        type: string;
+        published?: boolean;
+      }>
     >("/api/search", {
       query: { q: term, ...(user.value ? { latest: true } : {}) },
       headers: await authHeaders(user.value),
@@ -224,7 +231,7 @@ async function search_(term: string) {
       .map((node) => ({
         type: node.type as NodeType,
         id: node.id,
-        name: node.name,
+        name: node.label ?? node.name,
         published: node.published,
       }));
   } catch (e) {

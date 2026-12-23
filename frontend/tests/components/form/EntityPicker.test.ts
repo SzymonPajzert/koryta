@@ -19,6 +19,7 @@ const { mockFetch } = vi.hoisted(() => ({ mockFetch: vi.fn() }));
 let searched: {
   id: string;
   name: string;
+  label?: string;
   type: string;
   published?: boolean;
 }[] = [];
@@ -146,6 +147,30 @@ describe("EntityPicker", () => {
     await searchFor(wrapper, "Nowy Region");
 
     expect(addEntries()).toEqual([]);
+  });
+
+  it("tells two gminy of one name apart by their powiat", async () => {
+    searched = [
+      { id: "teryt0402082", name: "Gmina Osiek", type: "region" },
+      { id: "teryt2612043", name: "Gmina Osiek", type: "region" },
+    ].map((gmina, i) => ({
+      ...gmina,
+      label: `Gmina Osiek (powiat ${["brodnicki", "staszowski"][i]})`,
+      published: true,
+    }));
+    const wrapper = mountPicker(["person", "region"]);
+    await wrapper.find("input").trigger("focus");
+    await searchFor(wrapper, "osiek");
+
+    expect(
+      wrapper
+        .getComponent(components.VAutocomplete)
+        .props("items")
+        .map((item: { name: string }) => item.name),
+    ).toEqual([
+      "Gmina Osiek (powiat brodnicki)",
+      "Gmina Osiek (powiat staszowski)",
+    ]);
   });
 
   it("says of whatever is picked whether its page is live", async () => {

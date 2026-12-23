@@ -62,17 +62,38 @@ export function regionDisplayName(region: {
     : region.name;
 }
 
+/** A gmina's name with the powiat it lies in, for a name another gmina has
+ * too: „Gmina Osiek (powiat brodnicki)”, one of four. The way the powiaty of
+ * one name are told apart, by the seat stored in theirs, which is left off
+ * here. A city that is a powiat of its own is „miasto Grudziądz”. */
+export function nameInPowiat(name: string, powiat: string): string {
+  const bare = powiat.replace(/\s*\([^()]*\)\s*$/, "");
+  const where = bare.startsWith("Powiat ")
+    ? `p${bare.slice(1)}`
+    : `miasto ${bare.replace(/^Miasto /, "")}`;
+  return `${name} (${where})`;
+}
+
 /** Items for the region filter picker.
  *
  * The sixteen województwa come first - they cover a whole voivodeship, so they
  * are the coarse choice a user reaches for - followed by powiaty and gminy.
- * Regions with no TERYT code cannot be filtered on and are dropped.
+ * Regions with no TERYT code cannot be filtered on and are dropped. A gmina
+ * whose name is not its own comes with its powiat (`nameInPowiat`).
  */
 export function regionFilterOptions(
   regions: { name?: string; teryt?: string }[],
 ): { title: string; value: string }[] {
   const wojewodztwa: { title: string; value: string }[] = [];
   const rest: { title: string; value: string }[] = [];
+
+  const carriers = new Map<string, number>();
+  const nameOf = new Map<string, string>();
+  for (const { name, teryt } of regions) {
+    if (!teryt || !name) continue;
+    carriers.set(name, (carriers.get(name) ?? 0) + 1);
+    nameOf.set(teryt, name);
+  }
 
   for (const region of regions) {
     if (!region.teryt || !region.name) continue;
@@ -82,7 +103,14 @@ export function regionFilterOptions(
         value: region.teryt,
       });
     } else {
-      rest.push({ title: region.name, value: region.teryt });
+      const powiat =
+        region.teryt.length === 7 && carriers.get(region.name)! > 1
+          ? nameOf.get(region.teryt.slice(0, 4))
+          : undefined;
+      rest.push({
+        title: powiat ? nameInPowiat(region.name, powiat) : region.name,
+        value: region.teryt,
+      });
     }
   }
 
