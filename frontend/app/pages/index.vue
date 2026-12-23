@@ -97,12 +97,10 @@
     </v-row>
   </HomeSection>
   <!-- With the night's people count, the panel on how far the declarations
-       got; with the 2025 pay summary, the pay panel. The pay panel opens
-       first for everybody while Rzeczpospolita's „Sami swoi” list is news,
-       the home-default split paused (decision on 2026-11-30); without
-       `first` the split resumes. -->
+       got; with the 2025 pay summary, the pay panel. Which panel opens
+       first is up to the home-default split. -->
   <HomeSection>
-    <HomeExplorer :people="peopleProgress" :pay="pay" first="zarobki" />
+    <HomeExplorer :people="peopleProgress" :pay="pay" />
   </HomeSection>
   <!-- No `v-row`/`v-col` around it: the call to action is a card of its own
        now rather than centred loose text, and the old nest stacked five
