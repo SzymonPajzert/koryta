@@ -69,6 +69,9 @@ would rather not start it.
 - **Skip what it does not understand.** Narrow the predicate to the documents
   the migration is actually about and report anything adjacent that it chose not
   to touch, instead of guessing.
+- **Keep what it deletes.** Save each document whole to a receipt outside the
+  repository before the write, and take `--undo <receipt>`, which puts back what
+  is missing. `delete-robot-notes.ts` does both.
 - **Batch in chunks of 400.** Firestore's limit is 500; 400 leaves room and
   matches what the other scripts here do.
 - **Say why in the docstring.** What was wrong, what broke because of it, and
