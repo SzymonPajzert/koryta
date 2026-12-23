@@ -120,6 +120,50 @@ describe("DialogProposeEditNode on a company", () => {
   });
 });
 
+describe("DialogProposeEditNode on a KRS number another page has", () => {
+  const link = () => overlay()?.querySelector<HTMLAnchorElement>(".v-alert a");
+
+  it("links to that page under the refusal, until the next try", async () => {
+    mockAuthRequest.mockRejectedValueOnce({
+      data: {
+        message: "Ten numer KRS ma już strona „Therma”.",
+        data: { url: "/instytucja/therma-uploaded" },
+      },
+    });
+    const wrapper = await mount(pge());
+    await open(wrapper);
+    await submit();
+
+    expect(overlay()?.querySelector(".v-alert")?.textContent).toContain(
+      "Ten numer KRS ma już strona „Therma”.",
+    );
+    expect(link()?.textContent.trim()).toBe("Otwórz tę stronę");
+    expect(link()?.getAttribute("href")).toBe("/instytucja/therma-uploaded");
+
+    mockAuthRequest.mockRejectedValueOnce({
+      data: {
+        message: "Ta propozycja niczego nie zmienia - wpis już to zawiera.",
+      },
+    });
+    await submit();
+    expect(link()).toBeNull();
+  });
+
+  it("says under the field that a number is not one", async () => {
+    const wrapper = await mount(pge());
+    await open(wrapper);
+    const field = [...(overlay()?.querySelectorAll(".v-input") ?? [])].find(
+      (el) => el.querySelector("label")?.textContent.trim() === "Numer KRS",
+    );
+    const control = field!.querySelector("input")!;
+    control.value = "brak";
+    control.dispatchEvent(new Event("input"));
+    await flushPromises();
+
+    expect(field?.textContent).toContain("Numer KRS jest niepoprawny");
+  });
+});
+
 describe("DialogProposeEditNode on whether a company's seats are paid", () => {
   /** A union of powiaty the pipelines answered from its statute. */
   const zpp = () => ({
