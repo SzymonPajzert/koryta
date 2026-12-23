@@ -5,12 +5,13 @@
     koryta_krs_odpis --graph --changed-since 2026-09-25
                                            # every company the pipelines know that
                                            # the bulletin names since that day
-    koryta_krs_odpis --graph --changed-since 2026-10-08 --queue \
-        --missing site --max 300           # the night's: then the companies the
-                                           # paid job owes rejestr.io for, then
-                                           # the public companies with no odpis
-                                           # on file, then the site's private
-                                           # ones with none
+    koryta_krs_odpis --graph --changed-since 2026-10-08 --overdue 20 \
+        --queue --missing site --max 300   # the night's: then 20 that earlier
+                                           # runs owe an answer, then the ones
+                                           # the paid job owes rejestr.io for,
+                                           # then the public companies with no
+                                           # odpis on file, then the site's
+                                           # private ones with none
     python -m jobs.krs_odpis --dry-run     # report the plan, ask nothing
 
 The free half of what `koryta_scrape_krs_paid` buys about a company. An odpis
@@ -32,7 +33,10 @@ job; or the KRS numbers in a file; or, with ``--graph``, every company in
 odpis. ``--changed-since`` keeps only those the bulletin names on or after a
 day, which is the weekly refresh: the register's entries are in the odpis the
 day they are made, where rejestr.io's lag them. An odpis already on file is
-asked for again only when the bulletin names the entry since. ``--queue``
+asked for again only when the bulletin names the entry since. ``--overdue``
+then adds up to so many of the companies an earlier run owes an answer, the
+longest waiting first: the last try got none, or no run asked while the entry
+was new, and the odpis on file is still the one from before it. ``--queue``
 then adds the companies whose rejestr.io connections `ScrapeRejestrIO` owes,
 as the last KRS job built it - the paid job buys those only once a free odpis
 was asked for and did not come - the public ones first. ``--missing
@@ -94,6 +98,7 @@ from jobs.krs_odpis.plan import (
     from_graph,
     from_queries,
     joined,
+    overdue,
     owed_by_the_queue,
     read_krs_file,
     register_hints,
@@ -182,6 +187,16 @@ def parser() -> argparse.ArgumentParser:
         help="Only the companies the KRS bulletin names on or after this day.",
     )
     parser.add_argument(
+        "--overdue",
+        type=int,
+        default=0,
+        metavar="N",
+        help="With --graph: after the companies --changed-since keeps, ask "
+        "about up to N an earlier run owes an answer, the longest waiting "
+        "first, under the same --max: the last try got none, or the odpis on "
+        "file is from before the company's last entry. Default: %(default)s.",
+    )
+    parser.add_argument(
         "--queue",
         action="store_true",
         help="With --graph: after the companies --changed-since keeps, ask "
@@ -260,12 +275,30 @@ def graph_companies(ctx: Context) -> pd.DataFrame:
     return CompaniesKRS().read_or_process(ctx)
 
 
-def last_attempts(ctx: Context) -> dict[str, str]:
-    """KRS number to how the newest attempt the run record holds ended."""
+def newest_attempts(ctx: Context) -> dict[str, tuple[str, str]]:
+    """KRS number to how the newest attempt the run record holds ended, and
+    when."""
     attempts = KrsOdpisAttempts().read_or_process(ctx)
     if attempts is None or attempts.empty:
         return {}
-    return dict(zip(padded_krs(attempts["krs"]), attempts["status"].astype(str)))
+    ended = zip(attempts["status"].astype(str), attempts["at"].astype(str))
+    return dict(zip(padded_krs(attempts["krs"]), ended))
+
+
+def last_attempts(ctx: Context) -> dict[str, str]:
+    """KRS number to how the newest attempt the run record holds ended."""
+    return {krs: status for krs, (status, _) in newest_attempts(ctx).items()}
+
+
+def overdue_candidates(
+    ctx: Context,
+    companies: pd.DataFrame,
+    sources: Sources,
+    changes: dict[str, str],
+    limit: int,
+) -> list[Candidate]:
+    stored = sources.stored(ctx)
+    return overdue(companies, newest_attempts(ctx), stored, changes, limit)
 
 
 def owed_candidates(
@@ -326,8 +359,10 @@ def make_plan(
 
 def main(argv: Sequence[str] | None = None) -> int:
     args = parser().parse_args(argv)
-    if args.missing and not args.graph:
-        parser().error("--missing asks about the graph's companies: add --graph")
+    if (args.missing or args.overdue) and not args.graph:
+        parser().error(
+            "--missing and --overdue ask about the graph's companies: add --graph"
+        )
     if args.queue and not args.graph:
         parser().error(
             "--queue adds the queue's companies to a graph run, and without "
@@ -346,7 +381,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     # on the other routes the bulletin is read before anything else.
     queue = not (args.krs_file or args.graph)
     refresh = set(REFRESH_PIPELINES) if queue else {"KRSUpdates"}
-    if args.missing or args.queue:
+    if args.missing or args.queue or args.overdue:
         # The fold of this job's own record, which grows with every run.
         refresh.add("KrsOdpisAttempts")
     # The queue's people half is the paid job's, so its merge is held: rebuilt
@@ -370,6 +405,12 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.changed_since:
         candidates = changed_since(candidates, changes, args.changed_since)
         source += f" the bulletin names since {args.changed_since}"
+    if args.overdue:
+        named = len(candidates)
+        late = overdue_candidates(ctx, companies, sources, changes, args.overdue)
+        candidates = joined(candidates, late)
+        more = len(candidates) - named
+        source += f", then {more:,} more an earlier run owes an answer"
     if args.queue:
         named = len(candidates)
         owed = owed_candidates(ctx, companies, last_attempts(ctx))
