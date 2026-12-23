@@ -165,13 +165,16 @@
         mobile-breakpoint="md"
         hover
       >
+        <!-- Vuetify draws this slot again as the label of every date in the
+             phone's stacked rows. The arrow says how the whole list is
+             ordered, so there it is hidden (`zrodla-sort-arrow` below). -->
         <template #[`header.publishedDate`]="{ column }">
           <span class="d-inline-flex align-center">
             {{ column.title }}
             <v-icon
               :icon="mdiArrowDown"
               size="small"
-              class="ml-1 text-medium-emphasis"
+              class="ml-1 text-medium-emphasis zrodla-sort-arrow"
             ></v-icon>
           </span>
         </template>
@@ -206,7 +209,7 @@
           {{ formatDate(item.publishedDate) }}
         </template>
         <template #[`item.topics`]="{ item }">
-          <div class="d-flex flex-wrap ga-1 py-1">
+          <div class="d-flex flex-wrap ga-1 py-1 zrodla-topics">
             <v-chip
               v-for="topic in topicsFor(item.id)"
               :key="topic.id"
@@ -347,12 +350,33 @@ const canCapture = useCanCapture();
 const { forUrl, refresh: refreshCaptures } = useCaptures(canCapture);
 const pasteDialogOpen = ref(false);
 
+/** Marks a cell with nothing in it, so that a phone leaves its row out
+ * (`zrodla-cell--empty` below). The desktop table keeps the cell and its dash:
+ * there it holds a column's place. */
+function emptyCell(isEmpty: boolean) {
+  return { class: { "zrodla-cell--empty": isEmpty } };
+}
+
 const headers = computed(() => [
   { title: "Tytuł", key: "name", sortable: false },
   { title: "Data publikacji", key: "publishedDate", sortable: false },
-  { title: "Tematy", key: "topics", sortable: false },
+  {
+    title: "Tematy",
+    key: "topics",
+    sortable: false,
+    cellProps: ({ item }: { item: { id?: string } }) =>
+      emptyCell(!topicsFor(item.id).length),
+  },
   ...(canCapture.value
-    ? [{ title: "Treść", key: "capture", sortable: false }]
+    ? [
+        {
+          title: "Treść",
+          key: "capture",
+          sortable: false,
+          cellProps: ({ item }: { item: { sourceURL?: string } }) =>
+            emptyCell(!forUrl(item.sourceURL)),
+        },
+      ]
     : []),
 ]);
 
@@ -485,5 +509,64 @@ function formatDate(dateVal: string | Timestamp | undefined) {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* Below `md` Vuetify stacks each row into pairs of a label and a value, two
+   equal columns wide. A title on one line is as wide as itself there, and it
+   took every date and topic off the screen with it. So a title has its cell to
+   itself, without the „Tytuł” label, and wraps. */
+:deep(.v-data-table__tr--mobile > td:first-child) {
+  grid-template-columns: 1fr;
+  padding-block: 6px;
+}
+
+:deep(.v-data-table__tr--mobile > td:first-child > .v-data-table__td-title) {
+  display: none;
+}
+
+:deep(.v-data-table__tr--mobile > td:first-child > .v-data-table__td-value) {
+  min-width: 0;
+  text-align: start;
+}
+
+:deep(.v-data-table__tr--mobile) .zrodla-title {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+:deep(.v-data-table__td-title) .zrodla-sort-arrow {
+  display: none;
+}
+
+:deep(.v-data-table__tr--mobile > td.zrodla-cell--empty) {
+  display: none;
+}
+
+/* Vuetify draws the line between two articles under the last cell, which can
+   be one of the empty ones left out above. Here it is over each title from the
+   second on. As many elements as in Vuetify's own rule, to undo it. */
+:deep(
+  .v-table__wrapper
+    > table
+    > tbody
+    > tr.v-data-table__tr--mobile
+    > td.v-data-table__td
+) {
+  border-bottom: 0;
+}
+
+:deep(.v-data-table__tr--mobile + .v-data-table__tr--mobile > td:first-child) {
+  border-top: thin solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+/* The label keeps its width and the value gives way: at two equal columns the
+   longest topic would set the width of every row. */
+:deep(.v-data-table__tr--mobile > td:not(:first-child)) {
+  grid-template-columns: auto minmax(0, 1fr);
+}
+
+/* The chips end where the date above them does. */
+:deep(.v-data-table__tr--mobile) .zrodla-topics {
+  justify-content: flex-end;
 }
 </style>

@@ -101,6 +101,39 @@ test("a long source title is clipped to its column, not wrapped", async ({
   expect(m.titleShare).toBeLessThan(0.7);
 });
 
+/** On one line a title is as wide as itself, and in a phone's stacked rows it
+ * took every date and topic off the screen with it: each article was its
+ * labels and nothing beside them. */
+test("on a phone an article has its whole title, and its date under it", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 375, height: 667 });
+  await page.goto("/zrodla");
+
+  const row = page
+    .locator(".v-data-table__tr--mobile")
+    .filter({ hasText: LONG_TITLE.slice(0, 40) });
+  await expect(row).toBeVisible({ timeout: 30_000 });
+
+  // The title without its label, the date with it, and no row for the topics
+  // it has none of.
+  const cells = row.locator("td:visible");
+  await expect(cells).toHaveText([LONG_TITLE, "Data publikacji 2026-02-01"], {
+    useInnerText: true,
+  });
+  for (const value of await cells.locator(".v-data-table__td-value").all()) {
+    const box = (await value.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+  }
+  // On as many lines as it takes, rather than cut.
+  const title = row.getByTestId("zrodla-article-link");
+  expect(await title.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(
+    true,
+  );
+});
+
 test("titles are one colour whether visited or not", async ({ page }) => {
   test.setTimeout(120_000);
   await page.goto("/zrodla");
