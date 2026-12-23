@@ -42,11 +42,12 @@ back the same, and names it on its run for somebody to send by hand:
   for it; `--companies-only` creates the companies that are missing.
 
 And it keeps the name the site shows, sending the rest of the payload, unless
-`--max-renames` lets the register's in: of the 3 renames waiting on
-2026-11-11, 2 were the pipelines' own slips - "(Łoszczowa)" for Włoszczowa,
-and a trade union's name cut at its second quotation mark - and on a published
-page a rename is the change readers notice first. A payload that would change
-nothing but the name is not sent.
+`--max-renames` lets the register's in: on a published page a rename is the
+change readers notice first, and the pipelines' own slips came among them -
+"(Łoszczowa)" for Włoszczowa - until `CompaniesKRS` took the name and the town
+from the odpis. A payload that would change nothing but the name is not sent.
+The case of a name counts as a rename too, so `--max-renames` waits until
+frontend/scripts/migrate/title-case-names.ts has put the stored names in case.
 
 The companies that turn public go first: that is what most of the hand uploads
 were for, and a cap (`--max-uploads`) or a deadline that cuts the run short

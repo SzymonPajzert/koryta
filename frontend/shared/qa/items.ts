@@ -155,6 +155,7 @@ export { default as model_ocenia_po_artykulach } from "./items/model-ocenia-po-a
 export { default as model_posada_w_miejscu_kandydowania } from "./items/model-posada-w-miejscu-kandydowania";
 export { default as my_contributions } from "./items/my-contributions";
 export { default as nazwisko_dwuczlonowe_z_lacznikiem } from "./items/nazwisko-dwuczlonowe-z-lacznikiem";
+export { default as nazwy_instytucji_bez_wersalikow } from "./items/nazwy-instytucji-bez-wersalikow";
 export { default as newsletter_bez_konta } from "./items/newsletter-bez-konta";
 export { default as newsletter_bez_okienka_w_rogu } from "./items/newsletter-bez-okienka-w-rogu";
 export { default as newsletter_pytanie_przy_logowaniu } from "./items/newsletter-pytanie-przy-logowaniu";

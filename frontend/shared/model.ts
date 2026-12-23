@@ -511,8 +511,8 @@ export interface Company extends Omit<Node, "type"> {
   type: "place";
   /** Where `name` came from, so an ingest does not overwrite a human.
    *
-   * Absent means the pipelines wrote it: the register's name, in its capitals,
-   * with the town where two companies share one. Set by
+   * Absent means the pipelines wrote it: the register's name, out of capitals
+   * where they know its words, with the town where two companies share one. Set by
    * `/api/revisions/create` when a proposal changes the name, and on a page a
    * person creates - not merely when one states it, since the edit form always
    * does. Names people gave before the marker existed were stamped after the
