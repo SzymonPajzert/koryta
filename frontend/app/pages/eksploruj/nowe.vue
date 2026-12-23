@@ -558,6 +558,8 @@ const headers = [
     value: (item: PersonRich) => experienceYears(item.experience),
     sortable: false,
     align: "center" as const,
+    // Level with the name, which a phone's row starts from.
+    cellProps: { class: "pt-3 pt-md-0" },
   },
   {
     title: "Twój głos",

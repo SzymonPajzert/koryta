@@ -1022,11 +1022,27 @@ a.person-name:focus-visible {
  * width of the column for every other row - the drawer behind the name has all
  * of it in full. */
 @media (max-width: 959.98px) {
+  /* A row is as tall as its companies and elections, often taller than the
+   * screen, so the name stands at its top, level with the first chip, rather
+   * than halfway down. */
+  :deep(tbody > .v-data-table__tr > .v-data-table__td) {
+    padding-top: 4px;
+    vertical-align: top;
+  }
+
   .name-cell {
+    padding-block: 6px;
     max-width: 120px;
     /* A surname long enough to not fit is broken across lines rather than
-     * pushing the history column out. */
-    overflow-wrap: anywhere;
+     * pushing the history column out. With `anywhere` it breaks too, but a
+     * table wider than the phone, as on /eksploruj/nowe, squeezes the column
+     * until every name breaks inside a word. */
+    overflow-wrap: break-word;
+  }
+
+  /* A flex item, it would stay as wide as its longest word. */
+  .person-name {
+    min-width: 0;
   }
 
   /* The same 120px, on PartyChip's own root element - a scoped rule reaches a

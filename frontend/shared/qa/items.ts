@@ -335,6 +335,7 @@ export { default as tabela_kolory_partii_i_szkic } from "./items/tabela-kolory-p
 export { default as tabela_kontrast_i_kolory } from "./items/tabela-kontrast-i-kolory";
 export { default as tabela_lista_instytucji_na_zadanie } from "./items/tabela-lista-instytucji-na-zadanie";
 export { default as tabela_na_calej_szerokosci } from "./items/tabela-na-calej-szerokosci";
+export { default as tabela_nazwisko_u_gory_wiersza } from "./items/tabela-nazwisko-u-gory-wiersza";
 export { default as tabela_osoba_i_historia } from "./items/tabela-osoba-i-historia";
 export { default as tabela_pasek_zapytania } from "./items/tabela-pasek-zapytania";
 export { default as tabela_podpis_ostatnie_zatrudnienie } from "./items/tabela-podpis-ostatnie-zatrudnienie";
