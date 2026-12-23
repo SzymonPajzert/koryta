@@ -231,6 +231,22 @@ def test_the_offices_named_are_the_ones_the_site_reads():
     assert LOCAL_OFFICES == READ_BY_THE_SITE
 
 
+def test_a_first_name_inside_the_surname_gives_no_middle_name():
+    """A file without a middle name leaves it to be guessed, and Tymon Tymoniak
+    is not "iak" in the middle: his two elections are one record, under the
+    middle name the other file gives."""
+    tymon = {"first_name": "Tymon", "last_name": "Tymoniak"}
+    rows = witko_rows(
+        {**tymon, "pkw_name": "Tymoniak Tymon", "election_year": "2014"},
+        {**tymon, "pkw_name": "Tymoniak Tymon Adam", "middle_name": "Adam"},
+    ).assign(candidacy_success="FALSE")
+    ctx = typing.cast(Context, SimpleNamespace(con=duckdb.connect()))
+    [record] = people_pkw_merged(ctx, rows).to_dict("records")
+
+    assert record["second_name"] == "adam"
+    assert sorted(e["election_year"] for e in record["elections"]) == ["2010", "2014"]
+
+
 def test_a_statement_on_one_rounds_row_does_not_split_the_race():
     """Who backed a mayoral candidate may be written on one round's row only.
     The race is still one candidacy, won, and keeps what was said."""
