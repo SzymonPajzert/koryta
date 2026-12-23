@@ -32,7 +32,7 @@ order, each with a time limit and its output in the night's log:
 | `export`          | waits for tonight's export: the newest one with its `.overall_export_metadata`, taken at most 6 h before the night or today at 02:00 or later      |
 | `krs_free`        | `koryta_scrape_krs_free --max-minutes 60`: the bulletin, then api-krs                                                                              |
 | `krs_register`    | `koryta_krs_register_owners --new-registrations --reads 0 --max-minutes 25`: who owns each newly registered company                                |
-| `krs_odpis`       | `koryta_krs_odpis --graph --changed-since <yesterday> --queue --missing site --max 300`: odpisy pełne, see below                                   |
+| `krs_odpis`       | `koryta_krs_odpis --graph --changed-since <yesterday> --overdue 20 --queue --missing site --max 300`: odpisy pełne, see below                      |
 | `krs_paid`        | `koryta_scrape_krs_paid --scope fallback --max-calls 50`: rejestr.io for what the free sources could not give                                      |
 | `rebuild_held`    | `koryta <Name> --refresh <Name>` for each held pipeline whose code changed since this VM last built it (below)                                     |
 | `reprocess`       | `koryta --all-pipelines --refresh all`, as the CI nightly, less the articles, BIP documents, scoring models and slow static sources (`HELD`)       |
@@ -117,7 +117,11 @@ backlog, not among the new ones.
 
 `krs_odpis` asks the ministry's search service for the odpis pełny of the
 graph's companies the bulletin named since yesterday - 57 to 70 a night from
-2026-10-06 to 10-09, a minute's work. Then it asks for the companies the
+2026-10-06 to 10-09, a minute's work. Then it asks about 20 of the companies
+earlier nights owe an answer (`--overdue`), the longest waiting first: the last
+try got none, the service cut the night short before their turn, or the bulletin
+that names them came late. On 2026-12-23 that was 83, 65 of them on the
+site with an odpis out of date. Then it asks for the companies the
 crawl's queue owes rejestr.io's connections for (`--queue`), the public ones
 first, as `krs_free` left the queue minutes before: `krs_paid` buys those only
 once their free odpis was asked for and did not come, and the bulletin and the
@@ -640,11 +644,11 @@ shared cache grows by the night's backups as `main`; how long it keeps them is
 ## What it does not do
 
 - rejestr.io for a company the free odpis has not been asked about: the
-  night's `krs_odpis` asks for the bulletin's, then the queue's, then the
-  public ones with no odpis on file, then the site's private ones, 300 in
-  all, so a company waits its turn there; a private company with none that
-  neither the queue nor the site names waits for `--odpis-missing all` or a
-  hand run of `koryta_krs_odpis`.
+  night's `krs_odpis` asks for the bulletin's, then 20 left by earlier
+  nights, then the queue's, then the public ones with no odpis on file, then
+  the site's private ones, 300 in all, so a company waits its turn there; a
+  private company with none that neither the queue nor the site names waits for
+  `--odpis-missing all` or a hand run of `koryta_krs_odpis`.
 - Companies: `CompaniesPayloads --only-changed` is not sent; a person's missing
   company is created on the way, as the uploader always did.
 - `test_rejestrio_coverage.py`: it walks the whole rejestr.io prefix twice, an

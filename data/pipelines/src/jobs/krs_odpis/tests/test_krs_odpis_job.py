@@ -292,6 +292,67 @@ def test_changed_since_keeps_what_the_bulletin_names_on_or_after_the_day():
     assert [c.krs for c in kept] == [A]
 
 
+def test_a_company_left_without_an_answer_is_asked_again_the_oldest_try_first():
+    attempts = {
+        A: ("network", "2026-12-01T02:36:00+01:00"),
+        B: ("fetched", "2026-10-02T15:22:28+02:00"),
+        C: ("gateway", "2026-10-10T04:48:00+02:00"),
+        D: ("absent", "2026-10-02T15:22:28+02:00"),
+        E: ("failed", "2026-10-13T04:43:00+02:00"),
+    }
+    # A's and C's odpisy are from before the entry the try was for; E has none
+    # at all, and is not in the graph.
+    held = {A: stored(A, "2026-09-14"), C: stored(C, "2026-09-14")}
+    changes = {A: "2026-11-30", C: "2026-10-09"}
+    graph = pd.DataFrame({"krs": [A, B, C, D]})
+
+    late = plan.overdue(graph, attempts, held, changes, limit=2)
+
+    assert late == [
+        plan.Candidate(C, plan.REASON_OVERDUE),
+        plan.Candidate(E, plan.REASON_OVERDUE),
+    ]
+    the_plan = plan.select(late, held, changes, {}, "2026-12-23", limit=10)
+    assert [(a.krs, a.refresh) for a in the_plan.asks] == [(C, True), (E, False)]
+
+
+def test_a_company_a_run_cut_short_never_got_to_is_asked_about_too():
+    """Nothing is on record for it: its last try is from before the entry."""
+    attempts = {
+        A: ("network", "2026-11-28T02:50:00+01:00"),
+        B: ("fetched", "2026-10-07T04:43:00+02:00"),
+        D: ("absent", "2026-11-28T02:49:00+01:00"),
+    }
+    held = {
+        A: stored(A, "2026-10-07"),
+        B: stored(B, "2026-10-07"),
+        C: stored(C, "2026-12-01"),  # fetched since its entry
+        D: stored(D, "2026-10-07"),
+        E: stored(E, "2026-10-07"),  # another crawl's: not in the graph
+    }
+    changes = dict.fromkeys((A, B, C, D, E), "2026-11-27")
+    graph = pd.DataFrame({"krs": [A, B, C, D, F]})
+
+    late = plan.overdue(graph, attempts, held, changes, limit=10)
+
+    # F has none on file, which is for `without_odpis`.
+    assert [c.krs for c in late] == [B, A]
+
+
+def test_a_company_whose_odpis_came_some_other_way_takes_no_place():
+    attempts = {
+        A: ("network", "2026-10-10T04:48:00+02:00"),
+        B: ("network", "2026-10-13T04:43:00+02:00"),
+    }
+    held = {A: stored(A, "2026-11-20")}
+    changes = {A: "2026-10-09", B: "2026-10-12"}
+    graph = pd.DataFrame({"krs": [A, B]})
+
+    late = plan.overdue(graph, attempts, held, changes, limit=1)
+
+    assert [c.krs for c in late] == [B]
+
+
 def test_the_report_says_what_the_paid_job_would_have_bought():
     the_plan = plan.Plan(asks=[plan.Ask(A, ("P", "S"), "refresh", paid_calls=2)])
     text = plan.report(the_plan, [1, 2], "ScrapeRejestrIO")
@@ -865,6 +926,36 @@ def test_the_weekly_refresh_asks_about_the_graph_the_bulletin_names(
     assert "KrsOdpisAttempts" not in offline[0].refresh_pipelines
 
 
+def test_the_nights_run_asks_about_those_an_earlier_run_owes_an_answer(
+    offline, monkeypatch, capsys
+):
+    monkeypatch.setattr(
+        job, "graph_companies", lambda ctx: pd.DataFrame({"krs": [A, B]})
+    )
+    monkeypatch.setattr(job.odpis_files, "stored_odpisy", lambda ctx: {})
+
+    class Attempts:
+        def read_or_process(self, ctx):
+            tries = [
+                (A, "network", "2026-09-28T04:43:00+02:00"),
+                (D, "network", "2026-09-29T04:43:00+02:00"),
+                (E, "network", "2026-09-30T04:43:00+02:00"),
+            ]
+            return pd.DataFrame(tries, columns=["krs", "status", "at"])
+
+    monkeypatch.setattr(job, "KrsOdpisAttempts", Attempts)
+    argv = ["--graph", "--changed-since", TODAY, "--overdue", "2", "--dry-run"]
+
+    assert job.main(argv) == 0
+
+    # The bulletin names A today as well, and it is asked about once.
+    out = capsys.readouterr().out
+    assert "then 1 more an earlier run owes an answer" in out
+    assert "by reason {'graph': 1, 'overdue': 1}" in out
+    # The run record is folded afresh: the last night's attempts are in it.
+    assert "KrsOdpisAttempts" in offline[0].refresh_pipelines
+
+
 def test_the_nights_run_asks_the_public_companies_with_no_odpis_after(
     offline, monkeypatch, capsys
 ):
@@ -1019,9 +1110,10 @@ def test_the_queue_is_added_to_a_graph_run_only(capsys):
     assert "add --graph" in capsys.readouterr().err
 
 
-def test_the_gap_is_the_graphs_only(capsys):
+@pytest.mark.parametrize("flag", [["--missing", "public"], ["--overdue", "2"]])
+def test_the_gap_and_the_overdue_are_the_graphs_only(flag, capsys):
     with pytest.raises(SystemExit):
-        job.main(["--missing", "public", "--dry-run"])
+        job.main([*flag, "--dry-run"])
     assert "add --graph" in capsys.readouterr().err
 
 
