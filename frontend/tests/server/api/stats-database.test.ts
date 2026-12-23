@@ -106,14 +106,14 @@ describe("/api/stats/database", () => {
     expect(statsDocs.size).toBe(0);
   });
 
-  it("counts once a window for each backend and build, then reads the stored census", async () => {
+  it("counts once a Warsaw day for each backend and build, then reads the stored census", async () => {
     vi.stubEnv("K_SERVICE", "prod");
     vi.stubEnv("K_REVISION", "prod-build-001");
 
     const first = await call();
     expect(first.nodes.people).toBe(2);
     expect(statsDocs.get("databaseStats_prod")).toMatchObject({
-      key: "prod-build-001|2026-11-23T12",
+      key: "prod-build-001|2026-11-23",
     });
     const once = scans.length;
 
@@ -121,12 +121,17 @@ describe("/api/stats/database", () => {
     expect(scans).toHaveLength(once);
     expect(second).toEqual(first);
 
-    // The next window counts again.
-    vi.setSystemTime(new Date("2026-11-23T17:00:00Z"));
+    // 23:59 in Warsaw is the same day.
+    vi.setSystemTime(new Date("2026-11-23T22:59:00Z"));
+    await call();
+    expect(scans).toHaveLength(once);
+
+    // Midnight in Warsaw starts the next one.
+    vi.setSystemTime(new Date("2026-11-23T23:01:00Z"));
     await call();
     expect(scans).toHaveLength(2 * once);
     expect(statsDocs.get("databaseStats_prod")!.key).toBe(
-      "prod-build-001|2026-11-23T18",
+      "prod-build-001|2026-11-24",
     );
   });
 });

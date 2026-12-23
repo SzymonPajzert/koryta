@@ -56,7 +56,7 @@
     </v-row>
 
     <p v-if="asOf" class="text-caption text-ink-neutral mt-5 mb-0">
-      Liczby ze stanu bazy z {{ asOf }}. Odświeżamy je co sześć godzin.
+      Liczby ze stanu bazy z {{ asOf }}. Odświeżamy je raz dziennie.
     </p>
   </div>
 </template>
@@ -99,10 +99,9 @@ useSeoMeta({
 
 /** One request, and one that somebody else is already paying for.
  *
- * `/api/stats/database` is a census of the whole database - 325 248 Firestore
- * reads over a measured 28 hours, 16,5% of everything the site read - but it
- * sits behind a six-hour shared cache under the name `stats-database`, so this
- * page joining /eksploruj/statystyki on that one entry costs nothing extra.
+ * `/api/stats/database` is a census of the whole database, counted once a day
+ * and stored, so this page joining /eksploruj/statystyki on it costs nothing
+ * extra.
  * That is also why there is no second call here: any number these cards do not
  * get from this response is left off the card rather than fetched.
  *
