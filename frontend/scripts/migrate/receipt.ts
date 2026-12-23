@@ -227,7 +227,9 @@ function changeOf(
  * A page or a relation goes back with its revisions, all of them or none, so
  * that it never points at one saying something else: a revision the commit
  * wrote is deleted, one it approved gets its earlier verdict. Left alone is
- * what says anything but what the commit wrote. The audit rows stay.
+ * what says anything but what the commit wrote. An audit row goes with the
+ * revision it names, as the night's check (test_audit.py) allows none that
+ * names a revision that is gone; the others stay.
  *
  * A merge goes back whole or not at all, and while it stands so does what was
  * done before to the page that went: its runs would come back on either page.
@@ -254,9 +256,17 @@ export async function undoing(
     return leave("still merged into another page");
   }
   const groups = new Map<string, DocumentChange[]>();
+  const made = new Set(
+    documents
+      .filter(({ path, before }) => !before && path.startsWith("revisions/"))
+      .map(({ path }) => path.slice("revisions/".length)),
+  );
   for (const change of documents) {
-    if (change.path.startsWith("audit/")) continue;
-    const path = change.of ?? change.path;
+    const log = change.path.startsWith("audit/") ? change.after : null;
+    if (log && !made.has(String(log.revision_id))) continue;
+    const path = log
+      ? `${String(log.collection)}/${String(log.target_id)}`
+      : (change.of ?? change.path);
     groups.set(path, [...(groups.get(path) ?? []), change]);
   }
 
