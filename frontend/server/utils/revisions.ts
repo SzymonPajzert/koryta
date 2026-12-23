@@ -905,37 +905,3 @@ async function waitingProposals(db: Firestore, targetId: string) {
     .get();
   return docs.filter((doc) => doc.id.startsWith("proposal_"));
 }
-
-export async function getRevisionsForNodes(
-  db: Firestore,
-  nodeIds: string[],
-): Promise<Record<string, unknown[]>> {
-  if (nodeIds.length === 0) {
-    return {};
-  }
-
-  const chunks = [];
-  for (let i = 0; i < nodeIds.length; i += 10) {
-    chunks.push(nodeIds.slice(i, i + 10));
-  }
-
-  const revisionsMap: Record<string, unknown[]> = {};
-  nodeIds.forEach((id) => (revisionsMap[id] = []));
-
-  for (const chunk of chunks) {
-    const q = await db
-      .collection("revisions")
-      .where("node_id", "in", chunk)
-      .get();
-
-    q.docs.forEach((doc) => {
-      const data = doc.data();
-      const list = revisionsMap[data.node_id];
-      if (list) {
-        list.push({ id: doc.id, ...data });
-      }
-    });
-  }
-
-  return revisionsMap;
-}

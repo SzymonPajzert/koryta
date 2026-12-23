@@ -18,9 +18,9 @@ const responseValidator = z.object({
   // TODO revision elements are either string or complex object
   //
   // `null` as well as absent: null is how a page still waiting for its first
-  // review is marked, and /api/nodes/pending queries on exactly that. Under
-  // `.optional()` every such page threw a ZodError here - a 500 where a 404
-  // belonged, and most of production's 5xx in September 2026.
+  // review is marked. Under `.optional()` every such page threw a ZodError here
+  // - a 500 where a 404 belonged, and most of production's 5xx in September
+  // 2026.
   revision_id: z.union([z.string(), z.object({ path: z.string() })]).nullish(),
   published: z.boolean().optional(),
 });

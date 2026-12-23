@@ -2,8 +2,6 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import revisionById from "../../../server/api/revisions/[id].get";
 import revisionsByNode from "../../../server/api/revisions/byNode.get";
 import nodesWithRevisions from "../../../server/api/nodes/revisions.get";
-import pendingNodes from "../../../server/api/nodes/pending.get";
-import pendingEdges from "../../../server/api/edges/pending.get";
 
 /** Whether Firestore was reached at all, and what the routes said about
  * caching. Hoisted with the nitro globals the routes reach for unimported. */
@@ -57,9 +55,6 @@ vi.mock("firebase-admin/firestore", () => ({
   FieldValue: { delete: () => "DELETED" },
 }));
 vi.mock("firebase-admin/app", () => ({ getApp: () => ({}) }));
-vi.mock("../../../server/utils/revisions", () => ({
-  getRevisionsForNodes: async () => ({}),
-}));
 // `getUser` as it behaves: a bearer header is a reader, no header is a 401.
 vi.mock("../../../server/utils/auth", () => ({
   getUser: async (event: { headers?: Record<string, string> }) => {
@@ -85,8 +80,6 @@ const routes = {
   "/api/revisions/[id]": revisionById,
   "/api/revisions/byNode": revisionsByNode,
   "/api/nodes/revisions": nodesWithRevisions,
-  "/api/nodes/pending": pendingNodes,
-  "/api/edges/pending": pendingEdges,
 };
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
