@@ -3,6 +3,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { readerAwareCachedEventHandler } from "~~/server/utils/handlers";
 import { toExtractionFact } from "~~/server/utils/extractions";
+import { removedPageIds } from "~~/server/utils/removedPages";
 import type { ExtractionFact } from "~~/shared/model";
 
 // The collection grows with every ingest, so a page is always served — no
@@ -124,7 +125,14 @@ export default readerAwareCachedEventHandler(
     ]);
     const total = countSnapshot.data().count;
 
-    const facts: ExtractionFact[] = snapshot.docs.map(toExtractionFact);
+    // A fact about a removed person goes with their page, so the answer can
+    // hold fewer than `limit` and `total` say. One read a person in it.
+    const read = snapshot.docs.map(toExtractionFact);
+    const removed = await removedPageIds(
+      db,
+      read.map((fact) => fact.personNodeId),
+    );
+    const facts = read.filter((fact) => !removed.has(fact.personNodeId ?? ""));
 
     if (query.groupBy === "article") {
       const articles: Record<

@@ -69,19 +69,23 @@ export default defineCachedEventHandler(
               .where("stats.votes.humanVoted", "==", false)
               .count()
               .get(),
+            // `deleted` for a page removed since the night's recount, which is
+            // what takes it out of its tier.
             inTier
               .where("published", "==", true)
-              .select("name")
+              .select("name", "deleted")
               .limit(EXAMPLES)
               .get(),
           ]);
           return {
             tier,
             toCheck: toCheck.data().count,
-            examples: examples.docs.map((doc) => ({
-              id: doc.id,
-              name: (doc.get("name") as string | undefined) ?? "",
-            })),
+            examples: examples.docs
+              .filter((doc) => doc.get("deleted") !== true)
+              .map((doc) => ({
+                id: doc.id,
+                name: (doc.get("name") as string | undefined) ?? "",
+              })),
           };
         } catch (error) {
           // firestore.indexes.json is deployed by hand, so this file can be
