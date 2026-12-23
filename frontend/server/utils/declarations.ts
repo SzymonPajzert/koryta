@@ -26,6 +26,7 @@ import {
   type Settlement,
 } from "~~/shared/declarations";
 import { getUser } from "./auth";
+import { removedPageIds } from "./removedPages";
 
 export const EXTRACTS = "declarationExtracts";
 export const EXTRACT_IMAGES = "declarationExtractImages";
@@ -351,6 +352,9 @@ export async function nextTasks(
       if (answered.has(doc.id)) continue;
       const its = personIdsOf(doc);
       if (its.length > 0 && its.every((id) => inHand.has(id))) continue;
+      // A crop links to the whole form, which names the person.
+      const removed = await removedPageIds(db, its);
+      if (its.length > 0 && its.every((id) => removed.has(id))) continue;
       for (const id of its) inHand.add(id);
       picked.push(doc);
     }

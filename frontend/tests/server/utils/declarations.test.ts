@@ -794,6 +794,21 @@ describe("queueFor", () => {
     expect(served(queue)).toEqual(["voted", "unvoted"]);
   });
 
+  it("hands nobody a crop of a person whose page was removed", async () => {
+    crop("hers", { personIds: ["removed"], rand: 0.1 });
+    crop("theirs", { personIds: ["removed", "nowak"], rand: 0.2 });
+    crop("nobody's", { personIds: [], rand: 0.3 });
+    stored.set("nodes/removed", { type: "person", deleted: true });
+    stored.set("nodes/nowak", { type: "person" });
+
+    for (const uid of ["a", stranger(1).uid]) {
+      expect(served(await queueFor(firestore, uid, 5))).toEqual([
+        "theirs",
+        "nobody's",
+      ]);
+    }
+  });
+
   describe("one crop a person", () => {
     it("serves the first of a person's crops in the queue's order, and the next person's", async () => {
       crop("hers-1", { personIds: ["kowalska"], rand: 0.1 });

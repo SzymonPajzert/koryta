@@ -3,7 +3,9 @@ import { removedPageIds } from "~~/server/utils/removedPages";
 import { normalizeUpdateTime } from "~~/shared/revisions";
 import type { NodeType, Note, NoteRow, NoteSource } from "~~/shared/model";
 
-type ResolvedNode = { name: string; type: NodeType };
+/** `removed` for a page taken down, or one merged into it: it has no name to
+ * give, and what was written on it goes to nobody. */
+type ResolvedNode = { name: string; type: NodeType } | "removed";
 
 /** `getAll` takes any number of refs but the request has to fit in one call,
  * so the ids are handed to it in batches. */
@@ -83,14 +85,16 @@ export async function getNoteRows(db: Firestore): Promise<NoteRow[]> {
     db,
     [...new Set(rows.map((row) => row.nodeId))].filter(Boolean),
   );
-  for (const row of rows) {
+  const kept = rows.filter((row) => names[row.nodeId] !== "removed");
+  for (const row of kept) {
     const node = names[row.nodeId];
-    row.nodeName = node?.name ?? null;
-    row.nodeType = node?.type ?? null;
+    if (!node || node === "removed") continue;
+    row.nodeName = node.name;
+    row.nodeType = node.type;
   }
 
-  rows.sort(compareByRecency);
-  return rows;
+  kept.sort(compareByRecency);
+  return kept;
 }
 
 /** Newest first by when the note was written, with undated entries - notes
@@ -124,10 +128,10 @@ async function resolveNodes(
     for (const doc of docs) {
       const data = doc.data();
       const into = data?.merged_into;
-      // Resolved to nothing, so that the fallback below does not name a removed
-      // page, or one merged into it, from its last revision.
+      // Settled here, so that the fallback below does not name a removed page,
+      // or one merged into it, from its last revision.
       if (into ? removed.has(into) : data?.deleted === true) {
-        known[doc.id] = null;
+        known[doc.id] = "removed";
       } else if (data?.name) {
         known[doc.id] = { name: data.name, type: data.type };
       }
