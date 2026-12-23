@@ -1,4 +1,4 @@
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, renameSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
@@ -30,6 +30,8 @@ import {
   nodeRevisions,
   withoutInternalFields,
 } from "../../server/utils/revisions";
+import type { AuditEntry } from "../../shared/audit";
+import { withOwnParties } from "../../shared/mainParty";
 import { OTHER_PARTY } from "../../shared/misc";
 import {
   approvedRevisionId,
@@ -38,7 +40,7 @@ import {
   type Edge,
   type Revision,
 } from "../../shared/model";
-import { partyFloor } from "../../shared/partyFloor";
+import { partiesAfterApproval } from "../../shared/pageParties";
 import { latestPublishableRevision } from "../../shared/revisions";
 import { isPublicEmployment } from "../../shared/stats";
 
@@ -50,8 +52,8 @@ import { isPublicEmployment } from "../../shared/stats";
  * the publish dialog with the list's relations ticked, in his name (`--as`):
  * its newest revision approved where it has none, then the page and the
  * relations in one commit, and its declaration's hold closed. Nobody is
- * mailed. A page that would name no party beside a candidacy names „Inne”
- * (decision on 2026-11-18, `partyFloor`).
+ * mailed. The parties its runs name join the page's, and one that would name
+ * none beside a candidacy names „Inne” (`partiesAfterApproval`).
  *
  * A row that no longer says what he read is refused, with the reason, and the
  * others go on (`planRow`). A second run finds every page public and writes
@@ -115,8 +117,8 @@ type Plan = {
   /** The approved one it has. */
   approved: string | null;
   edges: StoredEdge[];
-  /** The parties it goes up naming, where they change: „Inne”, where it would
-   * name none beside a candidacy (`partyFloor`). */
+  /** The parties it goes up naming, where its runs change them
+   * (`partiesAfterApproval`). */
   parties: string[] | null;
 };
 
@@ -141,7 +143,7 @@ export async function whyNotNow(now = new Date()): Promise<string | null> {
   return (await peopleImportRunning(now)) ? "a people import is running" : null;
 }
 
-function parseAs<T>(schema: z.ZodType<T>, text: string): T {
+export function parseAs<T>(schema: z.ZodType<T>, text: string): T {
   const { data, error } = schema.safeParse(JSON.parse(text));
   if (!error) return data;
   const { path, message } = error.issues[0]!;
@@ -183,16 +185,22 @@ export function pickRows<T extends { n: number }>(
 ): T[] {
   const kept = only === undefined ? null : numbersNamed(only, rows);
   const struck = drop === undefined ? null : numbersNamed(drop, rows);
-  const most = limit === undefined ? rows.length : Number(limit);
-  if (!Number.isInteger(most) || most < 1) {
-    throw new UsageError("--limit takes a number of rows");
-  }
-  return rows
-    .filter(({ n }) => (!kept || kept.has(n)) && !struck?.has(n))
-    .slice(0, most);
+  return firstOf(
+    rows.filter(({ n }) => (!kept || kept.has(n)) && !struck?.has(n)),
+    limit,
+  );
 }
 
-function partyNames(parties: readonly string[]): string {
+/** The first `limit` rows, or all of them where it is not named. */
+export function firstOf<T>(rows: readonly T[], limit?: string): T[] {
+  const most = limit === undefined ? rows.length : Number(limit);
+  if (limit !== undefined && (!Number.isInteger(most) || most < 1)) {
+    throw new UsageError("--limit takes a number of rows");
+  }
+  return rows.slice(0, most);
+}
+
+export function partyNames(parties: readonly string[]): string {
   return parties.join(", ") || "none";
 }
 
@@ -263,19 +271,32 @@ function relationsRefusal(
   return null;
 }
 
+/** The last word of the audit log on who may see each of these pages or
+ * relations, by its id. */
+export async function lastWords(
+  db: Firestore,
+  ids: readonly string[],
+): Promise<Map<string, AuditEntry>> {
+  const last = new Map<string, AuditEntry>();
+  for (let i = 0; i < ids.length; i += 30) {
+    const rows = await db
+      .collection("audit")
+      .where("target_id", "in", ids.slice(i, i + 30))
+      .get();
+    for (const row of rows.docs.map((doc) => doc.data() as AuditEntry)) {
+      if (row.action !== "publish" && row.action !== "unpublish") continue;
+      const before = last.get(row.target_id);
+      if (!before || before.at <= row.at) last.set(row.target_id, row);
+    }
+  }
+  return last;
+}
+
 /** The day somebody last took the page off the site, where that is the last
- * word on it in the audit log. */
+ * word on it. */
 async function takenDownOn(db: Firestore, page: string) {
-  const rows = await db
-    .collection("audit")
-    .where("target_id", "==", page)
-    .get();
-  const last = rows.docs
-    .map((doc) => doc.data())
-    .filter(({ action }) => action === "publish" || action === "unpublish")
-    .sort((a, b) => String(a.at).localeCompare(String(b.at)))
-    .at(-1);
-  return last?.action === "unpublish" ? String(last.at).slice(0, 10) : null;
+  const last = (await lastWords(db, [page])).get(page);
+  return last?.action === "unpublish" ? last.at.slice(0, 10) : null;
 }
 
 /** What publishing the row would write, or why it is refused. */
@@ -325,7 +346,8 @@ async function planRow(
     approve,
     approved,
     edges: listed,
-    parties: stands ? partyFloor(page) : null,
+    // `relationsRefusal` has found a paid public post among them.
+    parties: partiesAfterApproval(page, listed, stands),
   };
 }
 
@@ -354,7 +376,10 @@ async function publishRow(
       batch,
       user,
       pageRef,
-      { ...withoutInternalFields(stored), parties: plan.parties },
+      {
+        ...withoutInternalFields(stored),
+        ...withOwnParties(stored, plan.parties),
+      },
       { automatic: true, approve: true, stored },
     );
     revision = revisionRef.id;
@@ -490,8 +515,11 @@ export async function undoPeople(
 }
 
 function say(n: number, what: string, page: string): void {
-  const link = `https://autopush.koryta.pl/osoba/${page}`;
-  console.log(`${String(n).padStart(4)}  ${what}  ${link}`);
+  console.log(`${String(n).padStart(4)}  ${what}  ${linkTo(page)}`);
+}
+
+export function linkTo(page: string): string {
+  return `https://autopush.koryta.pl/osoba/${page}`;
 }
 
 /** What the run did, under the headings `did` and `left`. The rows a run before
@@ -513,6 +541,80 @@ function report(outcome: Outcome, did: string, left: string): void {
   if (stopped) console.log(`Stopped: ${stopped}. Run it again later.`);
 }
 
+/** The list or the receipt a run is about: one of the two, kept out of the
+ * repository. */
+export function openFile({ input, undo }: { input?: string; undo?: string }): {
+  path: string;
+  text: string;
+} {
+  const file = input ?? undo;
+  if (!file || (input && undo)) {
+    throw new UsageError("Name --input <list> or --undo <receipt>");
+  }
+  const path = resolve(file);
+  if (path.startsWith(fileURLToPath(new URL("../../../", import.meta.url)))) {
+    throw new UsageError("Keep the list out of the repository, it is public");
+  }
+  return { path, text: readFileSync(path, "utf8") };
+}
+
+/** The database a run is about, once nothing keeps it from being written. */
+export async function connect({
+  prod,
+  commit,
+}: {
+  prod: boolean;
+  commit: boolean;
+}): Promise<{ db: Firestore; target: string }> {
+  if (!prod) {
+    process.env.FIRESTORE_EMULATOR_HOST ??= "127.0.0.1:8080";
+    process.env.GCLOUD_PROJECT = "koryta-pl";
+  }
+  // What the shared server code logs of each write would bury the report.
+  console.info = () => {};
+  const app = initializeApp({ projectId: "koryta-pl" });
+  const target = prod ? "PRODUCTION" : "emulator";
+  const later = await whyNotNow();
+  if (commit && later) throw new UsageError(`Not now: ${later}`);
+  console.log(`${target}${commit ? "" : ", dry run"}`);
+  if (later) console.log(`--commit would refuse now: ${later}`);
+  return { db: getFirestore(app, "koryta-pl"), target };
+}
+
+/** A receipt beside the list at `path`: `head`, then the pages in the order
+ * they are saved. A run cut short leaves the file whole. */
+export function receiptBeside<T>(path: string, head: object) {
+  const at = new Date().toISOString();
+  const stamp = at.replace(/\D/g, "").slice(0, 14);
+  const file = `${path.replace(/\.json$/, "")}-receipt-${stamp}.json`;
+  const pages: T[] = [];
+  return {
+    save: (page: T) => {
+      pages.push(page);
+      writeFileSync(`${file}.part`, JSON.stringify({ ...head, at, pages }));
+      renameSync(`${file}.part`, file);
+    },
+    /** Names the file, where there is one. */
+    say: () => {
+      if (pages.length > 0) console.log(`Receipt: ${file}`);
+    },
+  };
+}
+
+/** Runs a script to its exit code: 2 for a command it cannot act on. */
+export function runScript(main: () => Promise<void>): void {
+  main()
+    .then(() => process.exit(0))
+    .catch((error) => {
+      const usage =
+        error instanceof UsageError ||
+        error instanceof SyntaxError ||
+        String(error?.code).startsWith("ERR_PARSE_ARGS");
+      console.error(usage ? error.message : error);
+      process.exit(usage ? 2 : 1);
+    });
+}
+
 async function main(): Promise<void> {
   const { values } = parseArgs({
     options: {
@@ -527,40 +629,19 @@ async function main(): Promise<void> {
       commit: { type: "boolean", default: false },
     },
   });
-  const { input, undo, prod, commit, as: uid } = values;
-  const file = input ?? undo;
-  if (!file || (input && undo)) {
-    throw new UsageError("Name --input <list> or --undo <receipt>");
-  }
+  const { commit, as: uid } = values;
+  const { path, text } = openFile(values);
   if (commit && !uid) throw new UsageError("--commit needs --as <uid>");
-  const path = resolve(file);
-  if (path.startsWith(fileURLToPath(new URL("../../../", import.meta.url)))) {
-    throw new UsageError("Keep the list out of the repository, it is public");
-  }
-  const text = readFileSync(path, "utf8");
-
-  if (!prod) {
-    process.env.FIRESTORE_EMULATOR_HOST ??= "127.0.0.1:8080";
-    process.env.GCLOUD_PROJECT = "koryta-pl";
-  }
-  // What the shared server code logs of each write would bury the report.
-  console.info = () => {};
-  const app = initializeApp({ projectId: "koryta-pl" });
-  const db = getFirestore(app, "koryta-pl");
-  const target = prod ? "PRODUCTION" : "emulator";
+  const { db, target } = await connect(values);
   const run = { user: { uid }, commit };
-  const later = await whyNotNow();
   if (commit) {
-    if (later) throw new UsageError(`Not now: ${later}`);
     const known = db.collection("audit").where("user", "==", uid).limit(1);
     if ((await known.get()).empty) {
       throw new UsageError(`${uid} has never decided anything here`);
     }
   }
-  console.log(`${target}${commit ? "" : ", dry run"}`);
-  if (later) console.log(`--commit would refuse now: ${later}`);
 
-  if (undo) {
+  if (values.undo) {
     const receipt = parseAs(receiptSchema, text);
     if (receipt.target !== target) {
       throw new UsageError(`That receipt is from ${receipt.target}`);
@@ -581,31 +662,14 @@ async function main(): Promise<void> {
     console.log(`Struck out: ${names.join(", ")}`);
   }
   console.log(`${rows.length} of ${list.length} rows:`);
-  const at = new Date().toISOString();
-  const pages: ReceiptPage[] = [];
-  const stamp = at.replace(/\D/g, "").slice(0, 14);
-  const saved = `${path.replace(/\.json$/, "")}-receipt-${stamp}.json`;
-  const save = (page: ReceiptPage) => {
-    pages.push(page);
-    writeFileSync(saved, JSON.stringify({ target, at, as: uid, pages }));
-  };
+  const receipt = receiptBeside<ReceiptPage>(path, { target, as: uid });
   try {
+    const { save } = receipt;
     const outcome = await publishPeople(db, rows, { ...run, again }, save);
     report(outcome, commit ? "Published" : "Would publish", "Refused");
   } finally {
-    if (pages.length > 0) console.log(`Receipt: ${saved}`);
+    receipt.say();
   }
 }
 
-if (process.argv[1]?.endsWith("publish-people.ts")) {
-  main()
-    .then(() => process.exit(0))
-    .catch((error) => {
-      const usage =
-        error instanceof UsageError ||
-        error instanceof SyntaxError ||
-        String(error?.code).startsWith("ERR_PARSE_ARGS");
-      console.error(usage ? error.message : error);
-      process.exit(usage ? 2 : 1);
-    });
-}
+if (process.argv[1]?.endsWith("publish-people.ts")) runScript(main);

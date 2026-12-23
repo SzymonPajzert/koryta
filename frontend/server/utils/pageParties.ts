@@ -27,7 +27,7 @@ import { createRevisionTransaction, withoutInternalFields } from "./revisions";
 
 type StoredEdge = { id: string; data: Edge };
 
-type Page = {
+export type PersonPage = {
   ref: DocumentReference;
   data: DocumentData;
   relations: StoredEdge[];
@@ -53,19 +53,32 @@ export async function fileApprovedParties(
   const batch = db.batch();
   const changed: string[] = [];
   for (const [personId, approved] of bySource) {
-    const page = await readPage(db, personId);
+    const page = await readPersonPage(db, personId);
     if (!page || !pageIsPublic(page.data)) continue;
-    const parties = partiesAfterApproval(
-      page.data,
-      approved,
-      shows(page, () => true),
-    );
-    if (!parties) continue;
-    fileParties(db, batch, actor, page, parties);
-    changed.push(personId);
+    if (fileAddedParties(db, batch, actor, page, approved)) {
+      changed.push(personId);
+    }
   }
   if (changed.length > 0) await batch.commit();
   return changed;
+}
+
+/** Files into `batch` the parties `approved`, relations of `page` that are
+ * live among its own, add to it, and „Inne” as `fileApprovedParties` does. The
+ * list and the revision that states it, or null where the list stays. */
+export function fileAddedParties(
+  db: Firestore,
+  batch: WriteBatch,
+  actor: { uid: string },
+  page: PersonPage,
+  approved: readonly Edge[],
+): { parties: string[]; mainParty?: string; revision: string } | null {
+  const parties = partiesAfterApproval(
+    page.data,
+    approved,
+    shows(page, () => true),
+  );
+  return parties && fileParties(db, batch, actor, page, parties);
 }
 
 /** Files into `batch` the parties the person page of `removed` keeps once
@@ -83,7 +96,7 @@ export async function fileRemovalParties(
   if (removed.data.type !== "election" || !isVerdictRemoval(reason)) {
     return null;
   }
-  const page = await readPage(db, removed.data.source);
+  const page = await readPersonPage(db, removed.data.source);
   if (!page) return null;
   const parties = partiesAfterRemoval(
     page.data,
@@ -98,7 +111,10 @@ export async function fileRemovalParties(
 
 /** A live person page with all of its relations, and the companies its jobs
  * are at; null for anything else. */
-async function readPage(db: Firestore, personId: string): Promise<Page | null> {
+export async function readPersonPage(
+  db: Firestore,
+  personId: string,
+): Promise<PersonPage | null> {
   const ref = db.collection("nodes").doc(personId);
   const [snapshot, relations] = await Promise.all([
     ref.get(),
@@ -138,7 +154,7 @@ async function readPage(db: Firestore, personId: string): Promise<Page | null> {
 
 /** Whether the page, with the relations `keep` lets through, shows a
  * candidacy and a paid public post. */
-function shows(page: Page, keep: (relation: StoredEdge) => boolean) {
+function shows(page: PersonPage, keep: (relation: StoredEdge) => boolean) {
   return showsCandidacyAndPaidPost(
     page.relations.filter(keep).map(({ data }) => data),
     page.companyOf,
@@ -149,18 +165,17 @@ function fileParties(
   db: Firestore,
   batch: WriteBatch,
   actor: { uid: string },
-  page: Page,
+  page: PersonPage,
   parties: string[],
 ) {
-  createRevisionTransaction(
+  const fields = withOwnParties(page.data, parties);
+  const { revisionRef } = createRevisionTransaction(
     db,
     batch,
     actor,
     page.ref,
-    {
-      ...withoutInternalFields(page.data),
-      ...withOwnParties(page.data, parties),
-    },
+    { ...withoutInternalFields(page.data), ...fields },
     { automatic: true, approve: true, stored: page.data },
   );
+  return { ...fields, revision: revisionRef.id };
 }
