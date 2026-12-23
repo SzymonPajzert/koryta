@@ -2128,6 +2128,31 @@ describe("api/ingest/person", () => {
     });
 
     it.each([
+      // An upload before 2026-09-12 titled pages as the register shouts, and
+      // a reader may type a name flat.
+      ["ANNA NOWAK", "Anna Nowak"],
+      ["anna nowak-rudnik", "Anna Maria Nowak-Rudnik"],
+    ])("puts %s into the case of %s", async (stored, sent) => {
+      personExists({ name: stored, type: "person", parties: [] }, true);
+      mockReadBody.mockResolvedValue({
+        name: sent,
+        companies: [],
+        elections: [],
+      });
+
+      await handler({} as any);
+
+      expect(createRevisionTransaction).toHaveBeenCalledWith(
+        mockDb,
+        expect.anything(),
+        expect.objectContaining({ uid: "test-user-id" }),
+        expect.anything(),
+        expect.objectContaining({ name: sent }),
+        expect.objectContaining({ automatic: true, approve: true }),
+      );
+    });
+
+    it.each([
       // The page has more than the payload: a name is never shortened.
       ["Antoni Ignacy Sikoń", "Antoni Sikoń"],
       // Another spelling, which may be a reviewer's.
@@ -2655,7 +2680,7 @@ describe("api/ingest/person, one register entry is one human", () => {
       name: "HALINA CZAPLA",
       parties: [],
     };
-    payload({ name: "Halina Anna Czapla", korytaId: "halina" });
+    payload({ name: "Halina Nowak", korytaId: "halina" });
 
     const result = await handler({} as any);
 

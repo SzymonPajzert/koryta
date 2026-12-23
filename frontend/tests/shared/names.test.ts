@@ -150,6 +150,19 @@ describe("learnsName", () => {
     ["Anna Rudnik-Nowak", "Anna Nowak Rudnik", false],
     ["Nowak-Rudnik", "Nowak Rudnik", false],
     ["Anna-Maria Nowak", "Anna Maria Nowak", false],
+    // A title in one case learns the case of its words, and the rest at the
+    // same time.
+    ["Anna Nowak", "ANNA NOWAK", true],
+    ["Anna Nowak-Rudnik", "anna nowak-rudnik", true],
+    ["Anna Maria Nowak", "ANNA NOWAK", true],
+    ["Anna Nowak-Rudnik", "ANNA NOWAK RUDNIK", true],
+    // Not another word, nor a title with a case of its own, nor a name in one
+    // case itself.
+    ["Anna Nowakowska", "ANNA NOWAK", false],
+    ["Anna Nowak", "ANNA MARIA NOWAK", false],
+    ["Anna Nowak", "Anna NOWAK", false],
+    ["ANNA NOWAK", "anna nowak", false],
+    ["ANNA NOWAK", "ANNA NOWAK", false],
     // Nothing to learn.
     ["Anna Nowak-Rudnik", "Anna Nowak-Rudnik", false],
     ["Anna Nowak Rudnik", "Anna Nowak Rudnik", false],

@@ -240,6 +240,11 @@ def spaced_surname(name: str) -> str:
     return " ".join(words[:-1] + words[-1].split("-"))
 
 
+def _in_one_case(name: str) -> bool:
+    """Whether a name is all in capitals, or all in lower case."""
+    return name in (name.upper(), name.lower())
+
+
 def learns_name(name: str, stored: str) -> bool:
     """Whether an upload naming `name` renames a page titled `stored`.
 
@@ -256,10 +261,18 @@ def learns_name(name: str, stored: str) -> bool:
     hyphen - 8 pages of 2026-10-11. Every word as written otherwise, case
     included, and nothing a page hyphenates is ever spaced again.
 
+    A title in one case, "ANNA NOWAK" or "anna nowak", is no spelling anybody
+    settled, so there the case of a word does not count: "Anna Nowak" and
+    "Anna Maria Nowak" both rename it.
+
     `learnsName` in `frontend/shared/names.ts` is the same rule: the ingest
     renames a page by that one, and `--only-changed` predicts the rename by
     this one.
     """
+    if _in_one_case(stored) and not _in_one_case(name):
+        name, stored = name.lower(), stored.lower()
+        if name.split() == stored.split():
+            return True
     if adds_middle_names(name, stored):
         return True
     spaced = spaced_surname(name)

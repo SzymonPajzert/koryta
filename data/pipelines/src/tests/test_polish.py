@@ -231,6 +231,19 @@ def test_spaced_surname(name, expected):
         ("Anna Rudnik-Nowak", "Anna Nowak Rudnik", False),
         ("Nowak-Rudnik", "Nowak Rudnik", False),
         ("Anna-Maria Nowak", "Anna Maria Nowak", False),
+        # A title in one case learns the case of its words, and the rest at
+        # the same time.
+        ("Anna Nowak", "ANNA NOWAK", True),
+        ("Anna Nowak-Rudnik", "anna nowak-rudnik", True),
+        ("Anna Maria Nowak", "ANNA NOWAK", True),
+        ("Anna Nowak-Rudnik", "ANNA NOWAK RUDNIK", True),
+        # Not another word, nor a title with a case of its own, nor a name in
+        # one case itself.
+        ("Anna Nowakowska", "ANNA NOWAK", False),
+        ("Anna Nowak", "ANNA MARIA NOWAK", False),
+        ("Anna Nowak", "Anna NOWAK", False),
+        ("ANNA NOWAK", "anna nowak", False),
+        ("ANNA NOWAK", "ANNA NOWAK", False),
         # Nothing to learn.
         ("Anna Nowak-Rudnik", "Anna Nowak-Rudnik", False),
         ("Anna Nowak Rudnik", "Anna Nowak Rudnik", False),

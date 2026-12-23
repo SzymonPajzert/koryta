@@ -124,16 +124,30 @@ export function spacedSurname(name: string): string {
  * hyphen - 8 pages of 2026-10-11. Every word as written otherwise, case
  * included, and nothing a page hyphenates is ever spaced again.
  *
+ * A title in one case, "ANNA NOWAK" or "anna nowak", is no spelling anybody
+ * settled, so there the case of a word does not count: "Anna Nowak" and "Anna
+ * Maria Nowak" both rename it.
+ *
  * `learns_name` in `data/pipelines/src/util/polish.py` is the same rule:
  * `updatedPerson` renames by this one, and `--only-changed` predicts the
  * rename by that one.
  */
 export function learnsName(name: string, stored: string): boolean {
+  const words = (text: string) => text.split(/\s+/).filter(Boolean).join(" ");
+  if (inOneCase(stored) && !inOneCase(name)) {
+    name = name.toLowerCase();
+    stored = stored.toLowerCase();
+    if (words(name) === words(stored)) return true;
+  }
   if (addsMiddleNames(name, stored)) return true;
   const spaced = spacedSurname(name);
   if (spaced === name) return false;
-  const storedWords = stored.split(/\s+/).filter(Boolean).join(" ");
-  return spaced === storedWords || addsMiddleNames(spaced, stored);
+  return spaced === words(stored) || addsMiddleNames(spaced, stored);
+}
+
+/** Whether a name is all in capitals, or all in lower case. */
+function inOneCase(name: string): boolean {
+  return name === name.toUpperCase() || name === name.toLowerCase();
 }
 
 /** The keys a fact's spelling of a person may meet their page's name under.

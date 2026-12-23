@@ -172,6 +172,14 @@ def test_the_hyphen_of_a_double_surname_the_page_spaces_is_kept(sent):
     assert snapshot.changes(payload(name=sent)) == [PERSON_FIELDS]
 
 
+@pytest.mark.parametrize("stored", ["ANNA NOWAK", "anna nowak"])
+def test_the_case_of_a_page_titled_in_one_case_is_kept(stored):
+    """`updatedPerson` puts such a title into the payload's case."""
+    snapshot = SiteSnapshot(nodes(person={"name": stored}), edges())
+
+    assert snapshot.changes(payload(name="Anna Nowak")) == [PERSON_FIELDS]
+
+
 @pytest.mark.parametrize(
     ("stored", "sent"),
     [
