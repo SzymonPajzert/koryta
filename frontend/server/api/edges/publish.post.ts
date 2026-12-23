@@ -3,8 +3,7 @@ import { getApp } from "firebase-admin/app";
 import { requireAdmin } from "~~/server/utils/auth";
 import {
   EDGE_PUBLISH_CHUNK,
-  edgeRevisionsForMany,
-  publishEdgeInBatch,
+  publishEdgesInBatch,
   resolveEdgeEndpoints,
   unpublishEdgeInBatch,
 } from "~~/server/utils/edgePublication";
@@ -102,29 +101,13 @@ export default defineEventHandler(async (event) => {
     });
   }
 
-  const revisions = await edgeRevisionsForMany(
-    db,
-    edges.map((edge) => edge.id),
-  );
-
   const batch = db.batch();
-  const approved: string[] = [];
-  edges.forEach((edge) => {
-    const result = publishEdgeInBatch(
-      db,
-      batch,
-      db.collection("edges").doc(edge.id),
-      edge as unknown as Record<string, unknown>,
-      revisions.get(edge.id) ?? [],
-      user,
-    );
-    if (result.approvedRevision) approved.push(result.approvedRevision);
-  });
+  const approved = await publishEdgesInBatch(db, batch, edges, user);
   await batch.commit();
 
   // The graph and entity endpoints are cached per handler, so a relation
   // published now would otherwise stay missing for another six hours.
   await useStorage("cache").clear("nitro:handlers");
 
-  return { published: true, edge_ids: ids, approved };
+  return { published: true, edge_ids: ids, approved: [...approved.values()] };
 });
