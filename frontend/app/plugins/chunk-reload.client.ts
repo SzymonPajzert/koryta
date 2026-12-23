@@ -35,13 +35,13 @@ export default defineNuxtPlugin(() => {
   // Cleared once a page has loaded and stayed up long enough to be usable, so
   // that a deploy a week from now still gets its one reload. On the failure
   // path the reload happens well before this, so the guard survives to catch it.
-  //
-  // A page always has `sessionStorage`; a vitest file does not, once it has
-  // ended. Its nuxt environment deletes the global at teardown, but this timer
-  // is Node's and still fires, so a file that ended within ten seconds of
-  // booting the app failed the run with "sessionStorage is not defined"
-  // (AdminProcesy.test.ts, 2026-10-21).
   window.setTimeout(() => {
-    if (typeof sessionStorage !== "undefined") sessionStorage.removeItem(GUARD);
+    try {
+      sessionStorage.removeItem(GUARD);
+    } catch {
+      // A browser that refuses storage throws on every use of it, and holds no
+      // guard to clear. A vitest file that has ended has no `sessionStorage`
+      // at all: its environment deletes the global, and this timer is Node's.
+    }
   }, 10_000);
 });
