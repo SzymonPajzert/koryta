@@ -637,6 +637,19 @@ KOLEJE = Category(
             "a telecom, Netia's since PKP sold it; its article is still filed "
             "under Spolki grupy PKP",
         ),
+        # Companies that declare most of the classification, as in `wodociagi`.
+        Override(
+            "0000501687",
+            "Vitamedica.eu",
+            "a development company in liquidation, PKD 41.10; 42.12 is one of "
+            "its 71 codes",
+        ),
+        Override(
+            "0000065962",
+            "Akwawit",
+            "a fermentation works filed under 01.11; 30.20 and 42.12 are two of "
+            "its 296 codes",
+        ),
     ),
 )
 

@@ -297,6 +297,16 @@ class TestKolejeOverrides(unittest.TestCase):
         # Orlen Aviation, likewise
         self.assertNotIn("koleje", categories_for("0000022177", ["52.23.Z", "49.20.Z"]))
 
+    def test_a_company_declaring_most_of_the_classification_is_no_railway(self):
+        # KRS 0000501687, Vitamedica.eu: 42.12 is the fourth of 71 codes
+        vitamedica = ["41.10.Z", "41.20.Z", "42.11.Z", "42.12.Z"]
+        # KRS 0000065962, Akwawit: 30.20 and 42.12 are two of 296
+        akwawit = ["01.11.Z", "30.20.Z", "42.12.Z"]
+        for krs, activity in (("0000501687", vitamedica), ("0000065962", akwawit)):
+            with self.subTest(krs=krs):
+                self.assertEqual(categories_for("0000999999", activity), ["koleje"])
+                self.assertEqual(categories_for(krs, activity), [])
+
     def test_an_excluded_water_utility_keeps_its_own_category(self):
         # Wikom carries 42.12; excluding it from koleje must not cost it wodociagi
         self.assertEqual(
