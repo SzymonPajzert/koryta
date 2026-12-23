@@ -45,9 +45,9 @@ describe("GET /api/articles/[id]/relations", () => {
   beforeEach(() => {
     latest = false;
     nodes = {
-      "person-1": { type: "person", name: "Anna Nowak" },
-      "person-2": { type: "person", name: "Bogdan Zyx" },
-      "topic-a": { type: "topic", name: "Sprawa" },
+      "person-1": { type: "person", name: "Anna Nowak", published: true },
+      "person-2": { type: "person", name: "Bogdan Zyx", published: true },
+      "topic-a": { type: "topic", name: "Sprawa", published: true },
     };
     edges = {};
   });
@@ -134,5 +134,34 @@ describe("GET /api/articles/[id]/relations", () => {
     expect((await call()).mentions).toEqual([]);
     latest = true;
     expect((await call()).mentions).toMatchObject([{ nodeId: "person-2" }]);
+  });
+
+  it("names nobody to the public whose page is not public", async () => {
+    // Taking a page down leaves its relations as they were, so a published
+    // mention of a removed person still names them.
+    nodes["person-2"] = { ...nodes["person-2"], deleted: true };
+    nodes["topic-a"] = { ...nodes["topic-a"], published: false };
+    const live = { source: "article-1", published: true };
+    edges = {
+      m1: { ...live, target: "person-1", type: "mentions" },
+      m2: { ...live, target: "person-2", type: "mentions" },
+      m3: { ...live, target: "nobody", type: "mentions" },
+      t1: { ...live, target: "topic-a", type: "tagged" },
+    };
+
+    const shown = await call();
+    expect(shown.mentions.map((mention) => mention.name)).toEqual([
+      "Anna Nowak",
+    ]);
+    expect(shown.topics).toEqual([]);
+
+    // Signed in, the drafts are back, and the removed person is not.
+    latest = true;
+    const draft = await call();
+    expect(draft.mentions.map((mention) => mention.nodeId)).toEqual([
+      "nobody",
+      "person-1",
+    ]);
+    expect(draft.topics).toMatchObject([{ name: "Sprawa" }]);
   });
 });
