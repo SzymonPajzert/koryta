@@ -2,9 +2,11 @@
 
 import gzip
 import itertools
+from dataclasses import asdict
 
 import pandas as pd
 
+from scrapers.krs.public_owners import REASON_PUBLIC_BODY, direct_public_owner
 from scrapers.krs.register import (
     REASON_FAILED,
     REASON_MOVED,
@@ -129,6 +131,25 @@ def test_a_sole_shareholder_keeps_its_krs_number():
     )
 
     assert [owner["krs"] for owner in entry.owners] == ["0000019193"]
+
+
+def test_the_company_s_own_number_beside_an_owner_is_no_number():
+    """VITRA TRADE: all of it is KOWR's, entered under VITRA TRADE's number.
+
+    With no number of its own KOWR is a public body by its name.
+    """
+    kowr = {
+        "nazwa": "KRAJOWY OŚRODEK WSPARCIA ROLNICTWA",
+        "identyfikator": {"regon": "36784953800000"},
+        "krs": {"krs": "0000465110"},
+    }
+    entry = summarise_odpis(
+        "0000465110", "P", odpis("0000465110", wspolnicySpzoo=[kowr]), "2026-09-28"
+    )
+
+    assert [owner["krs"] for owner in entry.owners] == [None]
+    found = direct_public_owner(asdict(entry), None)
+    assert found is not None and found[:2] == (REASON_PUBLIC_BODY, kowr["nazwa"])
 
 
 def test_a_founding_organ_is_recorded():
