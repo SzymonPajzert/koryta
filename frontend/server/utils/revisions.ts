@@ -743,10 +743,12 @@ export type ProposalOutcome =
   /** A proposal still waiting stood there saying something else, and now
    * says this. */
   | "refreshed"
-  /** A proposal still waiting already says exactly this. Nothing written. */
+  /** A proposal still waiting already says exactly this, and is left as it
+   * is. */
   | "unchanged"
-  /** A reviewer has approved or rejected the pipeline's proposal. Nothing
-   * written: the same ask is not asked again. */
+  /** A reviewer has approved or rejected the pipeline's proposal, or it was
+   * rejected for one filed since. Nothing written: the same ask is not asked
+   * again. */
   | "decided";
 
 export interface ProposalResult extends BatchResult {
@@ -784,6 +786,12 @@ export interface ProposalResult extends BatchResult {
  * - one a reviewer answered: the pipeline's is left exactly as it is. A
  *   person's restatement is a second ask, filed beside it, the way
  *   /api/revisions/create files one about a node.
+ *
+ * The pipeline offers one thing about a document at a time. Filing or
+ * restating an offer rejects, in the same batch, the others it has waiting
+ * there: approving one would write over the document what the pipeline no
+ * longer says (decision on 2026-11-18). A rejected one made again is not filed
+ * again. A person's proposals are never touched.
  */
 export async function proposeRevisionTransaction(
   db: Firestore,
@@ -816,7 +824,16 @@ export async function proposeRevisionTransaction(
   const revisionRef = db
     .collection("revisions")
     .doc(proposalId(address, data, options.key));
-  const standing = await revisionRef.get();
+  // A restated proposal comes with the others, and needs no read of its own.
+  const waiting = automatic ? await waitingProposals(db, targetRef.id) : [];
+  const standing =
+    waiting.find((proposal) => proposal.id === revisionRef.id) ??
+    (await revisionRef.get());
+  const stored = standing.data() ?? {};
+  const answered = standing.exists && !revisionIsPending(stored);
+  if (answered && automatic) {
+    return { revisionRef, targetRef, outcome: "decided" };
+  }
 
   const proposed = sanitizeFirestoreData(data);
   const timestamp = Timestamp.now();
@@ -831,14 +848,29 @@ export async function proposeRevisionTransaction(
   // Unconditionally, for the reason given in `createRevisionTransaction`.
   revision.update_automatic = automatic;
 
+  for (const other of waiting) {
+    if (other.id === revisionRef.id) continue;
+    batch.update(
+      other.ref,
+      {
+        status: "rejected",
+        reject_reason: "zastąpiona nowszą propozycją",
+        // Not `user`, who may be a person: theirs would read as a reviewer's
+        // verdict.
+        review_user: "pipeline-people-import",
+        review_time: timestamp,
+      },
+      // For the reason given on the refresh below.
+      { lastUpdateTime: other.updateTime },
+    );
+  }
+
   if (!standing.exists) {
     batch.create(revisionRef, revision);
     return { revisionRef, targetRef, outcome: "created" };
   }
 
-  const stored = standing.data() ?? {};
-  if (!revisionIsPending(stored)) {
-    if (automatic) return { revisionRef, targetRef, outcome: "decided" };
+  if (answered) {
     const askedAgain = db.collection("revisions").doc();
     batch.create(askedAgain, revision);
     return { revisionRef: askedAgain, targetRef, outcome: "created" };
@@ -860,6 +892,18 @@ export async function proposeRevisionTransaction(
     batch.update(revisionRef, refresh);
   }
   return { revisionRef, targetRef, outcome: "refreshed" };
+}
+
+/** The pipeline's proposals waiting on a document. Not the revision that
+ * created a draft, which waits as well but is what the draft says. */
+async function waitingProposals(db: Firestore, targetId: string) {
+  const { docs } = await db
+    .collection("revisions")
+    .where("node_id", "==", targetId)
+    .where("update_automatic", "==", true)
+    .where("status", "==", "pending")
+    .get();
+  return docs.filter((doc) => doc.id.startsWith("proposal_"));
 }
 
 export async function getRevisionsForNodes(

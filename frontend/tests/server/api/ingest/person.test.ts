@@ -1,9 +1,14 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import {
   createRevisionTransaction,
+  proposalId,
   proposeRevisionTransaction,
 } from "../../../../server/utils/revisions";
-import { edgeDocumentId, type EdgeLike } from "../../../../server/utils/edges";
+import {
+  edgeDocumentId,
+  edgeIdentity,
+  type EdgeLike,
+} from "../../../../server/utils/edges";
 import handler from "../../../../server/api/ingest/person.post";
 import { generateChunksLower } from "../../../../shared/search";
 
@@ -4838,6 +4843,7 @@ describe("api/ingest/person, an edge a split moved to another page", () => {
           .map(([id, data]) => ({
             id,
             ref: { id, parent: { id: collection } },
+            exists: true,
             data: () => data,
           }));
         return { empty: docs.length === 0, docs };
@@ -5081,6 +5087,122 @@ describe("api/ingest/person, an edge a split moved to another page", () => {
     await handler({} as any);
 
     expect(writtenEdges()).toEqual([edgeDocumentId(run)]);
+  });
+
+  describe("the proposals the pipeline has waiting on a run", () => {
+    /** The moved run as its page shows it: its committee is what waits. */
+    const { committee: _committee, ...shown } = run;
+
+    /** Leaves a proposal saying `data` waiting on an edge, where the ingest
+     * files one. The proposal's id. */
+    function proposedOn(edgeId: string, data: EdgeLike) {
+      const id = proposalId(edgeId, data, edgeIdentity(data));
+      store.revisions![id] = {
+        node_id: edgeId,
+        collection: "edges",
+        data,
+        status: "pending",
+        update_user: "pipeline-people-import",
+        update_automatic: true,
+      };
+      return id;
+    }
+
+    function stillWaiting() {
+      return Object.entries(store.revisions!)
+        .filter(([, revision]) => revision.status === "pending")
+        .map(([id]) => id);
+    }
+
+    beforeEach(async () => {
+      const actual = await vi.importActual<
+        typeof import("../../../../server/utils/revisions")
+      >("../../../../server/utils/revisions");
+      vi.mocked(proposeRevisionTransaction).mockImplementation(
+        actual.proposeRevisionTransaction,
+      );
+      const write = (ref: { id: string }, data: Record<string, unknown>) => {
+        store.revisions![ref.id] = { ...store.revisions![ref.id], ...data };
+      };
+      mockBatch.mockReturnValue({
+        commit: mockCommit,
+        set: vi.fn(),
+        create: write,
+        update: write,
+      });
+    });
+
+    afterEach(() => {
+      vi.mocked(proposeRevisionTransaction).mockReset();
+    });
+
+    it("are down to the newest on each run after a send", async () => {
+      // Two mayoral races lost. The pipeline first proposed each as a won
+      // „Samorząd” run and, once it read the offices, as what it was.
+      const committee = "KWW Nasze Miasto";
+      const newest = ["2018", "2024"].map((year) => {
+        const bare: EdgeLike = {
+          source: "bedzin",
+          target: "teryt12",
+          type: "election",
+          start_date: `${year}-01-01`,
+        };
+        store.edges![`run-${year}`] = { ...bare, published: true };
+        proposedOn(`run-${year}`, {
+          ...bare,
+          position: "Samorząd",
+          committee,
+          elected: true,
+        });
+        return proposedOn(`run-${year}`, {
+          ...bare,
+          position: "Prezydent",
+          committee,
+        });
+      });
+      bedzinPayload({
+        elections: ["2018", "2024"].map((election_year) => ({
+          election_type: "Prezydent",
+          election_year,
+          teryt: "12",
+          committee,
+        })),
+      });
+
+      await handler({} as any);
+
+      expect(stillWaiting()).toEqual(newest);
+    });
+
+    it("go on a run a split moved, once the page it is on is sent", async () => {
+      // Filed for the Będzin page, it is another proposal than the one the
+      // Kraków page's own row makes, though both name the one committee.
+      movedToKrakow(shown);
+      const edgeId = edgeDocumentId(shown);
+      proposedOn(edgeId, run);
+      bedzinPayload({
+        name: "Jan Adam Przykładowy",
+        rejestrIo: "https://rejestr.io/osoby/222222",
+        birthDate: "1950-03-04",
+      });
+
+      await handler({} as any);
+
+      const own = { ...run, source: "krakow" };
+      expect(stillWaiting()).toEqual([
+        proposalId(edgeId, own, edgeIdentity(own)),
+      ]);
+    });
+
+    it("stay on a run a split moved when the page it left is sent", async () => {
+      movedToKrakow(shown);
+      const filed = proposedOn(edgeDocumentId(shown), run);
+      bedzinPayload();
+
+      await handler({} as any);
+
+      expect(stillWaiting()).toEqual([filed]);
+    });
   });
 
   describe("an article cited twice", () => {

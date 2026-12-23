@@ -852,8 +852,31 @@ describe("proposeRevisionTransaction", () => {
           }),
         };
       },
+      where: (field: string, _op: string, value: unknown) =>
+        matching([[field, value]]),
     }),
   } as unknown as Firestore;
+
+  /** A query over `standing` for the revisions every clause fits. */
+  function matching(clauses: [string, unknown][]) {
+    return {
+      where: (field: string, _op: string, value: unknown) =>
+        matching([...clauses, [field, value]]),
+      get: async () => ({
+        docs: Object.entries(standing)
+          .filter(([, revision]) =>
+            clauses.every(([field, value]) => revision[field] === value),
+          )
+          .map(([id, revision]) => ({
+            id,
+            ref: { id },
+            exists: true,
+            data: () => revision,
+            updateTime: readAt,
+          })),
+      }),
+    };
+  }
 
   function propose(
     options: { automatic?: boolean; key?: string } = { automatic: true, key },
@@ -880,9 +903,9 @@ describe("proposeRevisionTransaction", () => {
     ];
   }
 
-  /** A proposal of `data` already filed at the pipeline's address. */
-  function filed(fields: Record<string, unknown>) {
-    standing[address] = {
+  /** A proposal of `data` already filed, at the pipeline's address. */
+  function filed(fields: Record<string, unknown>, id = address) {
+    standing[id] = {
       node_id: "edge-1",
       collection: "edges",
       data,
@@ -1007,6 +1030,84 @@ describe("proposeRevisionTransaction", () => {
     filed({ status: undefined });
 
     expect((await propose()).outcome).toBe("unchanged");
+  });
+
+  describe("another proposal the pipeline left waiting there", () => {
+    /** What it offered on an earlier night: the office named another way. */
+    const older = proposalId("edge-1", data, "the-same-run-read-otherwise");
+
+    /** What was written onto each revision, by its id. */
+    function updated() {
+      return Object.fromEntries(
+        batch.update.mock.calls.map(([ref, fields]) => [ref.id, fields]),
+      );
+    }
+
+    it("is rejected as the new one is filed, in the pipeline's name", async () => {
+      filed({ update_user: "the-uid-of-whoever-uploaded" }, older);
+
+      const result = await propose(undefined, { uid: "whoever-uploads-now" });
+
+      expect(result.outcome).toBe("created");
+      expect(batch.create.mock.calls[0]![0].id).toBe(address);
+      expect(updated()).toEqual({
+        [older]: {
+          status: "rejected",
+          reject_reason: "zastąpiona nowszą propozycją",
+          // Never a person's uid, which would read as a reviewer's no.
+          review_user: "pipeline-people-import",
+          review_time: expect.anything(),
+        },
+      });
+      // A verdict landing between the read and the commit stands.
+      expect(batch.update.mock.calls[0]![2]).toEqual({
+        lastUpdateTime: readAt,
+      });
+    });
+
+    it("is rejected when the one it makes now stands already", async () => {
+      filed({});
+      filed({}, older);
+
+      const result = await propose();
+
+      expect(result.outcome).toBe("unchanged");
+      expect(Object.keys(updated())).toEqual([older]);
+    });
+
+    it("is left where a reviewer has answered the one it makes now", async () => {
+      // Nothing is filed, so nothing takes its place.
+      filed({ status: "rejected", review_user: "reviewer" });
+      filed({}, older);
+
+      expect((await propose()).outcome).toBe("decided");
+      expect(writes()).toEqual([]);
+    });
+
+    it.each([
+      ["one a reviewer has answered", { status: "approved" }, older],
+      [
+        "one a person filed",
+        { update_user: "anna", update_automatic: false },
+        proposalId("edge-1_anna", data),
+      ],
+      ["one on another document", { node_id: "edge-2" }, older],
+      ["the revision a draft was created with", {}, "8rFq0uXyZ1aBcD2eFgH3"],
+    ])("is not %s", async (_which, fields, id) => {
+      filed(fields, id);
+
+      await propose();
+
+      expect(batch.update).not.toHaveBeenCalled();
+    });
+
+    it("stays where a person proposes something", async () => {
+      filed({}, older);
+
+      await propose({}, { uid: "anna" });
+
+      expect(batch.update).not.toHaveBeenCalled();
+    });
   });
 
   describe("a person's proposal", () => {
