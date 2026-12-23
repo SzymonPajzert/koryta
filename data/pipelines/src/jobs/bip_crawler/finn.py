@@ -21,13 +21,13 @@ which answers 303 to the file on `FILES`.
 `Eurzad.registers` hands the walk a client's declaration registers as pages of
 links it judges like any other: the file's name for a link's label, the
 record's subject ("Oświadczenie majątkowe za 2025 rok radnej Anny
-Piotrowskiej") for its row, the register's name for the page's title. A record
+Kreskowskiej") for its row, the register's name for the page's title. A record
 is opened, a call each, when it may be a seeker's (`entries_to_open`): its
 subject names one by first name too, the council's registers before the
 staff's, where the mayor stands. A record whose files came with the list
 needs no call, and their names stand in its subject (`subject`): Strzelin's
 473 records say "Oświadczenie majątkowe" and no more, each person in the
-file's name alone ("Dorota Pawnuk.pdf").
+file's name alone ("Dorota Papiernuk.pdf").
 """
 
 from __future__ import annotations

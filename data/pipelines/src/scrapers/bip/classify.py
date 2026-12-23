@@ -32,7 +32,7 @@ _DOC_PATTERNS = [
     # .html: /Common/pobierzPlik/id/53981/module_short/port/.../pub.html (11-13).
     re.compile(r"/Common/pobierzPlik/id/\d+", re.IGNORECASE),
     # Joomla Phoca Download's, on its category page's own address:
-    # ?download=17628:kowalski-krzysztof, the colon %3A once normalised (11-13).
+    # ?download=17628:kartonalski-krzysztof, the colon %3A once normalised (11-13).
     # Not Wrota's ?download=1, the same file asked for as a download.
     re.compile(r"[?&]download=\d+(?::|%3A)", re.IGNORECASE),
     # Olsztyn's: /attachment/informacja/23871/<sha1>.html, a PDF (11-05).

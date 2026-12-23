@@ -86,13 +86,13 @@ CHELM = {
         "Oświadczenia majątkowe",
     ),
     ajax(295): rows(
-        ("2049993", "Longin Bożeński", "2024-07-10"),
+        ("2049993", "Lucjan Bajkoński", "2024-07-10"),
         ("2049992", "Dorota Rybaczuk", "2024-07-10"),
     ),
     page(295, "2049993"): detail(
         295,
-        ("0l.bozenski.pdf", "na 30 dni po złożeniu ślubowania"),
-        ("0bozenski_longin.pdf", "za 2025 r."),
+        ("0l.bajkonski.pdf", "na 30 dni po złożeniu ślubowania"),
+        ("0bajkonski_lucjan.pdf", "za 2025 r."),
     ),
     page(295, "2049992"): detail(295, ("rybaczuk.pdf", "za 2025 r.")),
 }
@@ -117,7 +117,7 @@ def listing(sites: dict, menu: int):
     return found
 
 
-BOZENSKI = Seeker.of("b", "Longin", "Bożeński")
+BAJKONSKI = Seeker.of("b", "Lucjan", "Bajkoński")
 
 
 def test_a_list_page_says_where_its_rows_come_from() -> None:
@@ -137,26 +137,26 @@ def test_a_list_page_says_where_its_rows_come_from() -> None:
 def test_a_councillors_documents_are_opened_and_nobody_elses() -> None:
     site = Site(CHELM)
     (document,) = Wrota(site.get).documents(
-        listing(CHELM, 295), [BOZENSKI], None, frozenset(), 3, Counter()
+        listing(CHELM, 295), [BAJKONSKI], None, frozenset(), 3, Counter()
     )
     assert page(295, "2049992") not in site.calls
     assert document.url == page(295, "2049993")
-    assert document.title.startswith("Longin Bożeński - Radni Rady Miasta Chełm")
+    assert document.title.startswith("Lucjan Bajkoński - Radni Rady Miasta Chełm")
     # Each file once, its details page and its download copy left out.
     assert [(x.url, x.anchor) for x in document.links] == [
-        (f"{HOST}/upload/pliki/0l.bozenski.pdf", "na 30 dni po złożeniu ślubowania"),
-        (f"{HOST}/upload/pliki/0bozenski_longin.pdf", "za 2025 r."),
+        (f"{HOST}/upload/pliki/0l.bajkonski.pdf", "na 30 dni po złożeniu ślubowania"),
+        (f"{HOST}/upload/pliki/0bajkonski_lucjan.pdf", "za 2025 r."),
     ]
-    found = candidates(document.url, document.title, list(document.links), [BOZENSKI])
+    found = candidates(document.url, document.title, list(document.links), [BAJKONSKI])
     assert {c.url.rsplit("/", 1)[1] for c in found if c.first_name} == {
-        "0bozenski_longin.pdf"
+        "0bajkonski_lucjan.pdf"
     }
     assert all(c.key == "b" and c.declaration_like for c in found)
 
 
 def test_a_list_of_one_persons_documents_names_them_by_its_own_name() -> None:
     # Powiat zamojski: a list a councillor, its rows "Dokument za 2025 rok".
-    name = "Adamczuk Agnieszka Katarzyna"
+    name = "Atrapczuk Agnieszka Katarzyna"
     sites = {
         f"{HOST}/index.php?id=977": list_page(
             977,
@@ -172,38 +172,38 @@ def test_a_list_of_one_persons_documents_names_them_by_its_own_name() -> None:
             ("1", "dokument za 2023 rok", "2024-04-30"),
         ),
         **{
-            page(977, i): detail(977, (f"{i}adamczuk_agnieszka.pdf", "Plik źródłowy"))
+            page(977, i): detail(977, (f"{i}atrapczuk_agnieszka.pdf", "Plik źródłowy"))
             for i in "1234"
         },
     }
     site = Site(sites)
-    adamczuk = Seeker.of("a", "Agnieszka", "Adamczuk")
+    atrapczuk = Seeker.of("a", "Agnieszka", "Atrapczuk")
     documents = Wrota(site.get).documents(
-        listing(sites, 977), [adamczuk], None, frozenset(), 3, Counter()
+        listing(sites, 977), [atrapczuk], None, frozenset(), 3, Counter()
     )
     assert [d.url for d in documents] == [page(977, i) for i in "432"]
     found = [
         c
         for d in documents
-        for c in candidates(d.url, d.title, list(d.links), [adamczuk])
+        for c in candidates(d.url, d.title, list(d.links), [atrapczuk])
     ]
     assert len(found) == 3 and all(c.key == "a" and c.first_name for c in found)
 
 
 def test_a_staff_list_offers_its_people_by_first_name_alone() -> None:
     # Milejów files its staff's declarations beside the council's: Kamila
-    # Zielińska's are not councillor Justyna's.
+    # Zmyślańska's are not councillor Justyna's.
     first_names = frozenset(stem(n, min_a=4) for n in ("Kamila", "Justyna"))
-    justyna = Seeker.of("z", "Justyna", "Zielińska")
+    justyna = Seeker.of("z", "Justyna", "Zmyślańska")
     for trail, name, opened in (
-        (("Urząd Gminy Milejów", "Oświadczenia majątkowe"), "Kamila Zielińska", 0),
-        (("Urząd Gminy Milejów", "Oświadczenia majątkowe"), "Zielińska", 0),
-        (("Rada Gminy", "Oświadczenia majątkowe"), "Zielińska", 1),
+        (("Urząd Gminy Milejów", "Oświadczenia majątkowe"), "Kamila Zmyślańska", 0),
+        (("Urząd Gminy Milejów", "Oświadczenia majątkowe"), "Zmyślańska", 0),
+        (("Rada Gminy", "Oświadczenia majątkowe"), "Zmyślańska", 1),
     ):
         sites = {
             f"{HOST}/index.php?id=789": list_page(789, name, *trail),
             ajax(789): rows(("1", "Oświadczenie z dnia 30.04.2021 r.", "2021-05-10")),
-            page(789, "1"): detail(789, ("kzielinska_30042021.pdf", "Plik źródłowy")),
+            page(789, "1"): detail(789, ("kzmyslanska_30042021.pdf", "Plik źródłowy")),
         }
         documents = Wrota(Site(sites).get).documents(
             listing(sites, 789),
@@ -240,16 +240,16 @@ def test_a_councils_document_is_opened_in_a_list_of_the_whole_offices() -> None:
         ),
         page(274, "1636688"): detail(
             274,
-            ("1.Piotr_Gorgol.pdf", "Piotr Gorgol"),
-            ("2.Wieslaw_Holaczuk.pdf", "Wiesław Holaczuk"),
-            ("12.Tadeusz_Sawicki.pdf", "Tadeusz Sawicki"),
+            ("1.Piotr_Gumkol.pdf", "Piotr Gumkol"),
+            ("2.Wieslaw_Hulajczuk.pdf", "Wiesław Hulajczuk"),
+            ("12.Tadeusz_Zszywicki.pdf", "Tadeusz Zszywicki"),
         ),
     }
     site = Site(sites)
-    holaczuk = Seeker.of("h", "Wiesław", "Holaczuk")
+    hulajczuk = Seeker.of("h", "Wiesław", "Hulajczuk")
     (document,) = Wrota(site.get).documents(
         listing(sites, 274),
-        [holaczuk],
+        [hulajczuk],
         office_terms(["Rada powiatu"]),
         frozenset(),
         3,
@@ -257,9 +257,9 @@ def test_a_councils_document_is_opened_in_a_list_of_the_whole_offices() -> None:
     )
     assert document.url == page(274, "1636688")
     assert [u for u in site.calls if "document_id" in u] == [document.url]
-    found = candidates(document.url, document.title, list(document.links), [holaczuk])
+    found = candidates(document.url, document.title, list(document.links), [hulajczuk])
     assert [(c.key, c.url.rsplit("/", 1)[1], c.first_name) for c in found] == [
-        ("h", "2.Wieslaw_Holaczuk.pdf", True)
+        ("h", "2.Wieslaw_Hulajczuk.pdf", True)
     ]
 
 
@@ -269,7 +269,7 @@ def test_a_persons_documents_are_counted_across_the_walks_lists() -> None:
     for menu, year in ((807, 2021), (831, 2022)):
         sites[f"{HOST}/index.php?id={menu}"] = list_page(
             menu,
-            "Marian Turek",
+            "Marian Tekturek",
             "Rada Gminy",
             "Oświadczenia majątkowe",
             f"Oświadczenia {year}",
@@ -278,13 +278,17 @@ def test_a_persons_documents_are_counted_across_the_walks_lists() -> None:
             (str(year), f"Oświadczenie za {year} r.", f"{year}-05-01")
         )
         sites[page(menu, str(year))] = detail(
-            menu, (f"Turek.Marian.{year}.pdf", "Plik")
+            menu, (f"Tekturek.Marian.{year}.pdf", "Plik")
         )
-    turek = Seeker.of("t", "Marian", "Turek")
+    tekturek = Seeker.of("t", "Marian", "Tekturek")
     wrota = Wrota(Site(sites).get)
     opened: Counter[tuple[str, str]] = Counter()
-    first = wrota.documents(listing(sites, 807), [turek], None, frozenset(), 1, opened)
-    second = wrota.documents(listing(sites, 831), [turek], None, frozenset(), 1, opened)
+    first = wrota.documents(
+        listing(sites, 807), [tekturek], None, frozenset(), 1, opened
+    )
+    second = wrota.documents(
+        listing(sites, 831), [tekturek], None, frozenset(), 1, opened
+    )
     assert (len(first), len(second)) == (1, 0)
 
 
@@ -304,14 +308,14 @@ def test_a_list_that_answers_with_a_challenge_is_asked_once_more() -> None:
     assert (
         len(
             wrota.documents(
-                listing(CHELM, 295), [BOZENSKI], None, frozenset(), 3, Counter()
+                listing(CHELM, 295), [BAJKONSKI], None, frozenset(), 3, Counter()
             )
         )
         == 1
     )
     assert (
         wrota.documents(
-            listing(CHELM, 295), [BOZENSKI], None, frozenset(), 3, Counter()
+            listing(CHELM, 295), [BAJKONSKI], None, frozenset(), 3, Counter()
         )
         == []
     )
@@ -332,8 +336,8 @@ PERSONS = (
         f'<a href="upload/pliki/{name}" title="Pobierz"><i class="fas fa-download">'
         "</i></a></div></div></div></div></div></div>"
         for p, who, name in (
-            (43107, "Basak Tomasz", "0basak.pdf"),
-            (43108, "Durlak Monika", "202208031120.pdf"),
+            (43107, "Balonak Tomasz", "0balonak.pdf"),
+            (43108, "Dubleriak Monika", "202208031120.pdf"),
         )
     )
     + "</div></main>"
@@ -344,16 +348,21 @@ def test_a_persons_lists_files_stand_under_their_person() -> None:
     url = f"{HOST}/index.php?id=88"
     owners = persons(PERSONS.encode(), url)
     assert owners == {
-        f"{HOST}/upload/pliki/0basak.pdf": "Basak Tomasz | 2024 oświadczenie majątkowe"
-        " na dwa miesiące przed końcem kadencji",
-        f"{HOST}/upload/pliki/202208031120.pdf": "Durlak Monika | 2024 oświadczenie"
+        f"{HOST}/upload/pliki/0balonak.pdf": "Balonak Tomasz | 2024 oświadczenie"
+        " majątkowe na dwa miesiące przed końcem kadencji",
+        f"{HOST}/upload/pliki/202208031120.pdf": "Dubleriak Monika | 2024 oświadczenie"
         " majątkowe na dwa miesiące przed końcem kadencji",
     }
     title, links = extract_link_contexts(PERSONS, url)
     links = [replace(x, row=owners[x.url]) if x.url in owners else x for x in links]
-    durlak, duda = Seeker.of("m", "Monika", "Durlak"), Seeker.of("d", "Andrzej", "Duda")
-    picks = choose(candidates(url, title, links, [durlak, duda]), [durlak, duda], 3, 3)
-    # Durlak's own, by first name; Basak's is nobody's to hand Duda.
+    dubleriak, dykciak = (
+        Seeker.of("m", "Monika", "Dubleriak"),
+        Seeker.of("d", "Andrzej", "Dykciak"),
+    )
+    picks = choose(
+        candidates(url, title, links, [dubleriak, dykciak]), [dubleriak, dykciak], 3, 3
+    )
+    # Dubleriak's own, by first name; Balonak's is nobody's to hand Dykciak.
     assert {k: [c.url.rsplit("/", 1)[1] for c in v] for k, v in picks.items()} == {
         "m": ["202208031120.pdf"]
     }
@@ -373,19 +382,19 @@ def test_the_walk_reads_a_councils_list_through_its_json(tmp_path) -> None:
         ),
         **CHELM,
         f"{HOST}/index.php?id=295&sort=1": CHELM[f"{HOST}/index.php?id=295"],
-        f"{HOST}/upload/pliki/0bozenski_longin.pdf": (
+        f"{HOST}/upload/pliki/0bajkonski_lucjan.pdf": (
             200,
             "application/pdf",
             PDF + b"b",
         ),
-        f"{HOST}/upload/pliki/0l.bozenski.pdf": (200, "application/pdf", PDF + b"l"),
+        f"{HOST}/upload/pliki/0l.bajkonski.pdf": (200, "application/pdf", PDF + b"l"),
     }
     _, store, web, _ = search(
-        tmp_path, sites, [row("b", "u1", "Longin", "Bożeński")], sitemaps=False
+        tmp_path, sites, [row("b", "u1", "Lucjan", "Bajkoński")], sitemaps=False
     )
     assert store.outcomes["b"].status == "found"
     (doc,) = [d for d in store.person_docs("b") if d.status == "ok"]
-    assert doc.url == f"{HOST}/upload/pliki/0bozenski_longin.pdf"
+    assert doc.url == f"{HOST}/upload/pliki/0bajkonski_lucjan.pdf"
     assert doc.page_url == page(295, "2049993")
     assert web.calls.count(ajax(295)) == 1
     assert page(295, "2049992") not in web.calls
@@ -401,14 +410,14 @@ def test_the_walk_reads_a_persons_list_with_each_file_under_its_person(
         ),
         f"{HOST}/index.php?id=88": html("Biuletyn Informacji Publicznej - U1", PERSONS),
         f"{HOST}/upload/pliki/202208031120.pdf": (200, "application/pdf", PDF + b"m"),
-        f"{HOST}/upload/pliki/0basak.pdf": (200, "application/pdf", PDF + b"t"),
+        f"{HOST}/upload/pliki/0balonak.pdf": (200, "application/pdf", PDF + b"t"),
     }
     _, store, web, _ = search(
         tmp_path,
         sites,
-        [row("m", "u1", "Monika", "Durlak"), row("d", "u1", "Andrzej", "Duda")],
+        [row("m", "u1", "Monika", "Dubleriak"), row("d", "u1", "Andrzej", "Dykciak")],
         sitemaps=False,
     )
     assert store.outcomes["m"].status == "found"
     assert store.outcomes["d"].status == "not_found"
-    assert f"{HOST}/upload/pliki/0basak.pdf" not in web.calls
+    assert f"{HOST}/upload/pliki/0balonak.pdf" not in web.calls

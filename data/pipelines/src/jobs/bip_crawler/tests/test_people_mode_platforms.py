@@ -371,13 +371,13 @@ def test_a_seekers_declaration_page_comes_before_the_next_person(tmp_path):
 
 
 def test_only_files_satisfy_a_seeker():
-    wojtczak = Seeker.of("w", "Wojciech", "Wojtczak")
+    wojtoszczak = Seeker.of("w", "Wojciech", "Wojtoszczak")
     pages = [
         Candidate(
             "w",
             f"https://u1.pl/index.php?cmd=zawartosc&opt=pokaz&id={year}",
             f"Oświadczenie majątkowe za rok {year}",
-            "Wojtczak Wojciech",
+            "Wojtoszczak Wojciech",
             "https://u1.pl",
             True,
             True,
@@ -385,11 +385,11 @@ def test_only_files_satisfy_a_seeker():
         )
         for year in (2022, 2023, 2024)
     ]
-    assert not satisfied(pages, [wojtczak], 3)
+    assert not satisfied(pages, [wojtoszczak], 3)
     # The walk asked for each and got a file back.
-    assert satisfied(pages, [wojtczak], 3, {normalize_url(c.url) for c in pages})
+    assert satisfied(pages, [wojtoszczak], 3, {normalize_url(c.url) for c in pages})
     pdfs = [replace(c, url=f"https://u1.pl/f/{i}.pdf") for i, c in enumerate(pages)]
-    assert satisfied(pdfs, [wojtczak], 3)
+    assert satisfied(pdfs, [wojtoszczak], 3)
 
 
 def test_a_link_the_walk_read_as_a_page_is_no_file(tmp_path):
@@ -406,26 +406,30 @@ def test_a_link_the_walk_read_as_a_page_is_no_file(tmp_path):
     sites = {
         "https://u1.pl": html(
             "Oświadczenia majątkowe radnych",
-            f"<table><tr><td>Wojtczak Wojciech</td>{cells}</tr></table>",
+            f"<table><tr><td>Wojtoszczak Wojciech</td>{cells}</tr></table>",
         ),
-        f"https://u1.pl{show}900": html("Wojtczak Wojciech", f"<table>{cells}</table>"),
+        f"https://u1.pl{show}900": html(
+            "Wojtoszczak Wojciech", f"<table>{cells}</table>"
+        ),
     }
     for y in years:
         sites[f"https://u1.pl{show}{y}"] = html(
             f"Oświadczenie majątkowe za rok {y}",
-            f'<a href="{show}900">Wojtczak Wojciech</a>'
+            f'<a href="{show}900">Wojtoszczak Wojciech</a>'
             f"<h3>Oświadczenie majątkowe za rok {y}</h3>"
-            f'<a href="/pliki/radni/wojtczak_{y}.pdf">Pobierz plik</a>',
+            f'<a href="/pliki/radni/wojtoszczak_{y}.pdf">Pobierz plik</a>',
         )
-        sites[f"https://u1.pl/pliki/radni/wojtczak_{y}.pdf"] = (
+        sites[f"https://u1.pl/pliki/radni/wojtoszczak_{y}.pdf"] = (
             200,
             "application/pdf",
             PDF + str(y).encode(),
         )
-    _, store, _, _ = search(tmp_path, sites, [row("w", "u1", "Wojciech", "Wojtczak")])
+    _, store, _, _ = search(
+        tmp_path, sites, [row("w", "u1", "Wojciech", "Wojtoszczak")]
+    )
     assert store.outcomes["w"].status == "found"
     assert {d.url for d in store.person_docs("w")} == {
-        f"https://u1.pl/pliki/radni/wojtczak_{y}.pdf" for y in years
+        f"https://u1.pl/pliki/radni/wojtoszczak_{y}.pdf" for y in years
     }
 
 
@@ -458,50 +462,50 @@ def test_a_files_publication_record_names_nobody_it_is_about():
     # Kraków's declaration cards (11-01): each version's row ends in who entered
     # it, which took the PDF from the councillor the card is titled with.
     card = "https://www.bip.krakow.pl/oswiadczenie/25420/karta/"
-    title = "BIP MK | Oświadczenie nr 25420, Sławomir Pietrzyk, rok: 2024"
+    title = "BIP MK | Oświadczenie nr 25420, Sławomir Pieczątyk, rok: 2024"
     pdf = LinkContext(
         "https://www.bip.krakow.pl/oswiadczenia/osw_25420.pdf",
         "zobacz",
-        row="zobacz 1.11 MB 2024-05-22 13:23:37 AGATA MICHALISZYN 1 (Najnowsza)",
+        row="zobacz 1.11 MB 2024-05-22 13:23:37 AGATA MODELISZYN 1 (Najnowsza)",
         heading="wersja",
     )
-    pietrzyk = Seeker.of("p", "Sławomir", "Pietrzyk")
-    (found,) = candidates(card, title, [pdf], [pietrzyk])
+    pieczatyk = Seeker.of("p", "Sławomir", "Pieczątyk")
+    (found,) = candidates(card, title, [pdf], [pieczatyk])
     assert (found.key, found.first_name, found.declaration_like) == ("p", True, True)
     # A declarant named before the record stays the row's (Warka).
     warka = LinkContext(
         "https://warka.bipgminy.pl/f/1.pdf",
         "Oświadczenie majątkowe złożone na koniec kadencji",
         row="Oświadczenie majątkowe złożone na koniec kadencji Typ pliku: PDF, "
-        "Rozmiar: 700 KB Wytworzył: Grzegorz Szydło Udostępnił: Fronczek Mariusz "
+        "Rozmiar: 700 KB Wytworzył: Grzegorz Szpilczyk Udostępnił: Falsyfek Mariusz "
         "(2024-03-13 12:57:47)",
     )
-    szydlo = Seeker.of("s", "Grzegorz", "Szydło")
+    szpilczyk = Seeker.of("s", "Grzegorz", "Szpilczyk")
     page = "https://warka.bipgminy.pl/oswiadczenia"
-    (own,) = candidates(page, "Oświadczenia majątkowe", [warka], [szydlo])
+    (own,) = candidates(page, "Oświadczenia majątkowe", [warka], [szpilczyk])
     assert (own.key, own.first_name) == ("s", True)
 
 
-RYBNIK = (("Joanna", "Brzózka"), ("Marian", "Kaim"), ("Tadeusz", "Pałka"))
+RYBNIK = (("Joanna", "Pocztówka"), ("Marian", "Kasownik"), ("Tadeusz", "Pacałka"))
 
 
 def rybnik_detail(first: str, last: str, file: str) -> str:
     """The page "Pokaż" opens: the person in a form field, the editor beside."""
     return (
-        '<a href="/Default.aspx?Page=18&Id=667">Sylwia Grzyb (Kierownik Biura)</a>'
+        '<a href="/Default.aspx?Page=18&Id=667">Sylwia Grzechotka (Kierownik Biura)</a>'
         f"<div><strong>Nazwisko i imię</strong></div><div>{first} {last}</div>"
         f'<span><a href="{file}">Oświadczenie majątkowe</a> [pdf - 1037 KB]</span>'
     )
 
 
 def test_a_page_a_seekers_declaration_link_opens_lends_them_its_file():
-    palka = Seeker.of("p", "Tadeusz", "Pałka")
+    pacalka = Seeker.of("p", "Tadeusz", "Pacałka")
     page = "https://u1.pl/Default.aspx?Page=88&Id=2"
-    detail = rybnik_detail("Tadeusz", "Pałka", "/Download.ashx?id=7")
+    detail = rybnik_detail("Tadeusz", "Pacałka", "/Download.ashx?id=7")
     _, _, body = html("Radni - BIP", detail)
     title, links = extract_link_contexts(body, page)
-    assert [c.key for c in candidates(page, title, links, [palka])] == []
-    (lent,) = candidates(page, title, links, [palka], lender=palka.name)
+    assert [c.key for c in candidates(page, title, links, [pacalka])] == []
+    (lent,) = candidates(page, title, links, [pacalka], lender=pacalka.name)
     assert (lent.url, lent.key, lent.first_name, lent.declaration_like) == (
         "https://u1.pl/Download.ashx?id=7",
         "p",
@@ -510,11 +514,11 @@ def test_a_page_a_seekers_declaration_link_opens_lends_them_its_file():
     )
     # A page titled with somebody else's name lends nobody its files.
     other = "Oświadczenie majątkowe - J. Kowalski"
-    assert candidates(page, other, links, [palka], lender=palka.name) == []
+    assert candidates(page, other, links, [pacalka], lender=pacalka.name) == []
 
 
 def test_a_pokaz_whose_row_says_a_seekers_declaration_is_read_first(tmp_path):
-    # Rybnik (11-01): 254 rows like "Joanna Brzózka Oświadczenie majątkowe
+    # Rybnik (11-01): 254 rows like "Joanna Pocztówka Oświadczenie majątkowe
     # 2026-04-30 Pokaż", every link only "Pokaż": all ranked alike.
     rows = "".join(
         f"<tr><td>{first} {last}</td><td>Oświadczenie majątkowe</td>"
@@ -532,7 +536,7 @@ def test_a_pokaz_whose_row_says_a_seekers_declaration_is_read_first(tmp_path):
     _, store, _, _ = search(
         tmp_path,
         sites,
-        [row("p", "u1", "Tadeusz", "Pałka")],
+        [row("p", "u1", "Tadeusz", "Pacałka")],
         unit_pages=2,
         pages_per_candidacy=0,
         sitemaps=False,
@@ -624,7 +628,7 @@ def test_a_page_is_asked_for_with_its_query_in_the_order_linked(tmp_path):
 
 def test_a_declarations_section_carries_down_its_terms_and_names(tmp_path):
     # Strzegom (11-05): "Oświadczenia majątkowe" > "Kadencja 2024-2029" >
-    # "Michał CZAPLA", whose page is titled with his name and the term alone
+    # "Michał CZAPNICA", whose page is titled with his name and the term alone
     # and labels his files "2024", "2025".
     sites = {
         "https://u1.pl": html("BIP", '<a href="/om">Oświadczenia majątkowe</a>'),
@@ -634,21 +638,21 @@ def test_a_declarations_section_carries_down_its_terms_and_names(tmp_path):
         ),
         "https://u1.pl/k": html(
             "Kadencja 2024-2029",
-            '<a href="/czapla">Michał CZAPLA</a><a href="/kowal">Jan KOWAL</a>',
+            '<a href="/czapnica">Michał CZAPNICA</a><a href="/kowal">Jan KOWAL</a>',
         ),
-        "https://u1.pl/czapla": html(
-            "Michał CZAPLA - Urząd Miejski",
+        "https://u1.pl/czapnica": html(
+            "Michał CZAPNICA - Urząd Miejski",
             '<a href="/get_file.php?id=1">2024</a><a href="/get_file.php?id=2">2025</a>'
             '<a href="/index.php?id=99">Wybory 2025 Prezydent</a>',
         ),
         "https://u1.pl/rada": html(
-            "Rada Miejska", '<a href="/f/statut.pdf">Statut - Michał Czapla</a>'
+            "Rada Miejska", '<a href="/f/statut.pdf">Statut - Michał Czapnica</a>'
         ),
         "https://u1.pl/get_file.php?id=1": (200, "application/pdf", PDF + b"1"),
         "https://u1.pl/get_file.php?id=2": (200, "application/pdf", PDF + b"2"),
         "https://u1.pl/f/statut.pdf": (200, "application/pdf", PDF + b"3"),
     }
-    _, store, web, _ = search(tmp_path, sites, [row("c", "u1", "Michał", "Czapla")])
+    _, store, web, _ = search(tmp_path, sites, [row("c", "u1", "Michał", "Czapnica")])
     assert store.outcomes["c"].status == "found"
     assert not any("id=99" in c for c in web.calls)
     assert {d.url for d in store.person_docs("c") if d.status == "ok"} == {
@@ -663,19 +667,19 @@ def test_a_file_link_that_opens_a_page_is_followed_to_its_file(tmp_path):
     sites = {
         "https://u1.pl": html(
             "Oświadczenia majątkowe",
-            "<table><tr><td>Parszczyński Janusz Krzysztof</td><td>roczne 2025</td>"
+            "<table><tr><td>Papierczyński Janusz Krzysztof</td><td>roczne 2025</td>"
             '<td><a href="/oswiadczenia/pobierz/898/">Pobierz oświadczenie</a></td>'
             "</tr></table>",
         ),
         "https://u1.pl/oswiadczenia/pobierz/898": html(
             "Pobierz",
-            '<a href="/pobierz.php?d=osw&amp;id=898">Parszczynski.pdf</a>'
+            '<a href="/pobierz.php?d=osw&amp;id=898">Papierczynski.pdf</a>'
             '<a href="/pliki/statut.pdf">Statut</a><a href="/pliki/rodo.pdf">RODO</a>',
         ),
         "https://u1.pl/pobierz.php?d=osw&id=898": (200, "application/pdf", PDF + b"1"),
     }
     _, store, _, _ = search(
-        tmp_path, sites, [row("p", "u1", "Janusz", "Parszczyński")], sitemaps=False
+        tmp_path, sites, [row("p", "u1", "Janusz", "Papierczyński")], sitemaps=False
     )
     assert store.outcomes["p"].status == "found"
     [doc] = [d for d in store.person_docs("p") if d.status == "ok"]
@@ -684,12 +688,12 @@ def test_a_file_link_that_opens_a_page_is_followed_to_its_file(tmp_path):
 
 def test_a_bold_span_names_the_file_below_it(tmp_path):
     # Powiat chełmiński (11-05): "<span style=font-weight:bold>Mirosław
-    # Kurdynowski</span><br><a href=bip_download.php?id=12052>pobierz
+    # Kartonowski</span><br><a href=bip_download.php?id=12052>pobierz
     # oświadczenie</a>", one after another in a single block.
     body = "".join(
         f'<span style="font-weight:bold;">{name}</span><br>'
         f'<a href="/bip_download.php?id={n}"> pobierz oświadczenie (798kB) </a><br><br>'
-        for n, name in ((12051, "Mariusz Krzemiński"), (12052, "Mirosław Kurdynowski"))
+        for n, name in ((12051, "Mariusz Kredkiński"), (12052, "Mirosław Kartonowski"))
     )
     sites = {
         "https://u1.pl": html(
@@ -700,7 +704,7 @@ def test_a_bold_span_names_the_file_below_it(tmp_path):
         "https://u1.pl/bip_download.php?id=12052": (200, "application/pdf", PDF + b"2"),
     }
     _, store, _, _ = search(
-        tmp_path, sites, [row("k", "u1", "Mirosław", "Kurdynowski")], sitemaps=False
+        tmp_path, sites, [row("k", "u1", "Mirosław", "Kartonowski")], sitemaps=False
     )
     assert store.outcomes["k"].status == "found"
     assert {d.url for d in store.person_docs("k") if d.status == "ok"} == {

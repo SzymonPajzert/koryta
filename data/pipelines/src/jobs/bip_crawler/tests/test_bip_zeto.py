@@ -28,7 +28,7 @@ def test_a_breadcrumb_says_where_a_page_stands() -> None:
 def test_an_attachment_is_a_file_and_a_print_or_font_toggle_the_page() -> None:
     page = "https://bip.domaradz.pl/?c=mdTresc-cmPokaz-506"
     assert is_document_url(
-        "https://bip.domaradz.pl/?c=mdPliki-cmPobierz-6977-TWFyY2luIFRhcmFidcWCYS5wZGY="
+        "https://bip.domaradz.pl/?c=mdPliki-cmPobierz-6977-TWFyY2luIEtyZXNrdcWCYS5wZGY="
     )
     assert normalize_url(page + "&printtype=pdf") == normalize_url(page)
     assert normalize_url("https://bip.domaradz.pl/?font_size=plus") == (
@@ -45,8 +45,8 @@ def test_a_page_its_breadcrumb_alone_calls_declarations_names_its_files(
     # Tarnobrzeski: "plik w formacie pdf" in a row naming the councillor, the
     # page titled with the office's name alone.
     body = LOCATOR + (
-        "<table><tr><td>Gruszka Wojciech</td>"
-        f'<td><a href="{FILES}/W_Gruszka_za_2025.pdf">plik w formacie pdf</a></td>'
+        "<table><tr><td>Gumka Wojciech</td>"
+        f'<td><a href="{FILES}/W_Gumka_za_2025.pdf">plik w formacie pdf</a></td>'
         "</tr><tr><td>Kowalska Anna</td>"
         f'<td><a href="{FILES}/A_Kowalska_za_2025.pdf">plik w formacie pdf</a></td>'
         "</tr></table>"
@@ -54,13 +54,13 @@ def test_a_page_its_breadcrumb_alone_calls_declarations_names_its_files(
     sites = {
         HOST: html(TITLE, '<a href="/?c=mdTresc-cmPokaz-262">Rada Powiatu</a>'),
         f"{HOST}/?c=mdTresc-cmPokaz-262": html(TITLE, body),
-        f"{FILES}/W_Gruszka_za_2025.pdf": (200, "application/pdf", PDF + b"g"),
+        f"{FILES}/W_Gumka_za_2025.pdf": (200, "application/pdf", PDF + b"g"),
         f"{FILES}/A_Kowalska_za_2025.pdf": (200, "application/pdf", PDF + b"k"),
     }
     _, store, web, _ = search(
         tmp_path,
         sites,
-        [row("g", "u1", "Wojciech", "Gruszka"), row("n", "u1", "Jan", "Nowak")],
+        [row("g", "u1", "Wojciech", "Gumka"), row("n", "u1", "Jan", "Nowak")],
         sitemaps=False,
     )
     assert store.outcomes["g"].status == "found"
@@ -72,7 +72,7 @@ def test_a_page_its_breadcrumb_alone_calls_declarations_names_its_files(
 
 def test_an_attachment_comes_down_as_the_file_it_is(tmp_path) -> None:
     # Krościenko Wyżne: the page's "Załączniki:", each named by its councillor.
-    attachment = "?c=mdPliki-cmPobierz-11451-Qm9yZWsgSmFuLnBkZg=="
+    attachment = "?c=mdPliki-cmPobierz-11451-S2FydG9uZWsgSmFuLnBkZg=="
     sites = {
         HOST: html(
             "BIP",
@@ -81,12 +81,12 @@ def test_an_attachment_comes_down_as_the_file_it_is(tmp_path) -> None:
         f"{HOST}/?c=mdTresc-cmPokaz-1364": html(
             "Oświadczenia majątkowe za 2024 rok - Biuletyn Informacji Publicznej",
             "<h1>Załączniki:</h1>"
-            f'<p><a href="./{attachment}">Borek Jan</a> 1.37 MB</p>',
+            f'<p><a href="./{attachment}">Kartonek Jan</a> 1.37 MB</p>',
         ),
         f"{HOST}/{attachment}": (200, "application/pdf", PDF + b"b"),
     }
     _, store, _, _ = search(
-        tmp_path, sites, [row("b", "u1", "Jan", "Borek")], sitemaps=False
+        tmp_path, sites, [row("b", "u1", "Jan", "Kartonek")], sitemaps=False
     )
     assert store.outcomes["b"].status == "found"
 

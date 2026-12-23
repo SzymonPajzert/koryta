@@ -24,7 +24,7 @@ PHOCA = (
 VIEWER = (
     "https://docs.google.com/a/www.powiat-czestochowski.4bip.pl/viewer?url="
     "https://www.powiat-czestochowski.4bip.pl/upload/plik,20210601122323,"
-    "andrzej_kubat.pdf"
+    "andrzej_kubikarz.pdf"
 )
 LAZISKA = "https://bip.laziska.pl/oswiadczenie-majatkowe-151"
 
@@ -76,7 +76,7 @@ def test_a_sam3_person_page_lends_its_files():
     )
     seekers = [
         Seeker.of("m", "Marcin", "Jędrasik"),
-        Seeker.of("w", "Grażyna", "Wójcik"),
+        Seeker.of("w", "Grażyna", "Wkrętcik"),
     ]
     found = candidates(
         f"{OPOCZNO}/strona-2556-jedrasik_marcin.html", title, links, seekers
@@ -155,7 +155,7 @@ def test_a_sitemap_address_naming_a_seeker_lends_them_its_page(tmp_path):
         f"<url><loc>{WINNICA}/dokument-{n}-oswiadczenie_majatkowe_{slug}.html</loc></url>"
         for n, slug in [
             (3608, "jerzy_karlowicz"),
-            (3602, "pawel_krawczyk"),
+            (3602, "pawel_kredczyk"),
             (3609, "dariusz"),
         ]
     )
@@ -175,11 +175,11 @@ def test_a_sitemap_address_naming_a_seeker_lends_them_its_page(tmp_path):
         f"{WINNICA}/dokument-3608-oswiadczenie_majatkowe_jerzy_karlowicz.html": (
             sam3_document(3608, "Jerzy Karłowicz")
         ),
-        f"{WINNICA}/dokument-3602-oswiadczenie_majatkowe_pawel_krawczyk.html": (
-            sam3_document(3602, "Paweł Krawczyk")
+        f"{WINNICA}/dokument-3602-oswiadczenie_majatkowe_pawel_kredczyk.html": (
+            sam3_document(3602, "Paweł Kredczyk")
         ),
         f"{WINNICA}/dokument-3609-oswiadczenie_majatkowe_dariusz.html": (
-            sam3_document(3609, "Dariusz Kowalczyk")
+            sam3_document(3609, "Dariusz Kartonczyk")
         ),
     }
     for n in (3608, 3602, 3609):
@@ -190,15 +190,15 @@ def test_a_sitemap_address_naming_a_seeker_lends_them_its_page(tmp_path):
         )
     rows = [
         row("karlowicz", "u1", "Jerzy", "Karłowicz"),
-        row("krawczyk", "u1", "Paweł", "Krawczyk"),
+        row("kredczyk", "u1", "Paweł", "Kredczyk"),
         row("guzel", "u1", "Stanisław", "Guzel"),
     ]
     _, store, _ = search(tmp_path, sites, rows, scopes={"u1": "bip.gminawinnica.pl"})
     (karlowicz,) = store.person_docs("karlowicz")
-    (krawczyk,) = store.person_docs("krawczyk")
-    assert "/dok_id/3608/" in karlowicz.url and "/dok_id/3602/" in krawczyk.url
+    (kredczyk,) = store.person_docs("kredczyk")
+    assert "/dok_id/3608/" in karlowicz.url and "/dok_id/3602/" in kredczyk.url
     assert store.outcomes["karlowicz"].status == "found"
-    assert store.outcomes["krawczyk"].status == "found"
+    assert store.outcomes["kredczyk"].status == "found"
     # A page whose address names nobody in full lends nobody its file.
     assert store.person_docs("guzel") == []
 
@@ -208,8 +208,8 @@ PHOCA_CATEGORY = (
     '<h1 class="ph-header">Oświadczenia majątkowe radnych</h1>'
     '<div class="pd-filename"><div class="pd-document16"><div class="pd-float">'
     '<a class="" href="/component/phocadownload/category/'
-    '3435-owiadczenia-majtkowe-radnych23.html?download=17628:kowalski-krzysztof">'
-    "Kowalski Krzysztof.pdf</a></div></div></div>"
+    '3435-owiadczenia-majtkowe-radnych23.html?download=17628:kartonalski-krzysztof">'
+    "Kartonalski Krzysztof.pdf</a></div></div></div>"
     '<div class="pd-filename"><div class="pd-document16"><div class="pd-float">'
     '<a class="" href="/component/phocadownload/category/'
     '3435-owiadczenia-majtkowe-radnych23.html?download=17630:lewandowski-roman">'
@@ -219,27 +219,27 @@ PHOCA_CATEGORY = (
 
 
 def test_phoca_download_links_are_files():
-    kowalski = f"{PHOCA}?download=17628:kowalski-krzysztof"
-    assert is_document_url(kowalski) and is_file_link(kowalski)
+    kartonalski = f"{PHOCA}?download=17628:kartonalski-krzysztof"
+    assert is_document_url(kartonalski) and is_file_link(kartonalski)
     # normalize_url writes the colon as %3A.
-    assert is_file_link(normalize_url(kowalski))
+    assert is_file_link(normalize_url(kartonalski))
     # Wrota's flag on a page is no file.
     assert not is_document_url("https://bip.x.pl/strona.html?download=1")
 
 
 def test_two_phoca_files_of_one_category_are_two_files():
-    kowalski = f"{PHOCA}?download=17628:kowalski-krzysztof"
+    kartonalski = f"{PHOCA}?download=17628:kartonalski-krzysztof"
     lewandowski = f"{PHOCA}?download=17630:lewandowski-roman"
-    assert same_file(kowalski) != same_file(lewandowski)
-    assert same_file(kowalski) == same_file(normalize_url(kowalski))
+    assert same_file(kartonalski) != same_file(lewandowski)
+    assert same_file(kartonalski) == same_file(normalize_url(kartonalski))
     # Wrota's ?download=1 is still the plain file asked for as a download.
-    plain = "https://umchelm.bip.lubelskie.pl/upload/pliki/0bozenski_longin.pdf"
+    plain = "https://umchelm.bip.lubelskie.pl/upload/pliki/0bajkonski_lucjan.pdf"
     assert same_file(plain + "?download=1") == same_file(plain)
 
 
 def test_each_councillor_gets_his_own_phoca_file(tmp_path):
     # 11-13: the walk took both for one file and gave Lewandowski the PDF
-    # that came down for Kowalski.
+    # that came down for Kartonalski.
     sites = {
         "https://bip.olsztynek.pl": html(
             "BIP Urząd Miejski w Olsztynku",
@@ -248,10 +248,10 @@ def test_each_councillor_gets_his_own_phoca_file(tmp_path):
             "radnych</a>",
         ),
         PHOCA: html("BIP Urząd Miejski w Olsztynku", PHOCA_CATEGORY),
-        f"{PHOCA}?download=17628:kowalski-krzysztof": (
+        f"{PHOCA}?download=17628:kartonalski-krzysztof": (
             200,
             "application/pdf",
-            PDF + b"kowalski",
+            PDF + b"kartonalski",
         ),
         f"{PHOCA}?download=17630:lewandowski-roman": (
             200,
@@ -260,17 +260,17 @@ def test_each_councillor_gets_his_own_phoca_file(tmp_path):
         ),
     }
     rows = [
-        row("kowalski", "u1", "Krzysztof", "Kowalski"),
+        row("kartonalski", "u1", "Krzysztof", "Kartonalski"),
         row("lewandowski", "u1", "Roman", "Lewandowski"),
     ]
     _, store, _ = search(
         tmp_path, sites, rows, scopes={"u1": "bip.olsztynek.pl"}, sitemaps=False
     )
-    (kowalski,) = store.person_docs("kowalski")
+    (kartonalski,) = store.person_docs("kartonalski")
     (lewandowski,) = store.person_docs("lewandowski")
-    assert kowalski.url.endswith("17628:kowalski-krzysztof")
+    assert kartonalski.url.endswith("17628:kartonalski-krzysztof")
     assert lewandowski.url.endswith("17630:lewandowski-roman")
-    assert kowalski.sha256 != lewandowski.sha256
+    assert kartonalski.sha256 != lewandowski.sha256
 
 
 def test_a_zywiec_item_page_lends_its_file():
@@ -317,7 +317,7 @@ def test_esc_version_comparisons_are_not_read():
 
 
 def test_an_esc_pages_older_versions_are_not_read(tmp_path):
-    # Grzegorz Nowok's correction at Łaziska Górne: its history links version 1
+    # Grzegorz Notesok's correction at Łaziska Górne: its history links version 1
     # beside a comparison with it, the list its next page.
     history = (
         '<div class="history"><table><tbody>'
@@ -342,19 +342,19 @@ def test_an_esc_pages_older_versions_are_not_read(tmp_path):
         ),
         LAZISKA: html(
             "BIP - Łaziska Górne » Oświadczenie majątkowe",
-            '<h3>Pliki do pobrania</h3><a href="/zalacznik/32632">Nowok Grzegorz '
+            '<h3>Pliki do pobrania</h3><a href="/zalacznik/32632">Notesok Grzegorz '
             "korekta.pdf</a>" + history,
         ),
         "https://bip.laziska.pl/zalacznik/32632": (200, "application/pdf", PDF),
     }
     rows = [
-        row("nowok", "u1", "Grzegorz", "Nowok"),
-        row("kaleta", "u1", "Józef", "Kaleta"),
+        row("notesok", "u1", "Grzegorz", "Notesok"),
+        row("kredkala", "u1", "Józef", "Kredkała"),
     ]
     _, store, web = search(
         tmp_path, sites, rows, scopes={"u1": "bip.laziska.pl"}, sitemaps=False
     )
-    assert store.outcomes["nowok"].status == "found"
+    assert store.outcomes["notesok"].status == "found"
     asked = {normalize_url(c) for c in web.calls}
     assert "https://bip.laziska.pl/lista/oswiadczenia-majatkowe/2" in asked
     assert f"{LAZISKA}/1" not in asked
@@ -371,14 +371,14 @@ def test_a_viewer_link_is_no_candidate():
     # AkcessNet links each file twice: plain, and as a viewer of it.
     body = (
         "<table><tr><td>Oświadczenie majątkowe radnego za 2020 rok</td><td>"
-        '<a href="/upload/plik,20210601122323,andrzej_kubat.pdf">Oświadczenie '
+        '<a href="/upload/plik,20210601122323,andrzej_kubikarz.pdf">Oświadczenie '
         "majątkowe radnego za 2020 rok</a></td><td>"
         f'<a href="{VIEWER}">Otwórz plik w Google Docs - Viewer</a></td></tr></table>'
     )
     page = "https://www.powiat-czestochowski.4bip.pl/index.php?idg=6&id=237&x=20&y=448"
     title, links = extract_link_contexts(
-        f"<html><head><title>Andrzej Kubat</title></head><body>{body}</body></html>",
+        f"<html><head><title>Andrzej Kubikarz</title></head><body>{body}</body></html>",
         page,
     )
-    found = candidates(page, title, links, [Seeker.of("k", "Andrzej", "Kubat")])
+    found = candidates(page, title, links, [Seeker.of("k", "Andrzej", "Kubikarz")])
     assert [c.url for c in found] == [VIEWER.split("?url=", 1)[1]]

@@ -142,12 +142,12 @@ SIERADZ = (
     'class="row-fluid article-title"> <img src="https://bip.umsieradz.pl/'
     'bip-theme/images/file_system/small/pdf.png" alt="Plik pdf" /> <span '
     'class="span9 title"><a href="/res/serwisy/pliki/43729255?version=1.0" '
-    'title="Chlebicz Krzysztof/ Identyfikator: 43729255" >Chlebicz Krzysztof</a>'
+    'title="Cukiernicz Krzysztof/ Identyfikator: 43729255" >Cukiernicz Krzysztof</a>'
     '</span> <div class="span3 date"> 08&#8209;06&#8209;2026&nbsp;12:08:48 </div>'
     '</div></div><div class="article-document-file" data-document-id="43729214">'
     ' <div class="row-fluid article-title"> <span class="span9 title"><a '
-    'href="/res/serwisy/pliki/43729214?version=1.0" title="Czapnik Andrzej/ '
-    'Identyfikator: 43729214" >Czapnik Andrzej</a></span> <div class="span3 '
+    'href="/res/serwisy/pliki/43729214?version=1.0" title="Cyrklownik Andrzej/ '
+    'Identyfikator: 43729214" >Cyrklownik Andrzej</a></span> <div class="span3 '
     'date"> 08&#8209;06&#8209;2026&nbsp;12:08:27 </div></div></div></div>'
     "</body></html>"
 )
@@ -167,7 +167,7 @@ def test_page_shows_which_link_credits_whom_and_why_not(tmp_path):
         sleep=lambda s: None,
     )
     rows = [
-        PersonRow("k1", "101401", 1, 2024, "Krzysztof", "CHLEBICZ"),
+        PersonRow("k1", "101401", 1, 2024, "Krzysztof", "CUKIERNICZ"),
         PersonRow("k2", "101401", 1, 2024, "Anna", "Nowak"),
     ]
     lines = page_lines(search, url, rows)
@@ -175,26 +175,26 @@ def test_page_shows_which_link_credits_whom_and_why_not(tmp_path):
         "title 'Oświadczenia majątkowe Radnych Rady Miejskiej za 2025 rok - BIP';"
         " a declarations page: yes; its links score +6 for it"
     )
-    chlebicz = next(i for i, x in enumerate(lines) if "'Chlebicz Krzysztof'" in x)
-    assert lines[chlebicz].startswith("file ")
-    assert lines[chlebicz].endswith(
+    cukiernicz = next(i for i, x in enumerate(lines) if "'Cukiernicz Krzysztof'" in x)
+    assert lines[cukiernicz].startswith("file ")
+    assert lines[cukiernicz].endswith(
         "-> https://bip.umsieradz.pl/res/serwisy/pliki/43729255?version=1.0"
     )
-    assert "heading 'Oświadczenia majątkowe Radnych" in lines[chlebicz]
-    assert lines[chlebicz + 1].strip() == (
-        "credits Krzysztof CHLEBICZ (2024), first name too: a declaration, score 6.5"
+    assert "heading 'Oświadczenia majątkowe Radnych" in lines[cukiernicz]
+    assert lines[cukiernicz + 1].strip() == (
+        "credits Krzysztof CUKIERNICZ (2024), first name too: a declaration, score 6.5"
     )
     # Somebody nobody seeks: his file credits nobody.
-    czapnik = next(i for i, x in enumerate(lines) if "'Czapnik Andrzej'" in x)
-    assert not lines[czapnik + 1].strip().startswith(("credits", "unnamed"))
+    cyrklownik = next(i for i, x in enumerate(lines) if "'Cyrklownik Andrzej'" in x)
+    assert not lines[cyrklownik + 1].strip().startswith(("credits", "unnamed"))
     menu = next(x for x in lines if "bipkod/008" in x)
     assert menu.startswith("follows")
     assert lines[-2:] == [
-        "Krzysztof CHLEBICZ (2024): would download 1 file(s): "
+        "Krzysztof CUKIERNICZ (2024): would download 1 file(s): "
         "https://bip.umsieradz.pl/res/serwisy/pliki/43729255?version=1.0",
         "Anna Nowak (2024): no link here names them",
     ]
-    only = page_lines(search, url, rows, grep="czapnik")
+    only = page_lines(search, url, rows, grep="cyrklownik")
     assert sum("->" in x for x in only) == 1
 
 

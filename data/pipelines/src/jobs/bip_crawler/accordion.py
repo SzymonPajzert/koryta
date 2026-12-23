@@ -2,7 +2,7 @@
 
 samorzad.gov.pl, gov.pl's portal for local offices (46 units with nothing
 downloaded on 11-05, 502 candidacies), lists a council as an accordion: a
-``<details>`` a councillor, "Banaszek Paweł" in its ``<summary>``, their files
+``<details>`` a councillor, "Balonikarz Paweł" in its ``<summary>``, their files
 under "Materiały" labelled "Oświadczenie o stanie majątkowym za 2024 rok
 składane do 30 kwietnia 2025 r.". The file's row is the link alone and its
 heading "Materiały", so nothing said whose it was; powiat wołomiński's two
@@ -26,7 +26,7 @@ def _text(node: Tag) -> str:
 
 
 def persons(content: bytes, url: str) -> dict[str, str]:
-    """{address: "Banaszek Paweł | <the link's own words>"} for each link
+    """{address: "Balonikarz Paweł | <the link's own words>"} for each link
     inside a ``<details>`` whose summary reads as a name; {} for a page with
     none. A nested ``<details>`` answers for its own links."""
     if b"<details" not in content:

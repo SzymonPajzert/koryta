@@ -6,7 +6,7 @@ and pages through the rest with buttons a script draws: no link leads past the
 tenth. Its payload says how many there are, ``"totalItems":63``, and the page
 takes ``size`` (10, 25, 50 or 100) and ``page`` (from 0): Mogilno's councillors'
 declarations for 2024, /kategorie/335-radni-rady-miejskiej, list 63 people's
-articles, the walk saw the first ten (11-13: Nawrot's on the fifth page).
+articles, the walk saw the first ten (11-13: Notesik's on the fifth page).
 `whole_list` gives the addresses that list them all, 100 a page.
 """
 

@@ -27,7 +27,7 @@ def councillor(name: str, *files: tuple[str, str]) -> str:
 COUNCIL = (
     "<h2>Radni Rady Powiatu w kadencji 2024-2029</h2>"
     + councillor(
-        "Banaszek Paweł",
+        "Balonikarz Paweł",
         (
             "ce72e032-b641-4a15-95cc-9190a4bc1532",
             "Oświadczenie majątkowe składane w terminie 30 dni od ślubowania",
@@ -50,7 +50,7 @@ COUNCIL = (
 def test_a_details_links_are_its_summarys_persons() -> None:
     owned = persons(html("Radni", COUNCIL)[2], HOST + "/web/x/radni")
     assert owned[f"{HOST}/attachment/ce72e032-b641-4a15-95cc-9190a4bc1532"].startswith(
-        "Banaszek Paweł | "
+        "Balonikarz Paweł | "
     )
     assert owned[f"{HOST}/attachment/e53e2a8e-8b7b-452e-9452-fab5b11550af"].startswith(
         "Kowalska Anna | "
@@ -68,14 +68,14 @@ def test_a_nested_details_answers_for_its_own_links() -> None:
     nested = (
         "<details><summary>Rada Powiatu</summary>"
         + councillor(
-            "Banaszek Paweł",
+            "Balonikarz Paweł",
             ("ce72e032-b641-4a15-95cc-9190a4bc1532", "Oświadczenie za 2024"),
         )
         + "</details>"
     )
     owned = persons(html("x", nested)[2], HOST)
     assert owned[f"{HOST}/attachment/ce72e032-b641-4a15-95cc-9190a4bc1532"].startswith(
-        "Banaszek Paweł | "
+        "Balonikarz Paweł | "
     )
 
 
@@ -101,7 +101,7 @@ def test_the_walk_takes_each_councillors_files_from_the_accordion(tmp_path) -> N
     _, store, _, _ = search(
         tmp_path,
         sites,
-        [row("b", "u1", "Paweł", "Banaszek"), row("k", "u1", "Anna", "Kowalska")],
+        [row("b", "u1", "Paweł", "Balonikarz"), row("k", "u1", "Anna", "Kowalska")],
         sitemaps=False,
     )
     assert store.outcomes["b"].status == "found"

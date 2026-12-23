@@ -33,7 +33,7 @@ DECLARATION = re.compile(r"(?<![dp])oswiadcz")
 ASSETS = re.compile(r"majatk")
 #: A file's own label dating it the way a declaration is dated, "wg stanu na
 #: 31.12.2025 r.": Tarnów's person base files each councillor's as "Grażyna
-#: Barwacz - wg stanu na 31.12.2025 r." under "Baza osób", nothing around them
+#: Balonacz - wg stanu na 31.12.2025 r." under "Baza osób", nothing around them
 #: saying declaration (11-05). Only beside the seeker's name in that label.
 STATED_AS_OF = re.compile(r"(?:^| )(?:wg|wedlug) stanu na")
 OFFICE = re.compile(
@@ -70,7 +70,7 @@ BLANK_FORM = re.compile(
 )
 #: A letter explaining a declaration, said by the row or heading that names its
 #: writer, or by a link to it: Iłża's dokument 1090, "Wyjaśnienia do
-#: oświadczenia majątkowego - Józef Skrobisz", labels its file "122 kB" (11-13).
+#: oświadczenia majątkowego - Józef Spinaczek", labels its file "122 kB" (11-13).
 EXPLANATION = re.compile(r"(?:^| )wyjasnien[a-z]*(?: [a-z0-9]+){0,3} oswiadcz")
 #: A page or a row of blank forms, folded: "Wzory oświadczeń majątkowych",
 #: "Druki do pobrania", "Formularz - oświadczenie majątkowe radnego". Narrower
@@ -94,7 +94,7 @@ def fold(text: object) -> str:
 
 
 #: Between a letter and a digit glued to it: Wrota Lubelszczyzny prefixes a
-#: file name it already holds with one ("0murat_piotr.pdf", "3durlak.pdf").
+#: file name it already holds with one ("0murat_piotr.pdf", "3dubleriak.pdf").
 _DIGITS = re.compile(r"(?<=[a-z])(?=[0-9])|(?<=[0-9])(?=[a-z])")
 
 
@@ -138,7 +138,7 @@ class Seeker:
     own: tuple[str, ...] = ()
     declined: str = ""
     #: The surname as the list spells it, a double one whole, for a search box
-    #: that wants whole words ("Mendelewska", not the stem "mendelewsk":
+    #: that wants whole words ("Makielewska", not the stem "makielewsk":
     #: `liferay`).
     surname: str = ""
 
@@ -162,9 +162,9 @@ class Seeker:
         own = tuple(stem(w, min_a=4) for w in middles) + tuple(
             stem(p) for p in parts if p is not longest
         )
-        # A woman's Stolarek does not decline: "Anny Stolarek".
+        # A woman's Szkicorek does not decline: "Anny Szkicorek".
         declined = "" if fold(first_name).endswith("a") else _declined(folded)
-        # "Malinowska - Grupińska" as "Malinowska-Grupińska".
+        # "Kartonowska - Gumkińska" as "Kartonowska-Gumkińska".
         surname = re.sub(r"\s*-\s*", "-", " ".join((last_name or "").split()))
         return cls(
             key,
@@ -188,7 +188,7 @@ class Seeker:
         if not self.last:
             return False, False
         if _vocabulary(self.last):
-            # "członka zarządu" is nobody's surname: Kraśnik gave Tadeusz
+            # "członka zarządu" is nobody's surname: Kraśnik gave Łukasz
             # Członka another member's file for it (11-13). Such a surname
             # counts only with a name of theirs beside it.
             names = (*_first_forms(self.first), *self.own)
@@ -218,8 +218,8 @@ class Seeker:
 
 
 def _declined(surname: str) -> str:
-    """A folded surname as it declines when it loses its e, or "": Stolarek's
-    "Stolarka", Wróbel's "Wróbla", Kozieł's "Kozła"."""
+    """A folded surname as it declines when it loses its e, or "": Szkicorek's
+    "Szkicorka", Wróbel's "Wróbla", Kozieł's "Kozła"."""
     if surname.endswith("ek"):
         return surname[:-2] + "k"
     if surname.endswith("iel"):
@@ -283,10 +283,10 @@ def _word(stem_: str) -> re.Pattern[str]:
 @functools.cache
 def _run_into(last: str, first: str) -> re.Pattern[str]:
     """A surname's stem in an address's words with anything run into its
-    start ("jkowalski", "mariajolantazalewska"), and at its end an ending, then
+    start ("jkowalski", "mariajolantazszywalska"), and at its end an ending, then
     nothing or their own first name or its initial ("salwowskiadam",
-    "swiatczakk"): "kolodziejczyk" is no Kołodziej's (Kłodzko, 11-13),
-    "chmielewski" no Chmiel's, "wojcikpawel" no Jerzy Wójcik's."""
+    "slimatczakk"): "kuklodziejczyk" is no Kukłodziej's (Kłodzko, 11-13),
+    "szkicielewski" no Szkiciel's, "wojcikpawel" no Jerzy Wójcik's."""
     endings = "|".join(sorted(_ENDINGS, key=len, reverse=True))
     own = ""
     if first:
@@ -355,8 +355,8 @@ def _name_like(token: str) -> bool:
 
 def person_named(text: str, first_names: frozenset[str]) -> bool:
     """Whether raw ``text`` names a person in full: a first name (a stem in
-    ``first_names``) beside a `_name_like` word, either order ("Dariusz Lis",
-    "KOSIŃSKI Krzysztof"), not after an address's or a patron's abbreviation
+    ``first_names``) beside a `_name_like` word, either order ("Dariusz Nibylis",
+    "KLOCKIŃSKI Krzysztof"), not after an address's or a patron's abbreviation
     ("ul. Jana Pawła II") nor in a place's name (`_PLACE_WORDS`)."""
     tokens = list(_TOKEN.finditer(text or ""))
     for i, (a, b) in enumerate(zip(tokens, tokens[1:])):
@@ -376,7 +376,7 @@ def person_named(text: str, first_names: frozenset[str]) -> bool:
 
 
 def initialled_names(text: str) -> list[tuple[str, str]]:
-    """(initial, name) for each "B. Kułacz" in raw ``text``: not after an address
+    """(initial, name) for each "B. Kukłacz" in raw ``text``: not after an address
     or patron's abbreviation, nor in a chain like "S.A." or "M.St."."""
     text = text or ""
     tokens = list(_TOKEN.finditer(text))
@@ -404,7 +404,7 @@ def names_somebody(
     text: str, *, initials_only: bool = False, initials: bool = True
 ) -> bool:
     """Whether raw (unfolded) ``text`` holds what looks like a person's name: an
-    initial and a capitalised word ("B. Kułacz"), or two capitalised words in a
+    initial and a capitalised word ("B. Kukłacz"), or two capitalised words in a
     row, none of them the vocabulary of a declarations page.
 
     ``initials_only`` takes the first form alone, for a page title: titles carry
@@ -434,7 +434,7 @@ def _could_be(seekers: list[Seeker], initial: str, word: str) -> bool:
 
 def _initialled_elsewhere(raw: str, people: list[Seeker]) -> bool:
     """Whether raw text on a page about ``people`` names an initial and a
-    surname none of them could be: Głogów filed Łukasz Kogut's "Ł. Kogut ośw.
+    surname none of them could be: Głogów filed Łukasz Kopuj's "Ł. Kopuj ośw.
     majątkowe stan na 31.12.23.pdf" on Mariusz Kędziora's page (11-13), and
     the page lent it him. "J. Kaczmarka" on Jan Kaczmarek's stays his."""
     return bool(people) and any(
@@ -484,7 +484,7 @@ def office_terms(
 
 
 #: A ``download=`` that says which file, not how to send it: Phoca Download's
-#: ?download=17628:kowalski-krzysztof, each file of a category page on the
+#: ?download=17628:kartonalski-krzysztof, each file of a category page on the
 #: page's address. Dropped, the council's files were one, and the first that
 #: came down was every councillor's (11-13, Olsztynek).
 _WHICH_DOWNLOAD = re.compile(r"download=\d+(?::|%3A)", re.I)
@@ -576,7 +576,7 @@ def somebody_else(
     link: LinkContext, seekers: list[Seeker], first_names: frozenset[str]
 ) -> bool:
     """Whether a link's label names a person (`person_named`: "Marcin
-    Bednarczyk Członek Zarządu", "Daniel Zalewski, oświadczenie majątkowe")
+    Bajkowczyk Członek Zarządu", "Daniel Zszywalski, oświadczenie majątkowe")
     whom no seeker's surname in its label or address could be."""
     if not person_named(link.anchor, first_names):
         return False
@@ -587,7 +587,7 @@ def somebody_else(
 def declarants(link: LinkContext, seekers: list[Seeker]) -> set[tuple[str, str]]:
     """The names of the seekers whose declaration a link's label says it is,
     first name and all, or its row around a bare "Pokaż" (Rybnik: "Joanna
-    Brzózka Oświadczenie majątkowe 2026-04-30 Pokaż")."""
+    Pocztówka Oświadczenie majątkowe 2026-04-30 Pokaż")."""
     return {
         s.name
         for raw in (link.anchor, link.row)
@@ -604,7 +604,7 @@ _LABEL_TAIL = re.compile(r"\s+[-–—|]\s+")
 def named_by_label(link: LinkContext, seekers: list[Seeker]) -> set[tuple[str, str]]:
     """The seekers a link's label names, first name and all, when the label is
     a name and nothing more (two to four words, no digits), or a name before a
-    spaced dash or bar: SkyCMS's "Lakwa Henryk - Przewodniczący Zarządu
+    spaced dash or bar: SkyCMS's "Linijka Henryk - Przewodniczący Zarządu
     Powiatu" (11-13). On the raw label: fold() takes the dash away."""
     head = _LABEL_TAIL.split(link.anchor or "", maxsplit=1)[0]
     for label in dict.fromkeys((fold(link.anchor), fold(head))):
@@ -677,7 +677,7 @@ def is_file_link(url: str) -> bool:
 
 def _plain(text: str) -> str:
     """``text`` without diacritics, its case and punctuation kept: the dot in
-    "L.Barwinek" tells an initial from the word "w" in "Kowalski w Gminie"."""
+    "L.Bajkowek" tells an initial from the word "w" in "Kowalski w Gminie"."""
     raw = unicodedata.normalize(
         "NFKD", (text or "").replace("ł", "l").replace("Ł", "L")
     )
@@ -688,7 +688,7 @@ def _plain(text: str) -> str:
 def _mention(stem_: str) -> re.Pattern[str]:
     """A surname's stem and its ending as a word of `_plain` text, digits
     after it allowed ("d.litwiniuk12"); a long one may carry an initial
-    written onto it ("JMaterek"), caught in the first group."""
+    written onto it ("JMateracek"), caught in the first group."""
     endings = "|".join(sorted(_ENDINGS, key=len, reverse=True))
     glued = "([a-z])?" if len(stem_) >= 5 else "()"
     return re.compile(
@@ -699,12 +699,12 @@ def _mention(stem_: str) -> re.Pattern[str]:
 #: Endings of a -ski/-cki/-dzki surname, folded, that say whose it is: Kowalska,
 #: Kowalskiej are a woman's; Kowalski, Kowalskiego, Kowalskiemu, Kowalskim a man's.
 _HERS, _HIS = frozenset({"a", "iej"}), frozenset({"i", "iego", "iemu", "im"})
-#: An initial before a surname: "L.Barwinek", "L.-Barwinek", "8571_s-kuropatwa";
+#: An initial before a surname: "L.Bajkowek", "L.-Bajkowek", "8571_s-kuropatwa";
 #: not the "r." of "za 2023 r. Kowalski".
 _INITIAL_BEFORE = re.compile(
     r"(?:^|[^a-z0-9\s]|(?<![0-9])\s)([a-z])\s*([._+-])[\s._+-]*$"
 )
-#: An initial after one: "Kułaj.W", "semeniuk_d-pk", "Szatkowski D."; not the
+#: An initial after one: "Kułaj.W", "papierniuk_d-pk", "Szatkowski D."; not the
 #: "w" of "Kowalskiego - w związku".
 _INITIAL_AFTER = re.compile(r"[._+-]+([a-z])(?![a-z0-9])|\s+([a-z])\.")
 #: A two-letter initial, case and dot required: "Sz. Kowalski" (Szymon), "Nowak
@@ -736,9 +736,9 @@ def _first_name(word: str, first_names: frozenset[str]) -> bool:
 
 def _in_address(first: str, last: str, url: str, first_names: frozenset[str]) -> bool:
     """Whether a first name's stem is in an address's words as itself, run
-    into the surname or a number ("0krzysztof_adam_koltys", "nowakmichal")
+    into the surname or a number ("0krzysztof_adam_kolpys", "nowakmichal")
     but not inside another first name ("wojcik_mariusz" is no Maria's,
-    "kowalczyk_karolina" no Karol's), the surname ("michalek_dariusz" is no
+    "kowalczyk_karolina" no Karol's), the surname ("michalorz_dariusz" is no
     Michał's) or two words ("maria_nowak" no Marian's)."""
     longer = [n for n in first_names if len(n) > len(first) and n.startswith(first)]
     for word in _DIGITS.sub(" ", url).split():
@@ -779,7 +779,7 @@ def _verdict(
     before, after = plain[: match.start()], plain[match.end() :]
     letter, prior = glued, ""
     if not letter and (found := _INITIAL_BEFORE.search(before)):
-        # "p. Wąsowicz", "__p_orzelska": pani or pan; "P. Wąsowicz" a Paweł.
+        # "p. Trąbkowicz", "__p_linijkowska": pani or pan; "P. Trąbkowicz" a Paweł.
         if cased[found.start(1)] == "p":
             return "skip"
         letter = found.group(1)
@@ -835,10 +835,10 @@ def _whose(seeker: Seeker, raws: Iterable[str], first_names: frozenset[str]) -> 
 
 
 #: Two words a hyphen joins, nothing between, in lower-cased `_plain` text: a
-#: double surname ("goralczyk-niewiadomska_malgorzata_260423.pdf"). Not a
+#: double surname ("glowkacz-niewiadomska_malgorzata_260423.pdf"). Not a
 #: third joined on: a slug's "malgorzata-niewiadomska-cudak" is no surname.
 _JOINED = re.compile(r"(?<![a-z0-9‐–-])([a-z]{3,})[‐–-]([a-z]{3,})(?![a-z0-9‐–-])")
-#: Two capitalised words a hyphen with spaces joins: "Góralczyk - Niewiadomska
+#: Two capitalised words a hyphen with spaces joins: "Główkacz - Niewiadomska
 #: Małgorzata", as Łódź lists her; a double surname when a first name is beside.
 _SPACED = re.compile(
     r"(?<![A-Za-z])([A-Z][a-z]{2,}|[A-Z]{3,}) [-–] ([A-Z][a-z]{2,}|[A-Z]{3,})"
@@ -872,10 +872,10 @@ def _joined_to_another(
 ) -> bool:
     """Whether ``raws`` join the surname of a seeker whose own is double to a
     part that is not their other one: another person's double surname. Łódź's
-    app lists Góralczyk - Niewiadomska Małgorzata (MOPS) beside the councillor
+    app lists Główkacz - Niewiadomska Małgorzata (MOPS) beside the councillor
     Niewiadomska-Cudak Małgorzata, and two of the councillor's three files
     were the other's (11-13). A seeker of one surname may have taken a second:
-    Łódź's councillor Bartosiak files as Bartosiak-Sikorzyńska."""
+    Łódź's councillor Bibelociak files as Bibelociak-Próbnicka."""
     parts = [stem(p) for p in re.split(r"[-\s]+", seeker.surname) if p]
     if len(parts) < 2:
         return False
@@ -927,7 +927,7 @@ def named_by(
     raw: str, seekers: list[Seeker], first_names: frozenset[str] = frozenset()
 ) -> tuple[list[tuple[Seeker, bool]], bool]:
     """`_named` for a raw text that stands alone, a register record's subject
-    ("Oświadczenie majątkowe za 2025 rok radnej Anny Piotrowskiej")."""
+    ("Oświadczenie majątkowe za 2025 rok radnej Anny Kreskowskiej")."""
     return _named(fold(raw), "", seekers, [raw], first_names)
 
 
@@ -953,7 +953,7 @@ class Entry:
     call or a page each (FINN e-Urząd, Wrota Lubelszczyzny)."""
 
     #: What the entry says it is: "Oświadczenie majątkowe za 2025 rok radnej
-    #: Anny Piotrowskiej", or "Dokument za 2025 rok - Adamczuk Agnieszka".
+    #: Anny Kreskowskiej", or "Dokument za 2025 rok - Atrapczuk Agnieszka".
     subject: str
     #: When it was filed, ISO: newest first.
     date: str
@@ -1030,11 +1030,11 @@ _RECORDED = re.compile(r"\d{4}-\d{2}-\d{2},? \d{1,2}:\d{2}(?::\d{2})?")
 def _before_record(row: str) -> str:
     """A file's row up to its publication record, whose names say who entered
     the file, not whose it is: Kraków's declaration cards list each version as
-    "zobacz 1.11 MB 2024-05-22 13:23:37 AGATA MICHALISZYN 1 (Najnowsza)", and
+    "zobacz 1.11 MB 2024-05-22 13:23:37 AGATA MODELISZYN 1 (Najnowsza)", and
     that name took every councillor's PDF from them (11-01: none of Kraków's
     86 candidacies found); Czeladź's file tables end each row "2026-08-25
-    14:35 Wolak Beata - Wydział Organizacyjno - Administracyjny" (11-13: none
-    of 21). Warka's "Wytworzył: Grzegorz Szydło Udostępnił: Fronczek Mariusz
+    14:35 Wydumana Beata - Wydział Organizacyjno - Administracyjny" (11-13: none
+    of 21). Warka's "Wytworzył: Grzegorz Szpilczyk Udostępnił: Falsyfek Mariusz
     (2024-03-13 12:57:47)" keeps its declarant."""
     found = _RECORDED.search(row)
     return row[: found.start()] if found else row
@@ -1062,9 +1062,9 @@ def _tiers_name(
         if named and EXPLANATION.search(text):
             return [], True  # their letter, no declaration
         if named:
-            # A surname that says nothing more ("/rzepka.pdf") yields to a
+            # A surname that says nothing more ("/zszywka.pdf") yields to a
             # wider tier, or the page's title, naming somebody else of it
-            # ("Michał Rzepka | radny | pobierz").
+            # ("Michał Zszywka | radny | pobierz").
             wider = [r for _, rs, _ in tiers[i + 1 :] for r in rs] + [page_title]
             named = [
                 (s, first)
@@ -1119,7 +1119,7 @@ def candidates(
     person its documents). A tier that names somebody who is not a seeker ends
     the search: the link is theirs, not anybody's from a wider tier. So does one
     that names a seeker's surname only as somebody else's (``first_names``, the
-    first names' stems, tell "Michał Rzepka" from Józef; `_whose`).
+    first names' stems, tell "Michał Zszywka" from Józef; `_whose`).
     Documents on a declarations page that name nobody at all (one file for the
     whole council, or labels like "za 2023") come back with an empty ``key``.
     A file in the site's menus, header, footer or sidebars (``frame``) is
@@ -1170,18 +1170,18 @@ def candidates(
     asks_information = any(
         PUBLIC_INFORMATION.search(text) for text in (title, page_path)
     )
-    # A page about one person nobody seeks ("... - B. Kułacz - Stan majątkowy na
+    # A page about one person nobody seeks ("... - B. Kukłacz - Stan majątkowy na
     # 31.12.2025 r."): its files are theirs, whatever the labels say. Unless a
     # seeker could be that person in a form named_in misses ("J. Kaczmarka").
-    # Braniewo's "Dariusz Lis - Oświadczenia majątkowe" gave his files to three
+    # Braniewo's "Dariusz Nibylis - Oświadczenia majątkowe" gave his files to three
     # 2014 councillors nothing named, Żywiec's "Marek Czul - ..." its to Maciej
-    # Gibas (11-13).
+    # Globusik (11-13).
     # Or a page whose "Imię"/"Nazwisko" fields name its one filer
     # (``owner``, `person_page`), nobody the walk seeks, and no link saying a
     # seeker's declaration led to: bip.warszawa.pl's declaration pages are
     # each one person's, and a district's councillors the walk found nothing
     # for were given another filer's files, labelled "Pobierz"
-    # (skurska_jadwiga_coroczne_2025.pdf), as nobody's (11-13).
+    # (szynowicka_jadwiga_coroczne_2025.pdf), as nobody's (11-13).
     title_somebody = not title_names and (
         namesake_titled
         or (bool(owner) and lender is None)
@@ -1326,7 +1326,7 @@ def choose(
     Declaration-like links only. When some of a seeker's links carry their first
     name too, only those: a namesake's or a relative's form shares the surname;
     and when some of those carry their middle name too, only those: Grudziądz
-    files two Krzysztof Kosińskis, the seeker's as "krzysztof roman kosinski"
+    files two Krzysztof Klockińskis, the seeker's as "krzysztof roman klockinski"
     (11-13). Seekers nothing names get the unit's unnamed declaration files, at
     most ``unnamed_cap`` of them, for the OCR step to look inside.
     """

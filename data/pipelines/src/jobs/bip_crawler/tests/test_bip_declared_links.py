@@ -14,7 +14,7 @@ from scrapers.common.links import LinkContext
 # Grudziądz (Alfa TV): a councillor's page lists one article per declaration,
 # each with the one file.
 _ARTICLES = """
-<h1 class="h3 my-3 my-md-4">CZEPEK Marek Józef</h1>
+<h1 class="h3 my-3 my-md-4">CYRKLOWIAK Marek Józef</h1>
 <h2 class="h4 my-3 my-md-4">Lista artykułów</h2>
 <table class="table table-striped lista_artykuly"><thead><tr><th>Tytuł</th>
 <th style="width: 25%">Data publikacji</th></tr></thead><tbody>
@@ -63,72 +63,76 @@ def test_a_month_in_roman_numerals_and_a_year_is_a_declarations_part():
 def test_a_persons_articles_under_roman_months_give_declaration_files(tmp_path):
     # Grudziądz (11-13): only the "V 2024 - początek kadencji" articles were
     # declarations pages ("kadencji"); the file of "III 2026 - roczne" names
-    # Marek Józef Czepek and says nothing of a declaration.
+    # Marek Józef Cyrklowiak and says nothing of a declaration.
     sites = {
         "https://u1.pl": html(
             "BIP", '<a href="/artykul/radni">Oświadczenia majątkowe radnych</a>'
         ),
         "https://u1.pl/artykul/radni": html(
             "Radni | BIP - Urząd Miejski w Grudziądzu",
-            '<a href="/artykul/czepek-marek-jozef-3">CZEPEK Marek Józef</a>',
+            '<a href="/artykul/cyrklowiak-marek-jozef-3">CYRKLOWIAK Marek Józef</a>',
         ),
-        "https://u1.pl/artykul/czepek-marek-jozef-3": html(
-            "CZEPEK Marek Józef | BIP - Urząd Miejski w Grudziądzu", _ARTICLES
+        "https://u1.pl/artykul/cyrklowiak-marek-jozef-3": html(
+            "CYRKLOWIAK Marek Józef | BIP - Urząd Miejski w Grudziądzu", _ARTICLES
         ),
         "https://u1.pl/artykul/iii-2026-roczne": _article(
             "III 2026 - roczne",
-            "/pliki/grudziadz/zalaczniki/31731/marek-jozef-czepek-iii-2026-roczne.pdf",
-            "marek jozef czepek III 2026 roczne (PDF, 6.63 MB)",
+            "/pliki/grudziadz/zalaczniki/31731/marek-jozef-cyrklowiak-iii-2026-roczne.pdf",
+            "marek jozef cyrklowiak III 2026 roczne (PDF, 6.63 MB)",
         ),
         "https://u1.pl/artykul/ii-2024-2-miesiace-przed-koncem-10": _article(
             "II 2024 - 2 miesiące przed końcem",
-            "/pliki/grudziadz/zalaczniki/28100/marek_jozef_czepek_ii_2024_2mpk.pdf",
-            "22 04 2024 12 10 01 marek jozef czepek ii 2024 2mpk (PDF, 1.1 MB)",
+            "/pliki/grudziadz/zalaczniki/28100/marek_jozef_cyrklowiak_ii_2024_2mpk.pdf",
+            "22 04 2024 12 10 01 marek jozef cyrklowiak ii 2024 2mpk (PDF, 1.1 MB)",
         ),
         "https://u1.pl/pliki/grudziadz/zalaczniki/31731/"
-        "marek-jozef-czepek-iii-2026-roczne.pdf": (200, "application/pdf", PDF + b"1"),
+        "marek-jozef-cyrklowiak-iii-2026-roczne.pdf": (
+            200,
+            "application/pdf",
+            PDF + b"1",
+        ),
         "https://u1.pl/pliki/grudziadz/zalaczniki/28100/"
-        "marek_jozef_czepek_ii_2024_2mpk.pdf": (200, "application/pdf", PDF + b"2"),
+        "marek_jozef_cyrklowiak_ii_2024_2mpk.pdf": (200, "application/pdf", PDF + b"2"),
     }
     _, store, _, _ = search(
-        tmp_path, sites, [row("c", "u1", "Marek", "CZEPEK")], sitemaps=False
+        tmp_path, sites, [row("c", "u1", "Marek", "CYRKLOWIAK")], sitemaps=False
     )
     assert store.outcomes["c"].status == "found"
     assert {d.url.rsplit("/", 1)[1] for d in store.person_docs("c")} == {
-        "marek-jozef-czepek-iii-2026-roczne.pdf",
-        "marek_jozef_czepek_ii_2024_2mpk.pdf",
+        "marek-jozef-cyrklowiak-iii-2026-roczne.pdf",
+        "marek_jozef_cyrklowiak_ii_2024_2mpk.pdf",
     }
 
 
 def test_a_name_before_a_spaced_dash_and_an_office_is_a_name():
-    lakwa = Seeker.of("l", "Henryk", "LAKWA")
-    wysdak = Seeker.of("w", "Krzysztof", "WYSDAK")
-    seekers = [lakwa, wysdak]
+    linijka = Seeker.of("l", "Henryk", "LINIJKA")
+    wiatraczak = Seeker.of("w", "Krzysztof", "WIATRACZAK")
+    seekers = [linijka, wiatraczak]
 
     def named(label: str) -> set[tuple[str, str]]:
         return named_by_label(LinkContext("https://x.pl/1", label), seekers)
 
-    assert named("Lakwa Henryk - Przewodniczący Zarządu Powiatu") == {lakwa.name}
-    assert named("Wysdak Krzysztof - były Członek Zarządu") == {wysdak.name}
-    assert named("Lakwa Henryk | Starosta Opolski") == {lakwa.name}
+    assert named("Linijka Henryk - Przewodniczący Zarządu Powiatu") == {linijka.name}
+    assert named("Wiatraczak Krzysztof - były Członek Zarządu") == {wiatraczak.name}
+    assert named("Linijka Henryk | Starosta Opolski") == {linijka.name}
     # The office first, the name after it, as before: the whole label.
-    assert named("Radny - Henryk Lakwa") == {lakwa.name}
+    assert named("Radny - Henryk Linijka") == {linijka.name}
     # A surname alone, or a dash inside a word, names nobody.
-    assert named("Lakwa - Przewodniczący Zarządu Powiatu") == set()
-    assert named("Lakwa Henryk-Przewodniczący Zarządu Powiatu Opolskiego") == set()
+    assert named("Linijka - Przewodniczący Zarządu Powiatu") == set()
+    assert named("Linijka Henryk-Przewodniczący Zarządu Powiatu Opolskiego") == set()
 
 
 def test_a_name_and_office_label_on_a_declarations_page_lends_its_page():
-    lakwa = Seeker.of("l", "Henryk", "LAKWA")
+    linijka = Seeker.of("l", "Henryk", "LINIJKA")
     frontier = people_mode._Frontier([("bip.powiatopolski.pl", "")])
-    page = "https://bip.powiatopolski.pl/1277/lakwa-henryk-przewodniczacy.html"
-    other = "https://bip.powiatopolski.pl/1302/gryc-antoni-radny-powiatu.html"
+    page = "https://bip.powiatopolski.pl/1277/linijka-henryk-przewodniczacy.html"
+    other = "https://bip.powiatopolski.pl/1302/gumkowiak-antoni-radny-powiatu.html"
     links = [
-        LinkContext(page, "Lakwa Henryk - Przewodniczący Zarządu Powiatu"),
-        LinkContext(other, "Gryc Antoni - Radny Powiatu"),
+        LinkContext(page, "Linijka Henryk - Przewodniczący Zarządu Powiatu"),
+        LinkContext(other, "Gumkowiak Antoni - Radny Powiatu"),
     ]
-    frontier.follow(links, [lakwa], 2, None, DECLARATIONS_BONUS)
-    assert frontier.lenders == {page: lakwa.name}
+    frontier.follow(links, [linijka], 2, None, DECLARATIONS_BONUS)
+    assert frontier.lenders == {page: linijka.name}
     assert frontier.declared == {page}
 
 
@@ -191,11 +195,11 @@ def test_a_councillor_on_a_later_page_of_a_declared_list_is_found(tmp_path):
     # Powiat opolski (11-13): "Oświadczenia Radnych Powiatu" leads to the
     # councillors six to a page, ?Page=1 to 6, the later ones titled "Radni
     # Powiatu - strona 2"; the person pages say nothing of declarations and
-    # their files ("Henryk Lakwa za 2024 r. złożone do 30.04.2025 r") neither.
-    lakwa = "https://u1.pl/1277/lakwa-henryk-przewodniczacy-zarzadu-powiatu.html"
+    # their files ("Henryk Linijka za 2024 r. złożone do 30.04.2025 r") neither.
+    linijka = "https://u1.pl/1277/linijka-henryk-przewodniczacy-zarzadu-powiatu.html"
     file = (
         "https://u1.pl/download/attachment/40595/"
-        "henryk-lakwa-za-2024-r-zlozone-do-30042025-r.pdf?v=1748426715"
+        "henryk-linijka-za-2024-r-zlozone-do-30042025-r.pdf?v=1748426715"
     )
     sites = {
         "https://u1.pl": html(
@@ -206,23 +210,28 @@ def test_a_councillor_on_a_later_page_of_a_declared_list_is_found(tmp_path):
         ),
         _LIST: html(
             "Radni Powiatu - Starostwo Powiatowe w Opolu",
-            _people(("/1302/gryc-antoni-radny-powiatu.html", "Gryc Antoni - Radny"))
+            _people(
+                (
+                    "/1302/gumkowiak-antoni-radny-powiatu.html",
+                    "Gumkowiak Antoni - Radny",
+                )
+            )
             + _pager(1),
         ),
         f"{_LIST}?Page=2": html(
             "Radni Powiatu - strona 2 - Starostwo Powiatowe w Opolu",
-            _people((lakwa, "Lakwa Henryk - Przewodniczący Zarządu Powiatu"))
+            _people((linijka, "Linijka Henryk - Przewodniczący Zarządu Powiatu"))
             + _pager(2),
         ),
-        lakwa: html(
-            "Lakwa Henryk - Przewodniczący Zarządu Powiatu",
-            f'<a href="{file}">Henryk Lakwa za 2024 r. złożone do 30.04.2025 r '
+        linijka: html(
+            "Linijka Henryk - Przewodniczący Zarządu Powiatu",
+            f'<a href="{file}">Henryk Linijka za 2024 r. złożone do 30.04.2025 r '
             "(PDF | 178,92KB)</a>",
         ),
         file: (200, "application/pdf", PDF + b"1"),
     }
     _, store, _, _ = search(
-        tmp_path, sites, [row("l", "u1", "Henryk", "LAKWA")], sitemaps=False
+        tmp_path, sites, [row("l", "u1", "Henryk", "LINIJKA")], sitemaps=False
     )
     assert store.outcomes["l"].status == "found"
     assert [d.url for d in store.person_docs("l")] == [file]
@@ -250,8 +259,8 @@ def test_a_declarations_menus_person_page_gives_them_its_files(tmp_path):
     menu = (
         '<li class="menu-m-roz"><a href="/oswiadczenia_majatkowe/index.html#tresc">'
         "Oświadczenia majątkowe</a><ul>"
-        '<li><a href="https://u1.pl/oswiadczenia_majatkowe/stefania-lazar1.html" '
-        'title="Link do strony: Stefania Lazar">Stefania Lazar</a></li>'
+        '<li><a href="https://u1.pl/oswiadczenia_majatkowe/stefania-lalkowa1.html" '
+        'title="Link do strony: Stefania Lalkowa">Stefania Lalkowa</a></li>'
         '<li><a href="https://u1.pl/oswiadczenia_majatkowe/zbigniew_szaleniec.html" '
         'title="Link do strony: Zbigniew Szaleniec">Zbigniew Szaleniec</a></li>'
         "</ul></li>"
@@ -261,7 +270,7 @@ def test_a_declarations_menus_person_page_gives_them_its_files(tmp_path):
         f'<a href="https://u1.pl/download/{n}.pdf" target="DownloadWin">{label}</a>'
         f'<div>zobacz: <a href="main/rejestr_zmian/_plik/{n}.html">rejestr zmian '
         "pliku</a>, ilość pobrań: <b>182</b></div></td><td>2026-08-24 09:01:56<br />"
-        "Kubasik-Janicka Milena - Wydział Organizacyjno - Administracyjny</td>"
+        "Kartonik-Lalkowicka Milena - Wydział Organizacyjno - Administracyjny</td>"
         "<td>195.86KB</td></tr>"
         for n, label in (
             (7060, "Oświadczenie Majątkowe za 2025 rok"),

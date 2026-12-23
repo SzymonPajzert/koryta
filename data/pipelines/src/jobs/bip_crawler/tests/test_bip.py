@@ -121,8 +121,8 @@ def test_normalize_url_drops_image_map_coordinates() -> None:
 
 
 def test_normalize_url_drops_a_way_back() -> None:
-    page = "https://bip.warszawa.pl/web/rada-warszawy/-/tomasz-sybilski-2025"
-    back = "%2Fweb%2Frada-warszawy%2F-%2Ftomasz-sybilski-2024"
+    page = "https://bip.warszawa.pl/web/rada-warszawy/-/tomasz-szyldowski-2025"
+    back = "%2Fweb%2Frada-warszawy%2F-%2Ftomasz-szyldowski-2024"
     assert normalize_url(f"{page}?redirect={back}") == page
     assert normalize_url(f"{page}?_portlet_backURL={back}&id=4") == f"{page}?id=4"
 

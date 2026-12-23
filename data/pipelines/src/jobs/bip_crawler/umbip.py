@@ -29,7 +29,7 @@ table, a row a declarant: name, position, files (its text, a preamble of blank
 forms and notices, left out). Every row names its declarant, so a file there
 that names no seeker is somebody else's, never a declaration that names nobody
 (`names_every_declarant`): the general posts list 300 officials and heads of
-city companies a year, some by their surname alone ("Domańska-Ożga"), which
+city companies a year, some by their surname alone ("Dowolańska-Nibożga"), which
 `candidates` would take for nobody's. The pages and the API's calls are asked
 as any other, robots.txt, the host's rate and its User-Agent (`identity`).
 """

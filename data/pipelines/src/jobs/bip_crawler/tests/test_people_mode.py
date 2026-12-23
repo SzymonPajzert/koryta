@@ -140,11 +140,11 @@ SITES = {
     ),
     "https://bip.shared.pl/ugf/oswiadczenia": page(
         "Oświadczenia majątkowe",
-        '<a href="/ugf/pliki/1.pdf">Oświadczenie majątkowe - Leszek Bąk</a>',
+        '<a href="/ugf/pliki/1.pdf">Oświadczenie majątkowe - Leszek Balonik</a>',
     ),
     "https://bip.shared.pl/ugx/oswiadczenia": page(
         "Oświadczenia majątkowe",
-        '<a href="/ugx/pliki/2.pdf">Oświadczenie majątkowe - Leszek Bąk</a>',
+        '<a href="/ugx/pliki/2.pdf">Oświadczenie majątkowe - Leszek Balonik</a>',
     ),
     "https://bip.shared.pl/ugf/pliki/1.pdf": pdf("f1"),
     # I: one file for the whole council, named nobody
@@ -215,9 +215,9 @@ PEOPLE = [
     person("mazur", "000100", "Adam", "Mazur"),
     person("zielinski", "000003", "Piotr", "Zieliński"),
     person("wisniewski", "000004", "Tomasz", "Wiśniewski"),
-    person("bak", "000006", "Leszek", "Bąk"),
+    person("balonik", "000006", "Leszek", "Balonik"),
     person("noseed", "000007", "Ewa", "Lis"),
-    person("down", "000008", "Olga", "Sowa"),
+    person("down", "000008", "Olga", "Skoroszyt"),
     person("radny", "000009", "Marek", "Wilk"),
     person("nothing", "000010", "Iza", "Kot"),
 ]
@@ -278,7 +278,7 @@ def test_every_candidacy_ends_found_or_with_a_reason(run):
     )  # the link answers with a login page
     assert status["zielinski"] == ("found", "named")
     assert status["wisniewski"] == ("found", "named")
-    assert status["bak"] == ("found", "named")
+    assert status["balonik"] == ("found", "named")
     assert status["noseed"] == ("not_found", "no_seed")
     assert status["down"] == ("not_found", "unreachable")
     assert status["radny"] == ("unconfirmed", "unnamed")  # the OCR step decides
@@ -431,13 +431,13 @@ def test_a_digit_glued_to_a_name_in_an_address_parts_from_it():
     murat = Seeker.of("m", "Piotr", "Murat")
     (found,) = candidates("https://bip.x.pl/o", "Oświadczenia", [link], [murat])
     assert found.key == "m" and found.first_name
-    assert url_words("https://bip.x.pl/upload/pliki/3durlak.pdf").endswith(
-        "3 durlak pdf"
+    assert url_words("https://bip.x.pl/upload/pliki/3dubleriak.pdf").endswith(
+        "3 dubleriak pdf"
     )
 
 
 def test_a_file_asked_for_as_a_download_is_the_same_file():
-    plain = "https://umchelm.bip.lubelskie.pl/upload/pliki/0bozenski_longin.pdf"
+    plain = "https://umchelm.bip.lubelskie.pl/upload/pliki/0bajkonski_lucjan.pdf"
     assert same_file(plain + "?download=1") == same_file(plain)
     assert same_file(plain + "?download=1&v=2") == same_file(plain + "?v=2")
     assert same_file(plain + "?v=2") != same_file(plain)
@@ -488,8 +488,8 @@ def test_first_name_rule_and_stems():
 
 def test_a_namesakes_file_is_not_the_seekers():
     # The 10-31 crawl's found ones that named no first name included Michał
-    # Rzepka's file for Józef, Iwona Chęcińska's for Arkadiusz Chęciński, and
-    # L. Barwinek's for Ryszard.
+    # Zszywka's file for Józef, Iwona Papiercińska's for Arkadiusz Papierciński, and
+    # L. Bajkowek's for Ryszard.
     first_names = frozenset(
         stem(n, min_a=4) for n in ("Józef", "Michał", "Iwona", "Marcin", "Ryszard")
     )
@@ -506,13 +506,15 @@ def test_a_namesakes_file_is_not_the_seekers():
         )
         return [c.key for c in found]
 
-    assert named("Józef", "Rzepka", "Michał Rzepka.pdf", "/f/1.pdf") == []
-    assert named("Arkadiusz", "Chęciński", "Chęcińska Iwona.pdf", "/f/2.pdf") == []
+    assert named("Józef", "Zszywka", "Michał Zszywka.pdf", "/f/1.pdf") == []
+    assert (
+        named("Arkadiusz", "Papierciński", "Papiercińska Iwona.pdf", "/f/2.pdf") == []
+    )
     assert named("Zofia", "Borowska", "pobierz", "/files/borowski_marcin.pdf") == []
-    assert named("Arkadiusz", "Chęciński", "Chęcińska.pdf", "/f/5.pdf") == []
+    assert named("Arkadiusz", "Papierciński", "Papiercińska.pdf", "/f/5.pdf") == []
     assert named("Anna", "Kowalska", "radnego Kowalskiego", "/f/6.pdf") == []
     assert (
-        named("Ryszard", "Barwinek", "zobacz", "/d/Oswiadczenie-L.Barwinek.pdf") == []
+        named("Ryszard", "Bajkowek", "zobacz", "/d/Oswiadczenie-L.Bajkowek.pdf") == []
     )
     assert (
         named("Józef", "Kuropatwa", "Za rok 2024", "/attach/8571_s-kuropatwa.pdf") == []
@@ -520,11 +522,17 @@ def test_a_namesakes_file_is_not_the_seekers():
     assert named("Zbigniew", "Szatkowski", "Szatkowski D.pdf", "/api/files/9") == []
     # Their own initial, a word that is no initial, a bare surname: still theirs.
     assert named("Wanda", "Kułaj", "Kułaj.W (pdf)", "/api/files/7") == ["s"]
-    assert named("Dariusz", "Semeniuk", "za 2024", "/pliki/semeniuk_d-pk.pdf") == ["s"]
+    assert named("Dariusz", "Papierniuk", "za 2024", "/pliki/papierniuk_d-pk.pdf") == [
+        "s"
+    ]
     assert named("Jan", "Kowalski", "Kowalskiego w 2024", "/f/3.pdf") == ["s"]
-    assert named("Józef", "Rzepka", "Rzepka - radny", "/f/4.pdf") == ["s"]
-    assert named("Anna", "Wąsowicz", "za 2024 r.- p. Wąsowicz", "/api/files/8") == ["s"]
-    assert named("Anna", "Wąsowicz", "za 2024 r.- P. Wąsowicz", "/api/files/8") == []
+    assert named("Józef", "Zszywka", "Zszywka - radny", "/f/4.pdf") == ["s"]
+    assert named("Anna", "Trąbkowicz", "za 2024 r.- p. Trąbkowicz", "/api/files/8") == [
+        "s"
+    ]
+    assert (
+        named("Anna", "Trąbkowicz", "za 2024 r.- P. Trąbkowicz", "/api/files/8") == []
+    )
 
 
 def test_whose_a_surname_is_weighs_every_mention_and_tier():
@@ -547,20 +555,20 @@ def test_whose_a_surname_is_weighs_every_mention_and_tier():
         return bool(found)
 
     # A bare surname in the address abstains; a namesake elsewhere decides.
-    bare = "/plik,1459,rzepka-pdf.pdf"
-    assert not named("Józef Rzepka", "Michał Rzepka - oświadczenie", bare)
-    assert not named("Józef Rzepka", "pobierz", bare, row="Michał Rzepka | radny")
-    assert not named("Józef Rzepka", "pobierz", bare, title="Michał Rzepka")
-    assert named("Józef Rzepka", "pobierz", bare)
+    bare = "/plik,1459,zszywka-pdf.pdf"
+    assert not named("Józef Zszywka", "Michał Zszywka - oświadczenie", bare)
+    assert not named("Józef Zszywka", "pobierz", bare, row="Michał Zszywka | radny")
+    assert not named("Józef Zszywka", "pobierz", bare, title="Michał Zszywka")
+    assert named("Józef Zszywka", "pobierz", bare)
     # Initials however written; digits after a surname; a letter glued on.
-    assert not named("Ryszard Barwinek", "Korekta", "/Korekta-L.-Barwinek,4.pdf")
+    assert not named("Ryszard Bajkowek", "Korekta", "/Korekta-L.-Bajkowek,4.pdf")
     assert not named("Michał Litwiniuk", "Oświadczenie", "/f/d.litwiniuk12.pdf")
-    assert not named("Marek Materek", "pobierz", "/Oswiadczenie-JMaterek.pdf")
-    assert named("Krzysztof Rzączyński", "Ośw.", "/f/k._rzaczynski_o_w_2020.pdf")
-    assert not named("Tomasz Gontarz", "Ośw.", "/f/s._gontarz_p_w_2026.pdf")
+    assert not named("Marek Materacek", "pobierz", "/Oswiadczenie-JMateracek.pdf")
+    assert named("Krzysztof Nibączyński", "Ośw.", "/f/k._nibaczynski_o_w_2020.pdf")
+    assert not named("Tomasz Kartonarz", "Ośw.", "/f/s._kartonarz_p_w_2026.pdf")
     assert not named("Stanisław Kowalski", "Sz. Kowalski", "/f/6.pdf")
     assert named("Szymon Kowalski", "Sz. Kowalski", "/f/6.pdf")
-    assert not named("Kazimierz Górski", "GÓRSKI BARTOSZ.pdf", "/api/files/1")
+    assert not named("Kazimierz Główkarski", "GŁÓWKARSKI BARTOSZ.pdf", "/api/files/1")
     # No initial, no first name: a preposition, a year's r., majątkowe, a town.
     assert named("Jan Kowalski", "radnego Kowalskiego - w związku z", "/f/1.pdf")
     assert named("Jan Kowalski", "za 2023 r. Kowalski", "/f/2.pdf")
@@ -570,17 +578,19 @@ def test_whose_a_surname_is_weighs_every_mention_and_tier():
     # The seeker's own other names and a man's noun -ska.
     assert named("Jacek Nowak", "J. B. Nowak", fob, middle="Benedykt")
     assert named("Marek Kowalski", "Marka Jana Kowalskiego", "/f/3.pdf", middle="Jan")
-    assert named("Adam Ciupiński", "pobierz", "/f/ciupinski.pdf", row="Adam Wacław")
+    assert named(
+        "Adam Cyrklewiński", "pobierz", "/f/cyrklewinski.pdf", row="Adam Wacław"
+    )
     assert named("Marek Gąska", "radnego Marka Gąski", "/f/4.pdf")
     assert named("Marek Gąska", "radnego Gąski", "/f/4.pdf")
     assert named("Jacek Nowak", "Benedykt Nowak", fob, middle="Benedykt")
     assert named("Tomasz Dudek", "Otwórz", "/dokumenty/T.D.Dudek_25.pdf")
     assert not named("Tomasz Dudek", "Otwórz", "/dokumenty/A.D.Dudek_25.pdf")
-    assert named("Urszula Solińska-Marek", "Solińska-Marek", "/f/5.pdf")
+    assert named("Urszula Modelińska-Marek", "Modelińska-Marek", "/f/5.pdf")
 
 
 def test_a_first_name_in_an_address_counts_only_as_a_word_of_its_own():
-    # Kleszczów (10-31): Michalek_Dariusz_2024.pdf gave Michał Michałek the
+    # Kleszczów (10-31): Michalorz_Dariusz_2024.pdf gave Michał Michałorz the
     # first-name credit for Dariusz's file.
     names = frozenset(
         stem(n, min_a=4)
@@ -593,15 +603,15 @@ def test_a_first_name_in_an_address_counts_only_as_a_word_of_its_own():
         seeker = Seeker.of("s", first, last)
         return seeker.named_in(fold(file), url_words(file), names)[1]
 
-    assert not credit("Michał", "Michałek", "/Michalek_Dariusz_2024.pdf")
+    assert not credit("Michał", "Michałorz", "/Michalorz_Dariusz_2024.pdf")
     assert not credit("Maria", "Wójcik", "/wojcik_mariusz.pdf")
     assert not credit("Karol", "Kowalczyk", "/kowalczyk_karolina_2024.pdf")
     assert not credit("Marian", "Nowak", "/Maria_Nowak.pdf")
     assert not credit("Wanda", "Lewandowska", "/krzysztof_lewandowski.pdf")
     assert not credit("Halina", "Kamińska", "/Kaminska_Michalina.pdf")
     assert not credit("Halina", "Kamińska", "/Kaminska_2024Michalina.pdf")
-    assert credit("Krzysztof", "Kołtyś", "/0krzysztof_adam_koltys.pdf")
-    assert credit("Maria", "Zalewska", "/MariaJolantaZalewska.pdf")
+    assert credit("Krzysztof", "Kołpyś", "/0krzysztof_adam_kolpys.pdf")
+    assert credit("Maria", "Zszywalska", "/MariaJolantaZszywalska.pdf")
     assert credit("Michał", "Nowak", "/nowak_michal.pdf")
 
 
@@ -693,9 +703,9 @@ def test_a_declined_first_name_is_the_seekers_own():
 
 
 def test_a_mans_declined_surname_is_his_beside_his_first_name():
-    # FINN e-Urząd's subjects (10-31): "radnego Krzysztofa Stolarka".
+    # FINN e-Urząd's subjects (10-31): "radnego Krzysztofa Szkicorka".
     for first, last, label in (
-        ("Krzysztof", "Stolarek", "radnego Krzysztofa Stolarka"),
+        ("Krzysztof", "Szkicorek", "radnego Krzysztofa Szkicorka"),
         ("Jan", "Wróbel", "oświadczenie Jana Wróbla"),
         ("Jan", "Kozieł", "oświadczenie Jana Kozła"),
     ):
@@ -711,17 +721,17 @@ def test_a_page_filed_under_declarations_makes_its_named_files_declarations():
     # Podkarpackie: /oswiadczenia-majatkowe/2025/radni-wojewodztwa, titled
     # "Radni Województwa", each file labelled with a councillor's name alone.
     page = "https://bip.x.pl/oswiadczenia-majatkowe/2025/radni-wojewodztwa"
-    baran = Seeker.of("b", "Bronisław", "Baran")
+    bibelot = Seeker.of("b", "Bronisław", "Bibelot")
     named = LinkContext(
         "https://bip.x.pl/component/govarticle?task=downloadAttachment&id=871",
-        "BARAN BRONISŁAW",
+        "BIBELOT BRONISŁAW",
     )
     nobody = LinkContext("https://bip.x.pl/f/zarzadzenie.pdf", "Zarządzenie nr 5")
-    found = candidates(page, "Radni Województwa", [named, nobody], [baran])
+    found = candidates(page, "Radni Województwa", [named, nobody], [bibelot])
     assert [(c.key, c.declaration_like) for c in found] == [("b", True)]
     # A section of lustration statements is no asset declaration.
     lustration = "https://bip.x.pl/oswiadczenia-lustracyjne/2025"
-    (other,) = candidates(lustration, "2025", [named], [baran])
+    (other,) = candidates(lustration, "2025", [named], [bibelot])
     assert not other.declaration_like
 
 
@@ -730,16 +740,16 @@ def test_a_page_titled_with_a_namesake_lends_nobody_its_unnamed_files():
     link = LinkContext("https://bip.x.pl/f/1.pdf", "oświadczenie majątkowe za 2024")
     found = candidates(
         "https://bip.x.pl/o",
-        "Michał Rzepka - oświadczenia majątkowe",
+        "Michał Zszywka - oświadczenia majątkowe",
         [link],
-        [Seeker.of("s", "Józef", "Rzepka")],
+        [Seeker.of("s", "Józef", "Zszywka")],
         first_names=names,
     )
     assert found == []
 
 
 def test_a_first_name_is_not_read_out_of_the_host():
-    # powiat-piotrkowski-api.bip.net.pl handed Dariusz Wojtysiak's files to
+    # powiat-piotrkowski-api.bip.net.pl handed another Wojtysiak's files to
     # Piotr Wojtysiak as if they named his first name.
     link = LinkContext(
         "https://powiat-piotrkowski-api.bip.net.pl/api/attachments/8243",
@@ -753,27 +763,29 @@ def test_a_first_name_is_not_read_out_of_the_host():
 def test_a_page_about_somebody_else_lends_nobody_its_files():
     # Chojnów's BIP gives each councillor a page titled with an initial and the
     # surname, and labels that name nobody: the 10-29 trial took three of them
-    # for Jan Serkies as the council's unnamed files.
-    page = "https://bip.chojnow.net.pl/wiadomosc/884071/b_kulacz"
+    # for Jan Segregator as the council's unnamed files.
+    page = "https://bip.chojnow.net.pl/wiadomosc/884071/b_kuklacz"
     title = (
         "BIP - Urząd Miejski w Chojnowie - Rada Miejska - Oświadczenia majątkowe - "
-        "Rada Miejska 2024-2029 - B. Kułacz - Stan majątkowy na 31.12.2025 r."
+        "Rada Miejska 2024-2029 - B. Kukłacz - Stan majątkowy na 31.12.2025 r."
     )
     links = [
         LinkContext(
-            "https://files.example.pl/884071/files/kulacz.pdf",
+            "https://files.example.pl/884071/files/kuklacz.pdf",
             "Stan majątkowy na 31.12.2025 r. 2.81 MB pdf Pobierz",
             "",
             "Załączniki",
         )
     ]
-    serkies, kulacz = (
-        Seeker.of("s", "Jan", "Serkies"),
-        Seeker.of("k", "Barbara", "Kułacz"),
+    segregator, kuklacz = (
+        Seeker.of("s", "Jan", "Segregator"),
+        Seeker.of("k", "Barbara", "Kukłacz"),
     )
-    assert candidates(page, title, links, [serkies]) == []
-    assert [c.key for c in candidates(page, title, links, [serkies, kulacz])] == ["k"]
-    assert names_somebody("Oświadczenie majątkowe - B. Kułacz")
+    assert candidates(page, title, links, [segregator]) == []
+    assert [c.key for c in candidates(page, title, links, [segregator, kuklacz])] == [
+        "k"
+    ]
+    assert names_somebody("Oświadczenie majątkowe - B. Kukłacz")
     assert not names_somebody("Rada Miejska Chojnowa", initials_only=True)
     assert not names_somebody("Załącznik A. Oświadczenie majątkowe")
 
@@ -787,7 +799,7 @@ def test_initials_in_addresses_and_abbreviations_name_nobody():
         "II. Radni",
     ):
         assert initialled_names(title) == [], title
-    assert initialled_names("B. Kułacz - Stan majątkowy") == [("B", "Kułacz")]
+    assert initialled_names("B. Kukłacz - Stan majątkowy") == [("B", "Kukłacz")]
 
 
 def test_a_seekers_own_page_keeps_an_initialled_label():

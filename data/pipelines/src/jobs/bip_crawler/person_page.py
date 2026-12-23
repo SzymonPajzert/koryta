@@ -9,7 +9,7 @@ around a file said whose it was, and 61 candidacies came to no_declarations
 (`_Frontier.lenders` wants a declaration's).
 
 Tychy's (bip.umtychy.pl/oswiadczenia-majatkowe/<id>) are titled for the
-whole BIP and split the name in a table, "Imię | Maciej", "Nazwisko | Blada",
+whole BIP and split the name in a table, "Imię | Maciej", "Nazwisko | Balonka",
 over "oświadczenie majątkowe za rok 2025 [ Pobierz | Pokaż ]" (11-05).
 
 `name` reads that one field, or that pair, for the page's title to carry it.

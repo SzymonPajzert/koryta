@@ -911,19 +911,19 @@ NAMES = frozenset(
 
 
 def test_a_label_naming_somebody_nobody_seeks():
-    kabat = Seeker.of("k", "Ryszard", "Kabat")
+    kreskat = Seeker.of("k", "Ryszard", "Kreskat")
     page = "https://bip.powiat-ilawski.pl/oswiadczenia/10004"
 
     def other(anchor: str, url: str = f"{page}/1/") -> bool:
-        return somebody_else(LinkContext(url, anchor), [kabat], NAMES)
+        return somebody_else(LinkContext(url, anchor), [kreskat], NAMES)
 
-    assert other("Marcin Bednarczyk Członek Zarządu")
-    assert other("Daniel Zalewski, oświadczenie majątkowe, coroczne 2023")
-    assert other("BEDNARCZYK Marcin")
+    assert other("Marcin Bajkowczyk Członek Zarządu")
+    assert other("Daniel Zszywalski, oświadczenie majątkowe, coroczne 2023")
+    assert other("BAJKOWCZYK Marcin")
     # The seeker's own, by surname alone too, as link_score lifts it.
-    assert not other("Ryszard Kabat Członek Zarządu")
-    assert not other("Kabat Ryszard")
-    assert not other("Marcin Bednarczyk", f"{page}/2/Ryszard_Kabat/")
+    assert not other("Ryszard Kreskat Członek Zarządu")
+    assert not other("Kreskat Ryszard")
+    assert not other("Marcin Bajkowczyk", f"{page}/2/Ryszard_Kreskat/")
     # A list's own pages and the site's menu name nobody.
     for label in (
         "2",
@@ -936,7 +936,7 @@ def test_a_label_naming_somebody_nobody_seeks():
         assert not other(label), label
     # Without the list's first names nobody is told apart.
     assert not somebody_else(
-        LinkContext(f"{page}/1/", "Marcin Bednarczyk"), [kabat], frozenset()
+        LinkContext(f"{page}/1/", "Marcin Bajkowczyk"), [kreskat], frozenset()
     )
 
 
@@ -945,13 +945,13 @@ def test_a_list_reads_its_own_pages_before_people_nobody_seeks():
     # filer's name and post, 2 above the pager; the walk read 150 other people's
     # pages and their change logs, and found two of six (11-18).
     host = "https://bip.powiat-ilawski.pl/oswiadczenia/10004"
-    kabat = Seeker.of("k", "Ryszard", "Kabat")
-    own = f"{host}/939/Ryszard_Kabat/"
-    other = f"{host}/938/Marcin_Bednarczyk/"
+    kreskat = Seeker.of("k", "Ryszard", "Kreskat")
+    own = f"{host}/939/Ryszard_Kreskat/"
+    other = f"{host}/938/Marcin_Bajkowczyk/"
     pager = f"{host}/2/rok/"
     links = [
-        LinkContext(own, "Ryszard Kabat Członek Zarządu"),
-        LinkContext(other, "Marcin Bednarczyk Członek Zarządu"),
+        LinkContext(own, "Ryszard Kreskat Członek Zarządu"),
+        LinkContext(other, "Marcin Bajkowczyk Członek Zarządu"),
         LinkContext(pager, "2"),
     ]
 
@@ -959,7 +959,7 @@ def test_a_list_reads_its_own_pages_before_people_nobody_seeks():
         frontier = people_mode._Frontier([("bip.powiat-ilawski.pl", "")])
         frontier.follow(
             links,
-            [kabat],
+            [kreskat],
             1,
             None,
             DECLARATIONS_BONUS,
@@ -980,7 +980,7 @@ def test_a_list_reads_its_own_pages_before_people_nobody_seeks():
 
 
 def test_a_seeker_on_a_lists_second_page_is_found_within_the_budget(tmp_path):
-    others = "Marcin Bednarczyk|Jarosław Piechotka|Piotr Mazur|Adam Nowak|Jan Wilk"
+    others = "Marcin Bajkowczyk|Jarosław Pacynka|Piotr Mazur|Adam Nowak|Jan Wilk"
     rows = "".join(
         f'<tr><td><a href="/om/{i}/p">{name} Członek Zarządu</a></td>'
         f'<td><a href="/f/{i}.pdf">Pobierz załącznik</a></td></tr>'

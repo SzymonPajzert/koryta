@@ -51,19 +51,19 @@ def filer(first: str, last: str, file_name: str, href: str) -> str:
 
 def test_a_search_narrowed_to_a_district_is_asked_for_each_seeker() -> None:
     seekers = [
-        Seeker.of("a", "Sylwia", "MENDELEWSKA"),
-        Seeker.of("b", "Elżbieta", "KOWALSKA-KOBUS"),
+        Seeker.of("a", "Sylwia", "MAKIELEWSKA"),
+        Seeker.of("b", "Elżbieta", "KOWALSKA-KUKLARZ"),
     ]
     narrowed = f"{SEARCH}&{NS}district=46385&{NS}cur=3"
     links = search_links(html("Oświadczenia majątkowe", BOX)[2], narrowed, seekers)
     asked = [dict(parse_qsl(urlsplit(x.url).query)) for x in links]
     # The surname as the list spells it (the box wants whole words, not
-    # "mendelewsk"), the district kept, the page number dropped.
-    assert [q[f"{NS}keyword"] for q in asked] == ["MENDELEWSKA", "KOWALSKA-KOBUS"]
+    # "makielewsk"), the district kept, the page number dropped.
+    assert [q[f"{NS}keyword"] for q in asked] == ["MAKIELEWSKA", "KOWALSKA-KUKLARZ"]
     assert all(q[f"{NS}district"] == "46385" and f"{NS}cur" not in q for q in asked)
     assert all(q["p_p_id"] == PORTLET for q in asked)
     # The seeker's own name labels the link: it is read before the menus.
-    assert "mendelewsk" in links[0].anchor
+    assert "makielewsk" in links[0].anchor
 
 
 def test_an_unnarrowed_search_or_a_page_without_the_box_asks_nothing() -> None:
@@ -82,24 +82,24 @@ def test_an_unnarrowed_search_or_a_page_without_the_box_asks_nothing() -> None:
 
 
 def test_another_filers_page_lends_nobody_its_files() -> None:
-    """Jadwiga Skurska's 2025 declaration, a file whose label says "Pobierz"
+    """Jadwiga Szynowicka's 2025 declaration, a file whose label says "Pobierz"
     and whose name runs surname_first: Mokotów's 23 candidacies were each
     left unconfirmed on it (11-13)."""
     pdf = (
-        "https://u1.pl/documents/50513/70595877/skurska_jadwiga_coroczne_2025.pdf"
+        "https://u1.pl/documents/50513/70595877/szynowicka_jadwiga_coroczne_2025.pdf"
         "/ae78256f-7101-fb75-82a2-b274f0b8a0ca?t=1781184325086"
     )
     page = html(
-        "Jadwiga Skurska, oświadczenie majątkowe, coroczne 2025 - BIP",
-        filer("Jadwiga", "Skurska", "skurska_jadwiga_coroczne_2025.pdf", pdf),
+        "Jadwiga Szynowicka, oświadczenie majątkowe, coroczne 2025 - BIP",
+        filer("Jadwiga", "Szynowicka", "szynowicka_jadwiga_coroczne_2025.pdf", pdf),
     )[2]
     owner = name(page)
-    assert owner == "Jadwiga Skurska"
+    assert owner == "Jadwiga Szynowicka"
     link = LinkContext(
-        pdf, "Pobierz", "skurska_jadwiga_coroczne_2025.pdf Pobierz", "Załączniki"
+        pdf, "Pobierz", "szynowicka_jadwiga_coroczne_2025.pdf Pobierz", "Załączniki"
     )
-    title = f"{owner} | Jadwiga Skurska, oświadczenie majątkowe, coroczne 2025 - BIP"
-    seeker = Seeker.of("a", "Sylwia", "Mendelewska")
+    title = f"{owner} | Jadwiga Szynowicka, oświadczenie majątkowe, coroczne 2025 - BIP"
+    seeker = Seeker.of("a", "Sylwia", "Makielewska")
     assert (
         candidates("https://u1.pl/web/x/-/s", title, [link], [seeker], owner=owner)
         == []
@@ -109,17 +109,17 @@ def test_another_filers_page_lends_nobody_its_files() -> None:
         c.key for c in candidates("https://u1.pl/web/x/-/s", title, [link], [seeker])
     ] == [""]
     # The filer sought: hers.
-    hers = Seeker.of("s", "Jadwiga", "Skurska")
+    hers = Seeker.of("s", "Jadwiga", "Szynowicka")
     found = candidates("https://u1.pl/web/x/-/s", title, [link], [hers], owner=owner)
     assert [(c.key, c.first_name) for c in found] == [("s", True)]
 
 
 def test_the_walk_finds_a_district_councillor_through_the_search(tmp_path) -> None:
     narrowed = f"{SEARCH}&{NS}district=46385"
-    keyword = f"{narrowed}&{NS}keyword=Mendelewska"
-    mine = "https://u1.pl/web/mokotow/-/sylwia-mendelewska-oswiadczenie-majatkowe-coroczne-2025"
+    keyword = f"{narrowed}&{NS}keyword=Makielewska"
+    mine = "https://u1.pl/web/mokotow/-/sylwia-makielewska-oswiadczenie-majatkowe-coroczne-2025"
     other = "https://u1.pl/web/mokotow/-/jan-kowal-oswiadczenie-majatkowe-coroczne-2025"
-    her_pdf = "https://u1.pl/documents/1/2/Mendelewska_2025.pdf/uuid-1?t=1"
+    her_pdf = "https://u1.pl/documents/1/2/Makielewska_2025.pdf/uuid-1?t=1"
     his_pdf = "https://u1.pl/documents/1/3/kowal_jan_2025.pdf/uuid-2?t=2"
     sites = {
         "https://u1.pl": html(
@@ -142,15 +142,15 @@ def test_the_walk_finds_a_district_councillor_through_the_search(tmp_path) -> No
             BOX
             + "<ul>"
             + entry(
-                "sylwia-mendelewska-oswiadczenie-majatkowe-coroczne-2025",
-                "Sylwia Mendelewska, oświadczenie majątkowe, coroczne 2025",
+                "sylwia-makielewska-oswiadczenie-majatkowe-coroczne-2025",
+                "Sylwia Makielewska, oświadczenie majątkowe, coroczne 2025",
                 "mokotow",
             )
             + "</ul>",
         ),
         mine: html(
-            "Sylwia Mendelewska, oświadczenie majątkowe, coroczne 2025 - Mokotów - BIP",
-            filer("Sylwia", "Mendelewska", "Mendelewska_2025.pdf", her_pdf),
+            "Sylwia Makielewska, oświadczenie majątkowe, coroczne 2025 - Mokotów - BIP",
+            filer("Sylwia", "Makielewska", "Makielewska_2025.pdf", her_pdf),
         ),
         other: html(
             "Jan Kowal, oświadczenie majątkowe, coroczne 2025 - Mokotów - BIP",
@@ -160,9 +160,9 @@ def test_the_walk_finds_a_district_councillor_through_the_search(tmp_path) -> No
         his_pdf: (200, "application/pdf", PDF + b"2"),
     }
     rows = [
-        row("a", "u1", "Sylwia", "Mendelewska"),
+        row("a", "u1", "Sylwia", "Makielewska"),
         # Nobody's file of hers on the BIP: not lent Jan Kowal's.
-        row("b", "u1", "Maria", "Szreder"),
+        row("b", "u1", "Maria", "Szufladowa"),
     ]
     _, store, web, _ = search(tmp_path, sites, rows, sitemaps=False)
     assert store.outcomes["a"].status == "found"
@@ -176,7 +176,7 @@ def test_a_page_a_seekers_link_led_to_is_still_lent_them() -> None:
     before, hers; only a file nobody's link vouched for loses its lender."""
     pdf = "https://u1.pl/documents/1/2/oswiadczenie_2025.pdf/uuid?t=1"
     link = LinkContext(pdf, "Pobierz", "oswiadczenie_2025.pdf Pobierz", "Załączniki")
-    seeker = Seeker.of("a", "Sylwia", "Mendelewska")
+    seeker = Seeker.of("a", "Sylwia", "Makielewska")
     found = candidates(
         "https://u1.pl/web/x/-/s",
         "Anna Nowak | Oświadczenie majątkowe - BIP",
@@ -189,21 +189,21 @@ def test_a_page_a_seekers_link_led_to_is_still_lent_them() -> None:
 
 
 def test_a_double_surname_is_asked_whole() -> None:
-    """The search wants every word it is given ("CIECHOMSKA-XYZQW" finds
-    nothing, "CIECHOMSKA" Małgorzata Ciechomska-Sołtyk's three entries), and
+    """The search wants every word it is given ("CYRKLOWSKA-XYZQW" finds
+    nothing, "CYRKLOWSKA" Małgorzata Cyrklowska-Linijka's three entries), and
     finds a double surname whole however an entry writes it: Wola's "Joanna
-    Tracz Łaptaszyńska", five entries by "TRACZ-ŁAPTASZYŃSKA" (11-13). A list
+    Klocz Łatkowińska", five entries by "KLOCZ-ŁATKOWIŃSKA" (11-13). A list
     that spaces the hyphen asks the same."""
     seekers = [
-        Seeker.of("a", "Joanna", "TRACZ-ŁAPTASZYŃSKA"),
-        Seeker.of("b", "Ewa", "Malinowska - Grupińska", "Dorota"),
+        Seeker.of("a", "Joanna", "KLOCZ-ŁATKOWIŃSKA"),
+        Seeker.of("b", "Ewa", "Kartonowska - Gumkińska", "Dorota"),
     ]
     city = f"{SEARCH}&{NS}categoryIds=76220"
     links = search_links(html("Oświadczenia majątkowe", BOX)[2], city, seekers)
     asked = [dict(parse_qsl(urlsplit(x.url).query)) for x in links]
     assert [q[f"{NS}keyword"] for q in asked] == [
-        "TRACZ-ŁAPTASZYŃSKA",
-        "Malinowska-Grupińska",
+        "KLOCZ-ŁATKOWIŃSKA",
+        "Kartonowska-Gumkińska",
     ]
     assert all(q[f"{NS}categoryIds"] == "76220" for q in asked)
 

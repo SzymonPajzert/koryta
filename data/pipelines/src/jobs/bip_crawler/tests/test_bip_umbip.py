@@ -88,7 +88,7 @@ def posts(*items: tuple[str, str], total: int | None = None) -> dict:
         "posts": {
             "contents": [
                 {"id": url.rsplit(",", 1)[1], "type": "declarations", "title": t}
-                | {"url": url, "author": "Dagmara Rosochacka"}
+                | {"url": url, "author": "Dagmara Rowerowska"}
                 for url, t in items
             ],
             "pages": {"limit": 100, "offset": 0, "itemCount": str(total or len(items))},
@@ -111,8 +111,8 @@ def declarant(name: str, position: str, *files: tuple[str, str]) -> dict:
         "declarations_name": name,
         "declarations_position": position,
         **found,
-        "responsible_person": "Magdalena Anuszek",
-        "insert_author": "Bożena Słowi",
+        "responsible_person": "Magdalena Anonimek",
+        "insert_author": "Bożena Pinezka",
     }
 
 
@@ -124,14 +124,14 @@ def post(ident: str, title: str, year: tuple[str, str, str], *rows: dict) -> dic
                 "id": ident,
                 "type": "declarations",
                 "title": title,
-                "author": "Dorota Nelke",
+                "author": "Dorota Naklejko",
                 "content_app": (
                     "<p>Aktualny wz&oacute;r o&#347;wiadczenia maj&#261;tkowego "
                     f'dla RADNYCH do pobrania <a href="{FILES}ca658007b0b5ff2486'
                     '3ea7cb5732fb6f.doc" target="_blank" rel="noopener">tutaj</a>.'
                     "<br><br>Wy&#322;&#261;czenia jawno&#347;ci dokona&#322;y: "
-                    "inspektor Bo&#380;ena S&#322;owi oraz naczelnik BRM Magdalena "
-                    "Anuszek</p>\n"
+                    "inspektor Bo&#380;ena Pinezka oraz naczelnik BRM Magdalena "
+                    "Anonimek</p>\n"
                 ),
                 "all_categories": [
                     *CHAIN,
@@ -148,18 +148,18 @@ def post(ident: str, title: str, year: tuple[str, str, str], *rows: dict) -> dic
     }
 
 
-SALOMON = "0abb0362cde20918226aebfb847fb556.pdf"
-WOJCIK = "5f25eab78036ebfa56aa899a8f351b60.pdf"
-DOMANSKA = "c92190510083412f277498154478e106.pdf"
+SZKICON = "0abb0362cde20918226aebfb847fb556.pdf"
+WOZKCIK = "5f25eab78036ebfa56aa899a8f351b60.pdf"
+DOWOLANSKA = "c92190510083412f277498154478e106.pdf"
 SZCZUREK = "e56ef1b565a91ebfb57dcfca43815cb4.pdf"
-STASIAK = "8c2f80b743c3894c35cdb14e8e71d761.pdf"
+STOLIKIAK = "8c2f80b743c3894c35cdb14e8e71d761.pdf"
 #: posts/621729: the councillors' declarations for 2025, three of 28 rows.
 COUNCILLORS_POST = post(
     "621729",
     "Oświadczenia majątkowe radnych za rok 2025 ",
     ("9210", "2025", "2025-2"),
     declarant(
-        "Bysewska Teresa",
+        "Balonowska Teresa",
         "radna",
         (
             "b84fb9dc0bb1726ffce1087c0a0feca9.pdf",
@@ -171,14 +171,14 @@ COUNCILLORS_POST = post(
         ),
     ),
     declarant(
-        "Salomon Anna ",
+        "Szkicon Anna ",
         "radna",
-        (SALOMON, "oświadczenie majątkowe radnej wg stanu na 31 grudnia 2025 r."),
+        (SZKICON, "oświadczenie majątkowe radnej wg stanu na 31 grudnia 2025 r."),
     ),
     declarant(
-        "W&oacute;jcik Małgorzata",
+        "W&oacute;zkcik Małgorzata",
         "radna",
-        (WOJCIK, "oświadczenie majątkowe radnej wg stanu na 31 grudnia 2025 r."),
+        (WOZKCIK, "oświadczenie majątkowe radnej wg stanu na 31 grudnia 2025 r."),
     ),
 )
 #: posts/581829: everybody else's for 2023, three of 309 rows; one names its
@@ -188,14 +188,14 @@ GENERAL_POST = post(
     "Oświadczenia majątkowe 2023",
     ("8834", "2023", "2023-2"),
     declarant(
-        "Domańska-Ożga",
+        "Dowolańska-Nibożga",
         "dyrektor przedszkola",
-        (DOMANSKA, "oświadczenie majątkowe za 2023 elektronicznie"),
+        (DOWOLANSKA, "oświadczenie majątkowe za 2023 elektronicznie"),
     ),
     declarant(
-        "Stasiak Bogusław ",
+        "Stolikiak Bogusław ",
         "prezes zarządu PKM Sp. z o.o.",
-        (STASIAK, "oświadczenie majątkowe za 2023"),
+        (STOLIKIAK, "oświadczenie majątkowe za 2023"),
     ),
     declarant(
         "Szczurek Wojciech",
@@ -252,7 +252,7 @@ def gdynia(**extra: tuple[int, str, bytes]) -> dict[str, tuple[int, str, bytes]]
         },
         **{
             FILES + digest: (200, "application/pdf", PDF + digest.encode())
-            for digest in (SALOMON, WOJCIK, DOMANSKA, SZCZUREK, STASIAK)
+            for digest in (SZKICON, WOZKCIK, DOWOLANSKA, SZCZUREK, STOLIKIAK)
         },
         **extra,
     }
@@ -407,20 +407,20 @@ def test_a_post_is_a_table_a_row_a_declarant() -> None:
         " - Inne - Biuletyn Informacji Publicznej"
     )
     rows = {x.url: x.row for x in links if x.url.startswith(FILES)}
-    assert rows[FILES + SALOMON] == (
-        "Salomon Anna radna oświadczenie majątkowe radnej wg stanu na 31 grudnia"
+    assert rows[FILES + SZKICON] == (
+        "Szkicon Anna radna oświadczenie majątkowe radnej wg stanu na 31 grudnia"
         " 2025 r."
     )
     # Entities read as the app reads them.
-    assert rows[FILES + WOJCIK].startswith("Wójcik Małgorzata radna")
+    assert rows[FILES + WOZKCIK].startswith("Wózkcik Małgorzata radna")
     # A row's every file, each under the declarant.
     assert rows[FILES + "ce39a0d998f4624b61d317df4d4a9728.pdf"].startswith(
-        "Bysewska Teresa radna korekta"
+        "Balonowska Teresa radna korekta"
     )
     # Who entered the files is no declarant: the app's "Metryczka" stays out,
     # and so does the text above the table, its blank form and the staff who
     # blacked out the addresses.
-    assert isinstance(page, HttpResult) and b"Anuszek" not in page.content
+    assert isinstance(page, HttpResult) and b"Anonimek" not in page.content
     assert FILES + "ca658007b0b5ff24863ea7cb5732fb6f.doc" not in rows
     assert len(rows) == 4
     # The way back.
@@ -475,12 +475,12 @@ def test_a_post_that_is_gone_or_an_api_that_says_not_now() -> None:
 
 def test_a_surname_alone_in_a_row_would_be_nobodys_declaration() -> None:
     """Why the walk keeps an official's file from the unnamed pool: drawn as a
-    row, "Domańska-Ożga" names nobody to `candidates`."""
+    row, "Dowolańska-Nibożga" names nobody to `candidates`."""
     app, _ = probed(gdynia())
     title, links = drawn(app.page(GENERAL))
     felmet = Seeker.of("felmet", "Patryk", "Felmet")
     unnamed = {c.url for c in candidates(GENERAL, title, links, [felmet]) if not c.key}
-    assert unnamed == {FILES + DOMANSKA}
+    assert unnamed == {FILES + DOWOLANSKA}
 
 
 def test_the_walk_finds_councillors_through_the_api_and_no_unnamed_files(
@@ -496,7 +496,7 @@ def test_the_walk_finds_councillors_through_the_api_and_no_unnamed_files(
         tmp_path,
         gdynia(),
         [
-            row("salomon", "u1", "Anna", "SALOMON"),
+            row("szkicon", "u1", "Anna", "SZKICON"),
             row("szczurek", "u1", "Wojciech", "Szczurek"),
             row("felmet", "u1", "Patryk", "Felmet"),
         ],
@@ -504,13 +504,13 @@ def test_the_walk_finds_councillors_through_the_api_and_no_unnamed_files(
         render=render,
         sitemaps=False,
     )
-    (salomon,) = [d for d in store.person_docs("salomon") if d.status == "ok"]
-    assert salomon.url == FILES + SALOMON
-    assert salomon.page_url == COUNCILLORS
-    assert salomon.named and salomon.first_name
+    (szkicon,) = [d for d in store.person_docs("szkicon") if d.status == "ok"]
+    assert szkicon.url == FILES + SZKICON
+    assert szkicon.page_url == COUNCILLORS
+    assert szkicon.named and szkicon.first_name
     (szczurek,) = [d for d in store.person_docs("szczurek") if d.status == "ok"]
     assert szczurek.url == FILES + SZCZUREK
-    assert store.outcomes["salomon"].status == "found"
+    assert store.outcomes["szkicon"].status == "found"
     assert store.outcomes["szczurek"].status == "found"
     # Nobody's row names him: no official's file for the OCR step to open.
     assert store.person_docs("felmet") == []

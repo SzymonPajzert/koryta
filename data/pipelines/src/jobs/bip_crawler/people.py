@@ -395,7 +395,7 @@ class _Frontier:
                 # publiczna - szczegóły", whose files say only "za rok 2025"),
                 # and one to a term or a year its next level (Strzegom:
                 # "Oświadczenia majątkowe" > "Kadencja 2024-2029" > "Michał
-                # CZAPLA" > files "2024", "2025"): declarations pages both. So
+                # CZAPNICA" > files "2024", "2025"): declarations pages both. So
                 # does a name in a menu that says declarations, wherever it is
                 # met: Czeladź's "Oświadczenia majątkowe" > "Zbigniew Szaleniec"
                 # opens a page titled "Oświadczenie majątkowe" alone (11-13).
@@ -576,7 +576,7 @@ def _named_only(page: HttpResult, found: list[Candidate]) -> list[Candidate]:
     """``found`` on ``page`` without the files that name nobody, when every
     file's row there names its declarant: a um-bip declarations post
     (`umbip.names_every_declarant`), where such a file is somebody else's,
-    never a declaration that names nobody ("Domańska-Ożga", no first name,
+    never a declaration that names nobody ("Dowolańska-Nibożga", no first name,
     among Gdynia's 300 officials a year)."""
     if umbip.names_every_declarant(page.content):
         return [c for c in found if c.key]
@@ -707,7 +707,7 @@ class PeopleSearch:
         #: measure, so a retry of a big unit's few left gets a big unit's pages.
         self.unit_sizes = unit_sizes or {}
         #: Every candidacy's first name as a stem (`Seeker.first`), the whole
-        #: list's: what tells "Michał Rzepka" from the Józef a unit seeks.
+        #: list's: what tells "Michał Zszywka" from the Józef a unit seeks.
         self.first_names = first_names
         #: A host's server (`server_of`), by which `run` keeps walks apart.
         self.resolve = resolve

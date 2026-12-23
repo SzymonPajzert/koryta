@@ -104,9 +104,9 @@ def test_a_walk_on_a_slow_server_asks_it_once_in_its_interval(tmp_path) -> None:
             host: html("BIP", '<a href="/om">Oświadczenia majątkowe</a>'),
             f"{host}/om": html(
                 "Oświadczenia majątkowe",
-                '<a href="/f/kania.pdf">Marian Kania - oświadczenie majątkowe</a>',
+                '<a href="/f/kanapka.pdf">Marian Kanapka - oświadczenie majątkowe</a>',
             ),
-            f"{host}/f/kania.pdf": (200, "application/pdf", PDF + b"k"),
+            f"{host}/f/kanapka.pdf": (200, "application/pdf", PDF + b"k"),
         },
         clock,
     )
@@ -114,7 +114,7 @@ def test_a_walk_on_a_slow_server_asks_it_once_in_its_interval(tmp_path) -> None:
         "u1": UnitSeed("u1", bip_urls=[host], scopes=["ugzolkiewka.bip.e-zeto.eu"])
     }
     search = people(tmp_path, clock, seeds=seeds, fetch=web.fetch)
-    listed = [row("k", "u1", "Marian", "Kania")]
+    listed = [row("k", "u1", "Marian", "Kanapka")]
     search.run(
         to_search(
             with_outcomes(listed, search.people_store.searched()),

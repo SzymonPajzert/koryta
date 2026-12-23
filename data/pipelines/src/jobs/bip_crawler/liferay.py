@@ -16,10 +16,10 @@ the filters the address carries (``_district=46385`` Mokotów, any kind of filer
 link a seeker, on a search page whose address narrows it, as the unit's row in
 unit_starts.csv does: unnarrowed, "Sosnowski" brings Włochy's Radosław
 Sosnowski to Mokotów's. The keyword is the surname as the list spells it
-(`Seeker.surname`): the search wants whole words ("mendelewsk" finds nothing),
-each word it is given ("CIECHOMSKA-XYZQW" nothing, "CIECHOMSKA" three), and
+(`Seeker.surname`): the search wants whole words ("makielewsk" finds nothing),
+each word it is given ("CYRKLOWSKA-XYZQW" nothing, "CYRKLOWSKA" three), and
 finds a double surname whole whether an entry writes it with a hyphen or a
-space ("Joanna Tracz Łaptaszyńska" by "TRACZ-ŁAPTASZYŃSKA", 11-13).
+space ("Joanna Klocz Łatkowińska" by "KLOCZ-ŁATKOWIŃSKA", 11-13).
 """
 
 from __future__ import annotations

@@ -65,14 +65,14 @@ ZNIN = (
     "początek kadencji 2024-2029</a></li>"
     '<li class="breadcrumb-item"><a href="/dokumenty/5632">Radni Rady Powiatu w '
     'Żninie</a></li><li class="breadcrumb-item"><a href="/dokumenty/5647">'
-    "Falkowska Anna</a></li>    </ol>\n</nav>"
+    "Formularska Anna</a></li>    </ol>\n</nav>"
 )
 #: The file under it, which says nothing of declarations.
 ZNIN_FILE = (
     '<h2 class="mt-5 mb-5">Załączniki do pobrania</h2><table><thead><tr>'
     "<th>Lp.</th><th>Plik</th><th>Data dodania</th><th>Liczba pobrań</th></tr>"
     "</thead><tbody><tr><td>1</td>"
-    '<td><a href="/pobierz/5896">Falkowska Anna.pdf (PDF, 255.86Kb)</a> </td>'
+    '<td><a href="/pobierz/5896">Formularska Anna.pdf (PDF, 255.86Kb)</a> </td>'
     "<td>2024-07-23 10:13:19</td><td> 389 razy</td></tr></tbody></table>"
 )
 #: Brzostek's councillors for 2024 (2ClickPortal): an item's neighbours follow
@@ -163,7 +163,7 @@ def sputnik_list(category: str, people: list[str], total: int) -> str:
 def test_each_platforms_breadcrumb_says_where_a_page_stands() -> None:
     assert trail(ZNIN.encode()) == (
         "Oświadczenia majątkowe > Oświadczenia majątkowe > Na początek kadencji "
-        "2024-2029 > Radni Rady Powiatu w Żninie > Falkowska Anna"
+        "2024-2029 > Radni Rady Powiatu w Żninie > Formularska Anna"
     )
     # Each item's own link, not its neighbours'.
     assert trail(BRZOSTEK.encode()) == (
@@ -172,9 +172,9 @@ def test_each_platforms_breadcrumb_says_where_a_page_stands() -> None:
     assert trail(OPOLE.encode()) == (
         "Menu przedmiotowe > Oświadczenia majątkowe > Oświadczenia Radnych Powiatu"
     )
-    mogilno = sputnik_trail("Oświadczenia majątkowe", "Rok 2024", "Nawrot Karol")
+    mogilno = sputnik_trail("Oświadczenia majątkowe", "Rok 2024", "Notesik Karol")
     assert trail(mogilno.encode()) == (
-        "Oświadczenia majątkowe > Rok 2024 > Nawrot Karol"
+        "Oświadczenia majątkowe > Rok 2024 > Notesik Karol"
     )
     # A page in windows-1250, as its <meta> says.
     old = html("BIP", OPOLE, "windows-1250")[2].replace(
@@ -192,22 +192,22 @@ def test_a_file_on_a_page_only_its_breadcrumb_calls_declarations_comes_down(
     tmp_path,
 ) -> None:
     # Żnin: a person's page titled with her name alone, her file labelled so.
-    person = html("Falkowska Anna - BIP Powiat Żniński", ZNIN + ZNIN_FILE)
+    person = html("Formularska Anna - BIP Powiat Żniński", ZNIN + ZNIN_FILE)
     sites = {
         HOST: html(
-            "BIP Powiat Żniński", '<a href="/dokumenty/5647">Falkowska Anna</a>'
+            "BIP Powiat Żniński", '<a href="/dokumenty/5647">Formularska Anna</a>'
         ),
         f"{HOST}/dokumenty/5647": person,
         f"{HOST}/pobierz/5896": (200, "application/pdf", PDF + b"f"),
     }
-    seekers = [row("f", "u1", "Anna", "Falkowska")]
+    seekers = [row("f", "u1", "Anna", "Formularska")]
     _, store, _, _ = search(tmp_path / "a", sites, seekers, sitemaps=False)
     assert store.outcomes["f"].status == "found"
     assert [d.url for d in store.person_docs("f")] == [f"{HOST}/pobierz/5896"]
     assert store.units["u1"].declaration_pages == 1
     # Without the breadcrumb nothing says the file is a declaration.
     sites[f"{HOST}/dokumenty/5647"] = html(
-        "Falkowska Anna - BIP Powiat Żniński", ZNIN_FILE
+        "Formularska Anna - BIP Powiat Żniński", ZNIN_FILE
     )
     _, store, _, _ = search(tmp_path / "b", sites, seekers, sitemaps=False)
     assert store.outcomes["f"].status == "not_found"
@@ -260,7 +260,7 @@ def test_a_title_or_a_link_still_lends_a_file_under_a_breadcrumb(
             "Rada Miejska",
             crumbs,
             '<ul><li><a href="/artykul/agnieszka-wasiewicz">Agnieszka Wasiewicz'
-            '</a></li><li><a href="/artykul/radny-7">Antoni Matusiak</a></li></ul>',
+            '</a></li><li><a href="/artykul/radny-7">Antoni Manekinik</a></li></ul>',
         ),
         f"{HOST}/artykul/agnieszka-wasiewicz": alfa(
             "Agnieszka Wasiewicz",
@@ -275,7 +275,7 @@ def test_a_title_or_a_link_still_lends_a_file_under_a_breadcrumb(
     }
     seekers = [
         row("w", "u1", "Agnieszka", "Wasiewicz"),
-        row("m", "u1", "Antoni", "Matusiak"),
+        row("m", "u1", "Antoni", "Manekinik"),
     ]
     _, store, _, _ = search(tmp_path, sites, seekers, sitemaps=False)
     assert [d.url for d in store.person_docs("w")] == [aw]
@@ -289,9 +289,9 @@ def test_a_one_person_pages_menu_file_is_not_theirs(tmp_path) -> None:
     # him his own file alone (11-13: six people given the phone list).
     own = f"{HOST}/pliki/mysliborz/zalaczniki/18733/20260616084222-burmistrz.pdf"
     sites = {
-        HOST: html("BIP", '<a href="/artykul/piotr-sobolewski">Burmistrz</a>'),
-        f"{HOST}/artykul/piotr-sobolewski": alfa(
-            "Piotr Sobolewski - Burmistrz",
+        HOST: html("BIP", '<a href="/artykul/piotr-stempelski">Burmistrz</a>'),
+        f"{HOST}/artykul/piotr-stempelski": alfa(
+            "Piotr Stempelski - Burmistrz",
             (*COUNCIL, "Urząd Miejski w Myśliborzu"),
             alfa_files((own, "20260616084222 burmistrz (PDF, 371.56 KB)")),
         ),
@@ -299,51 +299,51 @@ def test_a_one_person_pages_menu_file_is_not_theirs(tmp_path) -> None:
         PHONES: (200, "application/pdf", PDF + b"t"),
     }
     _, store, web, _ = search(
-        tmp_path, sites, [row("s", "u1", "Piotr", "Sobolewski")], sitemaps=False
+        tmp_path, sites, [row("s", "u1", "Piotr", "Stempelski")], sitemaps=False
     )
     assert [d.url for d in store.person_docs("s")] == [own]
     assert PHONES not in web.calls
     # A file of the menu that names him is no declaration for the breadcrumb.
-    url = f"{HOST}/artykul/piotr-sobolewski"
+    url = f"{HOST}/artykul/piotr-stempelski"
     page = alfa(
-        "Piotr Sobolewski - Burmistrz",
+        "Piotr Stempelski - Burmistrz",
         COUNCIL,
         alfa_files((own, "20260616084222 burmistrz (PDF, 371.56 KB)")),
-    )[2].replace(b"telefony.pdf", b"sobolewski.pdf")
+    )[2].replace(b"telefony.pdf", b"stempelski.pdf")
     title, links = extract_link_contexts(page, url, "text/html")
     found = candidates(
         url,
         title,
         links,
-        [Seeker.of("s", "Piotr", "Sobolewski")],
+        [Seeker.of("s", "Piotr", "Stempelski")],
         trail=trail(page),
     )
     assert {(c.url.rsplit("/", 1)[-1], c.declaration_like) for c in found} == {
         ("20260616084222-burmistrz.pdf", True),
-        ("sobolewski.pdf", False),
+        ("stempelski.pdf", False),
     }
 
 
 def test_two_click_portals_councillors_come_down(tmp_path) -> None:
     files = (
         '<h3>Załączniki</h3><ul><li><a href="/files/file_add/download/3975_pawel-'
-        'hipszer.pdf">Paweł Hipszer - Przewodniczący Rady Miejskiej w Brzostku.pdf'
-        '</a></li><li><a href="/files/file_add/download/3974_jerzy-kmiecik.pdf">'
-        "Jerzy Kmiecik - Radny Rady Miejskiej w Brzostku.pdf</a></li></ul>"
+        'hulajski.pdf">Paweł Hulajski - Przewodniczący Rady Miejskiej w Brzostku.pdf'
+        '</a></li><li><a href="/files/file_add/download/3974_jerzy-kredkowiak.pdf">'
+        "Jerzy Kredkowiak - Radny Rady Miejskiej w Brzostku.pdf</a></li></ul>"
     )
     sites = {
         HOST: html("BIP UM Brzostek", '<a href="/2170">Radni Rady Miejskiej</a>'),
         f"{HOST}/2170": html(
             "Radni Rady Miejskiej - BIP UM Brzostek", BRZOSTEK + files
         ),
-        f"{HOST}/files/file_add/download/3975_pawel-hipszer.pdf": (
+        f"{HOST}/files/file_add/download/3975_pawel-hulajski.pdf": (
             200,
             "application/pdf",
             PDF + b"h",
         ),
     }
     _, store, _, _ = search(
-        tmp_path, sites, [row("h", "u1", "Paweł", "Hipszer")], sitemaps=False
+        tmp_path, sites, [row("h", "u1", "Paweł", "Hulajski")], sitemaps=False
     )
     assert store.outcomes["h"].status == "found"
 
@@ -353,43 +353,43 @@ def test_skycms_councillors_list_leads_to_their_declarations(tmp_path) -> None:
     # page nowhere, its files labelled with the name and the term.
     listing = (
         '<h1 class="pageHeader">Radni Powiatu</h1><ul class="pageOnPage"><li>'
-        '<h2 class="pageOnPageHeader"><a href="/7309/sulikowski-jacek-radny-powiatu'
-        '.html">Sulikowski Jacek - Radny Powiatu</a></h2></li></ul>'
+        '<h2 class="pageOnPageHeader"><a href="/7309/szafarnicki-jacek-radny-powiatu'
+        '.html">Szafarnicki Jacek - Radny Powiatu</a></h2></li></ul>'
     )
     person = (
-        '<h1 class="pageHeader">Sulikowski Jacek - Radny Powiatu</h1><p><span>'
-        '<a class="fileLink" href="/download/attachment/38227/jacek-sulikowski.pdf">'
-        '<span class="fileName">Jacek Sulikowski - rozpoczęcie VII kadencji (PDF | '
+        '<h1 class="pageHeader">Szafarnicki Jacek - Radny Powiatu</h1><p><span>'
+        '<a class="fileLink" href="/download/attachment/38227/jacek-szafarnicki.pdf">'
+        '<span class="fileName">Jacek Szafarnicki - rozpoczęcie VII kadencji (PDF | '
         "113,33KB)</span></a></span></p>"
     )
-    title = "Sulikowski Jacek - Radny Powiatu - Starostwo Powiatowe w Opolu"
+    title = "Szafarnicki Jacek - Radny Powiatu - Starostwo Powiatowe w Opolu"
     sites = {
         HOST: html("Starostwo", '<a href="/2553/radni-powiatu.html">Radni</a>'),
         f"{HOST}/2553/radni-powiatu.html": html("Radni Powiatu", OPOLE + listing),
-        f"{HOST}/7309/sulikowski-jacek-radny-powiatu.html": html(title, person),
-        f"{HOST}/download/attachment/38227/jacek-sulikowski.pdf": (
+        f"{HOST}/7309/szafarnicki-jacek-radny-powiatu.html": html(title, person),
+        f"{HOST}/download/attachment/38227/jacek-szafarnicki.pdf": (
             200,
             "application/pdf",
             PDF + b"s",
         ),
     }
     _, store, _, _ = search(
-        tmp_path, sites, [row("s", "u1", "Jacek", "Sulikowski")], sitemaps=False
+        tmp_path, sites, [row("s", "u1", "Jacek", "Szafarnicki")], sitemaps=False
     )
     assert store.outcomes["s"].status == "found"
 
 
 def test_a_bipv2_list_is_read_whole(tmp_path) -> None:
-    # Mogilno: the councillors' list shows ten of twelve; Nawrot is the 11th.
+    # Mogilno: the councillors' list shows ten of twelve; Notesik is the 11th.
     shown = [f"Radny{chr(65 + i)} Jan" for i in range(10)]
     category = "335-radni-rady-miejskiej"
     trail_ = sputnik_trail("Oświadczenia majątkowe", "Rok 2024", "Radni Rady Miejskiej")
     article = sputnik_trail(
-        "Oświadczenia majątkowe", "Rok 2024", "Radni Rady Miejskiej", "Nawrot Karol"
+        "Oświadczenia majątkowe", "Rok 2024", "Radni Rady Miejskiej", "Notesik Karol"
     ) + (
-        '<h3 class="text-primary">Nawrot Karol</h3><div>Załączniki</div><ul><li>'
-        '<a href="https://bip-api.u1.pl/api/attachments/911" title="nawrot karol.pdf">'
-        "nawrot karol.pdf 507.36 KB</a></li></ul>"
+        '<h3 class="text-primary">Notesik Karol</h3><div>Załączniki</div><ul><li>'
+        '<a href="https://bip-api.u1.pl/api/attachments/911" title="notesik karol.pdf">'
+        "notesik karol.pdf 507.36 KB</a></li></ul>"
     )
     office = "BIP Urząd Miejski w Mogilnie"
     sites = {
@@ -399,7 +399,8 @@ def test_a_bipv2_list_is_read_whole(tmp_path) -> None:
         ),
         f"{HOST}/kategorie/{category}?lang=PL&size=100": html(
             office,
-            trail_ + sputnik_list(category, [*shown, "Nawrot Karol", "Zych Ewa"], 12),
+            trail_
+            + sputnik_list(category, [*shown, "Notesik Karol", "Zastępik Ewa"], 12),
         ),
         f"{HOST}/kategorie/{category}/artykuly/111-x?lang=PL": html(office, article),
         "https://bip-api.u1.pl/api/attachments/911": (
@@ -409,7 +410,7 @@ def test_a_bipv2_list_is_read_whole(tmp_path) -> None:
         ),
     }
     _, store, web, _ = search(
-        tmp_path, sites, [row("k", "u1", "Karol", "Nawrot")], sitemaps=False
+        tmp_path, sites, [row("k", "u1", "Karol", "Notesik")], sitemaps=False
     )
     assert f"{HOST}/kategorie/{category}?lang=PL&size=100" in web.calls
     assert store.outcomes["k"].status == "found"
@@ -426,11 +427,11 @@ def test_a_page_its_breadcrumb_alone_calls_declarations_counts_as_one(
         f"{HOST}/kategorie/{category}?lang=PL": html(
             "BIP Gmina",
             sputnik_trail("Oświadczenia majątkowe", "Radni")
-            + sputnik_list(category, ["Zych Ewa"], 1),
+            + sputnik_list(category, ["Zastępik Ewa"], 1),
         ),
     }
     _, store, web, _ = search(
-        tmp_path, sites, [row("k", "u1", "Karol", "Nawrot")], sitemaps=False
+        tmp_path, sites, [row("k", "u1", "Karol", "Notesik")], sitemaps=False
     )
     assert store.units["u1"].declaration_pages == 1
     assert store.outcomes["k"].reason == "not_listed"
@@ -439,7 +440,7 @@ def test_a_page_its_breadcrumb_alone_calls_declarations_counts_as_one(
 
 
 def test_a_bipv2_list_shows_ten_unless_asked_for_more() -> None:
-    page = html("BIP", sputnik_list("335-radni", ["Zych Ewa"], 18))[2]
+    page = html("BIP", sputnik_list("335-radni", ["Zastępik Ewa"], 18))[2]
     url = f"{HOST}/kategorie/335-radni?lang=PL"
     assert whole_list(page, url) == [f"{url}&size=100"]
     assert whole_list(html("BIP", sputnik_list("335-radni", [], 250))[2], url) == [

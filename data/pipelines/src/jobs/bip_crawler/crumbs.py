@@ -3,7 +3,7 @@ saying it nowhere else.
 
 A BIP that titles a page with the office's name, or with only the person or
 the year it shows, may say in its breadcrumb alone that the page stands under
-"Oświadczenia majątkowe". A file there labelled "Falkowska Anna.pdf (PDF,
+"Oświadczenia majątkowe". A file there labelled "Formularska Anna.pdf (PDF,
 255.86Kb)", in a row "Liczba pobrań", says nothing of being a declaration:
 named, not declaration-like, and nothing came down (11-13: none of Żnin's 18
 candidacies, none of Kamień Pomorski's 15, every BIPv2 unit no_declarations).
@@ -18,7 +18,7 @@ candidacies, none of Kamień Pomorski's 15, every BIPv2 unit no_declarations).
 - Sputnik's BIPv2 (bip.net.pl), a ``ul`` that starts at "Strona główna", on
   pages all titled with the office's name (`sputnik`);
 - Bootstrap's ``ol.breadcrumb``, Alfa TV's BIPs among others: Żnin's
-  "Falkowska Anna - BIP Powiat Żniński" under "Oświadczenia majątkowe > Na
+  "Formularska Anna - BIP Powiat Żniński" under "Oświadczenia majątkowe > Na
   początek kadencji 2024-2029 > Radni Rady Powiatu w Żninie".
 
 The trail says where the page's files stand, not whose they are: `candidates`

@@ -11,7 +11,7 @@ around it in jQuery.param's form, to
 ``/scripts_ajax/serwis_datatable/ajx_dataTableEngine.php``. The answer is JSON
 after a byte-order mark, ``{recordsTotal, data: [{Nazwa, Opis}]}``, ``Nazwa``
 the file's link (``<a href="/uploaded_files/serwis_files/attachments/bip/
-<page>/<hash>.pdf">Ewa Kozioł</a>``). The rows name the people; the walk saw
+<page>/<hash>.pdf">Ewa Kołowrotnik</a>``). The rows name the people; the walk saw
 the empty tables.
 
 `attachments` asks for them on a page whose title or breadcrumb says

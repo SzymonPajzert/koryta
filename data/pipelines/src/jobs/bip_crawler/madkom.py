@@ -142,9 +142,9 @@ def route(url: str) -> Route | None:
 
 
 #: A section's search box as its address takes it (Tarnów's "Baza osób":
-#: umtarnow,m,261089,baza-osob-wyszukiwanie.html?form-cs-s=Barwacz). The API
+#: umtarnow,m,261089,baza-osob-wyszukiwanie.html?form-cs-s=Balonacz). The API
 #: takes the same parameter and matches part of a word, diacritics or not:
-#: "barwac" finds "Barwacz Grażyna", "Wnek" "Wnęk Magdalena".
+#: "balonac" finds "Balonacz Grażyna", "Wzek" "Wzęk Magdalena".
 SEARCH = "form-cs-s"
 _SEARCH_MARK = "koryta-madkom-search"
 _SEARCH_FORM = re.compile(
@@ -155,7 +155,7 @@ _SEARCH_FORM = re.compile(
 def search_base(content: bytes) -> str:
     """The section a drawn page says can be searched, "" when none: Tarnów's
     998 people stand 100 a page, newest first, and the walk ranked "Następna
-    strona" below every news item (11-05: 840 pages, Grażyna Barwacz not among
+    strona" below every news item (11-05: 840 pages, Grażyna Balonacz not among
     them)."""
     found = _SEARCH_FORM.search(content)
     return html.unescape(found.group(1).decode()) if found else ""

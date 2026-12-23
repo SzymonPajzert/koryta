@@ -41,7 +41,7 @@ def test_a_record_without_seconds_names_who_entered_the_file():
         "https://bip.czeladz.pl/download/7061.html",
         "Oświadczenie majatkowe za 2025 rok",
         row="Oświadczenie majatkowe za 2025 rok zobacz: , ilość pobrań: 115 "
-        "2026-08-25 14:35 Wolak Beata - Wydział Organizacyjno - Administracyjny "
+        "2026-08-25 14:35 Wydumana Beata - Wydział Organizacyjno - Administracyjny "
         "169.27KB",
         heading="102",
     )
@@ -126,10 +126,10 @@ def test_initials_in_a_file_code_and_an_empty_bold_name_nobody():
 
 
 def test_a_surname_that_is_a_word_counts_only_beside_their_name():
-    # Kraśnik: "zakończenie pełnienia funkcji członka zarządu" gave Tadeusz
-    # Członka Piotr Hacia's file (11-13).
+    # Kraśnik: "zakończenie pełnienia funkcji członka zarządu" gave Łukasz
+    # Członka Piotr Kloco's file (11-13).
     link = LinkContext(
-        "https://umkrasnik.e-biuletyn.pl/upload/pliki/BIP-Hacia_III.2026.pdf",
+        "https://umkrasnik.e-biuletyn.pl/upload/pliki/BIP-Kloco_III.2026.pdf",
         "treść",
         row="Oświadczenie majątkowe - zakończeni pełnienia funkcji członka "
         "zarządu - III.2026 treść",
@@ -139,10 +139,10 @@ def test_a_surname_that_is_a_word_counts_only_beside_their_name():
         "Oświadczenia majątkowe kierowników Jednostek Organizacyjnych - BIP "
         "Urząd Miasta Kraśnik | Urząd Miasta Kraśnik - Biuletyn Informacji Publicznej"
     )
-    czlonka = Seeker.of("c", "Tadeusz", "Członka")
+    czlonka = Seeker.of("c", "Łukasz", "Członka")
     page = "https://umkrasnik.e-biuletyn.pl/index.php?id=164"
     assert candidates(page, title, [link], [czlonka], first_names=NAMES) == []
-    assert czlonka.named_in(fold("Oświadczenie majątkowe Tadeusza Członki")) == (
+    assert czlonka.named_in(fold("Oświadczenie majątkowe Łukasza Członki")) == (
         True,
         True,
     )
@@ -161,24 +161,26 @@ def test_a_surname_that_is_a_word_counts_only_beside_their_name():
 
 
 def test_a_surname_run_into_an_address_needs_its_end():
-    # Kłodzko: "J. Kołodziejczyk-Jakimiszyn" gave Wojciech Kołodziej three
+    # Kłodzko: "J. Kukłodziejczyk-Nibymiszyn" gave Wojciech Kukłodziej three
     # files of hers (11-13).
-    page = "https://bip.powiat.klodzko.pl/1716/jolanta-kolodziejczyk-zietkiewicz.html"
-    title = "Jolanta Kołodziejczyk-Ziętkiewicz - Starostwo Powiatowe w Kłodzku"
+    page = (
+        "https://bip.powiat.klodzko.pl/1716/jolanta-kuklodziejczyk-zmysletkiewicz.html"
+    )
+    title = "Jolanta Kukłodziejczyk-Zmyślętkiewicz - Starostwo Powiatowe w Kłodzku"
     label = (
-        "J. Kołodziejczyk-Jakimiszyn - oświadczenie majątkowe wg stanu na dzień "
+        "J. Kukłodziejczyk-Nibymiszyn - oświadczenie majątkowe wg stanu na dzień "
         "31.12.2020 r. (PDF | 3,83MB)"
     )
     link = LinkContext(
         "https://bip.powiat.klodzko.pl/download/attachment/3733/"
-        "j-kolodziejczyk-jakimiszyn-oswiadczenie-majatkowe-wg-stanu-na-dzien-"
+        "j-kuklodziejczyk-nibymiszyn-oswiadczenie-majatkowe-wg-stanu-na-dzien-"
         "31122020-r.pdf?v=1620732057",
         label,
         row=label,
-        heading="Jolanta Kołodziejczyk-Ziętkiewicz",
+        heading="Jolanta Kukłodziejczyk-Zmyślętkiewicz",
     )
-    kolodziej = Seeker.of("k", "Wojciech", "KOŁODZIEJ")
-    assert candidates(page, title, [link], [kolodziej], first_names=NAMES) == []
+    kuklodziej = Seeker.of("k", "Wojciech", "KUKŁODZIEJ")
+    assert candidates(page, title, [link], [kuklodziej], first_names=NAMES) == []
 
     def named(first: str, last: str, file: str) -> tuple[bool, bool]:
         address = url_words(file)
@@ -186,35 +188,35 @@ def test_a_surname_run_into_an_address_needs_its_end():
 
     # Files the 11-12 crawl credited by an address alone.
     assert named("Adam", "Salwowski", "/download/2/34127/salwowskiadam.pdf")[0]
-    assert named("Kazimierz", "Świątczak", "/files/291/swiatczakk.pdf")[0]
-    assert named("Maria", "Zalewska", "/download/2/36687/mariajolantazalewska.pdf")[0]
-    assert not named("Sławomir", "Napierała", "/oswiadczenie_napieralski.pdf")[0]
-    assert not named("Zbigniew", "Chmiel", "/adam-chmielewski-oswiadczenie.pdf")[0]
+    assert named("Kazimierz", "Ślimątczak", "/files/291/slimatczakk.pdf")[0]
+    assert named("Maria", "Zszywalska", "/files/36687/mariajolantazszywalska.pdf")[0]
+    assert not named("Sławomir", "Nabazgrała", "/oswiadczenie_nabazgralski.pdf")[0]
+    assert not named("Zbigniew", "Szkiciel", "/adam-szkicielewski-oswiadczenie.pdf")[0]
     assert not named("Jerzy", "Wójcik", "/osoby/29884/wojcikpawel.pdf")[0]
 
 
 def test_a_letter_explaining_a_declaration_is_no_declaration():
-    # Czeladź's "Wyjasnienia do oświadczenia ..." took 2 of Gadecki's 3 slots,
-    # Iłża's dokument 1090 was all Józef Skrobisz was found on (11-13).
+    # Czeladź's "Wyjasnienia do oświadczenia ..." took 2 of a councillor's 3 slots,
+    # Iłża's dokument 1090 was all Józef Spinaczek was found on (11-13).
     letter = LinkContext(
         "https://bip.czeladz.pl/download/7062.html",
         "Wyjasnienia do oświadczenia majątkowego za 2025 rok",
         row="Wyjasnienia do oświadczenia majątkowego za 2025 rok zobacz: , ilość "
-        "pobrań: 102 2026-08-25 14:37 Wolak Beata - Wydział Organizacyjno",
+        "pobrań: 102 2026-08-25 14:37 Wydumana Beata - Wydział Organizacyjno",
         heading="Rozmiar",
     )
     penar = Seeker.of("p", "Dominik", "Penar")
     title = "Dominik Penar - Przewodniczący Rady Miejskiej"
     page = "https://bip.czeladz.pl/strony/dominik_penar.html"
     assert candidates(page, title, [letter], [penar], first_names=NAMES) == []
-    skrobisz = Seeker.of("s", "Józef", "SKROBISZ")
+    spinaczek = Seeker.of("s", "Józef", "SPINACZEK")
     ilza = LinkContext(
         "https://bip.ilza.pl/dokumenty/download/dok_id/1090/zal/1708/type/zal/dir/"
         "pub.html",
         "122 kB",
         row="Menu modułowe - Dokumenty Menu Statystyka Ilość odwiedzin: 3702945 "
         "Ostatnia aktualizacja tego dokumentu 30-08-2019 Breadcrumbs Wyjaśnienia "
-        "do oświadczenia majątkowego - Józef Skrobisz Pobierz artykuł w formie "
+        "do oświadczenia majątkowego - Józef Spinaczek Pobierz artykuł w formie "
         "pliku Pdf",
         heading="Załączniki (1)",
     )
@@ -222,14 +224,14 @@ def test_a_letter_explaining_a_declaration_is_no_declaration():
         "https://bip.ilza.pl/dokument-1090-wyjasnienia_do_oswiadczenia_majatkowego.html"
     )
     title = "Baza dokumentów - Biuletyn Informacji Publicznej Urząd Miejski w Iłży"
-    assert candidates(page, title, [ilza], [skrobisz], first_names=NAMES) == []
+    assert candidates(page, title, [ilza], [spinaczek], first_names=NAMES) == []
     # Titled so, a page lends its file to nobody.
     bare = LinkContext(ilza.url, "122 kB")
-    titled = "Wyjaśnienia do oświadczenia majątkowego - Józef Skrobisz | BIP Iłża"
-    assert candidates(page, titled, [bare], [skrobisz], first_names=NAMES) == []
+    titled = "Wyjaśnienia do oświadczenia majątkowego - Józef Spinaczek | BIP Iłża"
+    assert candidates(page, titled, [bare], [spinaczek], first_names=NAMES) == []
     # And a link to the letter says no declaration of his.
-    to = LinkContext(page, "Wyjaśnienia do oświadczenia majątkowego - Józef Skrobisz")
-    assert declarants(to, [skrobisz]) == set()
+    to = LinkContext(page, "Wyjaśnienia do oświadczenia majątkowego - Józef Spinaczek")
+    assert declarants(to, [spinaczek]) == set()
 
 
 def test_experience_and_requests_for_public_information_are_no_declarations():
@@ -308,29 +310,29 @@ def test_a_request_for_public_information_pools_no_unnamed_file():
             heading="Załączniki",
         ),
     ]
-    kowalski = Seeker.of("k", "Zbigniew", "Kowalski")
-    assert candidates(page, title, links, [kowalski], first_names=NAMES) == []
-    assert candidates(page, title, links, [kowalski], declared=True) == []
+    kreskowalski = Seeker.of("k", "Zbigniew", "Kreskowalski")
+    assert candidates(page, title, links, [kreskowalski], first_names=NAMES) == []
+    assert candidates(page, title, links, [kreskowalski], declared=True) == []
     # The address alone says it too, when the title is lost.
-    assert candidates(page, "", links, [kowalski], declared=True) == []
+    assert candidates(page, "", links, [kreskowalski], declared=True) == []
 
 
 def test_a_page_about_somebody_nobody_seeks_lends_and_pools_nothing():
-    # Braniewo gave Dariusz Lis's files to three 2014 councillors nothing
-    # named; Żywiec Marek Czul's to Maciej Gibas (11-13).
-    page = "https://bip.powiat-braniewo.pl/oswiadczenie-majatkowe/6069/dariusz-lis"
+    # Braniewo gave Dariusz Nibylis's files to three 2014 councillors nothing
+    # named; Żywiec Marek Czul's to Maciej Globusik (11-13).
+    page = "https://bip.powiat-braniewo.pl/oswiadczenie-majatkowe/6069/dariusz-nibylis"
     title = (
-        "Dariusz Lis - Oświadczenia majątkowe - Biuletyn Informacji Publicznej "
-        "Powiat Braniewski | Dariusz Lis"
+        "Dariusz Nibylis - Oświadczenia majątkowe - Biuletyn Informacji Publicznej "
+        "Powiat Braniewski | Dariusz Nibylis"
     )
     link = LinkContext(
         "https://bip.powiat-braniewo.pl/attachments/download/11587",
-        "ariusz Lis- oświadczenie majątkowe za rok 2025",
+        "ariusz Nibylis- oświadczenie majątkowe za rok 2025",
         heading="Liczba pobrań:",
     )
     seekers = [
-        Seeker.of("k", "Leszek", "KŁĘBUCKI"),
-        Seeker.of("s", "Winicjusz", "SOKÓŁ"),
+        Seeker.of("k", "Leszek", "KŁĘBCZYCKI"),
+        Seeker.of("s", "Winicjusz", "STOŁECZEK"),
     ]
     assert candidates(page, title, [link], seekers, first_names=NAMES) == []
     zywiec = LinkContext(
@@ -340,19 +342,19 @@ def test_a_page_about_somebody_nobody_seeks_lends_and_pools_nothing():
         heading="Rozmiar",
     )
     czul = "Marek Czul - Zastępca Burmistrza Miasta Żywca | BIP - Urząd Miejski w Żywcu"
-    gibas = Seeker.of("g", "Maciej", "Gibas")
+    globusik = Seeker.of("g", "Maciej", "Globusik")
     item = "https://www.bip.zywiec.pl/item/8420"
-    for lender in (None, gibas.name):
+    for lender in (None, globusik.name):
         found = candidates(
-            item, czul, [zywiec], [gibas], first_names=NAMES, lender=lender
+            item, czul, [zywiec], [globusik], first_names=NAMES, lender=lender
         )
         assert found == []
     # His own page is still his.
-    lis = Seeker.of("d", "Dariusz", "Lis")
+    lis = Seeker.of("d", "Dariusz", "Nibylis")
     assert [
         c.key for c in candidates(page, title, [link], [lis], first_names=NAMES)
     ] == ["d"]
-    assert person_named("KOSIŃSKI Krzysztof Roman | BIP - Urząd Miejski", NAMES)
+    assert person_named("KLOCKIŃSKI Krzysztof Roman | BIP - Urząd Miejski", NAMES)
     for place in (
         "Urząd Gminy i Miasta Kazimierz Dolny - Oświadczenia majątkowe",
         "Rada Gminy Góra Świętej Małgorzaty",
@@ -362,27 +364,29 @@ def test_a_page_about_somebody_nobody_seeks_lends_and_pools_nothing():
 
 
 def test_a_middle_name_tells_a_seeker_from_a_namesake():
-    # Grudziądz files two Krzysztof Kosińskis; the seeker, born 1962, got two
+    # Grudziądz files two Krzysztof Klockińskis; the seeker got two
     # of the other's three files (11-13).
     base = "https://bip.grudziadz.pl/pliki/grudziadz/zalaczniki/"
     pages = (
         (
             "v-2024-poczatek-kadencji-4",
-            "12104/14_08_2024_06_21_55_krzysztof_roman_kosinski_v_2024_poczatek.pdf",
+            "12104/14_08_2024_06_21_55_krzysztof_roman_klockinski_v_2024_poczatek.pdf",
         ),
         (
             "vi-2024-poczatek-kadencji-2",
-            "12106/14_08_2024_06_21_12_krzysztof_kosinski_vi_2024_poczatek.pdf",
+            "12106/14_08_2024_06_21_12_krzysztof_klockinski_vi_2024_poczatek.pdf",
         ),
-        ("iv-2026-roczne-10", "31749/krzysztof-kosinski-iv-2026-roczne.pdf"),
+        ("iv-2026-roczne-10", "31749/krzysztof-klockinski-iv-2026-roczne.pdf"),
     )
-    kosinski = Seeker.of("k", "Krzysztof", "KOSIŃSKI", "Roman")
+    klockinski = Seeker.of("k", "Krzysztof", "KLOCKIŃSKI", "Roman")
     found = []
     for article, file in pages:
         label = file.rsplit("/", 1)[-1].removesuffix(".pdf").replace("_", " ")
         link = LinkContext(base + file, label, row=f"{label} (PDF)", heading="Pobrań")
         title = "Oświadczenia majątkowe | BIP - Urząd Miejski w Grudziądzu"
         url = f"https://bip.grudziadz.pl/artykul/{article}"
-        found += candidates(url, title, [link], [kosinski], first_names=NAMES)
+        found += candidates(url, title, [link], [klockinski], first_names=NAMES)
     assert [c.middle for c in found] == [True, False, False]
-    assert [c.url for c in choose(found, [kosinski], 3, 3)["k"]] == [base + pages[0][1]]
+    assert [c.url for c in choose(found, [klockinski], 3, 3)["k"]] == [
+        base + pages[0][1]
+    ]

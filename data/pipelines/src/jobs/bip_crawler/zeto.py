@@ -4,7 +4,7 @@ ZETO-RZESZÓW's CMS (bip.tarnobrzeski.pl, bip.dukla.pl, www.bip.zelazkow.pl
 ...: 6 units, 73 candidacies on 10-31) titles many pages with the office's
 name alone. Its breadcrumb, ``ul#trescLokator``, says "Oświadczenia majątkowe >
 2025 rok > Rada Powiatu", and a file on such a page ("plik w formacie pdf" in
-a row "Gruszka Wojciech") said nothing of being a declaration: named, it was
+a row "Gumka Wojciech") said nothing of being a declaration: named, it was
 not declaration-like, and nothing came down. `trail` reads the breadcrumb
 (`crumbs`, which reads other platforms' too).
 """

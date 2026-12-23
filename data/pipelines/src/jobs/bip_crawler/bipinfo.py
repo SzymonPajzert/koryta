@@ -255,7 +255,7 @@ def _nav(site: _Site, nodes: list[_Node]) -> str:
 
 def _label(attachment: dict[str, Any]) -> str:
     """An attachment as the app names it, and its file's name beside when that
-    says more: "Oświadczenie majątkowe (Radny Krzysztof Kobiałka.pdf)"."""
+    says more: "Oświadczenie majątkowe (Radny Krzysztof Kluskałka.pdf)"."""
     name, file = (_text(attachment.get(k)) for k in ("originalName", "downloadName"))
     return f"{name} ({file})" if name and file and file != name else name or file
 

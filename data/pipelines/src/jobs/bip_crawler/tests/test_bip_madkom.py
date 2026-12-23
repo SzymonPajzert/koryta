@@ -396,7 +396,7 @@ def react_office(separator: str = "Oświadczenia majątkowe") -> dict:
                     {"id": "12", "parentId": None, "name": "Menu podmiotowe"},
                 ],
                 "attachments": [
-                    {"id": 900, "name": "Domański Kazimierz", "extension": "pdf"}
+                    {"id": 900, "name": "Dowolański Kazimierz", "extension": "pdf"}
                 ],
             }
         ),
@@ -438,7 +438,7 @@ def test_files_named_by_the_councillor_alone_come_down_under_a_separator(
     _, store, _ = search(
         tmp_path,
         react_office(),
-        [row("dom", "u1", "Kazimierz", "Domański")],
+        [row("dom", "u1", "Kazimierz", "Dowolański")],
         scopes={"u1": "bip.r.pl"},
         sitemaps=False,
     )
@@ -583,26 +583,28 @@ SEARCHABLE = {
 
 
 def test_a_long_searchable_list_says_so_and_its_search_asks_the_api() -> None:
-    assert route("https://bip.m.pl/ugx,m,11,radni.html?form-cs-s=barwac") == Route(
-        "ugx", "m", "11", search="barwac"
+    assert route("https://bip.m.pl/ugx,m,11,radni.html?form-cs-s=balonac") == Route(
+        "ugx", "m", "11", search="balonac"
     )
     searched = {
         "total": 1,
         "offset": 0,
-        "articles": [article("103", "Barwacz Grażyna")],
+        "articles": [article("103", "Balonacz Grażyna")],
     }
     madkom, web = probed(
         office(**{API + f"menu/11/articles?{LIST}": js(SEARCHABLE)})
-        | {API + f"menu/11/articles?{LIST}&form-cs-s=barwac": js(searched)}
+        | {API + f"menu/11/articles?{LIST}&form-cs-s=balonac": js(searched)}
     )
     page = madkom.page("https://bip.m.pl/ugx,m,11,radni.html")
     assert isinstance(page, HttpResult)
     assert search_base(page.content) == "https://bip.m.pl/ugx,m,11,radni.html"
-    found = links(madkom.page("https://bip.m.pl/ugx,m,11,radni.html?form-cs-s=barwac"))
-    assert found["https://bip.m.pl/ugx,a,103,barwacz-grażyna.html"] == "Barwacz Grażyna"
-    assert web.calls[-1] == API + f"menu/11/articles?{LIST}&form-cs-s=barwac"
+    found = links(madkom.page("https://bip.m.pl/ugx,m,11,radni.html?form-cs-s=balonac"))
+    assert (
+        found["https://bip.m.pl/ugx,a,103,balonacz-grażyna.html"] == "Balonacz Grażyna"
+    )
+    assert web.calls[-1] == API + f"menu/11/articles?{LIST}&form-cs-s=balonac"
     # A search's own answer, and a list that fits one page, offer no search.
-    page = madkom.page("https://bip.m.pl/ugx,m,11,radni.html?form-cs-s=barwac")
+    page = madkom.page("https://bip.m.pl/ugx,m,11,radni.html?form-cs-s=balonac")
     assert isinstance(page, HttpResult) and search_base(page.content) == ""
     short = office(**{API + f"menu/11/articles?{LIST}": js(SEARCHABLE | {"total": 1})})
     page = probed(short)[0].page("https://bip.m.pl/ugx,m,11,radni.html")
@@ -613,19 +615,19 @@ def test_the_walk_searches_a_long_list_for_whom_it_seeks(tmp_path: Path) -> None
     searched = {
         "total": 1,
         "offset": 0,
-        "articles": [article("103", "Barwacz Grażyna")],
+        "articles": [article("103", "Balonacz Grażyna")],
     }
     sites = office(
         **{
             API + f"menu/11/articles?{LIST}": js(SEARCHABLE),
-            API + f"menu/11/articles?{LIST}&form-cs-s=barwacz": js(searched),
+            API + f"menu/11/articles?{LIST}&form-cs-s=balonacz": js(searched),
             API + "articles/103": js(
                 {
-                    "title": "Barwacz Grażyna",
+                    "title": "Balonacz Grażyna",
                     "attachments": [
                         {
                             "id": 601,
-                            "name": "Grażyna Barwacz - wg stanu na 31.12.2025 r.",
+                            "name": "Grażyna Balonacz - wg stanu na 31.12.2025 r.",
                             "extension": "pdf",
                             "downloadable": True,
                             "deleted": False,
@@ -644,7 +646,7 @@ def test_the_walk_searches_a_long_list_for_whom_it_seeks(tmp_path: Path) -> None
     _, store, web = search(
         tmp_path,
         sites,
-        [row("b", "u1", "Grażyna", "Barwacz")],
+        [row("b", "u1", "Grażyna", "Balonacz")],
         scopes={"u1": "bip.m.pl/ugx"},
         sitemaps=False,
     )

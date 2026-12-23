@@ -1,7 +1,7 @@
 """`koryta_scrape_bip signers`: whose declaration each file a walk credited is.
 
 A credited file is only good if it is that seeker's asset declaration. On
-11-13 walks credited Lwówek's "rodo.pdf" to a councillor, and Łukasz Kogut's
+11-13 walks credited Lwówek's "rodo.pdf" to a councillor, and Łukasz Kopuj's
 declaration, which Głogów's BIP filed on Mariusz Kędziora's page, to Kędziora;
 the report said "named" for both. The form itself says whose it is: "Ja,
 niżej podpisany(a), Mariusz Kamil Kędziora". This reads that line from each
@@ -31,7 +31,7 @@ from typing import Any
 from scrapers.bip.people import fold, stem
 
 #: "podpisany(a)", folded, the "(a)" with it: OCR glues the words of a scan's
-#: line together, "Ja,nizejpodpisany，Rufin,Roman Majchrzyk" (Lubliniec).
+#: line together, "Ja,nizejpodpisany，Hubert,Roman Manekinarz" (Lubliniec).
 _SIGNED = re.compile(r"podpisan[ya](?: ?a(?= ))?")
 #: Words of the form after the declarant's names.
 _AFTER_NAMES = ("imion", "nazwisk", "urodzon", "zamieszk")

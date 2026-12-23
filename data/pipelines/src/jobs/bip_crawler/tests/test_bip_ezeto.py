@@ -165,25 +165,25 @@ def test_the_walk_reads_a_lists_further_pages_at_one_address(tmp_path) -> None:
             TITLE,
             PAGER
             + item(
-                "Oświadczenie majątkowe radnego Jana Bobla złożone według stanu na "
+                "Oświadczenie majątkowe radnego Jana Nibla złożone według stanu na "
                 "dzień 31 grudnia 2023 r.",
-                f"{FILES}/Bobel_Jan.pdf",
+                f"{FILES}/Nibel_Jan.pdf",
                 5937,
             ),
         ),
         f"{HOST}/index.php?{name(1, 1)}": html(
             TITLE,
             item(
-                "Oświadczenie majątkowe Przewodniczącego Rady Gminy Mariana Kani za "
+                "Oświadczenie majątkowe Przewodniczącego Rady Gminy Mariana Latarni za "
                 "2022 r.",
-                f"{FILES}/Kania_Marian.pdf",
+                f"{FILES}/Latarnia_Marian.pdf",
                 5680,
             ),
         ),
-        f"{FILES}/Kania_Marian.pdf": (200, "application/pdf", PDF + b"k"),
+        f"{FILES}/Latarnia_Marian.pdf": (200, "application/pdf", PDF + b"k"),
     }
     _, store, web, _ = search(
-        tmp_path, sites, [row("k", "u1", "Marian", "Kania")], sitemaps=False
+        tmp_path, sites, [row("k", "u1", "Marian", "Latarnia")], sitemaps=False
     )
     assert store.outcomes["k"].status == "found"
     second = normalize_url(f"{HOST}/index.php?{name(1, 1)}")
@@ -216,7 +216,7 @@ def test_a_lists_further_pages_are_the_seekers_its_first_is(tmp_path) -> None:
     # its next page's files are theirs too.
     sites = {
         HOST: html(
-            "BIP", f'<a href="{LIST_URL}">Oświadczenia majątkowe - Marian Kania</a>'
+            "BIP", f'<a href="{LIST_URL}">Oświadczenia majątkowe - Marian Latarnia</a>'
         ),
         LIST_URL: html("Dokumenty", PAGER),
         f"{HOST}/index.php?{name(1, 1)}": html(
@@ -225,7 +225,7 @@ def test_a_lists_further_pages_are_the_seekers_its_first_is(tmp_path) -> None:
         f"{FILES}/2021.pdf": (200, "application/pdf", PDF + b"m"),
     }
     _, store, _, _ = search(
-        tmp_path, sites, [row("k", "u1", "Marian", "Kania")], sitemaps=False
+        tmp_path, sites, [row("k", "u1", "Marian", "Latarnia")], sitemaps=False
     )
     assert store.outcomes["k"].status == "found"
 
@@ -258,7 +258,7 @@ DECLARATIONS = (
 COUNCIL_LIST = (
     DECLARATIONS
     + record(
-        "Agata Kalafut. Oświadczenie majątkowe na początek kadencji",
+        "Agata Karuzeluk. Oświadczenie majątkowe na początek kadencji",
         "BRZ.0033.80.2024",
         15955,
     )
@@ -288,7 +288,7 @@ def test_a_seekers_document_goes_under_its_name() -> None:
         f"{HOST}/index.php?type%3D4%26name%3Dbt29%26func%3Dselectsite"
         "%26value%255B0%255D%3D16141"
     )
-    # Not Kalafut's, whom nobody seeks.
+    # Not Karuzeluk's, whom nobody seeks.
     assert named == {details: SOLTYS}
     # A councillor's own page links each file itself: its details add nothing.
     own = item(SOLTYS, f"{FILES}/Soltys_Krzysztof.pdf", 16141)

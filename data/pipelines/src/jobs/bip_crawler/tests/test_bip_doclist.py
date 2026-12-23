@@ -23,13 +23,13 @@ ROWS = {
     "data": [
         {
             "doc_id": 17843,
-            "dscrpt": "Grzegorz Olejniczak",
+            "dscrpt": "Grzegorz Ołówkiewicz",
             "dscrpa": "Przewodniczący RM",
             "visble": True,
         },
         {
             "doc_id": 17839,
-            "dscrpt": "Janusz Bieniek",
+            "dscrpt": "Janusz Biletowiak",
             "dscrpa": "Radny RM",
             "visble": True,
         },
@@ -54,8 +54,8 @@ def test_a_lists_rows_are_links_under_their_subject() -> None:
     first, second = links(page, f"{HOST}/rm/sklad_2024", get)
     assert asked == [SOURCE]
     assert first.url == f"{HOST}/doc/17843"
-    assert first.anchor == "Grzegorz Olejniczak"
-    assert first.row == "Grzegorz Olejniczak | Przewodniczący RM"
+    assert first.anchor == "Grzegorz Ołówkiewicz"
+    assert first.row == "Grzegorz Ołówkiewicz | Przewodniczący RM"
     assert first.heading == "Skład Rady Miejskiej"
     assert second.url == f"{HOST}/doc/17839"
 
@@ -78,7 +78,7 @@ def test_the_walk_reaches_a_councillors_files_through_the_list(tmp_path) -> None
         f"{HOST}/rm/sklad_2024": html("Skład Rady Miejskiej", component()),
         SOURCE: (200, "application/json", json.dumps(ROWS).encode()),
         f"{HOST}/doc/17839": html(
-            "Janusz Bieniek - BIP Urzędu Miejskiego w Zabrzu",
+            "Janusz Biletowiak - BIP Urzędu Miejskiego w Zabrzu",
             '<a href="/attachment/101871">Oświadczenie majątkowe za rok 2024</a>'
             '<a href="/attachment/101873">Informacja o danych osobowych</a>',
         ),
@@ -86,7 +86,7 @@ def test_the_walk_reaches_a_councillors_files_through_the_list(tmp_path) -> None
         f"{HOST}/attachment/101873": (200, "application/pdf", PDF + b"2"),
     }
     _, store, _, _ = search(
-        tmp_path, sites, [row("b", "u1", "Janusz", "Bieniek")], sitemaps=False
+        tmp_path, sites, [row("b", "u1", "Janusz", "Biletowiak")], sitemaps=False
     )
     assert store.outcomes["b"].status == "found"
     assert {d.url for d in store.person_docs("b") if d.status == "ok"} == {
@@ -103,7 +103,7 @@ def card(ident: int, label: str) -> str:
 
 
 def test_a_documents_file_card_lends_its_link_the_label() -> None:
-    page = html("Janusz Bieniek - BIP", card(101710, "Oświadczenie za rok 2025"))[2]
+    page = html("Janusz Biletowiak - BIP", card(101710, "Oświadczenie za rok 2025"))[2]
     rows = attachments(page, f"{HOST}/doc/17839")
     assert rows[f"{HOST}/attachment/101710"].startswith("Oświadczenie za rok 2025")
     assert attachments(b"<html><a href='/attachment/1'>x</a></html>", HOST) == {}
@@ -111,14 +111,14 @@ def test_a_documents_file_card_lends_its_link_the_label() -> None:
 
 def test_the_walk_takes_a_card_labelled_file_as_a_declaration(tmp_path) -> None:
     sites = {
-        HOST: html("BIP", f'<a href="{HOST}/doc/17839">Janusz Bieniek</a>'),
+        HOST: html("BIP", f'<a href="{HOST}/doc/17839">Janusz Biletowiak</a>'),
         f"{HOST}/doc/17839": html(
-            "Janusz Bieniek - BIP Urzędu Miejskiego w Zabrzu",
+            "Janusz Biletowiak - BIP Urzędu Miejskiego w Zabrzu",
             "<h3>Załączniki</h3>" + card(101710, "Oświadczenie majątkowe za rok 2025"),
         ),
         f"{HOST}/attachment/101710": (200, "application/pdf", PDF + b"1"),
     }
     _, store, _, _ = search(
-        tmp_path, sites, [row("b", "u1", "Janusz", "Bieniek")], sitemaps=False
+        tmp_path, sites, [row("b", "u1", "Janusz", "Biletowiak")], sitemaps=False
     )
     assert store.outcomes["b"].status == "found"

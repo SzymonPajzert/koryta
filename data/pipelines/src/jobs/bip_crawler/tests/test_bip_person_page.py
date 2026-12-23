@@ -41,8 +41,8 @@ def files(*idents: int) -> str:
 
 
 def test_the_one_name_field_is_the_pages_person() -> None:
-    page = html("Radny/Radna Miasta Poznania", card("Przemysław Alexandrowicz"))[2]
-    assert name(page) == "Przemysław Alexandrowicz"
+    page = html("Radny/Radna Miasta Poznania", card("Przemysław Albumowicz"))[2]
+    assert name(page) == "Przemysław Albumowicz"
     assert name(
         html("x", "<dl><dt>Imię i nazwisko:</dt><dd>Anna Nowak</dd></dl>")[2]
     ) == ("Anna Nowak")
@@ -75,17 +75,17 @@ def test_lesko_attachment_under_its_label_is_the_persons_file() -> None:
 
 
 def test_the_walk_takes_a_councillors_files_from_his_page(tmp_path) -> None:
-    person = f"{HOST}/bip/radni/przemyslaw-alexandrowicz,20273/"
+    person = f"{HOST}/bip/radni/przemyslaw-albumowicz,20273/"
     other = f"{HOST}/bip/radni/anna-nowak,20274/"
     sites = {
         HOST: html(
             "Radni Miasta Poznania",
-            f'<a href="{person}">Przemysław Alexandrowicz</a>'
+            f'<a href="{person}">Przemysław Albumowicz</a>'
             f'<a href="{other}">Anna Nowak</a>',
         ),
         person: html(
             "Radny/Radna Miasta Poznania",
-            card("Przemysław Alexandrowicz") + files(12017, 13939),
+            card("Przemysław Albumowicz") + files(12017, 13939),
         ),
         other: html("Radny/Radna Miasta Poznania", card("Anna Nowak") + files(9)),
         f"{HOST}/public/bip/zalaczniki.html?co=show&lz_id=12017": (
@@ -107,7 +107,7 @@ def test_the_walk_takes_a_councillors_files_from_his_page(tmp_path) -> None:
     _, store, _, _ = search(
         tmp_path,
         sites,
-        [row("a", "u1", "Przemysław", "Alexandrowicz")],
+        [row("a", "u1", "Przemysław", "Albumowicz")],
         sitemaps=False,
     )
     assert store.outcomes["a"].status == "found"
@@ -133,16 +133,16 @@ class SlashWeb(Web):
 
 
 def test_a_page_is_asked_for_with_the_final_slash_it_was_linked_with(tmp_path):
-    person = f"{HOST}/bip/radni/przemyslaw-alexandrowicz,20273/"
+    person = f"{HOST}/bip/radni/przemyslaw-albumowicz,20273/"
     pdf = f"{HOST}/public/bip/zalaczniki.html?co=show&lz_id=12017"
     listing = html(
-        "Radni Miasta Poznania", f'<a href="{person}">Przemysław Alexandrowicz</a>'
+        "Radni Miasta Poznania", f'<a href="{person}">Przemysław Albumowicz</a>'
     )
     sites = {
         HOST: listing,
         person: html(
             "Radny/Radna Miasta Poznania",
-            card("Przemysław Alexandrowicz") + files(12017),
+            card("Przemysław Albumowicz") + files(12017),
         ),
         pdf: (200, "application/pdf", PDF + b"1"),
     }
@@ -150,7 +150,7 @@ def test_a_page_is_asked_for_with_the_final_slash_it_was_linked_with(tmp_path):
     _, store, web, _ = search(
         tmp_path,
         sites,
-        [row("a", "u1", "Przemysław", "Alexandrowicz")],
+        [row("a", "u1", "Przemysław", "Albumowicz")],
         web=web,
         sitemaps=False,
     )
@@ -163,7 +163,7 @@ def test_a_page_is_asked_for_with_the_final_slash_it_was_linked_with(tmp_path):
 TYCHY = (
     "<h1>Oświadczenia majątkowe </h1><table><thead><tr><th colspan='2'>"
     "Oświadczenie majątkowe</th></tr></thead><tr><th>Imię</th><td> Maciej</td></tr>"
-    "<tr><th>Nazwisko</th><td> Blada</td></tr>"
+    "<tr><th>Nazwisko</th><td> Balonka</td></tr>"
     "<tr><th>Pełniona funkcja</th><td> Radny Miasta Tychy</td></tr>"
     "<tr><th>Załączniki</th><td><ul><li><div><span>oświadczenie majątkowe za rok"
     " 2025</span><span> [ <a"
@@ -173,20 +173,22 @@ TYCHY = (
 
 
 def test_a_name_split_in_first_and_last_fields_is_the_pages_person() -> None:
-    assert name(html("BIP Urzędu Miasta Tychy", TYCHY)[2]) == "Maciej Blada"
+    assert name(html("BIP Urzędu Miasta Tychy", TYCHY)[2]) == "Maciej Balonka"
     assert is_file_link(f"{HOST}/index.php?action=PobierzPlik&d=1&id=514193")
     assert not is_file_link(f"{HOST}/index.php?action=PobierzPliki")
     # Olsztyn's attachments read as pages by their address.
     sha = "e586bedfb9decf57268a6aae91bb1b1b5c7cb5c9"
     assert is_file_link(f"{HOST}/attachment/informacja/23871/{sha}.html")
-    assert not is_file_link(f"{HOST}/806/klonowski-pawel-radny-rady-miasta.html")
+    assert not is_file_link(f"{HOST}/806/klamerkowski-pawel-radny-rady-miasta.html")
     assert is_file_link(f"{HOST}/downloadFile/16799")  # powiat przeworski
 
 
 def test_the_walk_takes_tychys_file_under_the_split_name(tmp_path) -> None:
     person = f"{HOST}/oswiadczenia-majatkowe/12491"
     sites = {
-        HOST: html("BIP", f'<a href="{person}">Blada Maciej - Radny Miasta Tychy</a>'),
+        HOST: html(
+            "BIP", f'<a href="{person}">Balonka Maciej - Radny Miasta Tychy</a>'
+        ),
         person: html("Biuletyn Informacji Publicznej Urzędu Miasta Tychy", TYCHY),
         f"{HOST}/index.php?action=PobierzPlik&d=1&id=514193": (
             200,
@@ -195,20 +197,22 @@ def test_the_walk_takes_tychys_file_under_the_split_name(tmp_path) -> None:
         ),
     }
     _, store, _, _ = search(
-        tmp_path, sites, [row("b", "u1", "Maciej", "Blada")], sitemaps=False
+        tmp_path, sites, [row("b", "u1", "Maciej", "Balonka")], sitemaps=False
     )
     assert store.outcomes["b"].status == "found"
 
 
 def test_a_folder_named_like_a_form_does_not_make_a_declaration_one() -> None:
     sha = "e586bedfb9decf57268a6aae91bb1b1b5c7cb5c9"
-    seekers = [Seeker.of("k", "Paweł", "Klonowski")]
+    seekers = [Seeker.of("k", "Paweł", "Klamerkowski")]
     declaration = LinkContext(
         f"{HOST}/attachment/informacja/23871/{sha}.html",
-        "Oświadczenie majatkowe za 2025 rok Klonowski Paweł",
+        "Oświadczenie majatkowe za 2025 rok Klamerkowski Paweł",
     )
-    form = LinkContext(f"{HOST}/pliki/wzor_oswiadczenia.pdf", "Pobierz Klonowski Paweł")
+    form = LinkContext(
+        f"{HOST}/pliki/wzor_oswiadczenia.pdf", "Pobierz Klamerkowski Paweł"
+    )
     found = candidates(
-        f"{HOST}/806/x.html", "Klonowski Paweł", [declaration, form], seekers
+        f"{HOST}/806/x.html", "Klamerkowski Paweł", [declaration, form], seekers
     )
     assert [c.url for c in found] == [declaration.url]

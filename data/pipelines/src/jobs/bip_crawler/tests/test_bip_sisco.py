@@ -69,8 +69,12 @@ def answer(*files: tuple[str, str, str | None]) -> bytes:
 
 
 ROWS = answer(
-    ("e7552c96bad2d725.pdf", "Andrzej Witkowski", None),
-    ("f05175e3f6c77985.pdf", "Bożena Szczęsna", "Oświadczenie majątkowe za 2023 r."),
+    ("e7552c96bad2d725.pdf", "Andrzej Witrażkowski", None),
+    (
+        "f05175e3f6c77985.pdf",
+        "Bożena Zszywalińska",
+        "Oświadczenie majątkowe za 2023 r.",
+    ),
 )
 
 
@@ -123,14 +127,14 @@ def test_a_declarations_pages_rows_become_its_files() -> None:
     assert url == HOST + ENGINE and sent == form("fileList-1569", CONFIG)
     first, second = links
     assert first.url == f"{FILES}/e7552c96bad2d725.pdf"
-    assert (first.anchor, first.row) == ("Andrzej Witkowski", "Andrzej Witkowski")
-    assert second.row == "Bożena Szczęsna Oświadczenie majątkowe za 2023 r."
+    assert (first.anchor, first.row) == ("Andrzej Witrażkowski", "Andrzej Witrażkowski")
+    assert second.row == "Bożena Zszywalińska Oświadczenie majątkowe za 2023 r."
     assert first.heading == (
         "Rada Miejska Brzegu > oświadczenia majątkowe radnych > kadencja 2024-2029"
         " > rok 2024"
     )
-    witkowski = Seeker.of("w", "Andrzej", "Witkowski")
-    (found,) = candidates(f"{HOST}/dokumenty,5_1569", TITLE, links, [witkowski])
+    witrazkowski = Seeker.of("w", "Andrzej", "Witrażkowski")
+    (found,) = candidates(f"{HOST}/dokumenty,5_1569", TITLE, links, [witrazkowski])
     assert found.key == "w" and found.first_name and found.declaration_like
 
 
@@ -163,7 +167,7 @@ def test_the_walk_reads_a_declarations_pages_attachments(tmp_path) -> None:
     _, store, _, _ = search(
         tmp_path,
         sites,
-        [row("w", "u1", "Andrzej", "Witkowski")],
+        [row("w", "u1", "Andrzej", "Witrażkowski")],
         post=engine.post,
         sitemaps=False,
     )

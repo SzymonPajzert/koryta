@@ -26,10 +26,10 @@ dokumentu</a></td></tr></tbody></table>"""
 
 GLIWICE = f"""<html><head><title>Oświadczenia majątkowe</title></head><body>
 <h1>Oświadczenia majątkowe</h1>
-{_person_table("Agnieszka Ficek", "radna", 10762)}
+{_person_table("Agnieszka Fikcek", "radna", 10762)}
 {_person_table("Adam Michczyński", "radny", 10578)}
 <table><thead><tr><th colspan="2">Metryczka informacji</th></tr></thead>
-<tbody><tr><td>Informację wytworzył</td><td>Tomasz Bartel</td></tr></tbody></table>
+<tbody><tr><td>Informację wytworzył</td><td>Tomasz Balonel</td></tr></tbody></table>
 </body></html>"""
 
 
@@ -39,10 +39,10 @@ def _file(found: list, url_end: str) -> list[str]:
 
 def test_a_table_titled_with_a_name_gives_its_files_to_that_person():
     title, links = extract_link_contexts(GLIWICE, PAGE)
-    ficek = Seeker.of("f", "Agnieszka", "Ficek")
+    fikcek = Seeker.of("f", "Agnieszka", "Fikcek")
     michczynski = Seeker.of("m", "Adam", "Michczyński")
     found = candidates(
-        PAGE, title, links, [ficek, michczynski], first_names=NAMES, declared=True
+        PAGE, title, links, [fikcek, michczynski], first_names=NAMES, declared=True
     )
     assert _file(found, "12533_1_10762.pdf") == ["f"]
     assert _file(found, "12533_1_10578.pdf") == ["m"]
@@ -54,13 +54,13 @@ def test_only_a_caption_or_a_first_row_spanning_header_titles_a_table():
 <table><tr><td>Rok</td><td>Plik</td></tr>
 <tr><th colspan="2">Jan Kowalski</th></tr>
 <tr><td>2024</td><td><a href="/a.pdf">za 2024</a></td></tr></table>
-<table><caption>Wiktoria Bartosiewicz</caption>
+<table><caption>Wiktoria Bajkowicz</caption>
 <tr><td><a href="/b.pdf">za 2023</a></td></tr></table>
 <table><tr><th>Jan Nowak</th></tr><tr><td><a href="/c.pdf">za 2022</a></td></tr></table>
 </body></html>"""
     _, links = extract_link_contexts(html, "https://bip.example.pl/")
     captions = {x.url.rsplit("/", 1)[-1]: x.caption for x in links}
-    assert captions == {"a.pdf": "", "b.pdf": "Wiktoria Bartosiewicz", "c.pdf": ""}
+    assert captions == {"a.pdf": "", "b.pdf": "Wiktoria Bajkowicz", "c.pdf": ""}
 
 
 def test_a_title_naming_nobody_sought_takes_nothing_from_the_page_title():
@@ -83,9 +83,9 @@ def test_a_title_giving_the_surname_alone_gives_nothing():
     link = LinkContext(
         "https://bip.gliwice.eu/storage/oswiadczenia/12533_9_1.pdf",
         "2026 11.03.2026",
-        caption="Bartosiewicz radny",
+        caption="Bajkowicz radny",
     )
-    wiktoria = Seeker.of("w", "Wiktoria", "Bartosiewicz")
+    wiktoria = Seeker.of("w", "Wiktoria", "Bajkowicz")
     found = candidates(
         PAGE, "Oświadczenia majątkowe", [link], [wiktoria], first_names=NAMES
     )

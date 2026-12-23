@@ -190,12 +190,12 @@ def article(
     )
 
 
-MAJCHRZYK = {
+MANEKINARZ = {
     "id": "c28cf1a11ec83b22f51f76ac462ed7",
     "type": "CmsFile",
     "attributes": {
-        "originalName": "Rufin Majchrzyk",
-        "downloadName": "Rufin Majchrzyk_Zredagowany.pdf",
+        "originalName": "Hubert Manekinarz",
+        "downloadName": "Hubert Manekinarz_Zredagowany.pdf",
         "extension": "pdf",
         "content": "OŚWIADCZENIE MAJĄTKOWE radnego powiatu Boronów, dnia 27.04.2025r.",
     },
@@ -203,8 +203,8 @@ MAJCHRZYK = {
 
 
 def lubliniec(**extra: tuple[int, str, bytes]) -> dict[str, tuple[int, str, bytes]]:
-    """The office: its 2024 councillors' list (Rufin Majchrzyk, Sonia
-    Wachowska), its staff's (Andrzej Majchrzyk), each one article a person."""
+    """The office: its 2024 councillors' list (Hubert Manekinarz, Sonia
+    Wydumanowska), its staff's (Andrzej Manekinarz), each one article a person."""
     return {
         HOST + "/": (200, "text/html", SHELL),
         API + "getVersion": js({"data": {"id": "4.3.1-RC8", "type": "Wersja systemu"}}),
@@ -217,13 +217,15 @@ def lubliniec(**extra: tuple[int, str, bytes]) -> dict[str, tuple[int, str, byte
             {
                 "meta": {"pages": 1, "amount": 2},
                 "data": [
-                    entry("23793", "sonia-wachowska", "Sonia Wachowska", RADA),
-                    entry("23792", "rufin-majchrzyk", "Rufin Majchrzyk", RADA),
+                    entry("23793", "sonia-wydumanowska", "Sonia Wydumanowska", RADA),
+                    entry("23792", "hubert-manekinarz", "Hubert Manekinarz", RADA),
                 ],
             }
         ),
-        API + "articles/23792sp-rufin-majchrzyk": article("Rufin Majchrzyk", MAJCHRZYK),
-        API + "articles/23793sp-sonia-wachowska": article("Sonia Wachowska"),
+        API + "articles/23792sp-hubert-manekinarz": article(
+            "Hubert Manekinarz", MANEKINARZ
+        ),
+        API + "articles/23793sp-sonia-wydumanowska": article("Sonia Wydumanowska"),
         API + "search/getMetadata/" + STAFF.replace("/", ","): meta(
             "przedmiotowe946sp", "Pracownicy Samorządowi"
         ),
@@ -231,11 +233,11 @@ def lubliniec(**extra: tuple[int, str, bytes]) -> dict[str, tuple[int, str, byte
             {
                 "meta": {"pages": 1, "amount": 1},
                 "data": [
-                    entry("23801", "andrzej-majchrzyk", "Andrzej Majchrzyk", STAFF)
+                    entry("23801", "andrzej-manekinarz", "Andrzej Manekinarz", STAFF)
                 ],
             }
         ),
-        FILE: (200, "application/pdf", PDF + b"majchrzyk"),
+        FILE: (200, "application/pdf", PDF + b"manekinarz"),
         **extra,
     }
 
@@ -261,7 +263,7 @@ def drawn(page: HttpResult | str | None) -> tuple[str, dict[str, str]]:
     return title, {link.url: link.anchor for link in links}
 
 
-MAJCHRZYK_SEEKER = Seeker.of("rm", "Rufin", "MAJCHRZYK", "Roman")
+MANEKINARZ_SEEKER = Seeker.of("rm", "Hubert", "MANEKINARZ", "Roman")
 
 
 def test_the_shell_is_told_by_its_api_alone() -> None:
@@ -321,18 +323,18 @@ def test_the_walk_opens_the_seekers_articles_alone() -> None:
     assert isinstance(page, HttpResult)
     opened: Counter[tuple[str, str]] = Counter()
     (document,) = bipinfo.documents(
-        page, [MAJCHRZYK_SEEKER], None, frozenset(), 3, opened
+        page, [MANEKINARZ_SEEKER], None, frozenset(), 3, opened
     )
-    assert document.url == HOST + RADA + "/23792sp-rufin-majchrzyk"
-    assert document.title.startswith("Rufin Majchrzyk - Rada Powiatu w Lublińcu")
+    assert document.url == HOST + RADA + "/23792sp-hubert-manekinarz"
+    assert document.title.startswith("Hubert Manekinarz - Rada Powiatu w Lublińcu")
     (link,) = document.links
     assert link.url == FILE
-    assert link.anchor == "Rufin Majchrzyk (Rufin Majchrzyk_Zredagowany.pdf)"
+    assert link.anchor == "Hubert Manekinarz (Hubert Manekinarz_Zredagowany.pdf)"
     assert "opublikowano 2025-07-31" in link.row
-    assert API + "articles/23793sp-sonia-wachowska" not in web.calls
-    assert opened[MAJCHRZYK_SEEKER.name] == 1
+    assert API + "articles/23793sp-sonia-wydumanowska" not in web.calls
+    assert opened[MANEKINARZ_SEEKER.name] == 1
     (found,) = candidates(
-        document.url, document.title, list(document.links), [MAJCHRZYK_SEEKER]
+        document.url, document.title, list(document.links), [MANEKINARZ_SEEKER]
     )
     assert found.key == "rm" and found.first_name and found.declaration_like
 
@@ -341,21 +343,23 @@ def test_a_staff_namesake_is_left_unopened() -> None:
     bipinfo, web = probed(lubliniec())
     page = bipinfo.page(HOST + STAFF)
     assert isinstance(page, HttpResult)
-    found = bipinfo.documents(page, [MAJCHRZYK_SEEKER], None, frozenset(), 3, Counter())
+    found = bipinfo.documents(
+        page, [MANEKINARZ_SEEKER], None, frozenset(), 3, Counter()
+    )
     assert found == []
-    assert API + "articles/23801sp-andrzej-majchrzyk" not in web.calls
+    assert API + "articles/23801sp-andrzej-manekinarz" not in web.calls
 
 
 def test_an_article_robots_txt_hides_is_not_opened() -> None:
-    hidden = frozenset({HOST + RADA + "/23792sp-rufin-majchrzyk"})
+    hidden = frozenset({HOST + RADA + "/23792sp-hubert-manekinarz"})
     bipinfo, web = probed(lubliniec(), hidden)
     page = bipinfo.page(HOST + RADA)
     assert isinstance(page, HttpResult)
     assert (
-        bipinfo.documents(page, [MAJCHRZYK_SEEKER], None, frozenset(), 3, Counter())
+        bipinfo.documents(page, [MANEKINARZ_SEEKER], None, frozenset(), 3, Counter())
         == []
     )
-    assert API + "articles/23792sp-rufin-majchrzyk" not in web.calls
+    assert API + "articles/23792sp-hubert-manekinarz" not in web.calls
 
 
 def test_a_new_sections_list_is_asked_by_its_metadata_id() -> None:
@@ -377,20 +381,20 @@ def test_a_new_sections_list_is_asked_by_its_metadata_id() -> None:
             )
         ]
     }
-    kobialka = {
+    kluskalka = {
         "id": "D80A12CC-A399-4DA1-A71E-7A442BBB1E02",
         "attributes": {
-            "slug": "radny-krzysztof-kobialka",
-            "title": "Radny Krzysztof Kobiałka",
+            "slug": "radny-krzysztof-kluskalka",
+            "title": "Radny Krzysztof Kluskałka",
             "publishedFrom": "2026-05-11T13:35:59+02:00",
-            "url": section + "/radny-krzysztof-kobialka",
+            "url": section + "/radny-krzysztof-kluskalka",
         },
     }
     attachment = {
         "id": "08760A9A-6933-4A7E-8A36-F99433744ADE",
         "attributes": {
             "originalName": "Oświadczenie majątkowe",
-            "downloadName": "Radny Krzysztof Kobiałka.pdf",
+            "downloadName": "Radny Krzysztof Kluskałka.pdf",
         },
     }
     sites = lubliniec(
@@ -399,20 +403,20 @@ def test_a_new_sections_list_is_asked_by_its_metadata_id() -> None:
             API + "search/getMetadata/" + section.replace("/", ","): meta(
                 guid, "Oświadczenia majątkowe radnych"
             ),
-            listing(section, guid): js({"meta": {"pages": 1}, "data": [kobialka]}),
-            API + "articles/radny-krzysztof-kobialka": article(
-                "Radny Krzysztof Kobiałka", attachment
+            listing(section, guid): js({"meta": {"pages": 1}, "data": [kluskalka]}),
+            API + "articles/radny-krzysztof-kluskalka": article(
+                "Radny Krzysztof Kluskałka", attachment
             ),
         }
     )
     bipinfo, _ = probed(sites)
     page = bipinfo.page(HOST + section)
-    seeker = Seeker.of("kk", "Krzysztof", "KOBIAŁKA", "Piotr")
+    seeker = Seeker.of("kk", "Krzysztof", "KLUSKAŁKA", "Piotr")
     assert isinstance(page, HttpResult)
     (document,) = bipinfo.documents(page, [seeker], None, frozenset(), 3, Counter())
     (link,) = document.links
     assert link.url == API + "files/08760A9A-6933-4A7E-8A36-F99433744ADE/download"
-    assert link.anchor == "Oświadczenie majątkowe (Radny Krzysztof Kobiałka.pdf)"
+    assert link.anchor == "Oświadczenie majątkowe (Radny Krzysztof Kluskałka.pdf)"
 
 
 def test_another_list_links_its_articles() -> None:
@@ -476,7 +480,7 @@ def test_a_menu_article_shows_its_files_and_the_sections_below() -> None:
         ),
         api + "articles/" + slug: article(
             "Oświadczenia majątkowe Radnych Rady Miejskiej",
-            content='<p><a href="/api/fo/files/abc123/download">Zimna Anna</a></p>',
+            content='<p><a href="/api/fo/files/abc123/download">Zamienska Anna</a></p>',
         ),
     }
     bipinfo, _ = adapter(sites)
@@ -485,7 +489,7 @@ def test_a_menu_article_shows_its_files_and_the_sections_below() -> None:
     assert title.startswith(
         "Oświadczenia majątkowe Radnych Rady Miejskiej - Oświadczenia majątkowe Radnych"
     )
-    assert links[host + "/api/fo/files/abc123/download"] == "Zimna Anna"
+    assert links[host + "/api/fo/files/abc123/download"] == "Zamienska Anna"
     assert links[host + brok] == "Brok Anna"
 
 
@@ -503,7 +507,7 @@ def test_the_walk_finds_a_councillor_on_a_bipinfo_bip(tmp_path: Path) -> None:
     people, store, web = search(
         tmp_path,
         lubliniec(),
-        [row("rm", "u1", "Rufin", "MAJCHRZYK"), row("so", "u1", "Sonia", "Wilk")],
+        [row("rm", "u1", "Hubert", "MANEKINARZ"), row("so", "u1", "Sonia", "Wilk")],
         scopes={"u1": "lubliniec-starostwo.bip.info.pl"},
         render=render,
         sitemaps=False,
@@ -511,10 +515,10 @@ def test_the_walk_finds_a_councillor_on_a_bipinfo_bip(tmp_path: Path) -> None:
     assert store.outcomes["rm"].status == "found"
     (doc,) = [d for d in store.person_docs("rm") if d.status == "ok"]
     assert doc.url == FILE
-    assert doc.page_url == HOST + RADA + "/23792sp-rufin-majchrzyk"
+    assert doc.page_url == HOST + RADA + "/23792sp-hubert-manekinarz"
     assert store.outcomes["so"].status == "not_found"
     assert rendered == []
-    assert API + "articles/23793sp-sonia-wachowska" not in web.calls
+    assert API + "articles/23793sp-sonia-wydumanowska" not in web.calls
     assert people.bipinfo.knows(HOST + "/")
 
 
@@ -525,10 +529,10 @@ def test_bipinfo_and_the_walk_agree_on_robots() -> None:
 def test_a_person_sought_for_three_candidacies_gets_three_articles() -> None:
     # Mierzęcice's wójt, sought for 2014, 2018 and 2024: three seekers of one
     # name, and the one article opened for them counted three times (11-13).
-    wojt = [Seeker.of(key, "Grzegorz", "PODLEJSKI", "Jerzy") for key in "abc"]
+    wojt = [Seeker.of(key, "Grzegorz", "POZORNICKI", "Jerzy") for key in "abc"]
     entries = [
         Entry(
-            f"Grzegorz Podlejski - Wójt Gminy Mierzęcice - za {year} rok",
+            f"Grzegorz Pozornicki - Wójt Gminy Mierzęcice - za {year} rok",
             f"{year + 1}-05-20",
             False,
             "kierownictwo",
@@ -542,7 +546,7 @@ GLOGOW_FILES = "https://glogow.bip.info.pl/api/fo/files/"
 
 
 def test_another_councillors_file_on_a_persons_page_is_not_theirs() -> None:
-    # Głogów filed Łukasz Kogut's declaration on Mariusz Kędziora's page; the
+    # Głogów filed Łukasz Kopuj's declaration on Mariusz Kędziora's page; the
     # page lent it him, as "named" (walk of 11-13).
     kedziora = Seeker.of("mk", "Mariusz", "KĘDZIORA", "Kamil")
     page = (
@@ -553,11 +557,11 @@ def test_another_councillors_file_on_a_persons_page_is_not_theirs() -> None:
     subject = "Ośw.majątkowe stan na 31.12.2023 - Mariusz Kędziora"
     title = f"{subject} - oświadczenia majątkowe kadencja 2018 - 2023 - Rada Miejska"
     row = f"{subject} - opublikowano 2024-04-26"
-    kogut = "Ł. Kogut ośw. majątkowe stan na 31.12.23.pdf"
+    kopuj = "Ł. Kopuj ośw. majątkowe stan na 31.12.23.pdf"
     own = "Ośw. na 2 m-ce przed końcem kadencji (3).pdf"
     links = [
         LinkContext(
-            GLOGOW_FILES + "0ecda57323d16b0295f87b63cde1e2/download", kogut, row
+            GLOGOW_FILES + "0ecda57323d16b0295f87b63cde1e2/download", kopuj, row
         ),
         LinkContext(GLOGOW_FILES + "2fd01edac54d1992595dc86b14e033/download", own, row),
     ]
@@ -593,6 +597,6 @@ def test_a_gdpr_clause_a_guide_and_a_template_are_nobodys_declarations() -> None
         LinkContext(f"{GLOGOW_FILES}{i}/download", label)
         for i, label in enumerate(labels)
     ]
-    seeker = Seeker.of("ks", "Kazimierz", "Borecki")
+    seeker = Seeker.of("ks", "Kazimierz", "Balonowski")
     found = candidates(page, title, links, [seeker], declared=True)
     assert [(c.key, c.anchor) for c in found] == [("", labels[-1])]

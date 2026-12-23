@@ -102,11 +102,11 @@ def table(name: str, files: list[tuple[str, str]]) -> str:
         f"<tr><td>2026</td><td>29.04.2026</td><td>Radny(a)</td><td>"
         f'<a href="{url}" target="_blank" class="financial-disclosure--attachment'
         f'--link">{label}</a></td><td class="financial-disclosure--single--table--'
-        'infocol">Wprowadził: Małgorzata Wójcik / BBI (06.05.2026 14:23)</td></tr>'
+        'infocol">Wprowadził: Anna Nowak / ABC (06.05.2026 14:23)</td></tr>'
         for url, label in files
     )
     return (
-        f"<h2>{name} (ur. 24.05.1970)</h2>"
+        f"<h2>{name} (ur. 11.02.1970)</h2>"
         '<table class="financial-disclosure--single--table"><thead><tr>'
         "<th>Rok złożenia</th><th>Data dokumentu</th><th>Stanowisko</th>"
         f"<th>Załącznik</th><th>Informacje</th></tr></thead><tbody>{rows}"
@@ -163,7 +163,7 @@ def test_the_walk_finds_a_seeker_through_the_apps_search(tmp_path):
         # The list's first page: people far from the seeker.
         APP: html(
             TITLE,
-            page(form() + person_item(2376, "Abramowicz Anna", "Szpital Miejski")),
+            page(form() + person_item(2376, "Atlasowska Anna", "Szpital Miejski")),
         ),
         query.url: html(
             TITLE,
@@ -261,18 +261,16 @@ def test_a_list_of_those_obliged_to_file_is_nobodys_declaration():
 
 
 def test_another_persons_double_surname_is_not_the_seekers():
-    """The app lists Góralczyk - Niewiadomska Małgorzata (MOPS) beside the
+    """The app lists Główkacz - Niewiadomska Małgorzata (MOPS) beside the
     councillor Niewiadomska-Cudak Małgorzata: the walk took two of the
     other's files for the councillor's (11-13)."""
     councillor = Seeker.of("n", "Małgorzata", "NIEWIADOMSKA-CUDAK", "Krystyna")
     # Her search's answer lends the other's page nobody.
-    other = LinkContext(person_url(519), "Góralczyk - Niewiadomska Małgorzata")
+    other = LinkContext(person_url(519), "Główkacz - Niewiadomska Małgorzata")
     own = LinkContext(person_url(1285), "Niewiadomska-Cudak Małgorzata")
     assert named_by_label(other, [councillor]) == set()
     assert named_by_label(own, [councillor]) == {councillor.name}
-    said = LinkContext(
-        person_url(519), "Oświadczenie Góralczyk-Niewiadomska Małgorzata"
-    )
+    said = LinkContext(person_url(519), "Oświadczenie Główkacz-Niewiadomska Małgorzata")
     assert declarants(said, [councillor]) == set()
     files = f"{HOST}/files/bip/public"
     links = [
@@ -285,10 +283,10 @@ def test_another_persons_double_surname_is_not_the_seekers():
             "Korekta ośw. 29.04.2024",
         ),
         LinkContext(
-            f"{files}/BIP_MW_26/goralczyk-niewiadomska_malgorzata_260423.pdf",
-            "goralczyk-niewiadomska_malgorzata_260423.pdf",
+            f"{files}/BIP_MW_26/glowkacz-niewiadomska_malgorzata_260423.pdf",
+            "glowkacz-niewiadomska_malgorzata_260423.pdf",
         ),
-        LinkContext(f"{files}/BIP_SS_24/x.pdf", "Góralczyk - Niewiadomska Małgorzata"),
+        LinkContext(f"{files}/BIP_SS_24/x.pdf", "Główkacz - Niewiadomska Małgorzata"),
     ]
     found = candidates(APP, TITLE, links, [councillor])
     assert [c.url.rsplit("/", 1)[-1] for c in found if c.key == "n"] == [
@@ -307,13 +305,13 @@ def test_another_persons_double_surname_is_not_the_seekers():
         f"{HOST}/om", "Oświadczenia majątkowe radnych", slugs, [councillor]
     )
     assert [c.key for c in kept] == ["n", "n"]
-    # A seeker of one surname keeps a second: Bartosiak files as
-    # Bartosiak-Sikorzyńska.
-    single = Seeker.of("b", "Małgorzata", "BARTOSIAK")
+    # A seeker of one surname keeps a second: Bibelociak files as
+    # Bibelociak-Próbnicka.
+    single = Seeker.of("b", "Małgorzata", "BIBELOCIAK")
     married = [
         LinkContext(
-            f"{files}/BIP_SS_24/bartosiak-sikorzynska_malgorzata_2024.pdf",
-            "bartosiak-sikorzynska_malgorzata_2024.pdf",
+            f"{files}/BIP_SS_24/bibelociak-probnicka_malgorzata_2024.pdf",
+            "bibelociak-probnicka_malgorzata_2024.pdf",
         )
     ]
     assert [c.key for c in candidates(APP, TITLE, married, [single])] == ["b"]

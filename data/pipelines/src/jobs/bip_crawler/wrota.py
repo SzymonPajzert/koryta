@@ -10,8 +10,8 @@ menu, up to 1,300 links. A council's declarations stand in one of two lists:
   (``aaData`` of ``id_dokumentu``, ``tresc``, ``data_utworzenia``); a
   document's files are on its own page alone,
   ``?id=N&action=details&document_id=M``. A row names the person (Chełm:
-  "Longin Bożeński"), or the list does, a list a person (powiat zamojski:
-  "Adamczuk Agnieszka Katarzyna", its rows "Dokument za 2025 rok"). The walk saw
+  "Lucjan Bajkoński"), or the list does, a list a person (powiat zamojski:
+  "Atrapczuk Agnieszka Katarzyna", its rows "Dokument za 2025 rok"). The walk saw
   an empty table: 22 units, 226 candidacies, none found on 10-31.
 - a persons list, ``#person-assets-accordion``: a card a person, their name in
   its header, each file linked by an icon in its body ("Pobierz"), so neither
@@ -231,7 +231,7 @@ class Wrota:
 
 def persons(content: bytes, url: str) -> dict[str, str]:
     """A persons list's files, each with its card's person and its own line:
-    {address: "Basak Tomasz | 2024 oświadczenie majątkowe na dwa miesiące ..."}."""
+    {address: "Balonak Tomasz | 2024 oświadczenie majątkowe na dwa miesiące ..."}."""
     if b"person-assets-accordion" not in content:
         return {}
     soup = BeautifulSoup(content, "lxml")

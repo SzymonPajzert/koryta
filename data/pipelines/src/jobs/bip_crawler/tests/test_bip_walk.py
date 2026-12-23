@@ -49,7 +49,7 @@ def test_walk_takes_the_units_keys_and_names_asked() -> None:
     assert [r.key for r in chosen(PEOPLE, {"020800"}, person="LUKASZ")] == ["b"]
     assert [r.key for r in chosen(PEOPLE, {"021203"}, person="szczesna")] == ["c"]
     assert chosen(PEOPLE, {"999999"}) == []
-    assert folded("Łukasz Ćwik") == "lukasz cwik"
+    assert folded("Łukasz Ćwiartnik") == "lukasz cwiartnik"
 
 
 def test_walk_counts_a_downloaded_file_once() -> None:

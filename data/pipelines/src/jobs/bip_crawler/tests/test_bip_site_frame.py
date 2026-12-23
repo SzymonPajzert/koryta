@@ -39,29 +39,29 @@ def biuletyn(title: str, content: str) -> str:
 
 
 def test_a_menu_file_on_a_persons_page_is_not_theirs():
-    # Karczew's page of Tadeusz Płaczek: his declaration in the article, and
+    # Karczew's page of Tadeusz Płytkarz: his declaration in the article, and
     # the left menu's "Statut", which was stored as his declaration too (11-13).
     page = "https://bip.karczew.pl/?bip=2&cid=785&id=4369"
     title = (
-        "Tadeusz Marek Płaczek - Za 2023 rok - VIII Kadencja - Rada Miejska - "
+        "Tadeusz Marek Płytkarz - Za 2023 rok - VIII Kadencja - Rada Miejska - "
         "Oświadczenia majątkowe - BIP - Urząd Miejski w Karczewie"
     )
     html = biuletyn(
         title,
         '<h2 class="h1-tytul aktualnosci-tytul"><span class="ariaonly">Treść '
-        "zakładki</span>Tadeusz Marek Płaczek</h2>"
+        "zakładki</span>Tadeusz Marek Płytkarz</h2>"
         '<div class="aktualnosci-tresc"><p><strong>Wyłączenia jawności części B '
         "oświadczeń majątkowych dokonali pracownicy Biura Rady</strong></p>"
         '<p><a title="PDF" href="fls/bip_pliki/2024_05/BIPF61930202C92C3Z/'
-        '2023_Tadeusz_Marek_Placzek_anoni_spr.pdf">Treść</a></p></div>',
+        '2023_Tadeusz_Marek_Plytkarz_anoni_spr.pdf">Treść</a></p></div>',
     )
     title, links = extract_link_contexts(html, page, UTF8)
     statut = next(x for x in links if x.url.endswith("501.pdf"))
     assert statut.frame
-    placzek = Seeker.of("p", "Tadeusz", "Płaczek", "Marek")
-    found = candidates(page, title, links, [placzek])
+    plytkarz = Seeker.of("p", "Tadeusz", "Płytkarz", "Marek")
+    found = candidates(page, title, links, [plytkarz])
     assert [c.url.rsplit("/", 1)[-1] for c in found] == [
-        "2023_Tadeusz_Marek_Placzek_anoni_spr.pdf"
+        "2023_Tadeusz_Marek_Plytkarz_anoni_spr.pdf"
     ]
 
 
@@ -70,7 +70,7 @@ def test_a_persons_own_file_beside_the_menu_is_still_theirs():
     # article, labelled "OTWÓRZ/POBIERZ".
     page = "https://chybie.biuletyn.net/?bip=2&cid=141&id=2319"
     title = (
-        "Oświadczenie majątkowe - początek kadencji - Janusz Żydek -Wójt Gminy - "
+        "Oświadczenie majątkowe - początek kadencji - Janusz Żetonek -Wójt Gminy - "
         "Pracownicy samorządowi - Oświadczenia majątkowe - OŚWIADCZENIA "
         "MAJĄTKOWE - MENU PRZEDMIOTOWE - BIP - Urząd Gminy w Chybiu"
     )
@@ -83,8 +83,8 @@ def test_a_persons_own_file_beside_the_menu_is_still_theirs():
         'target="_blank" rel="noopener">OTWÓRZ/POBIERZ</a></p></div>',
     )
     title, links = extract_link_contexts(html, page, UTF8)
-    zydek = Seeker.of("z", "Janusz", "Żydek")
-    found = candidates(page, title, links, [zydek])
+    zetonek = Seeker.of("z", "Janusz", "Żetonek")
+    found = candidates(page, title, links, [zetonek])
     assert [(c.key, c.url.rsplit("/", 1)[-1], c.declaration_like) for c in found] == [
         ("z", "2024_Wojt_Chybie_-_na_rozpoczecie_kadencji.pdf", True)
     ]
@@ -140,24 +140,24 @@ def test_a_menu_drawn_twice_lends_its_file_from_neither_copy():
     title, links = extract_link_contexts(html, page, UTF8)
     (menu_file,) = [x for x in links if x.url.endswith(".pdf")]
     assert menu_file.frame
-    harmata = Seeker.of("h", "Agnieszka", "Harmata", "Maria")
-    found = candidates(page, title, links, [harmata], lender=harmata.name)
+    hulajnoga = Seeker.of("h", "Agnieszka", "Hulajnoga", "Maria")
+    found = candidates(page, title, links, [hulajnoga], lender=hulajnoga.name)
     assert found == []
     # Nor is it the council's file that names nobody.
-    assert candidates(page, title, links, [harmata], declared=True) == []
+    assert candidates(page, title, links, [hulajnoga], declared=True) == []
 
 
 def test_the_content_file_of_a_template_with_its_menu_twice_is_lent():
     # Lębork, the same template: the burmistrz's page, his file in its table.
     page = (
         "https://bip.um.lebork.pl/artykul/"
-        "oswiadczenie-majatkowe-burmistrza-miasta-leborka-pana-jaroslawa-litwina"
+        "oswiadczenie-majatkowe-burmistrza-miasta-leborka-pana-jaroslawa-latawina"
     )
     html = menu_twice(
         "Oświadczenie majątkowe Burmistrza Miasta Lęborka – Pana Jarosława "
-        "Litwina | BIP - Urząd Miejski w Lęborku",
+        "Latawina | BIP - Urząd Miejski w Lęborku",
         '<h1 class="h3 my-3 my-md-4">Oświadczenie majątkowe Burmistrza Miasta '
-        "Lęborka – Pana Jarosława Litwina</h1><hr />"
+        "Lęborka – Pana Jarosława Latawina</h1><hr />"
         '<h2 class="h4 my-3 my-md-4">Załączniki do pobrania</h2>'
         '<div class="table-responsive-sm mb-4"><table class="table table-striped">'
         "<thead><tr><th>Plik</th><th>Nazwa</th><th>Data dodania</th><th>Pobrań</th>"
@@ -167,8 +167,8 @@ def test_the_content_file_of_a_template_with_its_menu_twice_is_lent():
         "</a></td><td>2026-06-22 11:03:13</td><td>83</td></tr></tbody></table></div>",
     )
     title, links = extract_link_contexts(html, page, UTF8)
-    litwin = Seeker.of("l", "Jarosław", "Litwin")
-    found = candidates(page, title, links, [litwin])
+    latawin = Seeker.of("l", "Jarosław", "Latawin")
+    found = candidates(page, title, links, [latawin])
     assert [c.url.rsplit("/", 1)[-1] for c in found] == ["lebork-burmistrz.pdf"]
 
 
@@ -200,7 +200,7 @@ def test_a_footer_is_not_under_the_last_heading_of_the_content():
 
 
 def test_a_menu_banner_is_not_the_declaration_of_the_seeker_a_link_named():
-    # Lwówek Śląski (11-13): a link naming Zdzisława Trzaska led the walk to
+    # Lwówek Śląski (11-13): a link naming Zdzisława Trampolina led the walk to
     # the declarations search page, and the left menu's banner (rodo.pdf, a
     # picture for a label) became her declaration.
     page = "https://bip.lwowekslaski.pl/oswiadczenia"
@@ -223,8 +223,8 @@ def test_a_menu_banner_is_not_the_declaration_of_the_seeker_a_link_named():
     title, links = extract_link_contexts(html, page, UTF8)
     (rodo,) = [x for x in links if x.url.endswith("rodo.pdf")]
     assert rodo.frame
-    trzaska = Seeker.of("t", "Zdzisława", "Trzaska")
-    assert candidates(page, title, links, [trzaska], lender=trzaska.name) == []
+    trampolina = Seeker.of("t", "Zdzisława", "Trampolina")
+    assert candidates(page, title, links, [trampolina], lender=trampolina.name) == []
 
 
 def test_a_menu_file_that_says_declaration_is_still_the_councils():

@@ -681,11 +681,11 @@ def test_a_bip_that_does_not_answer_is_kept_not_one_another_page_links(tmp_path)
             f'<a href="{bip}">/https://bip-ugradzilow.podlaskie.eu/</a>',
         ),
         bip: html("BIP", f'<a href="{bip}/oswiadczenia">Oświadczenia majątkowe</a>'),
-        **declarations(bip, "Grzegorz Chyliński"),
+        **declarations(bip, "Grzegorz Cyrkliński"),
     }
     web = Web(sites)
     seeds = {"u1": UnitSeed("u1", www_urls=["https://radzilow.pl/"])}
-    rows = [row("c", "u1", "Grzegorz", "Chyliński")]
+    rows = [row("c", "u1", "Grzegorz", "Cyrkliński")]
     store = walk(tmp_path, web, seeds, rows)
     assert store.units["u1"].roots == [old]
     assert (store.outcomes["c"].status, store.outcomes["c"].reason) == (
@@ -716,7 +716,7 @@ def test_a_bip_that_keeps_the_crawler_out_is_kept_never_another_bodys(tmp_path):
         f"{powiat}/": html(
             "BIP Starostwa", f'<a href="{powiat}/oswiadczenia">Oświadczenia</a>'
         ),
-        **declarations(powiat, "Krzysztof Kaczmarek"),
+        **declarations(powiat, "Krzysztof Kartomarek"),
     }
     web = Web(sites)
     seeds = {
@@ -724,7 +724,7 @@ def test_a_bip_that_keeps_the_crawler_out_is_kept_never_another_bodys(tmp_path):
             "u1", www_urls=["http://www.budzyn.pl"], names=["Urząd Gminy Budzyń"]
         )
     }
-    rows = [row("k", "u1", "Krzysztof", "Kaczmarek")]
+    rows = [row("k", "u1", "Krzysztof", "Kartomarek")]
     store = walk(tmp_path, web, seeds, rows, lambda url: "bip.budzyn.pl" not in url)
     assert store.units["u1"].roots == ["https://bip.budzyn.pl/budzyn/"]
     assert (store.outcomes["k"].status, store.outcomes["k"].reason) == (
@@ -839,7 +839,7 @@ def test_each_start_hosts_sitemaps_are_read(tmp_path):
     # were read, and the walk found 0 of 8 where it had found 5 (11-18).
     old = "http://www.ustron.bip.info.pl/"
     bip = "https://bip.ustron.pl"
-    page = f"{bip}/artykul/28154-oswiadczenie-majatkowe-radny-pawel-waszek"
+    page = f"{bip}/artykul/28154-oswiadczenie-majatkowe-radny-pawel-wazonek"
     sites = {
         "https://miasto.ustron.pl": html(
             "Urząd Miasta Ustroń",
@@ -855,10 +855,10 @@ def test_each_start_hosts_sitemaps_are_read(tmp_path):
             f"<urlset><url><loc>{page}</loc></url></urlset>".encode(),
         ),
         page: html(
-            "Oświadczenie majątkowe - radny Paweł Waszek",
-            f'<a href="{bip}/f/1.pdf">radny Paweł Waszek.pdf</a>',
+            "Oświadczenie majątkowe - radny Paweł Wazonek",
+            f'<a href="{bip}/f/1.pdf">radny Paweł Wazonek.pdf</a>',
         ),
-        f"{bip}/f/1.pdf": (200, "application/pdf", PDF + b"waszek"),
+        f"{bip}/f/1.pdf": (200, "application/pdf", PDF + b"wazonek"),
     }
     web = Web(sites)
     seeds = {
@@ -866,7 +866,7 @@ def test_each_start_hosts_sitemaps_are_read(tmp_path):
             "u1", www_urls=["https://miasto.ustron.pl"], names=["URZĄD MIASTA USTROŃ"]
         )
     }
-    rows = [row("w", "u1", "Paweł", "Waszek")]
+    rows = [row("w", "u1", "Paweł", "Wazonek")]
     store = walk(tmp_path, web, seeds, rows, sitemaps=True)
     assert store.units["u1"].roots == [old, f"{bip}/"]
     assert store.outcomes["w"].status == "found"
@@ -890,7 +890,7 @@ def test_the_bip_the_websites_own_bip_page_leads_to_is_walked_too(tmp_path):
         f"{new}/": html(
             "BIP Bieżuń", f'<a href="{new}/oswiadczenia">Oświadczenia majątkowe</a>'
         ),
-        **declarations(new, "Barbara Rogowska"),
+        **declarations(new, "Barbara Rodzynkowska"),
     }
     web = Moved(sites, {own: f"{new}/"})
     seeds = {
@@ -900,7 +900,7 @@ def test_the_bip_the_websites_own_bip_page_leads_to_is_walked_too(tmp_path):
             names=["Urząd Miasta i Gminy Bieżuń"],
         )
     }
-    store = walk(tmp_path, web, seeds, [row("r", "u1", "Barbara", "Rogowska")])
+    store = walk(tmp_path, web, seeds, [row("r", "u1", "Barbara", "Rodzynkowska")])
     assert store.units["u1"].roots == [f"{new}/", old]
     assert store.outcomes["r"].status == "found"
 
@@ -1009,7 +1009,7 @@ def test_an_archive_bip_is_never_the_one_a_website_starts_from(tmp_path):
             "Organy władzy samorządowej",
             f'<a href="{own}/oswiadczenia">Oświadczenia majątkowe</a>',
         ),
-        **declarations(own, "Sylwia Feliga"),
+        **declarations(own, "Sylwia Falsyfa"),
     }
     web = Web(sites)
     seeds = {
@@ -1017,7 +1017,7 @@ def test_an_archive_bip_is_never_the_one_a_website_starts_from(tmp_path):
             "u1", www_urls=["https://gminarybno.com"], names=["Urząd Gminy Rybno"]
         )
     }
-    store = walk(tmp_path, web, seeds, [row("f", "u1", "Sylwia", "Feliga")])
+    store = walk(tmp_path, web, seeds, [row("f", "u1", "Sylwia", "Falsyfa")])
     assert store.units["u1"].roots == ["https://gminarybno.com"]
     assert store.outcomes["f"].status == "found"
     assert not any("e-bip.pl" in call for call in web.calls)
