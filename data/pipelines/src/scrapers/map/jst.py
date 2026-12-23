@@ -416,7 +416,10 @@ class JstIndex:
     def _fuzzy(
         self, level: Level, core: str, within_wojewodztwo: str | None
     ) -> list[Unit]:
-        """Closest name inside one wojewodztwo, above 0.80.
+        """Every unit of the closest name inside one wojewodztwo, above 0.80.
+
+        Every one, because a town and the villages around it often share a name,
+        and the prefix is what tells them apart (`resolve`).
 
         Restricted to the seat's wojewodztwo on purpose: unrestricted, a fuzzy
         match over 2,479 gmina names finds a plausible wrong answer for almost
@@ -430,11 +433,9 @@ class JstIndex:
             for u in self.units
             if u.level == level and u.wojewodztwo == within_wojewodztwo
         ]
-        if not pool:
-            return []
-        names = {normalise(u.name): u for u in pool}
-        matches = difflib.get_close_matches(core, list(names), n=1, cutoff=0.80)
-        return [names[matches[0]]] if matches else []
+        names = [normalise(u.name) for u in pool]
+        closest = difflib.get_close_matches(core, names, n=1, cutoff=0.80)
+        return [u for u, name in zip(pool, names, strict=True) if name in closest]
 
 
 def _missing(value) -> bool:

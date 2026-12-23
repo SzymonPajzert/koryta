@@ -55,6 +55,9 @@ def index() -> JstIndex:
         ("08", "04", "01", "1", "Nowa Sól"),
         ("08", "04", "05", "2", "Nowa Sól"),
         ("04", "14", "06", "3", "Nowe"),
+        # A town whose genitive drops a vowel, and the villages round it
+        ("30", "28", "01", "1", "Wągrowiec"),
+        ("30", "28", "07", "2", "Wągrowiec"),
     ]
     return JstIndex.from_terc(
         pd.DataFrame(rows, columns=["WOJ", "POW", "GMI", "RODZ", "NAZWA"])
@@ -264,6 +267,14 @@ class TestResolve(unittest.TestCase):
         # wrong answer for almost anything, so there is no fuzzy pass without one
         self.assertIsNone(self.index.resolve("GMINA NAWOJOWWA"))
         self.assertEqual(self.index.resolve("GMINA NAWOJOWWA", "12"), "1210122")
+
+    def test_a_fuzzy_match_still_tells_the_town_from_the_villages(self):
+        # PEC Wagrowiec, KRS 0000034074: the genitive is not a stem of the name
+        self.assertEqual(self.index.resolve("GMINA MIASTA WĄGROWCA", "30"), "3028011")
+        # No odpis on file words the other two. A bare name says neither, so it
+        # is the powiat, as for an exact match.
+        self.assertEqual(self.index.resolve("GMINA WIEJSKA WĄGROWCA", "30"), "3028072")
+        self.assertEqual(self.index.resolve("GMINA WĄGROWCA", "30"), "3028")
 
 
 if __name__ == "__main__":
