@@ -29,9 +29,13 @@ test.describe("Map Stats", () => {
     const match = titleText?.match(/\((\d+)\s+os/);
     const mapPeopleCount = match ? parseInt(match[1], 10) : 0;
 
-    // Set up an interceptor to catch the request made by the side panel
-    const nodesRequestPromise = page.waitForResponse((response) =>
-      response.url().includes("/api/nodes?type=person"),
+    // Set up an interceptor to catch the request made by the side panel. The
+    // page asks for the people of every region as it opens, so the one waited
+    // for has to name a region.
+    const nodesRequestPromise = page.waitForResponse(
+      (response) =>
+        response.url().includes("/api/nodes?type=person") &&
+        response.url().includes("teryt="),
     );
 
     // Click the region. The page may still be mid-hydration - the markup is
