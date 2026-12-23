@@ -256,6 +256,9 @@ async function placeRegions(
         type: "region",
         teryt: payload.teryt,
         published: true,
+        // None to have, said as /api/stats/computeNodes says it: the night's
+        // invariants take a node without the field for one that lost it.
+        revisions: null,
         ...(offices.length > 0 ? { offices } : {}),
       }),
     );

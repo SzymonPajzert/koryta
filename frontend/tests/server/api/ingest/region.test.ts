@@ -313,8 +313,10 @@ describe("POST /api/ingest/region", () => {
         teryt: "2215102",
         published: true,
         offices: [WEJHEROWO_WIEJSKA],
-        // What a listing filters on, before anything has counted it.
+        // What a listing filters on, before anything has counted it, and what
+        // the night's invariants ask of every node.
         stats: { nodeGroupSize: 0, isApproved: true },
+        revisions: null,
       });
       expect(store.edges!.edge_teryt2215_teryt2215102_owns).toEqual({
         source: "teryt2215",
