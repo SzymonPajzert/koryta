@@ -3,10 +3,7 @@ import {
   type Firestore,
   type Query,
 } from "firebase-admin/firestore";
-import {
-  storedAggregate,
-  warsawSixHourWindow,
-} from "~~/server/utils/storedAggregate";
+import { storedAggregate } from "~~/server/utils/storedAggregate";
 import {
   bucketNotes,
   bucketPeople,
@@ -20,6 +17,7 @@ import {
   type VotesBreakdown,
 } from "~~/server/utils/databaseStats";
 import { isPipelineUid } from "~~/server/utils/activityStats";
+import { warsawDate } from "~~/shared/dates";
 import type { NoteSource, VoteDocument } from "~~/shared/model";
 
 export type DatabaseStats = {
@@ -62,8 +60,9 @@ export type DatabaseStats = {
  * cost. The page it feeds used to stream the entire `votes` collection - uids
  * included - into the browser and count it there.
  *
- * Counted once per six-hour Warsaw window for each backend and stored in
- * `stats`, which every instance reads; see `server/utils/storedAggregate.ts`.
+ * Counted once a Warsaw day for each backend (decision on 2026-12-23) and
+ * stored in `stats`, which every instance reads; see
+ * `server/utils/storedAggregate.ts`.
  */
 export default defineCachedEventHandler(
   async (): Promise<DatabaseStats> => {
@@ -71,22 +70,19 @@ export default defineCachedEventHandler(
     return storedAggregate({
       db,
       name: "databaseStats",
-      period: warsawSixHourWindow(),
+      period: warsawDate(),
       compute: () => countDatabase(db),
     });
   },
-  // Six hours, up from ten minutes. This is a census of the whole database -
-  // every person, every note, every vote read - and it was 325,248 Firestore
-  // reads in 28 hours across 106 calls, 16% of everything the site read. The
-  // page it feeds is a snapshot of a corpus that a day's crawling moves by
-  // fractions of a percent, and `generatedAt` is in the response precisely so
-  // that it can say how old the numbers are. Nobody is waiting on this the way
-  // they wait on a page they just edited.
+  // How long an instance answers from its own memory before it asks for the
+  // stored copy again. The page is a snapshot of a corpus that a day's crawling
+  // moves by fractions of a percent, and `generatedAt` is in the response so
+  // that it can say how old the numbers are.
   { name: "stats-database", maxAge: 21600, swr: true },
 );
 
-/** Every person, place, note and vote read: ~130,000 documents a run in
- * November 2026. */
+/** Every person, place, note and vote read: ~190,000 documents a run in
+ * December 2026. */
 async function countDatabase(db: Firestore): Promise<DatabaseStats> {
   const nodes = db.collection("nodes");
 

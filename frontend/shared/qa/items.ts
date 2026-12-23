@@ -251,6 +251,7 @@ export { default as stanowiska_chmurka_w_kolejnosci_linii } from "./items/stanow
 export { default as stanowiska_trzecia_zakladka } from "./items/stanowiska-trzecia-zakladka";
 export { default as stare_adresy_przenosza_na_stale } from "./items/stare-adresy-przenosza-na-stale";
 export { default as start_kampania_w_plausible } from "./items/start-kampania-w-plausible";
+export { default as statystyki_bazy_raz_dziennie } from "./items/statystyki-bazy-raz-dziennie";
 export { default as statystyki_bez_migracji } from "./items/statystyki-bez-migracji";
 export { default as statystyki_kafelki } from "./items/statystyki-kafelki";
 export { default as statystyki_kafelki_i_paski_to_linki } from "./items/statystyki-kafelki-i-paski-to-linki";
