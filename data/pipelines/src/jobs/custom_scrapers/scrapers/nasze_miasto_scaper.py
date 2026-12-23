@@ -42,7 +42,10 @@ class NaszeMiastoScraper(UrlScraper):
         response = r.get(url, headers=self.headers, impersonate='chrome')
         soup = BeautifulSoup(response.text, 'html.parser')
         all_links = soup.find_all('a')
-        groups = [link['data-name'].replace('-', '') for link in soup.find_all('li')]
+        # str(): BeautifulSoup types any attribute as text or a list of it.
+        groups = [
+            str(link['data-name']).replace('-', '') for link in soup.find_all('li')
+        ]
         cities = [link['data-name'] for link in all_links]
         cities = [c for c in cities if c not in groups]
         return cities
