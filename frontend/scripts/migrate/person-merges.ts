@@ -25,6 +25,7 @@ import { sortParties } from "../../shared/misc";
 import { asArray, pageIsPublic } from "../../shared/model";
 import { sameParties } from "../../shared/pageParties";
 import { lastWords, partyNames, saidByPerson } from "../ops/publish-people";
+import type { Settled } from "./page-fixes";
 import { recording, rehearsal, type Recording } from "./receipt";
 
 /**
@@ -96,6 +97,14 @@ export type Counts = {
   raised: number;
   merges: number;
   hidden: number;
+  /** What page-fixes.ts does: relations put up, jobs corrected, proposals
+   * settled and the mails about them. */
+  up: number;
+  corrected: number;
+  approved: number;
+  rejected: number;
+  mailed: number;
+  wikipedia: number;
   done: number;
   refused: number;
   /** Pinned lists changed, and those an undo would change (`PinnedLists`). */
@@ -112,6 +121,11 @@ export type Run = {
   say: (line: string) => void;
   /** Commits what a step recorded, its receipt saved first. */
   commit: (work: Recording, page: string, name: string) => Promise<void>;
+  /** Whose verdicts on proposals the plan holds. */
+  reviewer?: string;
+  /** Mails the authors of the proposals a commit settled. A rehearsal mails
+   * nobody. */
+  tell: (settled: readonly Settled[]) => Promise<void>;
 };
 
 /** `registerEntry` of the person ingest: the number in a rejestr.io link, else
@@ -190,9 +204,12 @@ function onlyCopySays(copy: Fields, run: Fields): string[] {
   );
 }
 
-const HIDDEN = "was hidden by a person";
+export const HIDDEN = "was hidden by a person";
 
-async function hiddenByPerson(db: Firestore, edge: string): Promise<boolean> {
+export async function hiddenByPerson(
+  db: Firestore,
+  edge: string,
+): Promise<boolean> {
   return saidByPerson((await lastWords(db, [edge])).get(edge), "unpublish");
 }
 

@@ -9,6 +9,7 @@ import {
   unpublishEdgeInBatch,
 } from "../../server/utils/edgePublication";
 import { edgeDocumentId, edgeIdentity } from "../../server/utils/edges";
+import { campaignQueue } from "../../server/utils/mailCampaigns";
 import { readPersonPage } from "../../server/utils/pageParties";
 import {
   createRevisionTransaction,
@@ -17,10 +18,10 @@ import {
 import type { EdgeLike } from "../../server/utils/edges";
 import { CONTENT_CHANGED_AT } from "../../shared/lastmod";
 import { withOwnParties } from "../../shared/mainParty";
-import { sortParties } from "../../shared/misc";
+import { partyColors, sortParties } from "../../shared/misc";
 import { asArray, pageIsPublic } from "../../shared/model";
-import { sameParties } from "../../shared/pageParties";
-import { partyFloor, showsCandidacyAndPaidPost } from "../../shared/partyFloor";
+import { partiesAfterApproval, sameParties } from "../../shared/pageParties";
+import { showsCandidacyAndPaidPost } from "../../shared/partyFloor";
 import {
   connect,
   openFile,
@@ -31,6 +32,17 @@ import {
   UsageError,
   whyNotNow,
 } from "../ops/publish-people";
+import {
+  correctionSchema,
+  correctJobs,
+  proposalSchema,
+  publicationSchema,
+  putUpRelations,
+  settleProposals,
+  tellAuthors,
+  whyNoMail,
+  withTags,
+} from "./page-fixes";
 import {
   AUTHOR,
   checkEdge,
@@ -137,6 +149,37 @@ export { checkEdge, entryOf } from "./person-merges";
  *     that stays names the plan's `parties`, not both lists together, and takes
  *     over the runs removed as a namesake's: the night reads them off the page.
  *
+ * And for what an admin would otherwise do by hand, press by press
+ * (page-fixes.ts):
+ *   - `settle`: a waiting proposal approved or rejected, as from the review
+ *     queue and in the name of the plan's `reviewer`. Its author is mailed once
+ *     the page is committed, unless an import or the reviewer wrote it. The run
+ *     stops once the site has sent a day's mails, and goes on from there when it
+ *     is run another day. An undo takes no mail back.
+ *     Most old proposals are a whole page of months ago, and approved as filed
+ *     they would take off what it has learned since: `set` names the fields to
+ *     approve, over the page as it stands.
+ *   - `set_jobs`: the role, the start or the end of a job, as the relation
+ *     dialog corrects them. The import knows a job by its role and start: one
+ *     corrected to other than the register's gets the register's beside it.
+ *   - `publish_edges`: a hidden relation put up, as from the publish dialog. No
+ *     candidacy: those are publish-runs.ts's.
+ *   - `add_parties`, `add_connected_parties` and `set_main_party`: the tags on
+ *     a person's page, as the tag menu saves them, but that a list nobody has
+ *     pinned stays the night's, which only adds to it. A main party pins it, and
+ *     so does a party of their own made a tie: the night would choose its own,
+ *     and add the party back.
+ *   - `set_wikipedia`: the article the page links, "" for none, for good.
+ * Such a step may be about a company's page too, but a job, a run and a party
+ * are fixed on their person's.
+ *
+ * A page's proposals are settled first, as each is about the page or a relation
+ * as it stands. Then come the relations that come off, move or fold, the
+ * corrections, which are written over an approved proposal, and the relations
+ * that go up, as corrected. The page's own fields are last: its parties follow
+ * from the relations that show by then, and what the step says of a field goes
+ * over what an approved proposal said of it.
+ *
  * WHAT IT WILL NOT DO, each reported and skipped rather than guessed:
  *   - touch a page whose link is not the one the review saw - somebody has
  *     changed it since, so the review is out of date - nor, where it puts a
@@ -151,6 +194,10 @@ export { checkEdge, entryOf } from "./person-merges";
  *   - merge two pages of two register entries or two birth dates, a public page
  *     into a draft, a pair whose name, link, description or parties are not what
  *     the review saw, or one that takes over 400 writes;
+ *   - settle a proposal that says something else than the review saw, or would
+ *     take off a field the plan does not name; correct or put up a relation that
+ *     says something else by now or that a proposal waits on, nor put up one a
+ *     person hid or one of whose two pages is a draft;
  *   - remove a job or a candidacy again, or write a link or a birth date the
  *     page already has. A second run writes nothing.
  *
@@ -161,7 +208,8 @@ export { checkEdge, entryOf } from "./person-merges";
  * ten party lists people pinned, so a run says how many it would change, and how
  * many its undo would, before it writes anything.
  *
- * Every write is signed `migration:remove-namesake-jobs` (`isMigrationUid`).
+ * Every write is signed `migration:remove-namesake-jobs` (`isMigrationUid`), but
+ * a verdict on a proposal, which is the reviewer's.
  * Each removed or created relation fires `onEdgeWritten`, which recomputes its
  * page's stats - a few hundred of those. And like every script here it cannot
  * clear the Nitro handler cache that `/api/edges/delete` clears: a published
@@ -250,6 +298,21 @@ const result = z.object({
   elected: z.boolean(),
 });
 
+/** A party the site has a chip for: any other is stored and never seen. */
+const siteParty = z
+  .string()
+  .refine((name) => Object.hasOwn(partyColors, name), "not one of the site's");
+
+/** Whether a step puts a party tag on its page, or chooses the main one. */
+const tagsPage = (step: {
+  add_parties?: string[];
+  add_connected_parties?: string[];
+  set_main_party?: string;
+}) =>
+  !!step.add_parties?.length ||
+  !!step.add_connected_parties?.length ||
+  step.set_main_party !== undefined;
+
 export const planSchema = z.object({
   pages: z.array(
     z
@@ -258,7 +321,8 @@ export const planSchema = z.object({
         /** The register link the page carried when it was reviewed. */
         expect_link: z.string().nullable(),
         set_link: z.string().min(1).optional(),
-        /** The birth date the page stored when it was reviewed. */
+        /** The birth date the page stored when it was reviewed. A page may be
+         * held to it with none to set, as to its link. */
         expect_birth_date: z.string().nullable().optional(),
         /** The page's own entry's birth date, to replace another person's. */
         set_birth_date: isoDate.optional(),
@@ -272,12 +336,35 @@ export const planSchema = z.object({
         /** The parties the page named when it was reviewed. */
         expect_parties: z.array(z.string().min(1)).optional(),
         drop_parties: z.array(z.string().min(1)).default([]),
-        /** Whether the list left is set by hand from then on. */
-        pin_parties: z.boolean().default(true),
+        /** Parties to add as the person's own, and as ones they are only tied
+         * to: a full tag on the page, and a pale one. */
+        add_parties: z.array(siteParty).optional(),
+        add_connected_parties: z.array(siteParty).optional(),
+        /** The main party the page stored when it was reviewed. */
+        expect_main_party: z.string().nullable().optional(),
+        set_main_party: siteParty.optional(),
+        /** Whether the list left is set by hand from then on. Left out, it is
+         * where a party comes off, a main one is chosen or one of the page's
+         * own becomes a tie: the night would undo each. It is not where one is
+         * only added. */
+        pin_parties: z.boolean().optional(),
+        /** The Wikipedia link the page carried when it was reviewed. */
+        expect_wikipedia: z.string().nullable().optional(),
+        /** The link to leave, "" for none. */
+        set_wikipedia: z
+          .string()
+          .regex(/^(https:\/\/\w+\.wikipedia\.org\/wiki\/\S+)?$/, "no article")
+          .optional(),
         remove_mentions: z.array(mentionRemoval).default([]),
         remove_runs: z.array(runRemoval).default([]),
         set_elected: z.array(result).default([]),
         folds: z.array(foldSchema).default([]),
+        settle: z.array(proposalSchema).optional(),
+        set_jobs: z.array(correctionSchema).optional(),
+        publish_edges: z
+          .array(publicationSchema)
+          .max(EDGE_PUBLISH_CHUNK)
+          .optional(),
         unpublish: z.boolean().default(false),
       })
       .refine(
@@ -299,9 +386,38 @@ export const planSchema = z.object({
         (step) =>
           step.set_content === undefined || step.expect_content !== undefined,
         "A description to write needs the one the review saw (expect_content, null for none).",
-      ),
+      )
+      .refine(
+        (step) =>
+          step.set_wikipedia === undefined ||
+          step.expect_wikipedia !== undefined,
+        "A Wikipedia link to write needs the one the review saw (expect_wikipedia, null for none).",
+      )
+      .refine(
+        (step) => !tagsPage(step) || step.expect_parties !== undefined,
+        "A party to add needs the list the review saw (expect_parties).",
+      )
+      .refine(
+        (step) =>
+          step.set_main_party === undefined ||
+          step.expect_main_party !== undefined,
+        "A main party needs the one the review saw (expect_main_party, null for none).",
+      )
+      .transform((step) => ({
+        ...step,
+        pin_parties:
+          step.pin_parties ??
+          (step.drop_parties.length > 0 ||
+            step.set_main_party !== undefined ||
+            !!step.add_connected_parties?.some((party) =>
+              step.expect_parties?.includes(party),
+            )),
+      })),
   ),
   merges: z.array(mergeSchema).default([]),
+  /** Whose verdicts `settle` holds. They are signed so, and the reviewer's own
+   * proposals are mailed to nobody. */
+  reviewer: z.string().min(1).optional(),
 });
 
 const receiptSchema = z.object({
@@ -348,15 +464,7 @@ export function newPerson(page: NewPage): Record<string, unknown> {
 }
 
 export type PageVerdict =
-  | {
-      ok: true;
-      linkToWrite: string | undefined;
-      birthDateToWrite?: string | undefined;
-      contentToWrite?: string | undefined;
-      /** The parties left once the plan's are off. */
-      partiesToWrite?: string[] | undefined;
-    }
-  | { ok: false; why: string };
+  ({ ok: true } & ReturnType<typeof leftToWrite>) | { ok: false; why: string };
 
 function storedBirthDate(stored: Record<string, unknown>): string | null {
   return typeof stored.birthDate === "string" && stored.birthDate
@@ -367,6 +475,9 @@ function storedBirthDate(stored: Record<string, unknown>): string | null {
 function storedContent(stored: Record<string, unknown>): string {
   return typeof stored.content === "string" ? stored.content : "";
 }
+
+const storedArticle = (stored: Record<string, unknown>) =>
+  String(stored.wikipedia ?? "");
 
 /** The page's parties without the plan's, or undefined where there is nothing
  * to write: none of them is there and the list is already pinned, or is not to
@@ -386,19 +497,61 @@ export function partiesLeft(
   return sortParties(kept);
 }
 
-/** Whether a page is still the one the review saw, and whether its link,
+/** What a step may say about a page that is no person's: a company has
+ * relations to put up, proposals and a Wikipedia link too. */
+const ANY_PAGE = new Set<string>([
+  "page",
+  "expect_link",
+  "pin_parties",
+  "settle",
+  "publish_edges",
+  "expect_wikipedia",
+  "set_wikipedia",
+] satisfies (keyof PageStep)[]);
+
+const fitsAnyPage = (step: PageStep) =>
+  Object.entries(step).every(
+    ([key, value]) =>
+      ANY_PAGE.has(key) ||
+      !value ||
+      (Array.isArray(value) && value.length === 0),
+  );
+
+/** What the step says of the page's links, birth date, description and parties
+ * that the page does not say yet. */
+function leftToWrite(stored: Record<string, unknown>, step: PageStep) {
+  const {
+    set_link: link,
+    set_birth_date: born,
+    set_content: content,
+    set_wikipedia: article,
+  } = step;
+  return {
+    linkToWrite: entryOf(stored.rejestrIo) === entryOf(link) ? undefined : link,
+    birthDateToWrite: storedBirthDate(stored) === born ? undefined : born,
+    contentToWrite: storedContent(stored) === content ? undefined : content,
+    wikipediaToWrite: storedArticle(stored) === article ? undefined : article,
+    /** The parties left once the plan's are off. */
+    partiesToWrite: partiesLeft(stored, step.drop_parties, step.pin_parties),
+  };
+}
+
+/** Whether a page is still the one the review saw, and whether its links,
  * birth date, description and parties still need writing. */
 export function checkPage(
   stored: Record<string, unknown> | undefined,
   step: PageStep,
 ): PageVerdict {
   if (!stored) return { ok: false, why: "no such page" };
-  if (stored.type !== "person") return { ok: false, why: "not a person" };
+  if (stored.type !== "person" && !fitsAnyPage(step)) {
+    return { ok: false, why: "not a person" };
+  }
   if (stored.deleted === true || typeof stored.merged_into === "string") {
     return { ok: false, why: "removed or merged away since the review" };
   }
+  const left = leftToWrite(stored, step);
+  const linked = step.set_link !== undefined && left.linkToWrite === undefined;
   const now = entryOf(stored.rejestrIo);
-  const linked = step.set_link !== undefined && now === entryOf(step.set_link);
   if (!linked && now !== entryOf(step.expect_link ?? undefined)) {
     return {
       ok: false,
@@ -409,11 +562,11 @@ export function checkPage(
   }
   const born = storedBirthDate(stored);
   const dated =
-    step.set_birth_date !== undefined && born === step.set_birth_date;
+    step.set_birth_date !== undefined && left.birthDateToWrite === undefined;
   if (
-    step.set_birth_date !== undefined &&
+    step.expect_birth_date !== undefined &&
     !dated &&
-    born !== (step.expect_birth_date ?? null)
+    born !== step.expect_birth_date
   ) {
     return {
       ok: false,
@@ -422,26 +575,28 @@ export function checkPage(
         `${step.expect_birth_date ?? "none"}: re-review it`,
     };
   }
-  const content = storedContent(stored);
-  const described =
-    step.set_content !== undefined && content === step.set_content;
   if (
-    step.set_content !== undefined &&
-    !described &&
-    content !== (step.expect_content ?? "")
+    left.contentToWrite !== undefined &&
+    storedContent(stored) !== (step.expect_content ?? "")
   ) {
     return {
       ok: false,
       why: "its description changed since the review: re-review it",
     };
   }
-  return {
-    ok: true,
-    linkToWrite: linked ? undefined : step.set_link,
-    birthDateToWrite: dated ? undefined : step.set_birth_date,
-    contentToWrite: described ? undefined : step.set_content,
-    partiesToWrite: partiesLeft(stored, step.drop_parties, step.pin_parties),
-  };
+  const wikipedia = storedArticle(stored);
+  if (
+    left.wikipediaToWrite !== undefined &&
+    wikipedia !== (step.expect_wikipedia ?? "")
+  ) {
+    return {
+      ok: false,
+      why:
+        `links the article ${wikipedia || "none"} now, the review saw ` +
+        `${step.expect_wikipedia || "none"}: re-review it`,
+    };
+  }
+  return { ok: true, ...left };
 }
 
 /** A moved job as it is written on the other entry's page: the same fields,
@@ -468,6 +623,12 @@ const nothing = (): Counts => ({
   raised: 0,
   merges: 0,
   hidden: 0,
+  up: 0,
+  corrected: 0,
+  approved: 0,
+  rejected: 0,
+  mailed: 0,
+  wikipedia: 0,
   done: 0,
   refused: 0,
   pinned: 0,
@@ -508,26 +669,121 @@ async function pagesLinking(
     .map((doc) => doc.id);
 }
 
-/** The parties to leave on a page whose list stays the night's: „Inne” at
- * least, where a candidacy and a paid public post still show once `work` is
- * written. Undefined where the page names them already. */
-async function flooredParties(
-  db: Firestore,
-  work: Recording,
-  pageId: string,
-  left: string[],
-): Promise<string[] | undefined> {
-  const page = (await readPersonPage(db, pageId))!;
-  const relations = page.relations.map(({ id, data }) =>
+/** A person's relations once `work` is written, and the companies of their
+ * jobs. */
+async function relationsAfter(db: Firestore, work: Recording, pageId: string) {
+  const { relations, companyOf } = (await readPersonPage(db, pageId))!;
+  const after = relations.map(({ id, data }) =>
     work.after(db.collection("edges").doc(id), data),
   );
+  return { relations: after, companyOf };
+}
+
+/** The parties to leave on a page whose list stays the night's: those in
+ * `left`, those of the relations that went up or were approved live
+ * (`fileApprovedParties`), and „Inne” at least, where a candidacy and a paid
+ * public post show. Undefined where the page names them already. */
+function followingParties(
+  page: Record<string, unknown>,
+  left: string[],
+  live: readonly Record<string, unknown>[],
+  { relations, companyOf }: Awaited<ReturnType<typeof relationsAfter>>,
+): string[] | undefined {
   const floor =
-    pageIsPublic(page.data) &&
-    showsCandidacyAndPaidPost(relations, page.companyOf)
-      ? partyFloor({ parties: left, partiesSource: page.data.partiesSource })
+    pageIsPublic(page) && showsCandidacyAndPaidPost(relations, companyOf);
+  const person = {
+    parties: left,
+    partiesSource: page.partiesSource as string | undefined,
+  };
+  const parties = partiesAfterApproval(person, live, floor) ?? left;
+  return sameParties(asArray(page.parties as string[]), parties)
+    ? undefined
+    : parties;
+}
+
+/** Why a step's main party cannot be chosen, or null. */
+function mainPartyRefusal(
+  page: Record<string, unknown>,
+  { set_main_party: main, expect_main_party }: PageStep,
+  tags: NonNullable<ReturnType<typeof withTags>>,
+): string | null {
+  if (main === undefined) return null;
+  const now = String(page.mainParty ?? "");
+  const seen = expect_main_party ?? "";
+  if (now !== main && now !== seen) {
+    return `the main one is ${now || "none"} now, the review saw ${seen || "none"}`;
+  }
+  return [...tags.parties, ...(tags.connectedParties ?? [])].includes(main)
+    ? null
+    : `${main} is none of them`;
+}
+
+/** What a step writes of its page's parties, each undefined where it stays:
+ * the list, with what follows from its relations in `live`, and the fields of
+ * the tags beside it. `stays` is why the plan's own change is not made. */
+async function partyChange(
+  db: Firestore,
+  work: Recording,
+  step: PageStep,
+  page: {
+    /** The parties the page named before the step. */
+    held: string[];
+    now: Record<string, unknown>;
+    live: readonly Record<string, unknown>[];
+    runStays: boolean;
+  },
+): Promise<{
+  parties?: string[];
+  tags?: ReturnType<typeof withTags>;
+  stays: string | null;
+}> {
+  const { held, now, live, runStays } = page;
+  const tagging = tagsPage(step);
+  const left = partiesLeft(now, step.drop_parties, step.pin_parties);
+  if (now.type !== "person" || (!left && !tagging && live.length === 0)) {
+    return { stays: null };
+  }
+  const read =
+    tagging || !step.pin_parties
+      ? await relationsAfter(db, work, step.page)
       : null;
-  const parties = floor ?? left;
-  return sameParties(asArray(page.data.parties), parties) ? undefined : parties;
+  const own = asArray<string>(now.parties as string[] | undefined);
+  const following = (list: string[] | undefined) =>
+    read && !step.pin_parties && (list || live.length > 0)
+      ? followingParties(now, list ?? own, live, read)
+      : list;
+
+  const shown = read?.relations.filter((relation) =>
+    pageIsPublic(now) ? pageIsPublic(relation) : relation.deleted !== true,
+  );
+  const tags =
+    tagging && shown
+      ? withTags(
+          { ...now, ...(left ? withOwnParties(now, left) : {}) },
+          shown,
+          {
+            full: step.add_parties ?? [],
+            pale: step.add_connected_parties ?? [],
+            main: step.set_main_party,
+          },
+          step.pin_parties,
+        )
+      : undefined;
+  const parties = following(tags?.parties ?? left);
+  if (!tags && (!left || !parties)) return { parties, stays: null };
+
+  const seen = step.expect_parties ?? held;
+  const stays =
+    left && runStays
+      ? "a run it goes with stays"
+      : !sameParties(held, seen)
+        ? `${partyNames(held)} now, the review saw ${partyNames(seen)}`
+        : tags
+          ? mainPartyRefusal(now, step, tags)
+          : null;
+  return stays
+    ? { parties: following(undefined), stays }
+    : { parties, tags, stays };
 }
 
 /** One page of the plan, in one commit. */
@@ -538,6 +794,7 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
   const page = pageSnap.data();
   const verdict = checkPage(pageSnap.exists ? page : undefined, step);
   const title = `${step.page} ${String(page?.name ?? "?")}${page?.published === true ? " [published]" : ""}`;
+  const { settle = [], set_jobs = [], publish_edges = [] } = step;
   // Everything the page's step lists, for the count of what a refused page
   // leaves undone.
   const listed =
@@ -546,7 +803,10 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
     step.remove_mentions.length +
     step.remove_runs.length +
     step.set_elected.length +
-    step.folds.length;
+    step.folds.length +
+    settle.length +
+    set_jobs.length +
+    publish_edges.length;
   if (!verdict.ok) {
     say(`  SKIP ${title}: ${verdict.why}`);
     counts.refused += listed;
@@ -557,12 +817,11 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
   const { batch } = work;
   const lines: string[] = [];
 
-  const { linkToWrite, birthDateToWrite, contentToWrite } = verdict;
-  if (linkToWrite) {
-    const others = await pagesLinking(db, linkToWrite, step.page);
+  if (verdict.linkToWrite) {
+    const others = await pagesLinking(db, verdict.linkToWrite, step.page);
     if (others.length > 0) {
       say(
-        `  SKIP ${title}: ${linkToWrite} already has a page ` +
+        `  SKIP ${title}: ${verdict.linkToWrite} already has a page ` +
           `(${others.join(", ")}) - merge them instead`,
       );
       counts.refused += listed;
@@ -596,6 +855,11 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
     await removeEdgeInBatch(db, batch, AUTHOR, edgeRef, stored!, item.reason);
     return true;
   }
+
+  // First, as each is about the page or a relation as it stands. What the
+  // step says of the same one is written over it.
+  const at = { run, work, id: step.page, lines };
+  const settled = await settleProposals(at, settle);
 
   for (const item of step.remove_mentions) {
     if (!(await takeOff(item, "mentions"))) continue;
@@ -886,30 +1150,36 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
     );
   }
 
-  let parties = verdict.partiesToWrite;
-  if (parties && !step.pin_parties) {
-    parties = await flooredParties(db, work, step.page, parties);
-  }
+  await correctJobs(at, set_jobs);
+  const up = await putUpRelations(at, publish_edges);
+
+  // The page itself after its relations: its parties follow them. What the step
+  // says of it goes over a proposal approved above, which may say otherwise.
+  const now = work.after(pageRef, page!);
+  const { linkToWrite, birthDateToWrite, contentToWrite, wikipediaToWrite } =
+    leftToWrite(now, step);
+  const approved = settled.filter(({ item }) => item.verdict === "approve");
+  const live = [...approved.map(({ data }) => data), ...up].filter(
+    (relation) =>
+      relation.source === step.page &&
+      (relation.type === "election" || relation.type === "employed") &&
+      pageIsPublic(relation),
+  );
   const held = asArray<string>(page!.parties);
-  const seen = step.expect_parties ?? held;
-  const listStays =
-    parties === undefined
-      ? null
-      : runStays
-        ? "a run it goes with stays"
-        : sameParties(held, seen)
-          ? null
-          : `${partyNames(held)} now, the review saw ${partyNames(seen)}`;
-  if (listStays) {
+  const list = { held, now, live, runStays };
+  const { parties, tags, stays } = await partyChange(db, work, step, list);
+  if (stays) {
     counts.refused++;
-    lines.push(`    SKIP the parties: ${listStays}`);
-    parties = undefined;
+    lines.push(`    SKIP the parties: ${stays}`);
   }
-  const pinning = parties !== undefined && step.pin_parties;
+  const pinning =
+    (parties !== undefined || tags !== undefined) && step.pin_parties;
   const reviewed =
     linkToWrite !== undefined ||
     birthDateToWrite !== undefined ||
     contentToWrite !== undefined ||
+    wikipediaToWrite !== undefined ||
+    tags !== undefined ||
     pinning;
   const revised = reviewed || parties !== undefined;
   const said: string[] = [];
@@ -920,17 +1190,21 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
       AUTHOR,
       pageRef,
       {
-        ...withoutInternalFields(page!),
+        ...withoutInternalFields(now),
         ...(linkToWrite ? { rejestrIo: linkToWrite } : {}),
         ...(birthDateToWrite ? { birthDate: birthDateToWrite } : {}),
         ...(contentToWrite !== undefined ? { content: contentToWrite } : {}),
-        ...(parties ? withOwnParties(page!, parties) : {}),
+        ...(wikipediaToWrite !== undefined
+          ? { wikipedia: wikipediaToWrite, wikipediaSource: "manual" }
+          : {}),
+        ...tags,
+        ...(parties ? withOwnParties({ ...now, ...tags }, parties) : {}),
         ...(pinning ? { partiesSource: "manual" } : {}),
       },
       // Approved, and published or not as it was: the review is what decided
       // whose page it is. Hiding it, where the plan says so, comes last. A list
-      // that only follows from the runs taken off is nobody's word.
-      { stored: page, approve: true, automatic: !reviewed },
+      // that only follows from the page's runs is nobody's word.
+      { stored: now, approve: true, automatic: !reviewed },
     );
     recordAudit(
       db,
@@ -946,13 +1220,13 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
     if (linkToWrite) {
       counts.link++;
       said.push(
-        `    link ${String(page!.rejestrIo ?? "none")} -> ${linkToWrite}`,
+        `    link ${String(now.rejestrIo ?? "none")} -> ${linkToWrite}`,
       );
     }
     if (birthDateToWrite) {
       counts.birthDate++;
       said.push(
-        `    birth date ${String(page!.birthDate ?? "none")} -> ${birthDateToWrite}`,
+        `    birth date ${String(now.birthDate ?? "none")} -> ${birthDateToWrite}`,
       );
     }
     if (contentToWrite !== undefined) {
@@ -961,13 +1235,24 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
         `    description ${contentToWrite ? `-> ${contentToWrite}` : "taken off"}`,
       );
     }
+    if (wikipediaToWrite !== undefined) {
+      counts.wikipedia++;
+      said.push(
+        `    Wikipedia ${String(now.wikipedia || "none")} -> ${wikipediaToWrite || "none"}`,
+      );
+    }
+    if (parties !== undefined || tags) counts.parties++;
     if (parties !== undefined) {
-      counts.parties++;
       said.push(
         `    parties ${JSON.stringify(page!.parties ?? [])} -> ` +
           JSON.stringify(parties) +
           (pinning || page!.partiesSource === "manual" ? ", pinned" : ""),
       );
+    }
+    for (const [field, value] of Object.entries(tags ?? {})) {
+      if (field === "parties") continue;
+      const was = JSON.stringify(now[field] ?? "none");
+      said.push(`    ${field} ${was} -> ${JSON.stringify(value)}`);
     }
   }
   if (step.set_link && !linkToWrite) counts.done++;
@@ -975,7 +1260,11 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
   if (step.set_content !== undefined && contentToWrite === undefined) {
     counts.done++;
   }
-  if (step.drop_parties.length > 0 && !parties && !listStays) counts.done++;
+  if (step.set_wikipedia !== undefined && wikipediaToWrite === undefined) {
+    counts.done++;
+  }
+  const named = step.drop_parties.length > 0 || tagsPage(step);
+  if (named && !parties && !tags && !stays) counts.done++;
 
   // Last, and as `/api/nodes/publish` hides a page: the relations still
   // published first, so that none outlives its page, then the page.
@@ -1030,6 +1319,7 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
   for (const line of [...said, ...lines]) say(line);
   if (work.size() > 0) {
     await run.commit(work, step.page, String(page?.name ?? "?"));
+    await run.tell(settled);
   }
 }
 
@@ -1053,6 +1343,7 @@ async function take(
   db: Firestore,
   steps: readonly Step[],
   say: Run["say"],
+  mail: { reviewer?: string; siteUrl: string },
   save?: (receipt: CommitReceipt) => void,
 ): Promise<{ counts: Counts; stopped: string | null }> {
   const counts = nothing();
@@ -1065,13 +1356,32 @@ async function take(
       counts.pinned += pinned.changed;
       counts.pinnedByUndo += pinned.undoing;
     },
+    reviewer: mail.reviewer,
+    tell: async (settled) => {
+      if (save) await tellAuthors(run, settled, mail.siteUrl);
+    },
   };
+  const room =
+    save && mail.reviewer
+      ? (await campaignQueue(db, new Date())).leftToday
+      : Infinity;
   for (const step of steps) {
-    const stopped = save ? await whyNotNow() : null;
+    const stopped = save
+      ? ((await whyNotNow()) ?? mailSpent(counts, room))
+      : null;
     if (stopped) return { counts, stopped };
     await step(run);
   }
   return { counts, stopped: null };
+}
+
+/** Why no more authors can be mailed today, or null. `room` is how many mails
+ * the day had left, whatever else the site sent: one past them is refused and
+ * never sent again (shared/campaignPacing.ts). */
+function mailSpent({ mailed }: Counts, room: number): string | null {
+  return mailed < room
+    ? null
+    : `the site has sent a day's mails, ${mailed} of them from here`;
 }
 
 export async function main(): Promise<void> {
@@ -1095,10 +1405,13 @@ export async function main(): Promise<void> {
   const { info } = console;
   const commit = process.argv.includes("--commit");
   const prod = process.argv.includes("--prod");
+  // The authors of proposals are looked up beside the pages.
+  if (!prod) process.env.FIREBASE_AUTH_EMULATOR_HOST ??= "127.0.0.1:9099";
   const { db, target } = await connect({ prod, commit });
 
   let steps: Step[];
   let leftOut = 0;
+  let reviewer: string | undefined;
   if (undo) {
     const receipt = parseAs(receiptSchema, text);
     if (receipt.target !== target) {
@@ -1117,6 +1430,15 @@ export async function main(): Promise<void> {
       .filter((step) => !only || ids.includes(step.page))
       .slice(0, limit);
     const merges = picked.slice(0, limit - pages.length);
+    if (pages.some(({ settle }) => settle?.length)) {
+      ({ reviewer } = plan);
+      if (!reviewer) {
+        throw new UsageError("Whose verdicts on proposals? Name the reviewer");
+      }
+      const why = prod ? await whyNoMail(reviewer) : null;
+      if (why && commit) throw new UsageError(`Not now: ${why}`);
+      if (why) say(`--commit would refuse now: ${why}`);
+    }
     const tiered = pages.map((step) => ofTiers(step, tiers));
     for (const [i, step] of pages.entries()) {
       leftOut += step.remove_runs.length - tiered[i]!.remove_runs.length;
@@ -1139,8 +1461,10 @@ export async function main(): Promise<void> {
     );
   }
 
+  const siteUrl = prod ? "https://koryta.pl" : "http://localhost:3000";
+  const mail = { reviewer, siteUrl };
   if (commit) {
-    const { counts } = await take(db, steps, () => {});
+    const { counts } = await take(db, steps, () => {}, mail);
     say(`Before anything is written. ${pinnedLists(counts, !!undo)}`);
   }
   // The shared server code logs every approval and audit entry it files, which
@@ -1149,7 +1473,7 @@ export async function main(): Promise<void> {
   const receipt = receiptBeside<CommitReceipt>(path, { target });
   const save = undo ? () => {} : receipt.save;
   try {
-    const taken = await take(db, steps, say, commit ? save : undefined);
+    const taken = await take(db, steps, say, mail, commit ? save : undefined);
     report(taken.counts, { commit, undo: !!undo, leftOut: tiers && leftOut });
     if (taken.stopped) say(`Stopped: ${taken.stopped}. Run it again later.`);
   } finally {
@@ -1188,6 +1512,14 @@ function report(
         rest +
         (leftOut === undefined ? "" : ` Left out by --tiers: ${leftOut}.`),
     );
+    const { up, corrected, approved, rejected, mailed, wikipedia } = counts;
+    if (up + corrected + approved + rejected + wikipedia > 0) {
+      say(
+        `Also: ${up} relations put up, ${corrected} jobs corrected, ` +
+          `${approved} proposals approved, ${rejected} rejected ` +
+          `(authors to mail: ${mailed}), ${wikipedia} Wikipedia links.`,
+      );
+    }
   }
   say(pinnedLists(counts, undo));
   if (commit) return;
@@ -1208,6 +1540,10 @@ function report(
       copies: counts.copies,
       merges: counts.merges,
       hidden: counts.hidden,
+      relationsUp: counts.up,
+      corrections: counts.corrected,
+      proposals: counts.approved + counts.rejected,
+      wikipedia: counts.wikipedia,
     });
   }
   say("\nDry run. Re-run with --commit to apply.");
