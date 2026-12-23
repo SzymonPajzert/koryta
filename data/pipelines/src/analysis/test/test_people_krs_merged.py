@@ -119,21 +119,36 @@ def test_a_namesake_keeps_his_own_row(ctx):
 
 
 def test_a_stated_absence_beats_a_middle_name_guessed_from_the_full_name(ctx):
-    """An entry that does not say gets its middle name from `full_name`, by
-    deleting the first name and the surname from it as substrings - which
-    leaves Jan Janas with a middle name of "as". The entry that says he has
-    none is the one to believe."""
+    """An entry that does not say gets its middle name from `full_name`. The
+    entry that says he has none is the one to believe."""
     merged = merge(
         ctx,
         [
-            post("3", "Jan", "Janas", "", A),
-            post("3", "Jan", "Janas", None, B),
+            post("3", "Jan", "Nowak", "", A),
+            post("3", "Jan", "Nowak", None, B, full_name="Jan Adam Nowak"),
         ],
     )
 
     assert len(merged) == 1
     assert pd.isna(merged.iloc[0]["second_name"])
     assert companies(merged.iloc[0]) == [A, B]
+
+
+@pytest.mark.parametrize(
+    "first, last, full_name, middle",
+    [
+        ("Tymon", "Tymoniak", "Tymon Tymoniak", []),
+        ("Ada", "Zadarnowska", "Ada Zadarnowska", []),
+        ("Jan", "Radawecki", "Jan Janusz Radawecki", ["janusz"]),
+        ("Anna", "Zadarnowska Kos", "Anna Maria Zadarnowska Kos", ["maria"]),
+    ],
+)
+def test_a_middle_name_is_guessed_by_whole_words(ctx, first, last, full_name, middle):
+    """A first name inside the surname, or inside the middle name, is not cut
+    out of it: Tymon Tymoniak has no middle name, and not "iak"."""
+    merged = merge(ctx, [post("3", first, last, None, A, full_name=full_name)])
+
+    assert list(merged["second_name"].dropna()) == middle
 
 
 def test_the_spelling_does_not_depend_on_row_order(ctx):

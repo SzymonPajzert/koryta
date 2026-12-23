@@ -127,9 +127,7 @@ def create_people_table(
         spellings AS (
             -- Each way one person's name is written, and how well its middle
             -- name is attested: one the source wrote out, then the source
-            -- saying there is none, then one guessed from the full name - a
-            -- guess that makes "ewicz" the middle name of Grzegorz
-            -- Grzegorzewicz.
+            -- saying there is none, then one guessed from the full name.
             SELECT
                 {identity},
                 first_name,
@@ -188,12 +186,18 @@ def create_people_table(
         WITH raw_with_second_name AS (
             SELECT
                 *,
+                -- Where the source gives no middle name: the words of the full
+                -- name that are neither the first name's nor the surname's.
+                -- Whole words, or Tymon Tymoniak would be "iak" in the middle.
                 coalesce(
                     second_name,
-                    trim(replace(
-                        replace(lower(full_name), lower(first_name), ''),
-                        lower(last_name),
-                        ''))
+                    array_to_string(list_filter(
+                        regexp_extract_all(lower(full_name), '\\S+'),
+                        word -> NOT list_contains(
+                            regexp_extract_all(
+                                lower(first_name || ' ' || last_name), '\\S+'),
+                            word)
+                    ), ' ')
                 ) as derived_second_name
             FROM {tbl_name}_raw
         ),{one_spelling_per_identity}
