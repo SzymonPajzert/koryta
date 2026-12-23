@@ -807,6 +807,8 @@ def test_the_odpisy_go_to_the_bulletins_companies_then_public_ones_with_none(
 
     argv, _ = world.command("koryta_krs_odpis")
     assert argv[1:3] == ["--graph", "--changed-since"]
+    # Those an earlier night got no answer about, or never got to.
+    assert argv[4:6] == ["--overdue", "20"]
     # The gap the bulletin never closes: the public companies, then the site's
     # private ones, by default, and under the step's one cap: the service
     # tires after ~1,000 documents a run.
@@ -823,12 +825,12 @@ def test_the_odpisy_go_to_the_bulletins_companies_then_public_ones_with_none(
         night.main(["--odpis-missing", scope, "--only", "krs_odpis"])
 
         argv, _ = world.command("koryta_krs_odpis")
-        assert argv[4:-2] == ["--queue", *expected], scope
+        assert argv[6:-2] == ["--queue", *expected], scope
 
     night.main(["--dry-run", "--only", "krs_odpis"])
     assert (
-        "koryta_krs_odpis --graph --changed-since <yesterday> --queue "
-        "--missing site --max 300" in capsys.readouterr().out
+        "koryta_krs_odpis --graph --changed-since <yesterday> --overdue 20 "
+        "--queue --missing site --max 300" in capsys.readouterr().out
     )
 
 
@@ -850,8 +852,8 @@ def test_the_odpisy_go_to_the_paid_queues_companies_before_the_gap(world, capsys
 
     night.main(["--dry-run", "--no-odpis-queue", "--only", "krs_odpis"])
     assert (
-        "koryta_krs_odpis --graph --changed-since <yesterday> --missing site "
-        "--max 300" in capsys.readouterr().out
+        "koryta_krs_odpis --graph --changed-since <yesterday> --overdue 20 "
+        "--missing site --max 300" in capsys.readouterr().out
     )
 
 

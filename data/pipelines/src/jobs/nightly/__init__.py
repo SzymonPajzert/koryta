@@ -32,9 +32,9 @@ The steps, in order (`STEPS`):
                 a powiat sets up reaches the crawl - and --register-backlog
                 reads of the rest (0: predator reads the backlog at 23:00)
     krs_odpis   koryta_krs_odpis for the companies the bulletin named since
-                yesterday, then those the paid queue owes rejestr.io for,
-                then the public companies with no odpis on file -
-                --odpis-max in all
+                yesterday, then 20 that earlier nights owe an answer, then
+                those the paid queue owes rejestr.io for, then the public
+                companies with no odpis on file - --odpis-max in all
     krs_paid    koryta_scrape_krs_paid --scope fallback: rejestr.io for what the
                 free sources cannot give - the people somebody marked
                 interesting, by rejestr.io's own count of their connections,
@@ -155,7 +155,10 @@ minutes inside its time limit, so a backlog bigger than a night is left to the
 next one rather than cut off mid-read.
 
 `krs_odpis` asks first for the graph's companies the bulletin named since
-yesterday - 57-70 a night from 2026-10-06 to 10-09 - then for the companies
+yesterday - 57-70 a night from 2026-10-06 to 10-09 - then for 20
+(`ODPIS_OVERDUE`) it named earlier whose odpis did not come then, the longest
+waiting first: the service gave no answer or cut the run short, or the bulletin
+came late, as on 2026-10-17 and 11-21 - then for the companies
 whose rejestr.io connections the paid queue owes, the public ones first, as
 `krs_free` left the queue (`--queue`; `--no-odpis-queue` leaves them out), and
 with what is left of `--odpis-max` for the public ones that have no odpis
@@ -396,6 +399,10 @@ SCORES_REFRESH = ("KorytaPeople", "KorytaVotes", "KorytaFacts", "CompanyScores")
 #: site's private ones (site, the default), then all the graph's, or none.
 ODPIS_MISSING_NONE = "none"
 ODPIS_MISSING = ("public", "site", "all", ODPIS_MISSING_NONE)
+
+#: How many of the companies earlier nights owe an answer the odpis step asks
+#: about a night, after the bulletin's (`overdue` in jobs.krs_odpis.plan).
+ODPIS_OVERDUE = 20
 
 #: Minutes the register step leaves itself inside its time limit: it stops
 #: asking, writes what it read and reports, rather than be stopped mid-read -
@@ -1364,6 +1371,8 @@ class Night:
             "--graph",
             "--changed-since",
             yesterday,
+            "--overdue",
+            str(ODPIS_OVERDUE),
             *self.odpis_queue(),
             *self.odpis_missing(),
             "--max",
@@ -1743,7 +1752,8 @@ class Night:
             + " ".join(self.register_argv(step.minutes)[1:]),
             "krs_odpis": " ".join(
                 [
-                    "koryta_krs_odpis --graph --changed-since <yesterday>",
+                    "koryta_krs_odpis --graph --changed-since <yesterday> "
+                    f"--overdue {ODPIS_OVERDUE}",
                     *self.odpis_queue(),
                     *self.odpis_missing(),
                     f"--max {self.args.odpis_max}",

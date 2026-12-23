@@ -16,7 +16,7 @@ import pandas as pd
 
 from scrapers.krs import odpis_files
 from scrapers.krs.columns import flag, is_public
-from scrapers.krs.odpis_attempts import ABSENT
+from scrapers.krs.odpis_attempts import ABSENT, UNANSWERED
 from scrapers.krs.scrape import QueryType, RejestrIOQuery
 
 #: What the paid job buys about a company that the odpis now tells for free:
@@ -34,6 +34,8 @@ PLN_PER_CALL = 0.05
 
 REASON_FILE = "krs_file"
 REASON_GRAPH = "graph"
+#: A company an earlier run owes an answer (`overdue`).
+REASON_OVERDUE = "overdue"
 #: A company of the graph with no odpis pełny on file (`without_odpis`).
 REASON_NO_ODPIS = "no_odpis"
 
@@ -173,6 +175,46 @@ def changed_since(
     return [c for c in candidates if changes.get(c.krs, "") >= since]
 
 
+def is_current(held: odpis_files.StoredOdpis | None, changed: str | None) -> bool:
+    """Whether the odpis on file has the entry's last change, `changed` being
+    the last day the bulletin names it."""
+    return held is not None and (changed is None or changed < held.day)
+
+
+def overdue(
+    companies: pd.DataFrame,
+    attempts: Mapping[str, tuple[str, str]],
+    stored: Mapping[str, odpis_files.StoredOdpis],
+    changes: Mapping[str, str],
+    limit: int,
+) -> list[Candidate]:
+    """The companies an earlier run owes an answer, the longest waiting first,
+    at most `limit` of them.
+
+    `--changed-since` asks about a company while its entry is new, and not
+    again. One is owed where its last try got no answer (`attempts`: KRS to
+    how the newest ended and when), or where the graph's odpis on file is from
+    before its last entry: no try is on record where the service cut a run
+    short or the bulletin came late. On 2026-12-23 that was 65 of the
+    site's companies, 22 of them with a failed try.
+
+    A failed one waits from its last try, so that one that keeps failing goes
+    to the back. One the service last said is in neither register is left out.
+    """
+    graph = set(companies["krs"].astype(str).str.zfill(10))
+    since: dict[str, str] = {}
+    for krs in graph | set(attempts):
+        status, at = attempts.get(krs, ("", ""))
+        if status == ABSENT or is_current(stored.get(krs), changes.get(krs)):
+            continue
+        if status in UNANSWERED:
+            since[krs] = at
+        elif krs in graph and krs in stored:
+            since[krs] = changes[krs]
+    ordered = sorted(since, key=lambda krs: (since[krs], krs))
+    return [Candidate(krs=k, reason=REASON_OVERDUE) for k in ordered[:limit]]
+
+
 def without_odpis(
     companies: pd.DataFrame,
     stored: Collection[str],
@@ -289,8 +331,7 @@ def select(
             if held.day >= today:
                 plan.fetched_today += 1
                 continue
-            changed = changes.get(candidate.krs)
-            if changed is None or changed < held.day:
+            if is_current(held, changes.get(candidate.krs)):
                 plan.held += 1
                 continue
             refresh = True
