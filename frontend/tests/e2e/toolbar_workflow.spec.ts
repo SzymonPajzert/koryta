@@ -104,9 +104,10 @@ test.describe("User toolbar", () => {
       await expect(entries.getByRole("link", { name })).toBeVisible();
     }
     // The reports are under "Zespół", beside the QA problems they include.
-    await expect(entries.getByRole("link", { name: "Zgłoszenia" })).toHaveCount(
-      0,
-    );
+    // Exact, since the panel's entry says how many wait: "3 zgłoszenia".
+    await expect(
+      entries.getByRole("link", { name: "Zgłoszenia", exact: true }),
+    ).toHaveCount(0);
 
     await entries.getByRole("link", { name: "Notatki" }).click();
     await page.waitForURL(/\/admin\/notatki/, { timeout: 30_000 });

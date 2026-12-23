@@ -1,8 +1,9 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { ref } from "vue";
+import { clearNuxtState } from "#imports";
 import { flushPromises, mount } from "@vue/test-utils";
 import { mockNuxtImport } from "@nuxt/test-utils/runtime";
-import { useAuthState } from "../../app/composables/auth";
+import { authRequest, useAuthState } from "../../app/composables/auth";
 import DefaultLayout from "../../app/layouts/default.vue";
 import type { MockAuthState } from "../shared/types";
 
@@ -28,10 +29,14 @@ const route = vi.hoisted(() => ({
 }));
 mockNuxtImport("useRoute", () => () => route);
 
-function mountLayout(isAdmin = false, { isDatascience = false } = {}) {
+function mountLayout(
+  isAdmin = false,
+  { isDatascience = false, isOwner = false } = {},
+) {
   vi.mocked(useAuthState).mockReturnValue({
     user: ref({ uid: "test-admin" }),
     isAdmin: ref(isAdmin),
+    isOwner: ref(isOwner),
     isDatascience: ref(isDatascience),
     userConfig: { data: ref({}) },
     logout: vi.fn(),
@@ -64,11 +69,17 @@ function mountLayout(isAdmin = false, { isDatascience = false } = {}) {
           template:
             "<div data-menu><slot name='activator' :props='{}' /><div data-menu-list><slot /></div></div>",
         },
+        // Drawn in place as well, hovered or not.
+        "v-tooltip": {
+          template:
+            "<div><slot name='activator' :props='{}' /><div v-if='!disabled' data-tip><slot /></div></div>",
+          props: ["disabled"],
+        },
         "v-list": { template: "<div><slot /></div>" },
         "v-list-item": {
           template:
-            "<a :data-to='typeof to === \"string\" ? to : JSON.stringify(to)' :href='href'>{{ title }}</a>",
-          props: ["to", "href", "title"],
+            "<a :data-to='typeof to === \"string\" ? to : JSON.stringify(to)' :data-subtitle='subtitle' :href='href'>{{ title }}</a>",
+          props: ["to", "href", "title", "subtitle"],
         },
       },
     },
@@ -102,6 +113,8 @@ async function menuEntries(
 describe("DefaultLayout", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.mocked(authRequest).mockReset();
+    clearNuxtState(["admin-waiting", "admin-waiting-asked"]);
     route.path = "/";
     route.meta = {};
   });
@@ -285,5 +298,74 @@ describe("DefaultLayout", () => {
     const team = await toolbarButton(wrapper, "Zespół");
     expect(team?.attributes("data-active")).toBe("false");
     expect(team?.attributes("aria-current")).toBeUndefined();
+  });
+
+  describe("what waits for an admin", () => {
+    const button = async (wrapper: ReturnType<typeof mountLayout>) => {
+      await flushPromises();
+      return wrapper.findAll("button").find((b) => /^Admin/.test(b.text()));
+    };
+    const tip = (wrapper: ReturnType<typeof mountLayout>) =>
+      wrapper
+        .findAll("[data-tip]")
+        .find((node) => node.text().startsWith("Od innych"));
+    const subtitle = (wrapper: ReturnType<typeof mountLayout>, title: string) =>
+      wrapper
+        .findAll("[data-menu-list] a")
+        .find((entry) => entry.text() === title)
+        ?.attributes("data-subtitle");
+
+    it("counts what others sent on Admin, and says so in the tooltip and the menu", async () => {
+      vi.mocked(authRequest).mockResolvedValue({
+        proposals: 187,
+        reports: 48,
+        decisions: 248,
+      });
+      const wrapper = mountLayout(true, { isOwner: true });
+
+      expect((await button(wrapper))?.text()).toMatch(/^Admin\s+235$/);
+      expect(
+        tip(wrapper)
+          ?.findAll("div")
+          .map((line) => line.text()),
+      ).toEqual(["Od innych, do decyzji", "187 propozycji", "48 zgłoszeń"]);
+      expect(subtitle(wrapper, "Panel administracyjny")).toBe(
+        "187 propozycji · 48 zgłoszeń",
+      );
+      // The owner's own list, so beside its entry and not in the number.
+      expect(subtitle(wrapper, "Zadania")).toBe("248 decyzji");
+    });
+
+    it("shows no number and no tooltip when nothing waits", async () => {
+      vi.mocked(authRequest).mockResolvedValue({
+        proposals: 0,
+        reports: 0,
+        decisions: null,
+      });
+      const wrapper = mountLayout(true);
+
+      expect((await button(wrapper))?.text()).toBe("Admin");
+      expect(tip(wrapper)).toBeUndefined();
+      expect(subtitle(wrapper, "Panel administracyjny")).toBeUndefined();
+    });
+
+    it("asks nothing for somebody who is not an admin, nor shows them an admin's number", async () => {
+      vi.mocked(authRequest).mockResolvedValue({
+        proposals: 5,
+        reports: 0,
+        decisions: null,
+      });
+      // In the datascience group alone, which has the menu for „Procesy”.
+      const member = () => mountLayout(false, { isDatascience: true });
+      expect((await button(member()))?.text()).toBe("Admin");
+      expect(authRequest).not.toHaveBeenCalled();
+
+      const admin = mountLayout(true);
+      expect((await button(admin))?.text()).toMatch(/^Admin\s+5$/);
+      admin.unmount();
+
+      // Signed in on the same tab after that admin.
+      expect((await button(member()))?.text()).toBe("Admin");
+    });
   });
 });
