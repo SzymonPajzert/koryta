@@ -572,6 +572,36 @@ describe("mergeRefusal", () => {
       ),
     ).toContain("c");
   });
+
+  describe("the pages' rejestr.io entries", () => {
+    const entry = "https://rejestr.io/osoby/111111";
+
+    function refusal(duplicate?: string, survivor?: string) {
+      const linking = (rejestrIo?: string) =>
+        nodeSnap({ type: "person", name: "X", rejestrIo });
+      return mergeRefusal(
+        { duplicate_id: "a", survivor_id: "b" },
+        linking(duplicate),
+        linking(survivor),
+      );
+    }
+
+    it("are refused where they differ, both named", () => {
+      const why = refusal(entry, "https://rejestr.io/osoby/222222");
+
+      expect(why).toContain("111111 (duplikat)");
+      expect(why).toContain("222222");
+    });
+
+    it.each([
+      ["the same", entry, entry],
+      ["the same, one pasted from a browser", `${entry}/jan-nowak`, entry],
+      ["on the duplicate alone", entry, undefined],
+      ["on the survivor alone", "", entry],
+    ])("are allowed where %s", (_where, duplicate, survivor) => {
+      expect(refusal(duplicate, survivor)).toBeUndefined();
+    });
+  });
 });
 
 describe("applyNodeMerge", () => {
