@@ -625,42 +625,37 @@ describe("matchPages", () => {
       pageRecheck: true,
     });
     expect(read("declarationPublications/kowalska")).toBeUndefined();
-    expect(read(`notes/kowalska_${DECLARATION_ACTOR}`)).toBeUndefined();
   });
 
-  it("flags another birth date with one note, however often it runs", async () => {
+  it("says another birth date on the crop alone, and changes nothing on the page", async () => {
     kowalska();
     put("nodes/kowalska", {
       ...read("nodes/kowalska")!,
       birthDate: "1980-01-02",
     });
+    const others = () =>
+      JSON.stringify(
+        [...stored].filter(
+          ([path]) => path !== "declarationExtracts/kowalska-crop",
+        ),
+      );
+    const before = others();
 
     const result = await matchPages(firestore, "kowalska-crop", NOON);
-    await matchPages(firestore, "kowalska-crop", NOON);
 
     expect(result.pageMatch).toBe("different");
-    const note = read(`notes/kowalska_${DECLARATION_ACTOR}`)!;
-    expect(note).toMatchObject({
-      userUid: DECLARATION_ACTOR,
-      nodeId: "kowalska",
+    expect(read("declarationExtracts/kowalska-crop")).toMatchObject({
+      pageMatch: "different",
+      pageOutcomes: { kowalska: "different" },
+      // Her date may be corrected.
+      pageRecheck: true,
     });
-    const entries = note.sources as Data[];
-    expect(entries).toHaveLength(1);
-    expect(entries[0]).toMatchObject({
-      kind: "change_request",
-      url: "https://bip.strzelin.pl/download/kowalska-crop",
-      declarationExtractId: "kowalska-crop",
-    });
-    const text = entries[0]!.note as string;
-    expect(text).toContain("Strzelin (gmina miejsko-wiejska)");
-    expect(text).toContain("za 2023 r.");
-    expect(text).toContain("strona 2 pliku");
-    expect(text).toContain("Nic nie zostało zmienione ani odpięte");
-    // Neither date, and hyphens only: no en or em dash.
-    expect(text).not.toMatch(/1979|1980|[\u2013\u2014]/);
-    // Nothing detached, nothing queued.
-    expect(read("declarationPublications/kowalska")).toBeUndefined();
-    expect(read("edges/kowalska-run")!.source).toBe("kowalska");
+    // No note, no record, nothing detached.
+    expect(others()).toBe(before);
+
+    const counted = writes;
+    await matchPages(firestore, "kowalska-crop", LATER);
+    expect(writes).toBe(counted);
   });
 
   it("links the declaration on a page that is public already", async () => {
@@ -1005,7 +1000,7 @@ describe("a date an admin settled", () => {
     expect(read("nodes/kowalska")!.published).toBe(false);
   });
 
-  it("flags a page born on another day as any reading does", async () => {
+  it("lists a page born on another day as any reading does", async () => {
     kowalska();
     put("nodes/kowalska", {
       ...read("nodes/kowalska")!,
@@ -1016,10 +1011,6 @@ describe("a date an admin settled", () => {
     const result = await matchPages(firestore, "kowalska-crop", NOON);
 
     expect(result.pageMatch).toBe("different");
-    const note = read(`notes/kowalska_${DECLARATION_ACTOR}`)!;
-    expect(note.sources).toMatchObject([
-      { declarationExtractId: "kowalska-crop" },
-    ]);
     expect(read("declarationPublications/kowalska")).toBeUndefined();
     // Back on the overview's „Inna data niż na stronie” for an admin.
     expect(waitsForAdmin(read("declarationExtracts/kowalska-crop"))).toBe(true);
@@ -1787,7 +1778,6 @@ describe("publishing a queued page", () => {
         declarationYear: 2022,
       });
       await matchPages(firestore, "kowalska-crop-2", NOON);
-      expect(read(`notes/kowalska_${DECLARATION_ACTOR}`)).toBeDefined();
       await holds("conflicting_reading");
     });
 
@@ -3938,21 +3928,23 @@ describe("what an admin does about a held page", () => {
   });
 
   describe("readingsOfAnotherDay", () => {
-    it("is what the page was held for: a crop named on it, or flagged on it", async () => {
+    it("is what the page was held for: a crop that names it, or a page merged into it", async () => {
       await heldForAnotherReading();
-      // Flagged on her page, and no longer naming it.
-      extract("flagged", {
+      put("nodes/before", { type: "person", merged_into: "kowalska" });
+      extract("through-a-merge", {
         agreed: { value: "1990-01-01", kind: "date", by: "readers" },
-        personIds: ["nowak"],
+        personIds: ["before"],
       });
-      put(`notes/kowalska_${DECLARATION_ACTOR}`, {
-        sources: [{ declarationExtractId: "flagged" }],
-      });
+      await matchPages(firestore, "through-a-merge", NOON);
+      const other = async (born: string) =>
+        (await readingsOfAnotherDay(firestore, "kowalska", born))
+          .map((crop) => crop.id)
+          .sort();
 
-      const crops = await readingsOfAnotherDay(firestore, "kowalska", BORN);
-
-      expect(crops.map((crop) => crop.id).sort()).toEqual([
-        "flagged",
+      expect(await other(BORN)).toEqual(["kowalska-crop-2", "through-a-merge"]);
+      // By her date as it is now, not as it was compared.
+      expect(await other("1990-01-01")).toEqual([
+        "kowalska-crop",
         "kowalska-crop-2",
       ]);
     });

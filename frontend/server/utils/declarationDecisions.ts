@@ -28,11 +28,10 @@ import { restageDeclarationPeople } from "./declarationPeopleCount";
  * a draft born that day is held for somebody to publish by hand
  * (`admin_decision` in declarationPublish.ts), and a public page born that
  * day is left as it is, since the admin chose the date with the pages' dates
- * a click away. A page born on another day is flagged as for any reading. The
+ * a click away. A page born on another day is listed as for any reading. The
  * other two take the crop out of the comparison: an unreadable or withdrawn
  * crop matches no page and holds none (`agreedDay` in declarationPublish.ts
- * reads only an agreed one), and leaves the "different" list. A note the
- * comparison filed on a page stays: it is that page's to resolve. Who decided
+ * reads only an agreed one), and leaves the "different" list. Who decided
  * what, and what it replaced, stays on the crop.
  *
  * A public page whose record lists the crop shows its declaration only while

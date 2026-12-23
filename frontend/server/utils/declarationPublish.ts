@@ -11,8 +11,9 @@
  *
  * - without a birth date: recorded, nothing else. The pipeline's join proposes
  *   one from the register where the two agree; that is a reviewer's call.
- * - born on another day: flagged with a note on the page. Nothing is detached
- *   or changed - which of the two is wrong is for a person to say.
+ * - born on another day: said on the crop (`pageOutcomes`), which lists the
+ *   page on /admin/oswiadczenia. Nothing is detached or changed - which of the
+ *   two is wrong is for a person to say.
  * - born that day and public already: the declaration is linked on it.
  * - born that day and a draft: queued, and published by the site itself, a
  *   few a Warsaw day, with its KRS jobs and the candidacies the declaration
@@ -68,7 +69,7 @@ import {
 import { registerEntry } from "~~/shared/identifiers";
 import { CONTENT_CHANGED_AT } from "~~/shared/lastmod";
 import { withOwnParties } from "~~/shared/mainParty";
-import type { Edge, Note, NoteSource, Revision } from "~~/shared/model";
+import type { Edge, Revision } from "~~/shared/model";
 import { approvedRevisionId, asArray, pageIsPublic } from "~~/shared/model";
 import {
   partiesAfterApproval,
@@ -259,11 +260,11 @@ async function peopleImportBusy(now: Date): Promise<boolean> {
  * Compares the date readers agreed on with each page the crop is for, and
  * acts on what it finds (see the top of this file).
  *
- * Idempotent: a second run over the same state writes nothing. The note is
- * filed once per crop and page, a declaration is linked once, and the crop is
- * written only when what it says about its pages changes. That is what lets
- * every caller - the answer that settled the crop, the upload of a crop that
- * came settled, the sweep - call it without asking whether another did.
+ * Idempotent: a second run over the same state writes nothing. A declaration
+ * is linked once, and the crop is written only when what it says about its
+ * pages changes. That is what lets every caller - the answer that settled the
+ * crop, the upload of a crop that came settled, the sweep - call it without
+ * asking whether another did.
  *
  * A crop that left any page undated or born on another day is marked to be
  * compared again (`pageRecheck`): the import may bring the undated page a
@@ -275,7 +276,7 @@ async function peopleImportBusy(now: Date): Promise<boolean> {
  * the job made (`nextPublication`). A public page born that day gets no
  * record at all: it is up already, the admin's date links nothing on it, and
  * a hold would sit on the admin's list of held pages asking for nothing. A
- * page born on another day is flagged as for any reading.
+ * page born on another day is listed as for any reading.
  */
 export async function matchPages(
   db: Firestore,
@@ -312,18 +313,15 @@ export async function matchPages(
   let changed = false;
   for (const page of pages) {
     const outcome = outcomes[page.id]!;
-    if (outcome === "no_date") continue;
+    if (outcome === "no_date" || outcome === "different") continue;
     if (outcome === "held" && byAdmin && pageIsPublic(page.data)) continue;
-    const wrote =
-      outcome === "different"
-        ? await flagAnotherDate(db, page.id, extractId, extract, now)
-        : await recordPublication(db, page.id, {
-            outcome,
-            byAdmin,
-            extractId,
-            declaration,
-            now,
-          });
+    const wrote = await recordPublication(db, page.id, {
+      outcome,
+      byAdmin,
+      extractId,
+      declaration,
+      now,
+    });
     changed = wrote || changed;
   }
 
@@ -456,79 +454,6 @@ function declarationOf(extract: DocumentData): LinkedDeclaration {
         : null,
     ...unitOf(extract),
   };
-}
-
-/** Files the note that says the page's birth date is not the one read off
- * the declaration: one entry per crop, in the note the automation keeps on
- * the page (`<page>_<actor>`, where the rules put anybody's note on a person).
- *
- * A correction, so the admin dashboard counts it as waiting on somebody
- * (`noteNeedsAction`). It names the declaration and links it, and says
- * neither date: the page shows its own to whoever may see the page, and the
- * readers' one stays with the crop, where an admin compares the two. A note
- * on a person is read by any signed-in reader, and the readers of the
- * person's other crops are among them.
- */
-async function flagAnotherDate(
-  db: Firestore,
-  pageId: string,
-  extractId: string,
-  extract: DocumentData,
-  now: Date,
-): Promise<boolean> {
-  const ref = db.collection("notes").doc(`${pageId}_${DECLARATION_ACTOR}`);
-  return db.runTransaction(async (tx) => {
-    const note = (await tx.get(ref)).data() as Note | undefined;
-    const sources = note?.sources ?? [];
-    if (sources.some((entry) => entry.declarationExtractId === extractId)) {
-      return false;
-    }
-    const url = typeof extract.url === "string" ? extract.url : "";
-    const entry: NoteSource = {
-      kind: "change_request",
-      ...(url ? { url } : {}),
-      note: anotherDateNote(extract),
-      declarationExtractId: extractId,
-    };
-    const at = Timestamp.fromDate(now);
-    tx.set(
-      ref,
-      {
-        userUid: DECLARATION_ACTOR,
-        nodeId: pageId,
-        sources: [...sources, entry],
-        // `createdAt` once, `updatedAt` whenever the author comes back, as
-        // `saveNote` keeps them.
-        ...(note ? { updatedAt: at } : { createdAt: at }),
-      },
-      { merge: true },
-    );
-    return true;
-  });
-}
-
-/** The note's text: plain words, the declaration named well enough to find
- * the line in it. */
-function anotherDateNote(extract: DocumentData): string {
-  const { unit, office } = unitOf(extract);
-  const where = [
-    unit,
-    office,
-    typeof extract.declarationYear === "number"
-      ? `za ${extract.declarationYear} r.`
-      : null,
-    typeof extract.page === "number"
-      ? `strona ${extract.page + 1} pliku`
-      : null,
-  ]
-    .filter(Boolean)
-    .join(", ");
-  return (
-    "Automatyczne porównanie z oświadczeniem majątkowym: data urodzenia " +
-    `odczytana z oświadczenia (${where}) nie zgadza się z datą zapisaną na ` +
-    "tej stronie. Nic nie zostało zmienione ani odpięte. Do sprawdzenia, czy " +
-    "to ta sama osoba i która data jest właściwa."
-  );
 }
 
 /** Adds the crop to the page's publication record, in a transaction: two
@@ -1125,8 +1050,8 @@ async function claimHeld(
  *   none approved, so what goes live is what was checked;
  * - the name readers agreed on, where they gave one, fits the page
  *   (`name_differs`);
- * - no settled crop that names the page, or that this automation flagged on
- *   it, was read as another birth date (`conflicting_reading`);
+ * - no settled crop that names the page, or was compared with it, was read as
+ *   another birth date (`conflicting_reading`);
  * - somebody is paid for a public post on it (`no_public_post`): a live
  *   `employed` edge, drafts included, at a company the register shows the
  *   public sector owns, and not a seat on an organ nobody is paid to sit on -
@@ -1635,43 +1560,32 @@ async function anotherPageBornThatDay(
   return false;
 }
 
-/** The settled crops the page is named on, or that this automation flagged on
- * it, that were read as a date the page does not have: what
- * `conflicting_reading` holds a page for, and what /admin/oswiadczenia shows on
- * its row. A declaration of the same person that disagrees is a doubt the
- * matching one does not settle, and the note the automation filed about it is
- * still waiting for somebody. The flagged ones are read again rather than
- * counted, so a page whose date a reviewer has since corrected to the reading
- * is not held for it. */
+/** The settled crops that read a birth date the page does not have: those that
+ * name it, and those found so when they were compared with it (`pageOutcomes`),
+ * whose names may lead to it through a merge. What `conflicting_reading` holds
+ * a page for, and what its row on /admin/oswiadczenia shows. A declaration of
+ * the same person that disagrees is a doubt the matching one does not settle.
+ * Told by the date as it is now, so a page whose date a reviewer has since
+ * corrected to the reading is not held for it. */
 export async function readingsOfAnotherDay(
   db: Firestore,
   pageId: string,
   born: string,
 ): Promise<DocumentSnapshot[]> {
-  const [note, named] = await Promise.all([
-    db.collection("notes").doc(`${pageId}_${DECLARATION_ACTOR}`).get(),
-    db
-      .collection(EXTRACTS)
+  const extracts = db.collection(EXTRACTS);
+  const found = await Promise.all([
+    extracts
       .where("personIds", "array-contains", pageId)
+      .limit(READINGS_PER_PAGE)
+      .get(),
+    extracts
+      .where(`pageOutcomes.${pageId}`, "==", "different")
       .limit(READINGS_PER_PAGE)
       .get(),
   ]);
   const crops = new Map<string, DocumentSnapshot>(
-    named.docs.map((doc) => [doc.id, doc]),
+    found.flatMap(({ docs }) => docs).map((doc) => [doc.id, doc]),
   );
-  const flagged = unique(
-    ((note.data() as Note | undefined)?.sources ?? [])
-      .map((entry) => entry.declarationExtractId)
-      .filter((id): id is string => typeof id === "string" && !crops.has(id)),
-  );
-  if (flagged.length > 0) {
-    const snapshots = await db.getAll(
-      ...flagged.map((id) => db.collection(EXTRACTS).doc(id)),
-    );
-    for (const snapshot of snapshots) {
-      if (snapshot.data()) crops.set(snapshot.id, snapshot);
-    }
-  }
   return [...crops.values()].filter((crop) => {
     const day = agreedDay(crop.data());
     return day !== null && day !== born;
