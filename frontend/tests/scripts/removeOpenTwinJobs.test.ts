@@ -69,11 +69,37 @@ describe("remove-open-twin-jobs", () => {
     expect(planTwins([ended("a"), open("b", fields)]).plans).toEqual([]);
   });
 
-  it("leaves copies that are all open, or all ended", () => {
-    expect(planTwins([open("a"), open("b")]).plans).toEqual([]);
-    expect(
-      planTwins([ended("a"), ended("b", { end_date: "2025-12-31" })]).plans,
-    ).toEqual([]);
+  it.each([
+    ["all open", [open("a"), open("b"), open("c")]],
+    ["ended on the same day", [ended("a"), ended("b"), ended("c")]],
+  ])("keeps one of the copies that are %s", (_what, copies) => {
+    const { plans, skipped } = planTwins(copies);
+
+    expect(skipped).toEqual([]);
+    expect(plans).toMatchObject([{ keep: "a", remove: ["b", "c"] }]);
+  });
+
+  it("keeps the live one of two exact copies", () => {
+    const [plan] = planTwins([
+      open("a", { published: false }),
+      open("b"),
+    ]).plans;
+
+    expect(plan).toMatchObject({ keep: "b", published: true, remove: ["a"] });
+  });
+
+  it("leaves two different ends for a person, and still removes an open copy", () => {
+    const later = ended("b", { end_date: "2025-12-31" });
+    const differ = { reason: "ends differ", ids: ["b", "a"] };
+
+    expect(planTwins([ended("a"), later])).toMatchObject({
+      plans: [],
+      skipped: [differ],
+    });
+    expect(planTwins([ended("a"), later, open("c")])).toMatchObject({
+      plans: [{ keep: "b", remove: ["c"] }],
+      skipped: [differ],
+    });
   });
 
   it("leaves copies with no start", () => {
@@ -154,7 +180,7 @@ describe("remove-open-twin-jobs", () => {
     const [plan] = planTwins([ended("a"), open("b")]).plans;
     expect(removalReason(plan!)).toBe(
       "Duplikat: to samo zatrudnienie (Rada Nadzorcza, od 2024-07-25) jest " +
-        "zapisane drugi raz, z datą końca. Zostaje powiązanie a.",
+        "zapisane drugi raz. Zostaje powiązanie a.",
     );
 
     const [roleless] = planTwins([
