@@ -1,9 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import {
-  mountSuspended,
-  mockNuxtImport,
-  registerEndpoint,
-} from "@nuxt/test-utils/runtime";
+import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import { createError } from "h3";
 import { ref } from "vue";
 import EntityDetailView from "../../app/components/EntityDetailView.vue";
@@ -61,8 +57,6 @@ vi.mock("~/composables/edges", async (importOriginal) => ({
     refresh: vi.fn(),
   })),
 }));
-
-mockNuxtImport("usePersonSuccessions", () => () => ({ data: ref(null) }));
 
 // Even mounted shallow, the page starts the graph's lazy import - its canvas,
 // v-network-graph and the simulation store. Nothing here looks at the graph,
@@ -137,6 +131,37 @@ describe("EntityDetailView", () => {
       expect(person.findComponent(PersonChanges).props("relationCount")).toBe(
         1,
       );
+    } finally {
+      outgoing.edges = [];
+    }
+  });
+
+  it("offers „Zmiany na stanowisku” only where a post has a date", async () => {
+    // Who came before and after is read off a start or an end date, so without
+    // one the button could only answer that nothing was found.
+    const post = {
+      id: "post",
+      type: "employed",
+      source: "n1",
+      target: "zuk",
+      name: "Zarząd",
+      label: "Zarząd",
+      richNode: { id: "zuk", type: "place", name: "Zakład Usług" },
+    };
+    const run = {
+      ...post,
+      id: "run",
+      type: "election",
+      start_date: "2024-04-07",
+    };
+    const offered = async (edges: unknown[]) => {
+      outgoing.edges = edges;
+      const person = await mountFor("person");
+      return person.findComponent(PersonChanges).exists();
+    };
+    try {
+      expect(await offered([post, run])).toBe(false);
+      expect(await offered([{ ...post, end_date: "2020-01-10" }])).toBe(true);
     } finally {
       outgoing.edges = [];
     }

@@ -57,25 +57,51 @@ test.describe("Kto kogo zastąpił", () => {
     );
   });
 
-  test("a person page says whose seat they took", async ({ page }) => {
-    await page.goto(SUCCESSOR, { waitUntil: "domcontentloaded" });
-    await expect(page.locator(".v-main")).toBeVisible();
+  test("a person page says whose seat they took, once asked", async ({
+    page,
+  }) => {
+    // Neither the server's render nor the page asks for it, only the click
+    // (decision on 2026-12-23): the answer reads everybody at each of the
+    // person's employers. Asked for on the server, the names would be in the
+    // page's payload.
+    const served = await (await page.request.get(SUCCESSOR)).text();
+    expect(served).toContain("Pokaż zmiany");
+    expect(served).not.toMatch(/Barbara Ustępująca|Adam Ustępujący/);
 
-    // The hint on the relation itself...
-    const row = page.locator('[data-testid^="edge-predecessor-"]').first();
-    await expect(row).toBeVisible({ timeout: 30_000 });
-    await expect(row).toContainText("Wcześniej:");
+    const asked: string[] = [];
+    page.on("request", (request) => {
+      const { pathname, search } = new URL(request.url());
+      if (pathname === "/api/edges/successions") asked.push(search);
+    });
+    await page.goto(SUCCESSOR, { waitUntil: "domcontentloaded" });
+    const section = page.getByTestId("person-successions");
+    const open = section.getByTestId("person-successions-open");
+    await open.scrollIntoViewIfNeeded();
+    // The last of the page to load, so anything it asks for by itself has
+    // been asked.
+    await expect(page.getByTestId("graph-panel")).toBeVisible({
+      timeout: 30_000,
+    });
+    expect(asked).toEqual([]);
+
+    await open.click();
+
     // Two members left that seat on 2024-04-12 and two arrived, so the pairing
     // picks one of the two assignments the dates allow. It is stable - the
-    // matcher orders on the register rather than on edge ids - but the row has
-    // to hedge it, because which chair each took is not recorded.
-    await expect(row).toContainText("m.in.");
-    await expect(row).toContainText(/Barbara Ustępująca|Adam Ustępujący/);
-
-    // ...and the section that states it, with how much of the history it
-    // covers, so the rows it says nothing about do not read as a bug.
-    await expect(page.locator(".v-main")).toContainText("Zmiany na stanowisku");
-    await expect(page.locator(".v-main")).toContainText("1 z 1 powiązania");
+    // matcher orders on the register rather than on edge ids - but the card
+    // has to hedge it, because which chair each took is not recorded.
+    const card = section.getByTestId("succession-predecessor");
+    await expect(card).toContainText(/Barbara Ustępująca|Adam Ustępujący/, {
+      timeout: 30_000,
+    });
+    await expect(card.getByTestId("succession-batch-note")).toBeVisible();
+    // How much of the history it covers, so the rows it says nothing about do
+    // not read as a bug. The focus is here, not lost with the button.
+    const coverage = section.getByTestId("person-successions-coverage");
+    await expect(coverage).toContainText("1 z 1 powiązania");
+    await expect(coverage).toBeFocused();
+    await expect(open).toHaveCount(0);
+    expect(asked).toEqual(["?personId=sukdanuta"]);
   });
 
   test("the endpoint withholds a name from a visitor and gives it to an editor", async ({

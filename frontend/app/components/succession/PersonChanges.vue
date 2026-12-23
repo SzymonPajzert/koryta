@@ -1,5 +1,11 @@
 <template>
-  <section v-if="failed" class="px-2" data-testid="person-successions-error">
+  <section
+    v-if="failed"
+    ref="answer"
+    tabindex="-1"
+    class="px-2"
+    data-testid="person-successions-error"
+  >
     <div
       class="k-note text-caption text-medium-emphasis d-flex align-center ga-2"
     >
@@ -8,17 +14,40 @@
     </div>
   </section>
 
-  <!-- Nothing found and nothing withheld: no heading either. A section that
-       announces itself over empty space reads as a page that failed to load,
-       and on most people this is what the register supports. -->
   <PageSection
-    v-else-if="!empty"
+    v-else
     title="Zmiany na stanowisku"
     :icon="mdiSwapVertical"
     data-testid="person-successions"
   >
     <template #lead>
-      <p class="k-lead" data-testid="person-successions-coverage">
+      <!-- Folded until the reader asks (decision on 2026-12-23). The button
+           stays, loading, until the answer is in, so the section opens once. -->
+      <template v-if="!data">
+        <p class="k-lead">
+          Kto zajmował te stanowiska przed tą osobą i po niej.
+        </p>
+        <v-btn
+          variant="outlined"
+          rounded="lg"
+          height="44"
+          class="text-none mb-2"
+          :append-icon="mdiChevronDown"
+          :loading="opened"
+          data-testid="person-successions-open"
+          @click="open"
+        >
+          Pokaż zmiany
+        </v-btn>
+      </template>
+      <!-- Even where nothing was found: the reader asked, and this answers. -->
+      <p
+        v-else
+        ref="answer"
+        tabindex="-1"
+        class="k-lead"
+        data-testid="person-successions-coverage"
+      >
         {{ coverage }}
       </p>
 
@@ -131,13 +160,20 @@
 import {
   mdiAlertCircleOutline,
   mdiArrowRight,
+  mdiChevronDown,
   mdiOfficeBuildingOutline,
   mdiSwapVertical,
 } from "@mdi/js";
+import { useCurrentUser } from "vuefire";
+import { trackGoal } from "~/composables/analytics";
+import { authFetch } from "~/composables/auth";
 import { generateEntityUrl } from "~~/shared/slugs";
 import { gapLabel } from "~~/shared/succession";
 import { shortDate } from "~~/shared/dates";
-import type { PersonSuccession } from "~~/server/api/edges/successions.get";
+import type {
+  PersonSuccession,
+  PersonSuccessions,
+} from "~~/server/api/edges/successions.get";
 import {
   listedChips,
   type ListedChip,
@@ -162,19 +198,54 @@ const props = defineProps<{
  * cannot print an empty gap where the seat should be. */
 const NO_ROLE = "funkcja niepodana w rejestrze";
 
-// Shared with the "Wcześniej: …" line on each row of the relation history
-// above, which reads the same response under the same key - so the two are one
-// request. See `usePersonSuccessions`.
-const { data, status } = usePersonSuccessions(props.personId);
+/** Whether the reader asked for the section. */
+const opened = ref(false);
+
+// `useCurrentUser` rather than `useAuthState`, which would open a Firestore
+// subscription this never reads.
+const user = useCurrentUser();
+
+/** Asked for on the click and never before it, the server's render included:
+ * the answer reads every spell at each of the person's employers and every
+ * person in them. */
+const { data, status, execute } = authFetch<PersonSuccessions>(
+  "/api/edges/successions",
+  {
+    query: { personId: props.personId },
+    // Named after the person and this section: the review queue draws the same
+    // person while their page takes its place, and a request they shared would
+    // go by the `enabled` of whichever came first.
+    key: `person-successions-${props.personId}-${useId()}`,
+    // Holds back the render, the page load and whatever refreshes the page's
+    // data, and does not ask by itself once true: `open` does.
+    enabled: opened,
+    // Again once somebody signs in on the page: they are also shown the
+    // people whose page is a draft.
+    watch: [() => !!user.value],
+  },
+);
+
+function open() {
+  // The button still answers to the keyboard while it loads.
+  if (opened.value) return;
+  opened.value = true;
+  trackGoal("osoba:successions-opened");
+  void execute();
+}
+
+/** What took the button's place: the answer's first line, or the note that
+ * none came. It takes the focus the button had, or a keyboard would be back at
+ * the top of the page - unless the reader has moved on to something else. */
+const answer = ref<HTMLElement | null>(null);
+watch(answer, (el) => {
+  if (document.activeElement === document.body) {
+    el?.focus({ preventScroll: true });
+  }
+});
 
 const failed = computed(() => status.value === "error");
 const posts = computed<PersonSuccession[]>(() => data.value?.posts ?? []);
 const hidden = computed(() => data.value?.hidden ?? 0);
-
-/** Nothing found and nothing withheld - including while the request is still
- * in flight, which is what keeps a section that may not exist from flashing a
- * heading on a client-side navigation. */
-const empty = computed(() => !posts.value.length && !hidden.value);
 
 /* ---------- the cards ---------- */
 

@@ -1,29 +1,44 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
-import { flushPromises } from "@vue/test-utils";
-import { clearNuxtData } from "#app";
-import { getQuery } from "h3";
+import { enableAutoUnmount, flushPromises } from "@vue/test-utils";
+import { ref } from "vue";
+import { clearNuxtData, refreshNuxtData } from "#app";
+import { createError, getQuery } from "h3";
 import PersonChanges from "../../../app/components/succession/PersonChanges.vue";
+import { trackGoal } from "~/composables/analytics";
 import type {
   PersonSuccession,
   PersonSuccessions,
   SuccessionSide,
 } from "../../../server/api/edges/successions.get";
 
+vi.mock("~/composables/analytics", () => ({ trackGoal: vi.fn() }));
+
+/** Who is reading. */
+type Reader = {
+  uid: string;
+  metadata: object;
+  getIdToken: () => Promise<string>;
+};
+const reader = ref<Reader | null>(null);
+vi.mock("vuefire", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("vuefire")>()),
+  useCurrentUser: () => reader,
+  useIsCurrentUserLoaded: () => ref(true),
+}));
+
+// Two mounted sections of one person would share the request.
+enableAutoUnmount(afterEach);
+
 /** What the endpoint will answer with, set by each test before it mounts. */
-let response: PersonSuccessions = { posts: [], hidden: 0 };
+let response: PersonSuccessions | "error" = { posts: [], hidden: 0 };
 
-/** How many times it was asked, so the empty case can tell "the answer was
- * nothing" from "the request has not landed yet". */
-let served = 0;
-
-/** The query the component actually sent, which is where the redaction gate is
- * decided - see the `latest` tests at the bottom. */
-let lastQuery: Record<string, unknown> = {};
+/** Every query it was asked with, in order. */
+const asked: Record<string, unknown>[] = [];
 
 registerEndpoint("/api/edges/successions", (event) => {
-  served += 1;
-  lastQuery = getQuery(event);
+  asked.push(getQuery(event));
+  if (response === "error") throw createError({ statusCode: 500 });
   return response;
 });
 
@@ -57,32 +72,46 @@ function post(extra: Partial<PersonSuccession> = {}): PersonSuccession {
   };
 }
 
-/** Mounts and waits for the fetch to land.
- *
- * The component does not await its own `authFetch` - Nuxt settles it before
- * serialising a server rendered page, and awaiting would hold a client-side
- * navigation on this one section - so `mountSuspended` returns before the
- * answer is in, and on this component there is nothing on screen until it is.
- */
-async function mountChanges(props: Record<string, unknown> = {}) {
-  const before = served;
-  const wrapper = await mountSuspended(PersonChanges, {
+const OPEN = '[data-testid="person-successions-open"]';
+const COVERAGE = '[data-testid="person-successions-coverage"]';
+const ERROR = '[data-testid="person-successions-error"]';
+
+/** The section as the page draws it: folded. In the document, so that it can
+ * take the focus. */
+function mountFolded(props: Record<string, unknown> = {}) {
+  return mountSuspended(PersonChanges, {
     props: { personId: "marzena", personName: "Marzena Słomka", ...props },
+    attachTo: document.body,
   });
-  await vi.waitUntil(() => served > before, { timeout: 5000 });
-  await flushPromises();
-  return wrapper;
 }
 
-describe("SuccessionPersonChanges", () => {
-  beforeEach(() => {
-    response = { posts: [], hidden: 0 };
-    // One Nuxt app serves the whole file, so the previous test's answer is
-    // still in the payload and the next mount would re-serve it without
-    // asking for anything.
-    clearNuxtData();
-  });
+type Section = Awaited<ReturnType<typeof mountFolded>>;
 
+/** The button is gone once there is an answer, or none is coming. */
+async function answered(section: Section) {
+  await vi.waitUntil(() => !section.find(OPEN).exists(), { timeout: 5000 });
+  await flushPromises();
+}
+
+/** The section once a reader has opened it. */
+async function mountChanges(props: Record<string, unknown> = {}) {
+  const section = await mountFolded(props);
+  await section.get(OPEN).trigger("click");
+  await answered(section);
+  return section;
+}
+
+beforeEach(() => {
+  response = { posts: [], hidden: 0 };
+  reader.value = null;
+  asked.length = 0;
+  vi.mocked(trackGoal).mockClear();
+  // One Nuxt app serves the whole file, and the next mount would otherwise
+  // read the previous test's answer.
+  clearNuxtData();
+});
+
+describe("SuccessionPersonChanges", () => {
   it("names who held the seat before this person", async () => {
     response = {
       posts: [
@@ -196,15 +225,13 @@ describe("SuccessionPersonChanges", () => {
     expect(wrapper.findAll("article")).toHaveLength(2);
   });
 
-  it("renders nothing at all when there is nothing to say", async () => {
-    response = { posts: [], hidden: 0 };
-
+  it("answers even when it found nobody", async () => {
+    // The reader asked, so the section stays and says how much was found.
     const wrapper = await mountChanges({ relationCount: 8 });
 
-    expect(wrapper.find('[data-testid="person-successions"]').exists()).toBe(
-      false,
-    );
-    expect(wrapper.text()).toBe("");
+    expect(wrapper.text()).toContain("Zmiany na stanowisku");
+    expect(wrapper.get(COVERAGE).text()).toContain("0 z 8 powiązań");
+    expect(wrapper.find("article").exists()).toBe(false);
   });
 
   it("says how many handovers it found but will not name", async () => {
@@ -242,32 +269,80 @@ describe("SuccessionPersonChanges", () => {
   });
 });
 
-/** The query the section sends.
- *
- * Note what this canNOT check: `authFetch` also appends `latest` from an
- * `onRequest` that returns early on the server, and in a component test there
- * is no server - so a signed in user gets the flag here whether or not the
- * component asks for it itself. The bug that made a logged in reader see
- * "nie pokazujemy jeszcze N zmian" lives entirely in the SSR-to-hydration
- * handover, and the guard for it is `tests/e2e/succession.spec.ts`.
- */
-describe("PersonChanges request", () => {
-  beforeEach(() => {
-    lastQuery = {};
-    // One Nuxt app serves the whole file, and `usePersonSuccessions` keys its
-    // request on the person - so without this the next mount reads the last
-    // one's payload and never asks for anything.
-    clearNuxtData();
-  });
-
-  it("asks about the person it was given, and nothing else", async () => {
+describe("SuccessionPersonChanges, folded", () => {
+  it("asks for nothing until it is opened, and then once", async () => {
     response = { posts: [], hidden: 2 };
-
-    await mountSuspended(PersonChanges, {
-      props: { personId: "p1", personName: "Anna Nowak" },
-    });
+    const section = await mountFolded();
     await flushPromises();
 
-    expect(lastQuery.personId).toBe("p1");
+    expect(section.get(OPEN).text()).toBe("Pokaż zmiany");
+    expect(section.find(COVERAGE).exists()).toBe(false);
+    expect(asked).toEqual([]);
+
+    // A second press, from the keyboard, while the answer is on its way.
+    await section.get(OPEN).trigger("click");
+    await section.get(OPEN).trigger("click");
+    await answered(section);
+
+    expect(asked).toEqual([{ personId: "marzena" }]);
+    expect(section.get(COVERAGE).isVisible()).toBe(true);
+    expect(vi.mocked(trackGoal).mock.calls).toEqual([
+      ["osoba:successions-opened"],
+    ]);
+  });
+
+  it("asks again for a reader who signs in, but only once it is open", async () => {
+    const signedIn = {
+      uid: "u1",
+      metadata: {},
+      getIdToken: async () => "token",
+    };
+    const section = await mountFolded();
+    reader.value = signedIn;
+    await flushPromises();
+    reader.value = null;
+    // What an admin's merge dialog does to everything on the page.
+    await refreshNuxtData();
+    await flushPromises();
+    expect(asked).toEqual([]);
+
+    await section.get(OPEN).trigger("click");
+    await answered(section);
+    reader.value = signedIn;
+    await vi.waitUntil(() => asked.length === 2, { timeout: 5000 });
+    expect(asked[1]).toEqual({ personId: "marzena", latest: "true" });
+  });
+
+  it("puts the focus where the button was", async () => {
+    const section = await mountFolded();
+    (section.get(OPEN).element as HTMLElement).focus();
+    await section.get(OPEN).trigger("click");
+    await answered(section);
+
+    expect(document.activeElement).toBe(section.get(COVERAGE).element);
+  });
+
+  it("leaves the focus with a reader who has moved on", async () => {
+    const elsewhere = document.createElement("input");
+    document.body.append(elsewhere);
+    const section = await mountFolded();
+    (section.get(OPEN).element as HTMLElement).focus();
+    await section.get(OPEN).trigger("click");
+    elsewhere.focus();
+    await answered(section);
+
+    expect(document.activeElement).toBe(elsewhere);
+    elsewhere.remove();
+  });
+
+  it("says so when no answer came, and puts the focus there", async () => {
+    response = "error";
+    const section = await mountFolded();
+    (section.get(OPEN).element as HTMLElement).focus();
+    await section.get(OPEN).trigger("click");
+    await answered(section);
+
+    expect(section.get(ERROR).text()).toContain("Nie udało się wczytać");
+    expect(document.activeElement).toBe(section.get(ERROR).element);
   });
 });
