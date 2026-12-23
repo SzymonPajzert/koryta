@@ -819,7 +819,9 @@ class CompanyUploader(Uploader):
                 name=payload.get("name"),
             )
         if "supervisory_body" not in payload:
-            payload["supervisory_body"] = supervisory_body(form)
+            payload["supervisory_body"] = supervisory_body(
+                form, payload.get("supervisory_organ")
+            )
         if "paid_seats" not in payload:
             add_seat_pay(payload, payload.get("krs"))
         # The register's own `formaPrawna`, for display beside a hospital's

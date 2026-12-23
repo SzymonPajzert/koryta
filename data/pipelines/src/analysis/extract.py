@@ -397,7 +397,8 @@ details."
         the site that carry a supervisory seat, but the form is the rule and it
         is the one thing that is total: 719 of the 1,192 SPZOZ in the crawl
         file no organ at all, so `supervisory_organ` would call them "brak" and
-        let their seats through.
+        let their seats through. It answers for a hospital struck off, which has
+        no form any more.
         """
         if self._unpaid_supervision_companies is not None:
             return self._unpaid_supervision_companies
@@ -411,13 +412,12 @@ details."
                 "ordinary spolka and its unpaid seats would be counted."
             )
 
-        forms = companies["form"].where(companies["form"].notna(), None)
-        unpaid_mask = forms.apply(
-            lambda form: (
-                supervisory_body(form if isinstance(form, str) else None)
-                == RADA_SPOLECZNA
-            )
-        )
+        read = companies.reindex(columns=["form", "supervisory_organ"])
+        unpaid_mask = [
+            supervisory_body(form if isinstance(form, str) else None, organ)
+            == RADA_SPOLECZNA
+            for form, organ in read.itertuples(index=False)
+        ]
         unpaid = set(krs_ids(companies.loc[unpaid_mask, "krs"]))
         self._unpaid_supervision_companies = unpaid
         print(f"{len(unpaid)} of {len(companies)} companies have an unpaid organ")

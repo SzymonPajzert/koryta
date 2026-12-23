@@ -267,6 +267,7 @@ export { default as qa_zgloszenia_do_zamkniecia } from "./items/qa-zgloszenia-do
 export { default as queue_plain_entry_links } from "./items/queue-plain-entry-links";
 export { default as rada_spoleczna_szpitali_nie_jest_zatrudnieniem } from "./items/rada-spoleczna-szpitali-nie-jest-zatrudnieniem";
 export { default as rada_spoleczna_takze_na_stronie_szpitala } from "./items/rada-spoleczna-takze-na-stronie-szpitala";
+export { default as rada_spoleczna_zamknietego_szpitala } from "./items/rada-spoleczna-zamknietego-szpitala";
 export { default as ranking_wspolautorow_na_gorze } from "./items/ranking-wspolautorow-na-gorze";
 export { default as razem_ma_kolor } from "./items/razem-ma-kolor";
 export { default as region_bez_osob_otwiera_strone } from "./items/region-bez-osob-otwiera-strone";

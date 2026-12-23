@@ -142,6 +142,20 @@ def test_the_supervisory_organ_is_filled_in_from_the_legal_form():
     assert payload["categories"] == ["szpitale"]
 
 
+def test_the_organ_of_a_hospital_struck_off_is_read_where_the_form_is_gone():
+    instance = uploader()
+    instance.submit_company(
+        "0000004686",
+        {
+            "krs": "0000004686",
+            "name": "SZPITAL WOJEWÓDZKI WE WŁOCŁAWKU",
+            "form": None,
+            "supervisory_organ": "rada_spoleczna",
+        },
+    )
+    assert sent(instance)["supervisory_body"] == "rada-spoleczna"
+
+
 def test_a_company_the_treasury_holds_a_stake_in_is_filed_under_skarb_panstwa():
     """The `Companies` shape: a company created because somebody works there
     carries the Treasury's share off Prokuratoria's list, and nothing worked

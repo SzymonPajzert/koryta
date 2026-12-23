@@ -26,11 +26,10 @@ def add_register_fields(payload: dict, form: str | None, organ) -> None:
 
     `legal_form` is `formaPrawna` verbatim; `supervisory_organ` is what
     `dzial2.organNadzoru` names, normalised by `scrapers.krs.organs`. Neither
-    decides anything - `supervisory_body`, set beside them from `form`, is what
-    the site excludes an unpaid seat by. Kept apart deliberately: the organ is
-    finer, and can name a komisja rewizyjna, but it is absent for 719 of the
-    1,192 SPZOZ in the crawl, so it can say a board is unpaid and never that
-    one is paid.
+    decides anything - `supervisory_body`, set beside them, is what the site
+    excludes an unpaid seat by. Kept apart deliberately: the organ is finer, and
+    can name a komisja rewizyjna, but it is absent for 719 of the 1,192 SPZOZ in
+    the crawl, so it can say a board is unpaid and never that one is paid.
 
     Omitted rather than sent empty when KRS did not say. The ingest writes a
     revision wholesale, so a key present and empty clears whatever the node
@@ -314,7 +313,7 @@ def company_payload(row: dict, krs: str) -> dict:
             treasury=on_the_treasury_list(row.get("treasury_share")),
             name=register_name,
         ),
-        "supervisory_body": supervisory_body(form),
+        "supervisory_body": supervisory_body(form, row.get("supervisory_organ")),
         **owners,
         # Who set it up, where a public body did, split the same way.
         # The ingest draws these as ownership edges marked `founder`,
@@ -363,7 +362,8 @@ class CompaniesPayloads(Pipeline):
     only: `supervisory_organ` is "brak" for 719 of the 1,192 SPZOZ in the
     crawl, because a rada spoleczna is created by statute and often never
     filed, so it can say a board is unpaid but never that one is paid. The
-    rule stays with `supervisory_body`, which reads the form and is total.
+    rule stays with `supervisory_body`, which reads the form and turns to the
+    organ only for a body struck off, whose form is gone.
 
     What one body's own statute says about pay goes as `paid_seats`, with the
     reason beside it (`add_seat_pay`): a seat on an association of public

@@ -741,12 +741,22 @@ def test_upload_payloads_carry_the_supervisory_body(mock_ctx, monkeypatch):
                 "form": "SPÓŁKA AKCYJNA",
                 "is_public": True,
             },
+            {
+                # Struck off, so with no form: its odpis pełny names the organ.
+                "krs": "0000004686",
+                "name": "SZPITAL WOJEWÓDZKI WE WŁOCŁAWKU",
+                "city": "Włocławek",
+                "activity": [],
+                "form": None,
+                "is_public": True,
+                "supervisory_organ": "rada_spoleczna",
+            },
         ]
     )
     monkeypatch.setattr(
         "analysis.payloads.company.KorytaCompanies",
         lambda *args, **kwargs: MockPipeline(
-            [{"krs": krs} for krs in ("0000079907", "0000076705")]
+            [{"krs": krs} for krs in ("0000079907", "0000076705", "0000004686")]
         ),
     )
 
@@ -757,6 +767,9 @@ def test_upload_payloads_carry_the_supervisory_body(mock_ctx, monkeypatch):
     assert by_krs["0000079907"]["supervisory_body"] == "rada-spoleczna"
     # ...and the same form is the only thing that can file it under szpitale.
     assert by_krs["0000079907"]["categories"] == ["szpitale"]
+    # Public and unpaid together, or its council would read as paid posts.
+    assert by_krs["0000004686"]["supervisory_body"] == "rada-spoleczna"
+    assert by_krs["0000004686"]["is_public"] is True
     # The empty string, not a missing key: it is what clears a stored value.
     assert by_krs["0000076705"]["supervisory_body"] == ""
 

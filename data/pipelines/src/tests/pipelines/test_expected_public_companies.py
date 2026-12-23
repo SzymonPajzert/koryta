@@ -11,6 +11,8 @@ The basis says how settled a row is.
 - A rule Szymon set: `rule_any_public_stake` (2026-10-07: any public owner, at
   any stake, makes a company public, and its subsidiaries with it),
   `rule_struck_off_owner` (the owner a company had when it was struck off),
+  `rule_spzoz_on_file` (a public hospital or clinic struck off, told by the
+  organs its odpis pełny names),
   `researched_owner` (`RESEARCHED_OWNERS`), `regon_code` (REGON's ownership
   code), `wikipedia_owner` (an owner only the company's article names),
   `rule_public_founder` (2026-11-11: a foundation or association a public body
@@ -57,6 +59,7 @@ STATUSES = ("public", "not_public", "formerly_public")
 RULES = (
     "rule_any_public_stake",
     "rule_struck_off_owner",
+    "rule_spzoz_on_file",
     "researched_owner",
     "regon_code",
     "wikipedia_owner",

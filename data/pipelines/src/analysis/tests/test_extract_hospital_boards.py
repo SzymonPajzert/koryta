@@ -54,6 +54,14 @@ COMPANIES = pd.DataFrame.from_records(
             "activity": ["36.00.Z"],
             "form": SPOLKA,
         },
+        # An SPZOZ struck off: no form any more, only the organ its odpis pelny
+        # names.
+        {
+            "krs": "0000000004",
+            "name": "Szpital Zamkniety w likwidacji",
+            "activity": [],
+            "supervisory_organ": "rada_spoleczna",
+        },
     ]
 )
 
@@ -109,6 +117,8 @@ DIRECTOR_AT_SPOLKA = post("0000000001", "Zarząd")
 BOARD_AT_SPZOZ = post("0000000002", "Rada Nadzorcza")
 DIRECTOR_AT_SPZOZ = post("0000000002", "Zarząd")
 BOARD_AT_WODOCIAGI = post("0000000003", "Rada Nadzorcza")
+BOARD_AT_CLOSED = post("0000000004", "Rada Nadzorcza")
+DIRECTOR_AT_CLOSED = post("0000000004", "Zarząd")
 
 #: What the recommended run says, minus --currently-employed, which is tested
 #: on its own below because it is the one flag that already existed.
@@ -173,6 +183,11 @@ class TestPaidSupervision:
         # unpaid organ is meant to go.
         assert counting(paid_supervision=True, **SCOPED)([DIRECTOR_AT_SPZOZ]) == 1
 
+    def test_a_hospital_struck_off_is_told_by_its_organ(self):
+        counter = counting(paid_supervision=True, krss=["0000000004"])
+        assert counter([BOARD_AT_CLOSED]) == 0
+        assert counter([DIRECTOR_AT_CLOSED]) == 1
+
     def test_the_role_string_alone_cannot_tell_them_apart(self):
         # The point of the flag: both posts carry the identical role, because
         # the register reports all supervision as one connection type, so the
@@ -185,7 +200,7 @@ class TestPaidSupervision:
         # The safe direction, and the same one `bodyIsPaidPost` errs in: a
         # company whose form nobody read keeps counting its seats, rather than
         # being silently dropped out of the run.
-        no_form = COMPANIES.assign(form=[None, None, None])
+        no_form = COMPANIES.assign(form=None, supervisory_organ=None)
         counter = counting(no_form, paid_supervision=True, **SCOPED)
         assert counter([BOARD_AT_SPOLKA]) == 1
 
