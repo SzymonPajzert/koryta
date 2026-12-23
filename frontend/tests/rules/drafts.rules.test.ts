@@ -176,3 +176,76 @@ describe("notes", () => {
     await expect(notesOn(anonymous, "ghost")).rejects.toMatchObject(denied);
   });
 });
+
+describe("votes", () => {
+  beforeEach(async () => {
+    const vote = (userUid: string, target: Record<string, string>) => ({
+      ...target,
+      userUid,
+      categoryVotes: { interesting: 1 },
+    });
+    await seed("votes/draft_alice", vote("alice", { nodeId: "draft" }));
+    await seed("votes/draft_pipeline", vote("pipeline", { nodeId: "draft" }));
+    await seed(
+      "votes/published_reader",
+      vote("reader", { nodeId: "published" }),
+    );
+    await seed("votes/fact_reader", vote("reader", { extractionId: "fact" }));
+  });
+
+  const votesOf = (db: Firestore, uid: string) =>
+    getDocs(query(collection(db, "votes"), where("userUid", "==", uid)));
+
+  it("lets a reader read their own, one not cast yet included", async () => {
+    // `useVotes` listens to the reader's vote on the page before there is one.
+    const cast = await getDoc(doc(reader, "votes/published_reader"));
+    expect(cast.data()).toMatchObject({ categoryVotes: { interesting: 1 } });
+    const notYet = await getDoc(doc(reader, "votes/draft_reader"));
+    expect(notYet.exists()).toBe(false);
+
+    // „Twój wkład” above the queue, and /ekstrakcje/kategoryzacja.
+    const all = await votesOf(reader, "reader");
+    expect(all.docs.map((vote) => vote.id).sort()).toEqual([
+      "fact_reader",
+      "published_reader",
+    ]);
+  });
+
+  it("hands nobody else's to a reader, nor says whether there is one", async () => {
+    for (const id of ["draft_alice", "draft_pipeline", "published_alice"]) {
+      await expect(getDoc(doc(reader, "votes", id)), id).rejects.toMatchObject(
+        denied,
+      );
+    }
+    await expect(votesOf(reader, "alice")).rejects.toMatchObject(denied);
+    await expect(votesOf(reader, "pipeline")).rejects.toMatchObject(denied);
+    await expect(getDocs(collection(reader, "votes"))).rejects.toMatchObject(
+      denied,
+    );
+    await expect(
+      getDocs(
+        query(collection(reader, "votes"), where("nodeId", "==", "draft")),
+      ),
+    ).rejects.toMatchObject(denied);
+  });
+
+  it("hands none to anybody signed out", async () => {
+    await expect(getDocs(collection(anonymous, "votes"))).rejects.toMatchObject(
+      denied,
+    );
+    await expect(votesOf(anonymous, "pipeline")).rejects.toMatchObject(denied);
+    await expect(
+      getDoc(doc(anonymous, "votes/draft_pipeline")),
+    ).rejects.toMatchObject(denied);
+  });
+
+  it("lets the datascience group list a model's, which its upload replaces", async () => {
+    // `RestVotes.scores` in data/pipelines/src/util/firestore.py.
+    const scientist = firestoreAs({
+      uid: "scientist",
+      claims: { datascience: true },
+    });
+    const scores = await votesOf(scientist, "pipeline");
+    expect(scores.docs.map((vote) => vote.id)).toEqual(["draft_pipeline"]);
+  });
+});
