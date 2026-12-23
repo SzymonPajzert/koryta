@@ -28,11 +28,6 @@ This document outlines all test cases grouped by their respective files.
 - should list unapproved nodes when logged in
 - should create new entity inline and select it
 
-## `e2e/_implementations/revisions_lifecycle.ts`
-
-- lists pending edge revisions (newly created edges) and resolves names
-- should display pending revisions and allow navigation to details
-
 ## `e2e/_implementations/edit_connections.ts`
 
 - allows adding and removing a connection
