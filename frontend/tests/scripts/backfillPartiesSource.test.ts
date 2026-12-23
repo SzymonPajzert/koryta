@@ -239,6 +239,19 @@ describe("decide", () => {
     ).toBeUndefined();
   });
 
+  it("reads no word on the parties in a later revision without the mark", () => {
+    // A merge files the survivor's fields under the admin who merged, and an
+    // edit of another field restates the list as it is.
+    const merged = Date.parse("2026-12-02T18:50:00Z") / DAY;
+    const revisions = [
+      ingest("created", 1, ["PiS"]),
+      approvedEdit("merge", merged, ["PiS"]),
+    ];
+    expect(
+      decide(node({ parties: ["PiS"], revisionId: "merge" }), revisions),
+    ).toBeUndefined();
+  });
+
   it("pins an empty list, which is a person saying no party", () => {
     const revisions = [
       ingest("created", 1, ["PSL"]),

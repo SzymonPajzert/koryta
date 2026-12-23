@@ -113,9 +113,19 @@ function isHuman(revision: RevisionFacts): boolean {
   return !revision.automatic && !revision.updateUser.startsWith("migration:");
 }
 
+/** When this ran on production. A list a person states has carried the mark
+ * since before it, so a later revision without one only restates the page's
+ * list: a merge's, or an edit of another field. */
+const RAN_AT = Date.parse("2026-10-06T10:34:26Z");
+
 /** A human revision that says what the person's parties are. */
 function statesParties(revision: RevisionFacts): boolean {
-  return isHuman(revision) && !revision.removal && !!revision.parties;
+  return (
+    isHuman(revision) &&
+    !revision.removal &&
+    !!revision.parties &&
+    (revision.pinned || revision.updateTime <= RAN_AT)
+  );
 }
 
 /** Whether a revision stating `parties` over a page that held `before` is the
