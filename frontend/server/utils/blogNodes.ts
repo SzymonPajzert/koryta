@@ -10,6 +10,7 @@ import {
   type NodeRevisions,
 } from "~~/shared/model";
 import { blogPostPath } from "~~/shared/slugs";
+import { isDocumentId } from "~~/server/utils/documentId";
 
 /** What a list of posts reads of each: never `content`, the markdown. */
 const LIST_FIELDS = [
@@ -85,9 +86,9 @@ export async function requireBlogPost(
   db: Firestore,
   id: string,
 ): Promise<{ ref: DocumentReference; data: BlogPostNode["data"] }> {
-  const ref = db.collection("nodes").doc(id);
-  const post = live(id, (await ref.get()).data());
-  if (!post) {
+  const ref = isDocumentId(id) ? db.collection("nodes").doc(id) : undefined;
+  const post = live(id, (await ref?.get())?.data());
+  if (!ref || !post) {
     throw createError({ statusCode: 404, message: "Nie ma takiego wpisu." });
   }
   return { ref, data: post.data };

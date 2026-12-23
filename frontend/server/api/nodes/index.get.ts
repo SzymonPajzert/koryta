@@ -28,6 +28,7 @@ import {
   wantsLatest,
 } from "~~/server/utils/handlers";
 import { getUser } from "~~/server/utils/auth";
+import { documentId } from "~~/server/utils/documentId";
 import { isBlogPostNode, nodeTypes, pageIsPublic } from "~~/shared/model";
 import { tableSortOptions } from "~~/shared/queryUrl";
 import { defineEventHandler } from "h3";
@@ -56,7 +57,7 @@ const queryValidator = z.object({
   electionResult: z.enum(["won", "lost"]).optional(),
   /** One page by its id, as a row like any other: what /eksploruj/nowe asks
    * for when its url names somebody the queue has moved past. */
-  id: z.string().min(1).optional(),
+  id: documentId.optional(),
 
   // Sorting parameters
   sortBy: z.string().optional(),

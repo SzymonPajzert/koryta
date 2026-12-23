@@ -6,6 +6,7 @@ import {
 } from "firebase-admin/firestore";
 import { defineEventHandler, getValidatedQuery, setResponseHeader } from "h3";
 import { requireAdmin } from "~~/server/utils/auth";
+import { documentId } from "~~/server/utils/documentId";
 import { fetchEdgesForNode } from "~~/server/utils/edgePublication";
 import {
   describeRevisions,
@@ -20,7 +21,7 @@ import {
 } from "~~/shared/model";
 import type { Proposal } from "~~/shared/proposals";
 
-const queryValidator = z.object({ nodeId: z.string().min(1) });
+const queryValidator = z.object({ nodeId: documentId });
 
 /** How many relations one answer describes. A person has at most 72 and a
  * company 191 (2026-10-17 export), so both come back whole; a region or an

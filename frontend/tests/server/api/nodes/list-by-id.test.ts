@@ -111,4 +111,11 @@ describe("/api/nodes?id=", () => {
 
     expect(result).toEqual({ nodes: {}, total: 0 });
   });
+
+  it("refuses an id that is a path before Firestore is asked", async () => {
+    await expect(
+      list({ type: "person", limit: "1", id: "jan/x/y" }),
+    ).rejects.toThrow();
+    expect(fsQuery.where).not.toHaveBeenCalled();
+  });
 });

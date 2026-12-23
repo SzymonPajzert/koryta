@@ -8,6 +8,7 @@ import {
   type NewsletterChangeVia,
 } from "~~/shared/campaigns";
 import { SUBSCRIBERS, SUBSCRIBER_PREFIX } from "~~/shared/newsletterSignup";
+import { isDocumentId } from "~~/server/utils/documentId";
 import { withdrawHeldMail } from "~~/server/utils/heldMail";
 
 /** One document per account that has been sent a campaign, holding the secret
@@ -40,12 +41,14 @@ export async function mailToken(db: Firestore, uid: string): Promise<string> {
   }
 }
 
-/** Whether `token` is the one `id`'s links carry. */
+/** Whether `token` is the one `id`'s links carry. The id is the link's, so
+ * one that names no document has none. */
 export async function mailTokenMatches(
   db: Firestore,
   id: string,
   token: string,
 ): Promise<boolean> {
+  if (!isDocumentId(id)) return false;
   const stored = (await db.collection(MAIL_TOKENS).doc(id).get()).data()?.token;
   return typeof stored === "string" && sameToken(stored, token);
 }

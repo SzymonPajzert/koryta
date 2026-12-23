@@ -265,6 +265,18 @@ describe("confirmSubscription", () => {
     );
     expect(await confirmedSubscribers(db)).toEqual([]);
   });
+
+  it("refuses an id that is a path, whatever lies there", async () => {
+    store.set("mailTokens/sub_a/x/b", { token: "zeton" });
+    store.set("newsletterSubscribers/a/x/b", { status: "pending" });
+    expect(
+      await confirmSubscription(db, {
+        id: "a/x/b",
+        token: "zeton",
+        now: minutes(5),
+      }),
+    ).toBe("invalid");
+  });
 });
 
 describe("unsubscribing a subscriber", () => {

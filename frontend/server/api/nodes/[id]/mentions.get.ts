@@ -208,8 +208,7 @@ function paged(mention: NodeMention): boolean {
 
 /** The ids in a relation's `references` that can name a document.
  *
- * Typed as strings, but `edges/create.post.ts` checks no more than that each is
- * a non-empty one, and older documents hold whatever they were written with.
+ * Typed as strings, but older documents hold whatever they were written with.
  * `doc()` throws on an id that is not a string, is empty or has a `/` in it, and
  * here that would be one bad citation on any of the node's relations answering
  * with a 500 - the articles its `mentions` edges name gone with it.

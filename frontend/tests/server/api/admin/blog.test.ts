@@ -317,6 +317,13 @@ describe("GET /api/admin/blog/post", () => {
       });
     }
   });
+
+  it("answers 404 for an id that is a path, whatever lies there", async () => {
+    storePost("p1/x/p2");
+    await expect(
+      call(postHandler, { query: { id: "p1/x/p2" } }),
+    ).rejects.toMatchObject({ statusCode: 404 });
+  });
 });
 
 describe("POST /api/admin/blog/save", () => {

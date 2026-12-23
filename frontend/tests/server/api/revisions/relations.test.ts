@@ -161,6 +161,11 @@ describe("api/revisions/relations", () => {
     expect(mockDb.getAll).not.toHaveBeenCalled();
   });
 
+  it("refuses an id that is a path", async () => {
+    store["nodes/anna/x/y"] = PERSON;
+    await expect(call({ nodeId: "anna/x/y" })).rejects.toThrow();
+  });
+
   it("never lets a proxy or the browser keep the answer", async () => {
     await call();
 
