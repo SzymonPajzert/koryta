@@ -1,6 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
   carriedRevision,
+  parseListed,
   supersededBy,
   type RevisionFacts,
 } from "../../scripts/migrate/reject-superseded-revision-snapshots";
@@ -128,5 +129,21 @@ describe("supersededBy", () => {
     ]);
 
     expect(snapshots).toEqual([]);
+  });
+});
+
+describe("parseListed", () => {
+  const row = { id: "one", reason: "strona już to zawiera" };
+
+  it("takes a list of proposals, each with its reason", () => {
+    expect(parseListed(JSON.stringify([row]))).toEqual([row]);
+  });
+
+  it.each([
+    ["an id twice", [row, row]],
+    ["no reason", [{ id: "one" }]],
+    ["no id", [{ reason: "strona już to zawiera" }]],
+  ])("stops at %s", (_what, rows) => {
+    expect(() => parseListed(JSON.stringify(rows))).toThrow("--also");
   });
 });
