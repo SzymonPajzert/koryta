@@ -35,9 +35,9 @@ export type ArticleRelations = {
  * returned. That is why `useEdges` on an article page has always come back
  * empty, and why this endpoint exists rather than the page reusing the graph.
  *
- * A signed in reader is shown drafts, everyone else only what is published -
- * the same rule as the graph endpoint, and what makes an unapproved tag visible
- * to the person who just added it.
+ * A signed in reader is shown drafts, everyone else only what is published, the
+ * page at the far end included - the same rule as the graph endpoint, and what
+ * makes an unapproved tag visible to the person who just added it.
  */
 export default editorFreshCachedEventHandler(async (event) => {
   const id = getRouterParam(event, "id");
@@ -70,6 +70,12 @@ export default editorFreshCachedEventHandler(async (event) => {
       )
     : [];
   const nodes = new Map(snaps.map((snap) => [snap.id, snap.data()]));
+  // A relation can stay published after the page it names was taken down, and a
+  // removed page is named to nobody, signed in or not.
+  const shown = edges.filter((edge) => {
+    const page = nodes.get(farId(edge)) ?? {};
+    return page.deleted !== true && (includeDrafts || pageIsPublic(page));
+  });
 
   const toRelation = (edge: (typeof edges)[number]): ArticleRelation => {
     const node = nodes.get(farId(edge));
@@ -81,11 +87,6 @@ export default editorFreshCachedEventHandler(async (event) => {
       published: pageIsPublic(edge),
     };
   };
-
-  // A removed page is named to nobody, signed in or not.
-  const shown = edges.filter(
-    (edge) => nodes.get(farId(edge))?.deleted !== true,
-  );
 
   const byName = (a: ArticleRelation, b: ArticleRelation) =>
     (a.name ?? "").localeCompare(b.name ?? "", "pl");
