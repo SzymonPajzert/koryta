@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import { initializeApp } from "firebase-admin/app";
 import {
   getFirestore,
@@ -33,8 +34,13 @@ import { reportRemaining } from "./remaining";
  * Nobody is mailed: the mail is sent by /api/revisions/reject, which this
  * does not call.
  *
+ * `--also list.json` takes proposals along that somebody has read and wants
+ * gone, relations' among them, each for its own reason (decision on
+ * 2026-12-23): `[{ "id": "...", "reason": "..." }]`. One decided since is
+ * passed over.
+ *
  * Left alone, and counted:
- *   - what a person filed;
+ *   - what a person filed, unless listed;
  *   - revisions with no status, from before there was one. The queue does not
  *     list them, and nothing says which were once approved;
  *   - pages that say what none of their revisions says.
@@ -123,6 +129,29 @@ export function supersededBy<T extends RevisionFacts>(
   };
 }
 
+/** A proposal to reject, as a reader of the queue listed it. */
+export type Listed = { id: string; reason: string };
+
+/** The list as read from its file: a row without an id or a reason stops the
+ * run, as does an id twice. */
+export function parseListed(text: string): Listed[] {
+  const rows = JSON.parse(text) as Partial<Listed>[];
+  const ids = new Set(rows.map(({ id }) => id));
+  if (rows.some(({ id, reason }) => !id || !reason) || ids.size < rows.length) {
+    throw new Error("--also: every row needs an id of its own and a reason");
+  }
+  return rows as Listed[];
+}
+
+/** A revision to reject: whose it is, why, and as it was read. */
+type Rejection = {
+  id: string;
+  collection: "nodes" | "edges";
+  targetId: string;
+  reason: string;
+  readAt: Timestamp;
+};
+
 type StoredRevision = RevisionFacts & {
   pageId: string;
   /** When the document last changed, so a verdict given meanwhile stands. */
@@ -151,6 +180,9 @@ function isOpen(revision: RevisionFacts): boolean {
 async function main() {
   const isProd = process.argv.includes("--prod");
   const commit = process.argv.includes("--commit");
+  const also = process.argv.indexOf("--also");
+  const listed =
+    also < 0 ? [] : parseListed(readFileSync(process.argv[also + 1]!, "utf8"));
 
   if (!isProd) {
     process.env.FIRESTORE_EMULATOR_HOST =
@@ -199,7 +231,7 @@ async function main() {
     `Read ${read} revisions. ${pageIds.length} pages have more than one, not all decided.`,
   );
 
-  const reject: StoredRevision[] = [];
+  const reject: Rejection[] = [];
   const rejectOn = { draft: 0, published: 0 };
   let byPerson = 0;
   let noStatus = 0;
@@ -247,11 +279,19 @@ async function main() {
       noStatus += superseded.noStatus.length;
       rejectOn[pageIsPublic(data) ? "published" : "draft"] +=
         superseded.snapshots.length;
-      reject.push(...superseded.snapshots);
+      for (const { id, pageId, readAt } of superseded.snapshots) {
+        reject.push({
+          id,
+          collection: "nodes",
+          targetId: pageId,
+          reason: REASON,
+          readAt,
+        });
+      }
     }
   }
 
-  const pagesTouched = new Set(reject.map((revision) => revision.pageId)).size;
+  const pagesTouched = new Set(reject.map(({ targetId }) => targetId)).size;
   console.log(
     `\nSuperseded snapshots to reject: ${reject.length} on ${pagesTouched} pages`,
   );
@@ -263,6 +303,31 @@ async function main() {
   console.log(
     `Pages that say what none of their revisions says, left alone: ${unclear}`,
   );
+
+  const taken = new Set(reject.map(({ id }) => id));
+  const superseded = reject.length;
+  const revisions = db.collection("revisions");
+  for (let i = 0; i < listed.length; i += 100) {
+    const rows = listed.slice(i, i + 100).filter(({ id }) => !taken.has(id));
+    if (rows.length === 0) continue;
+    const docs = await db.getAll(...rows.map(({ id }) => revisions.doc(id)));
+    docs.forEach((doc, at) => {
+      const raw = doc.data();
+      if (raw?.status !== "pending") return;
+      reject.push({
+        id: doc.id,
+        collection: revisionCollection(raw),
+        targetId: raw.node_id ?? raw.nodeId,
+        reason: rows[at]!.reason,
+        readAt: doc.updateTime!,
+      });
+    });
+  }
+  if (listed.length > 0) {
+    console.log(
+      `Listed proposals to reject: ${reject.length - superseded} of ${listed.length}`,
+    );
+  }
 
   if (!commit) {
     console.log("\nFor example:");
@@ -286,7 +351,7 @@ async function main() {
         db.collection("revisions").doc(revision.id),
         {
           status: "rejected",
-          reject_reason: REASON,
+          reject_reason: revision.reason,
           review_user: AUTHOR,
           review_time: Timestamp.now(),
         },
@@ -296,11 +361,11 @@ async function main() {
         db,
         {
           action: "reject",
-          collection: "nodes",
-          target_id: revision.pageId,
+          collection: revision.collection,
+          target_id: revision.targetId,
           revision_id: revision.id,
           user: AUTHOR,
-          reason: REASON,
+          reason: revision.reason,
         },
         batch,
       );
