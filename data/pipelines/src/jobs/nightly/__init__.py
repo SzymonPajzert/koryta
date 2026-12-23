@@ -1178,7 +1178,9 @@ class Night:
         day = self.summary.started[:10]
         self.log_path = os.path.join(logs, f"{day}-{self.summary.run}.log")
         self.reports = os.path.join(logs, f"{day}-{self.summary.run}")
-        self._log = open(self.log_path, "a", encoding="utf-8")
+        # night.sh asks for a dry run every night; it leaves no log behind.
+        log = os.devnull if args.dry_run else self.log_path
+        self._log = open(log, "a", encoding="utf-8")
 
     # -- the log ----------------------------------------------------------
 

@@ -1,6 +1,19 @@
-"""The room a night needs on its disk to start."""
+"""What a night needs to start, and the run it leaves when it cannot.
+
+night.sh runs this file when it stops before koryta_nightly has taken over,
+with the step it stopped at, the exit code, and what the step said on stdin:
+
+    .venv/bin/python src/jobs/nightly/start.py "uv sync" 2
+
+By its path, as `-m jobs.nightly.start` would import `jobs.nightly` first, and
+with it all that a night reads, any of which may be what is broken. Here only
+`stores.job_runs` is needed.
+"""
 
 import shutil
+import sys
+
+from stores.job_runs import ERROR_CHARS, JobRun
 
 #: GB free below which the night starts no step. One night writes up to about
 #: 3.5: the export and the outputs named by its day (0.7), the old output a
@@ -44,3 +57,24 @@ def little_room(free: float) -> str:
     if free >= DISK_WARN_GB:
         return ""
     return f"dysk: {free_said(free)}, poniżej {DISK_FLOOR_GB} GB noc nie ruszy"
+
+
+def main() -> None:
+    step, code = sys.argv[1:]
+    said = sys.stdin.buffer.read().decode("utf-8", "replace").strip()
+    free, _ = disk_gb()
+    short = no_room(free)
+    stopped = f"nie ruszyła: {step} - kod wyjścia {code}"
+    # The end of what it said, as much as a run keeps of an error.
+    errors = [said[-ERROR_CHARS:]] if said else []
+    JobRun("nightly").finish(
+        "failed",
+        stop_reason=short or stopped,
+        errors=[stopped, *errors, MAKE_ROOM] if short else errors,
+        counters={"wolne_gb": free},
+        exit_code=int(code),
+    )
+
+
+if __name__ == "__main__":
+    main()

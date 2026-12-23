@@ -1,5 +1,6 @@
 """The night on the VM: which steps run, in what order, and what holds the upload."""
 
+import io
 import json
 import os
 import shutil
@@ -1087,6 +1088,69 @@ def test_a_disk_that_fills_up_does_not_keep_the_night_from_reporting(world):
 
 
 # ---------------------------------------------------------------------------
+# A night that stops before koryta_nightly (night.sh runs start.py)
+
+
+def stopped_at_uv_sync(monkeypatch, said: str, free: float = 33.1) -> dict:
+    """The end of the run start.py leaves for a night that stopped there."""
+    run = RecordingRun(night.JOB)
+    monkeypatch.setattr(start, "JobRun", {night.JOB: run}.__getitem__)
+    monkeypatch.setattr(start, "disk_gb", lambda: (free, 59.0))
+    monkeypatch.setattr(sys, "argv", ["start.py", "uv sync", "2"])
+    stdin = SimpleNamespace(buffer=io.BytesIO(said.encode()))
+    monkeypatch.setattr(sys, "stdin", stdin)
+    start.main()
+    return run.ending()
+
+
+def test_a_night_that_cannot_start_is_failed_with_what_stopped_it(monkeypatch):
+    said = "error: Failed to fetch: numpy\n  Caused by: no route\n"
+
+    assert stopped_at_uv_sync(monkeypatch, said) == {
+        "state": "failed",
+        "stop_reason": "nie ruszyła: uv sync - kod wyjścia 2",
+        "errors": ["error: Failed to fetch: numpy\n  Caused by: no route"],
+        "counters": {"wolne_gb": 33.1},
+        "exit_code": 2,
+    }
+
+
+def test_a_night_that_cannot_start_for_want_of_room_says_so(monkeypatch):
+    ending = stopped_at_uv_sync(monkeypatch, "error: No space left on device\n", 0.0)
+
+    assert ending["stop_reason"] == "za mało miejsca na dysku: 0,0 GB wolne"
+    assert ending["errors"] == [
+        "nie ruszyła: uv sync - kod wyjścia 2",
+        "error: No space left on device",
+        start.MAKE_ROOM,
+    ]
+
+
+def test_only_the_end_of_what_a_step_said_is_kept(monkeypatch):
+    [said] = stopped_at_uv_sync(monkeypatch, "x" * 900 + "\nthe error")["errors"]
+    assert (len(said), said[-10:]) == (500, "\nthe error")
+
+    assert stopped_at_uv_sync(monkeypatch, "\n")["errors"] == []
+
+
+def test_the_report_needs_nothing_else_the_night_reads():
+    """Run by its path, as night.sh runs it, in an interpreter of its own."""
+    modules = subprocess.run(
+        [
+            sys.executable,
+            "-c",
+            "import runpy, sys; runpy.run_path(sys.argv[1]); print(*sys.modules)",
+            start.__file__,
+        ],
+        capture_output=True,
+        text=True,
+        check=True,
+    ).stdout.split()
+    assert "stores.job_runs" in modules
+    assert not {"jobs.nightly", "stores.config", "stores.storage"} & set(modules)
+
+
+# ---------------------------------------------------------------------------
 # The held pipelines, when their code changes
 
 
@@ -1862,6 +1926,7 @@ def test_a_dry_run_runs_nothing_and_prints_the_plan(world, capsys):
     assert night.main(["--dry-run", "--skip", "krs_odpis"]) == 0
 
     assert world.ran() == [] and world.objects == {}
+    assert os.listdir(world.tmp / "logs") == []
     out = capsys.readouterr().out
     assert "krs_odpis" not in out
     assert "koryta --all-pipelines" in out

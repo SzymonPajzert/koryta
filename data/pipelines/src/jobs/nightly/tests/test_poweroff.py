@@ -3,6 +3,7 @@ and night.sh, run as they are with the machine's own commands faked."""
 
 import fcntl
 import os
+import signal
 import subprocess
 import sys
 import time
@@ -70,25 +71,40 @@ class Vm:
     def say(self, name: str, text: str = "") -> None:
         (self.fakes / name).write_text(text)
 
+    def env(self, **env: str) -> dict[str, str]:
+        return {
+            "PATH": f"{self.bin}:/usr/bin:/bin",
+            "HOME": str(self.home),
+            "TMPDIR": str(self.fakes),
+            "FAKES": str(self.fakes),
+            "STATE_DIRECTORY": str(self.state),
+            "KORYTA_REPO": str(self.repo),
+            "KORYTA_STAY_UP": str(self.stay_up),
+            "KORYTA_LAST_BUSY": str(self.last_busy),
+            **env,
+        }
+
     def run(
         self, script: str, *args: str, **env: str
     ) -> "subprocess.CompletedProcess[str]":
         return subprocess.run(
             [str(NIGHTLY / script), *args],
-            env={
-                "PATH": f"{self.bin}:/usr/bin:/bin",
-                "HOME": str(self.home),
-                "FAKES": str(self.fakes),
-                "STATE_DIRECTORY": str(self.state),
-                "KORYTA_REPO": str(self.repo),
-                "KORYTA_STAY_UP": str(self.stay_up),
-                "KORYTA_LAST_BUSY": str(self.last_busy),
-                **env,
-            },
+            env=self.env(**env),
             capture_output=True,
             text=True,
             timeout=30,
             check=False,
+        )
+
+    def start(self, script: str, **env: str) -> "subprocess.Popen[str]":
+        """Left running, in a process group of its own, as a unit's cgroup."""
+        return subprocess.Popen(
+            [str(NIGHTLY / script)],
+            env=self.env(**env),
+            stdout=subprocess.DEVNULL,
+            stderr=subprocess.STDOUT,
+            text=True,
+            start_new_session=True,
         )
 
     def idle_for(self, minutes: float) -> None:
@@ -285,6 +301,11 @@ def night(vm) -> Vm:
         executable(vm.bin / name, "exit 0")
     (vm.repo / "data/compressor").mkdir(parents=True)
     executable(vm.venv / "koryta_nightly", 'echo "koryta_nightly $*"')
+    # What jobs/nightly/start.py is told: its arguments, then its stdin.
+    executable(
+        vm.venv / "python",
+        'shift; { echo "$KORYTA_JOB_TRIGGER: $*"; cat; } >>"$FAKES/reported"',
+    )
     return vm
 
 
@@ -312,6 +333,69 @@ def test_a_night_asks_for_the_vm_off(night):
     night.say("clock", "0216")
     assert "koryta_nightly --stop-by 06:30\n" in by_hand(night)
     assert (night.state / "poweroff-requested").exists()
+    assert not (night.fakes / "reported").exists()
+
+
+@pytest.mark.parametrize(
+    "step", ["git fetch", "git checkout", "uv sync", "go build", "koryta_nightly"]
+)
+def test_a_night_that_cannot_start_reports_it_and_the_vm_goes_off(night, step):
+    command, _, does = step.partition(" ")
+    where = night.venv if command == "koryta_nightly" else night.bin
+    failing = "echo trying; echo no such thing >&2; exit 3"
+    executable(where / command, f'case "$*" in *{does}*) {failing} ;; esac')
+    night.say("clock", "0216")
+
+    done = night.run("night.sh", KORYTA_BOOT_COPY="1")
+
+    assert done.returncode == 3
+    said = "trying\nno such thing\n"
+    assert (night.fakes / "reported").read_text() == f"schedule: {step} 3\n{said}"
+    assert said in done.stdout
+    night.run("poweroff.sh")
+    assert night.off
+
+
+def test_a_night_that_cannot_even_report_still_switches_the_vm_off(night):
+    executable(night.bin / "uv", "exit 2")
+    (night.venv / "python").unlink()
+    night.say("clock", "0216")
+
+    done = night.run("night.sh", KORYTA_BOOT_COPY="1")
+
+    assert done.returncode == 2
+    assert "It could not be put on /admin/procesy." in done.stdout
+    night.run("poweroff.sh")
+    assert night.off
+
+
+def test_a_run_by_hand_that_cannot_start_reports_itself_as_one(night):
+    executable(night.bin / "git", "exit 128")
+    done = night.run("night.sh", "--force", KORYTA_BOOT_COPY="1")
+    assert done.returncode == 128
+    assert (night.fakes / "reported").read_text() == "manual: git fetch 128\n"
+
+
+def test_a_night_systemd_stops_before_it_started_reports_it(night):
+    # A fetch that hangs, until systemd's limit on the unit runs out.
+    executable(night.bin / "git", 'touch "$FAKES/hanging"; exec sleep 60')
+    night.say("clock", "0216")
+    unit = night.start("night.sh", KORYTA_BOOT_COPY="1")
+    while not (night.fakes / "hanging").exists():
+        assert unit.poll() is None
+        time.sleep(0.05)
+    os.killpg(unit.pid, signal.SIGTERM)
+
+    assert unit.wait(timeout=30) == 143
+    assert (night.fakes / "reported").read_text() == "schedule: git fetch 143\n"
+
+
+def test_the_nights_flags_reach_it(night):
+    flags = "--max-uploads 300 --fill-rejestrio-current"
+    night.say("clock", "0216")
+    done = night.run("night.sh", KORYTA_BOOT_COPY="1", KORYTA_NIGHTLY_ARGS=flags)
+    assert f"koryta_nightly --stop-by 06:30 {flags} --dry-run\n" in done.stdout
+    assert f"koryta_nightly --stop-by 06:30 {flags}\n" in done.stdout
 
 
 def test_a_night_that_gives_up_leaves_the_vm_to_whoever_holds_the_lock(night):

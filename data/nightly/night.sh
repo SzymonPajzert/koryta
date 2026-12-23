@@ -98,18 +98,55 @@ fi
 
 echo "$(date -Is) koryta nightly on $(hostname), code $ref"
 
+deadline=()
+if ((force)); then
+  export KORYTA_JOB_TRIGGER=manual
+else
+  export KORYTA_JOB_TRIGGER=schedule
+  # Nothing new starts after this, so the night is over before the instance
+  # schedule's 07:00 stop; a hand run has no deadline.
+  deadline=(--stop-by "${KORYTA_NIGHT_STOP_BY:-06:30}")
+fi
+
+# koryta_nightly reports its own run. Until it takes over, a night that stops
+# puts a failed one on /admin/procesy from here: the step it stopped at and what
+# that said (data/pipelines/src/jobs/nightly/start.py), sent from whatever
+# environment the last night left. That takes a minute at most, and whether it
+# worked or not the script then ends, which is what poweroff.sh waits for.
+doing=""
+said=$(mktemp)
+not_started() {
+  cat "$said" || true
+  echo "The night stops at $doing, exit code $1."
+  timeout --kill-after=10 60 "$repo/data/pipelines/.venv/bin/python" \
+    "$repo/data/pipelines/src/jobs/nightly/start.py" "$doing" "$1" <"$said" ||
+    echo "It could not be put on /admin/procesy."
+}
+trap 'not_started $?' EXIT
+trap 'exit 143' TERM
+
+step() {
+  doing=$1
+  shift
+  "$@" >"$said" 2>&1
+  cat "$said"
+}
+
 # The code. --force: this checkout is the VM's alone, nothing edits it by hand.
-git -C "$repo" fetch --quiet --prune origin
-git -C "$repo" checkout --quiet --force --detach "$ref"
+step "git fetch" git -C "$repo" fetch --quiet --prune origin
+step "git checkout" git -C "$repo" checkout --quiet --force --detach "$ref"
 version=$(git -C "$repo" rev-parse HEAD)
+export KORYTA_VERSION="$version"
 echo "Code: $version $(git -C "$repo" log -1 --format=%s)"
 
 # Its environment: the pipelines' base dependencies plus pytest for the
 # invariants (not the ml group, 4.5 GB of torch nothing here needs), and the
 # compressor built from the same checkout.
-(cd "$repo/data/pipelines" && uv sync --frozen --no-default-groups --group test)
+step "uv sync" env -C "$repo/data/pipelines" \
+  uv sync --frozen --no-default-groups --group test
 mkdir -p "$state/bin"
-(cd "$repo/data/compressor" && go build -o "$state/bin/compressor" ./cmd/compressor)
+step "go build" env -C "$repo/data/compressor" \
+  go build -o "$state/bin/compressor" ./cmd/compressor
 
 # Secrets from Secret Manager into this process's environment only, never onto
 # the disk: the PESEL key KrsOdpisSeats fingerprints with, and the web key the
@@ -136,20 +173,14 @@ if [[ -z "${FIREBASE_WEB_API_KEY:-}" && -n "${KORYTA_WEB_KEY_SECRET:-}" ]]; then
   fi
 fi
 
-export KORYTA_VERSION="$version"
 export KORYTA_COMPRESSOR="$state/bin/compressor"
 export KORYTA_NIGHTLY_LOGS="$state/logs"
-deadline=()
-if ((force)); then
-  export KORYTA_JOB_TRIGGER=manual
-else
-  export KORYTA_JOB_TRIGGER=schedule
-  # Nothing new starts after this, so the night is over before the instance
-  # schedule's 07:00 stop; a hand run has no deadline.
-  deadline=(--stop-by "${KORYTA_NIGHT_STOP_BY:-06:30}")
-fi
 
 cd "$repo/data/pipelines"
 # KORYTA_NIGHTLY_ARGS is split into words on purpose: it is a list of flags.
-# shellcheck disable=SC2086
-exec .venv/bin/koryta_nightly "${deadline[@]}" ${KORYTA_NIGHTLY_ARGS:-} "$@"
+# shellcheck disable=SC2206
+night=(.venv/bin/koryta_nightly "${deadline[@]}" ${KORYTA_NIGHTLY_ARGS:-} "$@")
+# The plan first: a module that does not import, or a flag it does not know,
+# stops the night here, while not_started can still say so.
+step "koryta_nightly" "${night[@]}" --dry-run
+exec "${night[@]}"

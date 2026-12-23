@@ -639,6 +639,12 @@ afterwards, without it. Then remove the copy:
   and the whole log are in `gs://koryta-pl-sharedcache/jobs/nightly/runs/` and
   `.../logs/`. The summary's `cpu` is what the night ran on: an e2 VM may get
   another CPU at each boot.
+- **A night that did not start.** When the checkout, the environment, the
+  compressor or `koryta_nightly` itself fails before the first step,
+  `night.sh` leaves a failed run on `/admin/procesy` with the step and what it
+  said: "nie ruszyła: uv sync - kod wyjścia 2". Offline, or with a broken
+  Python environment, it cannot, and the page says "Nie wystartował o 02:15";
+  `journalctl -u koryta-nightly` on the VM has the rest.
 - **A warning on the night.** An invariant has grown past its budget, inside
   the ten it may grow before it fails and holds the upload; the summary's
   `warnings` name it with its count. Repair the data, or measure the count
