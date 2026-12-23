@@ -222,23 +222,26 @@ export function votesToMove(
  * about what it is called, and renaming it here would quietly undo the choice
  * an admin just made in the dialog.
  *
- * `wikipedia` and `wikipediaSource` are one answer: a link a person took off
- * the survivor stays off, and the mark does not reach a link it is not about.
+ * A mark that a person stated a field does not reach a value it is not about
+ * (`MARKED_FIELD`): there it would vouch for what nobody said, and keep the
+ * register's corrections off the page. A Wikipedia link a person took off the
+ * survivor stays off.
  */
 export function carriedFields(
   duplicate: Record<string, unknown>,
   survivor: Record<string, unknown>,
 ): Record<string, unknown> {
   const carried = carriedParties(duplicate, survivor);
+  const isEmpty = (value: unknown) =>
+    value === undefined || value === null || value === "";
 
   for (const [key, value] of Object.entries(withoutInternalFields(duplicate))) {
     if (PARTY_FIELDS.has(key) || key === "name" || key === "type") continue;
-    if (value === undefined || value === null || value === "") continue;
-    const held = survivor[key];
+    if (isEmpty(value) || !isEmpty(survivor[key])) continue;
     if (key === "wikipedia" && survivor.wikipediaSource === "manual") continue;
-    if (key === "wikipediaSource" && survivor.wikipedia) continue;
-    if (held === undefined || held === null || held === "")
-      carried[key] = value;
+    const about = MARKED_FIELD[key];
+    if (about !== undefined && !isEmpty(survivor[about])) continue;
+    carried[key] = value;
   }
 
   // As the register prints it: no lookup finds a number stored with a space,
@@ -251,6 +254,17 @@ export function carriedFields(
 
   return carried;
 }
+
+/** What each of these is about: a mark that a person stated the field, or the
+ * reason given for it. `partiesSource` goes by `carriedParties`. */
+const MARKED_FIELD: Record<string, string> = {
+  categoriesSource: "categories",
+  isPublicSource: "isPublic",
+  nameSource: "name",
+  paidSeatsReason: "paidSeats",
+  paidSeatsSource: "paidSeats",
+  wikipediaSource: "wikipedia",
+};
 
 const PARTY_FIELDS = new Set([
   "parties",

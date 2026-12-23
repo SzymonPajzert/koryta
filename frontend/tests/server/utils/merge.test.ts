@@ -1232,6 +1232,36 @@ describe("carriedFields", () => {
     });
   });
 
+  describe("a mark that a person stated a company's field", () => {
+    const stated = {
+      categories: ["odpady"],
+      categoriesSource: "manual",
+      isPublic: false,
+      isPublicSource: "manual",
+      paidSeats: true,
+      paidSeatsReason: "Statut, § 12",
+      paidSeatsSource: "manual",
+    };
+
+    it("does not vouch for what the survivor says instead", () => {
+      expect(
+        carriedFields(
+          { name: "Spółka testowa", nameSource: "manual", ...stated },
+          {
+            name: "SPÓŁKA TESTOWA (Kielce)",
+            categories: [],
+            isPublic: true,
+            paidSeats: false,
+          },
+        ),
+      ).toEqual({});
+    });
+
+    it("goes with the answer to a survivor that has none", () => {
+      expect(carriedFields(stated, { name: "SPÓŁKA TESTOWA" })).toEqual(stated);
+    });
+  });
+
   it("does not carry the name, which would undo the choice of survivor", () => {
     expect(
       carriedFields(
