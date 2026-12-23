@@ -44,3 +44,53 @@ test("opinie", OPINIE, async ({ page }, testInfo) => {
 
   await expectFitsThePhone(page, testInfo);
 });
+
+/** Where „Czekają na odpowiedź” on /admin leads: one writer's reports and how
+ * many there are, with the way back to everybody's. */
+test("opinie-jednej-osoby", OPINIE, async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  await freezeClock(page);
+  const hers = ["wizfb2", "wizfb3", "wizfb5"];
+  await page.route("**/api/feedback/list**", (route) =>
+    route.fulfill({
+      json: {
+        feedback: feedbackReports.map((report) =>
+          hers.includes(report.id!)
+            ? { ...report, userUid: "wizautorka" }
+            : report,
+        ),
+        openTruncated: false,
+      },
+    }),
+  );
+  await page.route("**/api/users/lookup**", (route) =>
+    route.fulfill({
+      json: {
+        users: {
+          wizautorka: {
+            displayName: "Barbara Przykładowa",
+            email: null,
+            photoURL: null,
+          },
+        },
+      },
+    }),
+  );
+  await logIn(page, USERS.admin, "/admin/opinie?author=wizautorka");
+
+  await expect(page.locator("[data-report-row]")).toHaveCount(2, {
+    timeout: 30_000,
+  });
+  await expect(page.locator("[data-author-filter]")).toContainText(
+    "Barbara Przykładowa",
+  );
+
+  // Off the rows: the pointer is left where the sign-in button was.
+  await page.mouse.move(0, 0);
+  await readyForFullPage(page);
+  await expect(page).toHaveScreenshot("opinie-jednej-osoby.png", {
+    fullPage: true,
+  });
+
+  await expectFitsThePhone(page, testInfo);
+});
