@@ -523,6 +523,42 @@ describe("POST /api/stats/computeNodes", () => {
     ]);
   });
 
+  /** Whoever works at a company that was sold works at none of its old
+   * owner's (decision on 2026-12-23). */
+  it("counts a company's people at its owners, and at no former one", async () => {
+    collections.nodes = [
+      {
+        id: "ktos",
+        data: () => ({ type: "person", name: "A", published: true }),
+      },
+      ...["sprzedana", "matka", "dawna"].map((id) => ({
+        id,
+        data: () => ({ type: "place", name: id }),
+      })),
+    ];
+    const owns = (source: string, fields = {}) => ({
+      data: () => ({ type: "owns", source, target: "sprzedana", ...fields }),
+    });
+    collections.edges = [
+      {
+        data: () => ({
+          type: "employed",
+          source: "ktos",
+          target: "sprzedana",
+          published: true,
+        }),
+      },
+      owns("matka"),
+      owns("dawna", { end_date: "2022-10-19" }),
+    ];
+
+    await handler({} as never);
+
+    expect(
+      writtenBy((data) => data.stats.edges.approved.targetNodeIds).ktos,
+    ).toEqual(["sprzedana", "matka"]);
+  });
+
   /** The search box lists its parties and categories by how many people each
    * finds, as the table would for a logged out reader (decision on
    * 2026-11-28): counted from the stats written here, for no reads. */

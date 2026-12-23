@@ -17,6 +17,7 @@ import {
   CONTENT_CHANGED_AT,
   pagesChangedByEdgeWrite,
 } from "../../shared/lastmod";
+import { isFormerOwner } from "../../shared/ownership";
 import type { Edge } from "./model";
 
 // Ensure the Firebase Admin SDK is initialized
@@ -294,7 +295,7 @@ export async function recomputeEdgeStats(
 
       for (const doc of ownsEdgesSnapshot.docs) {
         const edge = doc.data() as Edge;
-        if (edge.source && edge.target) {
+        if (edge.source && edge.target && !isFormerOwner(edge)) {
           if (!transitiveTargets[edge.target]) {
             transitiveTargets[edge.target] = [];
           }

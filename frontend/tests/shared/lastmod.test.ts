@@ -222,6 +222,33 @@ describe("pagesChangedByEdgeWrite", () => {
     ).toEqual(["person-1", "company-old", "company-new"]);
   });
 
+  it("names nothing for a stake that moves no owner between the headings", () => {
+    const owns = (overrides: Record<string, unknown> = {}) => ({
+      type: "owns",
+      source: "owner-1",
+      target: "company-1",
+      published: true,
+      ...overrides,
+    });
+    const changed = (before: object, after: object) =>
+      pagesChangedByEdgeWrite(owns({ ...before }), owns({ ...after }));
+
+    // The nights that first learn the stakes write thousands of these.
+    expect(changed({}, { share: 60 })).toEqual([]);
+    expect(changed({ share: 5 }, { share: 6 })).toEqual([]);
+    // „Udział” now, „Właściciele” before.
+    expect(changed({}, { share: 5 })).toEqual(["owner-1", "company-1"]);
+    expect(changed({}, { share: 60, end_date: "2022-10-19" })).toEqual([
+      "owner-1",
+      "company-1",
+    ]);
+    // A write that says the same is still dated, as it was.
+    expect(changed({ share: 60 }, { share: 60 })).toEqual([
+      "owner-1",
+      "company-1",
+    ]);
+  });
+
   it("names nothing while the relation is a draft", () => {
     // The gate, and the whole reason the dates stay trustworthy: two edges in
     // three are drafts and the ingest rewrites them by the thousand. A draft is

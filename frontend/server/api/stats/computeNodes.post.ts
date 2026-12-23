@@ -21,6 +21,7 @@ import {
 import { computeNodeStats } from "~~/shared/stats";
 import { queueTier } from "~~/shared/queueTiers";
 import { pageIsPublic } from "~~/shared/model";
+import { isFormerOwner } from "~~/shared/ownership";
 import { unpaidSeatsByPlace, type UnpaidSeats } from "~~/shared/companyBodies";
 import { getEdges, getNodesNoStats, getNodeGroups } from "~~/shared/graph/util";
 import { partyColors } from "~~/shared/misc";
@@ -376,8 +377,10 @@ export default defineEventHandler(async (event) => {
       // relation an admin has taken off the graph still folds its region - or
       // its parent company - into every employee's `targetNodeIds`, in the
       // `approved` scope as much as in `all`, because `transitiveTargets` is
-      // built once from this map and neither scope filters it again.
+      // built once from this map and neither scope filters it again. Nor does
+      // a former owner's: whoever works at a sold company works at none of its.
       edge.deleted !== true &&
+      !isFormerOwner(edge) &&
       edge.source &&
       edge.target
     ) {
@@ -403,7 +406,7 @@ export default defineEventHandler(async (event) => {
     if (edge.deleted === true || !edge.source || !edge.target) continue;
     if (nodesRecord[edge.source]?.type !== "region") continue;
     if (edge.type === "seat") seatOf[edge.target] ??= edge.source;
-    else if (edge.type === "owns")
+    else if (edge.type === "owns" && !isFormerOwner(edge))
       (ownersOf[edge.target] ??= []).push(edge.source);
   }
   const lineTargets: LineTargets = {

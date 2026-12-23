@@ -283,6 +283,10 @@ export interface Edge extends PageBase<EdgeType> {
    * „Właściciele” and says it is the founder. Written by the company ingest
    * from the pipelines' list of public founders. */
   founder?: boolean;
+  /** On an `owns` edge: the stake in per cent, where a source states it.
+   * Written by the company ingest alone. An `owns` edge with an `end_date` is a
+   * former owner's. `shared/ownership.ts` says how both read. */
+  share?: number;
 }
 
 export type ElectionPosition =

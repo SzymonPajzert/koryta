@@ -59,6 +59,12 @@ const locationEdges = [
     type: "seat",
     deleted: true,
   },
+  {
+    source: "teryt1465",
+    target: "sprzedana",
+    type: "owns",
+    end_date: "2014-03-07",
+  },
 ];
 
 /** Wires the mocked Firestore up for one test. */
@@ -384,6 +390,15 @@ describe("buildStructuralFilterOps, company level filters", () => {
     expect(
       ops[0]!.applyMem([worker("pracownik", ["przychodniaPrzeniesiona"])]),
     ).toEqual([]);
+  });
+
+  it("does not place a company by a region that sold it", async () => {
+    const { ops } = await buildStructuralFilterOps(
+      db,
+      { companyTeryt: "14" },
+      "approved",
+    );
+    expect(ops[0]!.applyMem([worker("pracownik", ["sprzedana"])])).toEqual([]);
   });
 
   it("intersects category with company location instead of crossing them", async () => {

@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createRevisionTransaction } from "../../../../server/utils/revisions";
 import handler, {
+  OWNER_BODIES,
   SKARB_PANSTWA_NODE_ID,
 } from "../../../../server/api/ingest/company.post";
 
@@ -1186,6 +1187,32 @@ describe("api/ingest/company", () => {
     expect(createRevisionTransaction).toHaveBeenCalledTimes(1);
   });
 
+  it("links a company of KOWR's to KOWR and not to the Treasury", async () => {
+    mockReadBody.mockResolvedValue({
+      krs: "0000109401",
+      name: "Stadnina Koni Janów Podlaski",
+      owner_bodies: ["KOWR", "a body this build does not know"],
+      owner_shares: { KOWR: 100 },
+    });
+    mockGet.mockResolvedValueOnce({ empty: true, docs: [] });
+    mockDoc.mockReturnValueOnce({ id: "janow-id" });
+    mockDoc.mockReturnValueOnce({
+      id: OWNER_BODIES.KOWR,
+      get: vi.fn().mockResolvedValue({ exists: true }),
+    });
+    mockGet.mockResolvedValueOnce({ empty: true, docs: [] });
+
+    await handler({} as any);
+
+    expect(createRevisionTransaction).toHaveBeenCalledTimes(2);
+    expect(vi.mocked(createRevisionTransaction).mock.calls[1]![4]).toEqual({
+      source: OWNER_BODIES.KOWR,
+      target: "janow-id",
+      type: "owns",
+      share: 100,
+    });
+  });
+
   it("draws a founder's edge as ownership marked as the founder's", async () => {
     // A foundation holds no shares; the body that set it up is who stands
     // behind it, and the page lists it under „Właściciele” as „Fundator”.
@@ -1521,12 +1548,14 @@ describe("api/ingest/company", () => {
       owner_teryts: ["9999999"],
     });
 
-    mockGet.mockResolvedValueOnce({ empty: true, docs: [] });
+    mockGet.mockResolvedValue({ empty: true, docs: [] });
     mockDoc.mockReturnValueOnce({ id: "company-id" });
-    mockDoc.mockReturnValueOnce({
-      id: "teryt9999999",
-      get: vi.fn().mockResolvedValue({ exists: false }),
-    });
+    for (const id of ["teryt9999999", "teryt9999"]) {
+      mockDoc.mockReturnValueOnce({
+        id,
+        get: vi.fn().mockResolvedValue({ exists: false }),
+      });
+    }
 
     const result = await handler({} as any);
 
@@ -1713,6 +1742,281 @@ describe("api/ingest/company, re-run over a company nothing has changed", () => 
 
     expect(createRevisionTransaction).toHaveBeenCalledTimes(1);
     expect(result).toMatchObject({ company: "updated" });
+  });
+
+  describe("an owner's stake and a former owner's year", () => {
+    const orlen = { ref: { id: "orlen-id" }, data: () => ({}) };
+    const relation = {
+      source: "orlen-id",
+      target: "existing-id",
+      type: "owns",
+      published: true,
+      revision_id: "rev-9",
+    };
+
+    /** Runs `sent` over the stored company, with these relations stored between
+     * Orlen and it. */
+    async function ingest(
+      sent: Record<string, unknown>,
+      ...relations: Record<string, unknown>[]
+    ) {
+      mockReadBody.mockResolvedValue({ ...payload, ...sent });
+      storedAs(storedCompany);
+      mockGet
+        .mockResolvedValueOnce({
+          empty: false,
+          docs: [
+            {
+              ref: { id: "existing-id", parent: nodesParent },
+              data: () => storedCompany,
+            },
+          ],
+        })
+        .mockResolvedValueOnce({ empty: false, docs: [orlen] })
+        .mockResolvedValueOnce({
+          empty: relations.length === 0,
+          docs: relations.map((stored, i) => ({
+            id: `edge-${i + 1}`,
+            data: () => stored,
+          })),
+        });
+      mockDoc.mockImplementation((id: string) => ({
+        id,
+        get: vi.fn().mockResolvedValue({ exists: true }),
+      }));
+      const result = await handler({} as any);
+      return { result, calls: vi.mocked(createRevisionTransaction).mock.calls };
+    }
+
+    const owned = (share?: number) => ({
+      owners: ["0000028860"],
+      ...(share === undefined ? {} : { owner_shares: { "0000028860": share } }),
+    });
+
+    it("draws a new owner with its stake", async () => {
+      const { result, calls } = await ingest(owned(51));
+
+      expect(calls).toHaveLength(1);
+      expect(calls[0]![4]).toEqual({
+        source: "orlen-id",
+        target: "existing-id",
+        type: "owns",
+        share: 51,
+      });
+      expect(result).toMatchObject({ company: "updated" });
+    });
+
+    it.each([
+      ["no stake", {}],
+      ["another stake", { share: 40 }],
+    ])("writes the stake onto a relation with %s", async (_, stored) => {
+      const { result, calls } = await ingest(owned(51), {
+        ...relation,
+        ...stored,
+        note: "from a person",
+      });
+
+      // The relation that is there, whole, with one field on it: no second one.
+      expect(calls).toHaveLength(1);
+      expect(calls[0]![3]).toMatchObject({ id: "edge-1" });
+      expect(calls[0]![4]).toMatchObject({
+        source: "orlen-id",
+        type: "owns",
+        note: "from a person",
+        share: 51,
+      });
+      expect(calls[0]![5]).toMatchObject({ automatic: true, approve: true });
+      expect(result).toMatchObject({ company: "updated" });
+    });
+
+    it("leaves a relation nobody has reviewed waiting for its review", async () => {
+      const { published: _, revision_id: __, ...draft } = relation;
+      const { calls } = await ingest(owned(5), draft);
+
+      expect(calls[0]![4]).toMatchObject({ share: 5 });
+      expect(calls[0]![5]).toMatchObject({ approve: false });
+    });
+
+    it.each([
+      ["that has it", { share: 51 }, owned(51)],
+      ["where the payload states none", { share: 51 }, owned()],
+      ["an admin removed", { deleted: true }, owned(51)],
+    ])("writes nothing onto a relation %s", async (_, stored, sent) => {
+      const { result, calls } = await ingest(sent, { ...relation, ...stored });
+
+      expect(calls).toHaveLength(0);
+      expect(result).toMatchObject({ company: "unchanged" });
+    });
+
+    it("reads the copy still shown where the other was removed", async () => {
+      const { calls } = await ingest(
+        owned(51),
+        { ...relation, deleted: true },
+        relation,
+      );
+
+      expect(calls).toHaveLength(1);
+      expect(calls[0]![3]).toMatchObject({ id: "edge-2" });
+    });
+
+    const sold = {
+      former_owners: [{ krs: "0000028860", until: "2023-06-01" }],
+    };
+
+    it("draws a former owner with the day it left", async () => {
+      const { result, calls } = await ingest(sold);
+
+      expect(calls).toHaveLength(1);
+      expect(calls[0]![4]).toEqual({
+        source: "orlen-id",
+        target: "existing-id",
+        type: "owns",
+        end_date: "2023-06-01",
+      });
+      expect(result).toMatchObject({ company: "updated" });
+    });
+
+    it("ends no owner the page shows", async () => {
+      const { calls } = await ingest(sold, relation);
+
+      expect(calls).toHaveLength(0);
+    });
+
+    it.each([
+      ["with a stake", 40],
+      ["with none", undefined],
+    ])("takes the end off an owner listed again %s", async (_, share) => {
+      const { result, calls } = await ingest(owned(share), {
+        ...relation,
+        end_date: "2015-10-08",
+      });
+
+      expect(calls).toHaveLength(1);
+      expect(calls[0]![3]).toMatchObject({ id: "edge-1" });
+      expect(calls[0]![4]).toEqual({
+        source: "orlen-id",
+        target: "existing-id",
+        type: "owns",
+        ...(share === undefined ? {} : { share }),
+      });
+      expect(result).toMatchObject({ company: "updated" });
+    });
+
+    it.each([
+      ["still gone", {}, sold],
+      ["an admin removed", { deleted: true }, owned(40)],
+    ])("leaves the end on one that is %s", async (_, stored, sent) => {
+      const { calls } = await ingest(sent, {
+        ...relation,
+        end_date: "2015-10-08",
+        ...stored,
+      });
+
+      expect(calls).toHaveLength(0);
+    });
+
+    describe("on the powiat, where the gmina has no page", () => {
+      /** Runs `sent` with a page for powiat 1061 and none for its gminy, and
+       * with these relations stored between the powiat and the company. */
+      async function onThePowiat(
+        sent: Record<string, unknown>,
+        ...relations: Record<string, unknown>[]
+      ) {
+        mockReadBody.mockResolvedValue({ ...payload, ...sent });
+        const found = (docs: unknown[]) => ({ empty: !docs.length, docs });
+        const answers = [
+          found([
+            {
+              ref: { id: "existing-id", parent: nodesParent },
+              data: () => storedCompany,
+            },
+          ]),
+          found([]),
+          found(
+            relations.map((stored, i) => ({
+              id: `edge-${i + 1}`,
+              data: () => stored,
+            })),
+          ),
+        ];
+        mockGet.mockImplementation(async () => answers.shift() ?? found([]));
+        mockDoc.mockImplementation((id: string) => ({
+          id,
+          get: vi.fn().mockResolvedValue({ exists: id === "teryt1061" }),
+        }));
+        await handler({} as any);
+        return vi.mocked(createRevisionTransaction).mock.calls.map((c) => c[4]);
+      }
+
+      const powiat = {
+        source: "teryt1061",
+        target: "existing-id",
+        type: "owns",
+      };
+      const gmina = {
+        owner_teryts: ["1061032"],
+        owner_shares: { "1061032": 9 },
+      };
+
+      it("draws the owner without the gmina's stake", async () => {
+        expect(await onThePowiat(gmina)).toEqual([powiat]);
+      });
+
+      it.each([
+        ["the stake", {}, gmina],
+        [
+          "the end",
+          { end_date: "2015-10-08" },
+          { owner_teryts: gmina.owner_teryts },
+        ],
+        [
+          "the day the gmina left",
+          {},
+          { former_owners: [{ teryt: "1061032", until: "2007-10-10" }] },
+        ],
+      ])("changes nothing of %s on a relation", async (_, stored, sent) => {
+        expect(await onThePowiat(sent, { ...powiat, ...stored })).toEqual([]);
+      });
+
+      it("draws no former owner", async () => {
+        expect(
+          await onThePowiat({
+            former_owners: [{ teryt: "1061032", until: "2007-10-10" }],
+          }),
+        ).toEqual([]);
+      });
+
+      it("keeps the stake of a powiat that is an owner beside it", async () => {
+        expect(
+          await onThePowiat({
+            owner_teryts: ["1061032", "1061"],
+            owner_shares: { "1061032": 9, "1061": 40 },
+          }),
+        ).toEqual([{ ...powiat, share: 40 }]);
+      });
+    });
+
+    it("leaves an owner the payload no longer names as it is", async () => {
+      mockReadBody.mockResolvedValue({ ...payload, owners: [] });
+      storedAs(storedCompany);
+
+      await handler({} as any);
+
+      expect(createRevisionTransaction).not.toHaveBeenCalled();
+    });
+
+    it("refuses a stake that is no part of a company and an end that is no day", async () => {
+      for (const sent of [
+        { owner_shares: { "0000028860": 0 } },
+        { owner_shares: { "0000028860": 101 } },
+        { former_owners: [{ krs: "0000028860", until: "2023" }] },
+      ]) {
+        mockReadBody.mockResolvedValue({ ...payload, ...sent });
+        await expect(handler({} as any)).rejects.toMatchObject({
+          statusCode: 400,
+        });
+      }
+    });
   });
 
   it("writes nothing over a pinned company whose owner the list already gave", async () => {

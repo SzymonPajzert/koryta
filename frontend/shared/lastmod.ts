@@ -5,6 +5,7 @@ import {
   type NodeRevisions,
   type NodeType,
 } from "./model";
+import { isSmallStake } from "./ownership";
 import { regionHasContent } from "./regionPage";
 import { normalizeUpdateTime } from "./revisions";
 
@@ -201,6 +202,7 @@ export function pagesChangedByEdgeWrite(
   if (!pageIsPublic(before ?? {}) && !pageIsPublic(after ?? {})) {
     return boardsChanged(before, after);
   }
+  if (onlyStakeChanged(before, after)) return [];
 
   return [
     ...new Set(
@@ -209,6 +211,22 @@ export function pagesChangedByEdgeWrite(
         .filter((id): id is string => typeof id === "string" && id.length > 0),
     ),
   ];
+}
+
+/** Whether a write moved an owner's stake and nothing a page shows: the pages
+ * name the owner and not the figure, which only decides between „Właściciele”
+ * and „Udział”. The nights that first learned the stakes would otherwise have
+ * dated thousands of pages on which a reader finds nothing new. */
+function onlyStakeChanged(
+  before: Record<string, unknown> | undefined,
+  after: Record<string, unknown> | undefined,
+): boolean {
+  if (before?.type !== "owns" || after?.type !== "owns") return false;
+  if (before.share === after.share) return false;
+  if (isSmallStake(before) !== isSmallStake(after)) return false;
+  return ["source", "target", "published", "deleted", "end_date", "name"].every(
+    (field) => before[field] === after[field],
+  );
 }
 
 /** What a company's „Obecny skład” shows of one edge: who holds which post

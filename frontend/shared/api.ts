@@ -74,6 +74,29 @@ export const companyRequestSchema = z.object({
    * with real regions for the company's seat. The ingest resolves it to the
    * site's own „Skarb Państwa" node; see `SKARB_PANSTWA_NODE_ID`. */
   owner_skarb_panstwa: z.boolean().optional(),
+  /** The other owners that are in neither register and have a page of their
+   * own, by the name the pipelines give them: "KOWR", "KZN". One this build
+   * does not know is skipped. See `OWNER_BODIES` in
+   * `server/api/ingest/company.post.ts`. */
+  owner_bodies: z.array(z.string()).optional(),
+  /** What each of the owners above holds, in per cent, under the KRS number,
+   * TERYT code or body's name it is listed by, the Treasury's flag as "SKARB
+   * PANSTWA". Only the stakes somebody states: an owner missing here keeps the
+   * one the site has. See `Edge.share`. */
+  owner_shares: z.record(z.string(), z.number().positive().max(100)).optional(),
+  /** The public owners the company had before it was sold, each by one of the
+   * same three names, with the day the register struck it out. Apart from the
+   * owners, so that nothing takes one for an owner. */
+  former_owners: z
+    .array(
+      z.object({
+        krs: z.string().optional(),
+        teryt: z.string().optional(),
+        body: z.string().optional(),
+        until: z.string().regex(/^\d{4}-\d{2}-\d{2}$/),
+      }),
+    )
+    .optional(),
   /** Who set up a foundation or an association, where a public body did, in
    * the three shapes the owners above come in: KRS numbers, TERYT codes and
    * the Treasury's flag. A founder holds no shares and the register never
@@ -126,6 +149,14 @@ export type CompanyRequest = {
   owners?: string[];
   owner_teryts?: string[];
   owner_skarb_panstwa?: boolean;
+  owner_bodies?: string[];
+  owner_shares?: Record<string, number>;
+  former_owners?: {
+    krs?: string;
+    teryt?: string;
+    body?: string;
+    until: string;
+  }[];
   founders?: string[];
   founder_teryts?: string[];
   founder_skarb_panstwa?: boolean;

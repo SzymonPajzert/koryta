@@ -7,6 +7,7 @@ import type {
   EdgeType,
   Region,
 } from "../model";
+import { isFormerOwner } from "../ownership";
 import { personNode, companyNode, regionNode } from "./nodes";
 
 export interface GraphLayout {
@@ -227,7 +228,11 @@ export function getEdges(edgesFromDB: DBEdge[]) {
       // A founder's `owns` edge says who set the body up, not who holds it.
       label: edge.name ?? (edge.founder ? "fundator" : edgeLabel[edge.type]),
       type: edge.type,
-      traverse: edgeTraverse[edge.type],
+      // A company that was sold is out of its old owner's reach, so its people
+      // are not counted there.
+      traverse: isFormerOwner(edge)
+        ? { forward: "dead_end", backward: "dead_end" }
+        : edgeTraverse[edge.type],
       content: edge.content,
       name: edge.name,
       references: edge.references,
@@ -243,6 +248,7 @@ export function getEdges(edgesFromDB: DBEdge[]) {
       // Copied only where set, like nothing above: every other edge would
       // otherwise carry `founder: undefined` into each graph response.
       ...(edge.founder ? { founder: true } : {}),
+      ...(edge.share === undefined ? {} : { share: edge.share }),
       // A mandate that ended early, or a seat taken over from the list.
       ...(edge.mandate_end ? { mandate_end: edge.mandate_end } : {}),
       ...(edge.end_reason ? { end_reason: edge.end_reason } : {}),

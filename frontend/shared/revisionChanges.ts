@@ -150,9 +150,10 @@ export const revisionFieldLabels: Record<string, string> = {
   member_parties: "partie członkostwa",
   supported_by: "poparcie (PKW)",
   backing_parties: "partie popierające",
-  // stored, and in no form: a public founder's edge, the 2025 dataset's
-  // relations and photos, what the article crawler keeps
+  // stored, and in no form: a public founder's edge, an owner's stake, the
+  // 2025 dataset's relations and photos, what the article crawler keeps
   founder: "założyciel",
+  share: "udział w procentach",
   text: "treść",
   imageUrl: "zdjęcie",
   meta: "metadane artykułu",

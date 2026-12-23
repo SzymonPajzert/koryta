@@ -344,7 +344,23 @@ describe("graph utils", () => {
       const [edge] = getEdges([owns]);
 
       expect(edge).not.toHaveProperty("founder");
+      expect(edge).not.toHaveProperty("share");
       expect(edge!.label).toBe("właściciel");
+    });
+
+    it("carries the stake somebody states", () => {
+      const [edge] = getEdges([{ ...owns, share: 10 }]);
+
+      expect(edge!.share).toBe(10);
+    });
+
+    it("leads nowhere from a former owner", () => {
+      const [edge] = getEdges([{ ...owns, end_date: "2022-10-19" }]);
+
+      expect(edge!.traverse).toEqual({
+        forward: "dead_end",
+        backward: "dead_end",
+      });
     });
   });
 

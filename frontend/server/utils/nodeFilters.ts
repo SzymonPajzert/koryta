@@ -9,6 +9,7 @@ import {
   categoryGroups,
 } from "~~/shared/companyCategories";
 import { asArray, pageIsPublic } from "~~/shared/model";
+import { isFormerOwner } from "~~/shared/ownership";
 import {
   isInWojewodztwo,
   isWojewodztwoMarker,
@@ -472,6 +473,7 @@ async function placesInRegions(
       // where a company is, and this filter runs for signed-in readers too.
       if (
         (edge.type === "seat" || edge.type === "owns") &&
+        !isFormerOwner(edge) &&
         edge.deleted !== true &&
         edge.target &&
         !allRegionIds.has(edge.target)

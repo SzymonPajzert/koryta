@@ -98,6 +98,8 @@ export interface Edge {
   seat_from?: string;
   /** See `Edge.founder` in shared/model.ts. */
   founder?: boolean;
+  /** See `Edge.share` in shared/model.ts. */
+  share?: number;
   /** PKW's statements on a candidacy; see `Edge.party_member` in
    * shared/model.ts. */
   party_member?: string;

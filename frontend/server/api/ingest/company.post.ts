@@ -10,9 +10,18 @@ import {
   companyRequestSchema,
   type CompanyRequest as Request,
 } from "#shared/api";
-import { asArray, pageIsPublic, type EdgeType } from "#shared/model";
+import {
+  approvedRevisionId,
+  asArray,
+  pageIsPublic,
+  type EdgeType,
+} from "#shared/model";
 import { withRegisterFactsFrom } from "#shared/companyCategories";
-import { edgeDocumentId, findEdge } from "~~/server/utils/edges";
+import {
+  edgeDocumentId,
+  findEdge,
+  findEdgeMatches,
+} from "~~/server/utils/edges";
 import { lookupCompanyByKrs } from "~~/server/utils/companies";
 
 /** The site's „Skarb Państwa" node.
@@ -30,6 +39,19 @@ import { lookupCompanyByKrs } from "~~/server/utils/companies";
  * sentinel instead, and `owner_skarb_panstwa` carries it here.
  */
 export const SKARB_PANSTWA_NODE_ID = "qMsAXmM5nDGNdUqmQpWR";
+
+/** The name the pipelines give the Treasury where an owner has to have one. */
+const SKARB_PANSTWA = "SKARB PANSTWA";
+
+/** The pages of the owners that are in neither KRS nor TERYT, by the name the
+ * pipelines give each. By id for the reasons above. KOWR and KZN hold their
+ * companies' shares for the Treasury, and the company names the body (decision
+ * on 2026-12-23). `scripts/seed-emulator.ts` has none of the three. */
+export const OWNER_BODIES: Record<string, string> = {
+  [SKARB_PANSTWA]: SKARB_PANSTWA_NODE_ID,
+  KOWR: "etKUYxK5UkYlmPrysKX6",
+  KZN: "ndXpZ7SVpZkqr79yiyhO",
+};
 
 export default defineEventHandler(async (event) => {
   console.info("Handling ingest/company.post");
@@ -199,11 +221,42 @@ export default defineEventHandler(async (event) => {
   // Who holds shares, per dział 1 of the register. A company owner is looked up
   // by KRS; a gmina, powiat or województwo has no KRS and arrives as the TERYT
   // code its register name was resolved to.
-  const unknownOwners = await drawOwners(dbb, body.krs, nodeRef.id, publish, {
-    krss: body.owners,
-    teryts: body.owner_teryts,
-    skarbPanstwa: body.owner_skarb_panstwa,
-  });
+  const owners = await drawOwners(
+    dbb,
+    body.krs,
+    nodeRef.id,
+    publish,
+    {
+      krss: body.owners,
+      teryts: body.owner_teryts,
+      bodies: [
+        ...(body.owner_skarb_panstwa ? [SKARB_PANSTWA] : []),
+        ...(body.owner_bodies ?? []),
+      ],
+    },
+    (owner) => {
+      const share = body.owner_shares?.[owner];
+      return share === undefined ? {} : { share };
+    },
+  );
+  // Which public owner it had before it was sold. After the owners, so that one
+  // the register lists again is drawn as the owner it is.
+  let ownersWritten = owners.written;
+  for (const { krs, teryt, body: name, until } of body.former_owners ?? []) {
+    const former = await drawOwners(
+      dbb,
+      body.krs,
+      nodeRef.id,
+      publish,
+      {
+        krss: krs ? [krs] : [],
+        teryts: teryt ? [teryt] : [],
+        bodies: name ? [name] : [],
+      },
+      () => ({ end_date: until }),
+    );
+    ownersWritten += former.written;
+  }
   // Who set it up, where a public body did: a foundation or an association
   // holds no shares, so its founder is all the register would have to say
   // about who stands behind it, and the register does not say it. The
@@ -212,7 +265,7 @@ export default defineEventHandler(async (event) => {
   // ownership edge marked `founder`, so everything that reads `owns` as "is
   // behind" (the graph, a region's companies, the public flag) reads it so too,
   // and the page lists it under „Właściciele” labelled as the founder.
-  const unknownFounders = await drawOwners(
+  const founders = await drawOwners(
     dbb,
     body.krs,
     nodeRef.id,
@@ -220,10 +273,11 @@ export default defineEventHandler(async (event) => {
     {
       krss: body.founders,
       teryts: body.founder_teryts,
-      skarbPanstwa: body.founder_skarb_panstwa,
+      bodies: body.founder_skarb_panstwa ? [SKARB_PANSTWA] : [],
     },
-    { founder: true },
+    () => ({ founder: true }),
   );
+  ownersWritten += founders.written;
 
   // Where the company is registered. A `seat` edge, not an `owns` one: until
   // the register's shareholder lists were ingested the two were the same type
@@ -232,7 +286,7 @@ export default defineEventHandler(async (event) => {
   // company is.
   let region: "added" | "existing" | "unknown" | undefined;
   if (body.teryt) {
-    const regionNodeId = await findRegionByTeryt(db, body.teryt);
+    const regionNodeId = (await findRegionByTeryt(db, body.teryt))?.id;
     if (regionNodeId) {
       // A company has one registered seat, so a second one from a different
       // region is not a second fact - it is a disagreement. 13 companies on the
@@ -280,10 +334,14 @@ export default defineEventHandler(async (event) => {
   await batch.commit();
 
   // What the request did to the company itself, so a caller submitting a few
-  // thousand of them can tell a run that changed nothing from one that did -
-  // the edges are reported separately, and a company can be left alone while a
-  // location edge is added beside it.
-  const company = !stored ? "created" : changed ? "updated" : "unchanged";
+  // thousand of them can tell a run that changed nothing from one that did. An
+  // owner drawn or a stake written counts, as the page says it; the seat is
+  // reported separately, and a company can be left alone while one is added.
+  const company = !stored
+    ? "created"
+    : changed || ownersWritten > 0
+      ? "updated"
+      : "unchanged";
 
   // `unknownOwners` is reported rather than merely counted: a run in which it
   // jumps is a run where the register started naming shareholders the site does
@@ -294,8 +352,8 @@ export default defineEventHandler(async (event) => {
     code: 200,
     region,
     company,
-    ...(unknownOwners > 0 ? { unknownOwners } : {}),
-    ...(unknownFounders > 0 ? { unknownFounders } : {}),
+    ...(owners.unknown > 0 ? { unknownOwners: owners.unknown } : {}),
+    ...(founders.unknown > 0 ? { unknownFounders: founders.unknown } : {}),
   };
 });
 
@@ -326,10 +384,9 @@ async function createEdge(
   target: string,
   type: EdgeType,
   publish: boolean,
-  extra: EdgeExtra = {},
 ): Promise<boolean> {
   const { db, batch, user, added } = dbb;
-  const edgeData = { source, target, type, ...extra };
+  const edgeData = { source, target, type };
 
   const edgeId = edgeDocumentId(edgeData);
   if (added.has(edgeId)) {
@@ -362,28 +419,34 @@ async function createEdge(
   return true;
 }
 
-/** What an edge says beyond its two ends and its type. Only `founder` so far,
- * which marks an ownership edge as the one from whoever set up a foundation or
- * an association. It takes no part in the edge's id: an `owns` edge is one
- * fact per pair (`edgeSemantics`), so a pair that already has one keeps it as
- * it is. */
-type EdgeExtra = { founder?: true };
+/** What an ownership edge says beyond its two ends: that it is the one from
+ * whoever set up a foundation or an association, how much the owner holds, or
+ * when it left. None of it takes part in the edge's id: an `owns` edge is one
+ * fact per pair (`edgeSemantics`), so a stake that changed is an update of the
+ * edge that is there. */
+type OwnerFacts = { founder?: true; share?: number; end_date?: string };
 
-/** Draws the edges from a company's owners, or from its founders, to it.
+/** Draws the edges from a company's owners, its founders or a former owner to
+ * it, each with what `factsOf` says of the owner under the name the payload
+ * gives it.
  *
- * Returns how many company owners it named that the site does not hold.
+ * Returns how many company owners it named that the site does not hold, and how
+ * many edges it wrote.
  */
 async function drawOwners(
   dbb: DBB,
   krs: string,
   target: string,
   publish: boolean,
-  owners: { krss?: string[]; teryts?: string[]; skarbPanstwa?: boolean },
-  extra: EdgeExtra = {},
-): Promise<number> {
+  owners: { krss?: string[]; teryts?: string[]; bodies?: string[] },
+  factsOf: (owner: string) => OwnerFacts,
+): Promise<{ unknown: number; written: number }> {
   const { db } = dbb;
-  const role = extra.founder ? "Founder" : "Owner";
   let unknown = 0;
+  let written = 0;
+  const draw = async (source: string, facts: OwnerFacts) => {
+    if (await drawOwner(dbb, source, target, publish, facts)) written += 1;
+  };
   for (const parent of owners.krss ?? []) {
     if (!parent) continue;
     let parentRef;
@@ -400,58 +463,129 @@ async function drawOwners(
       // an ownership edge would add those 238 companies to the site, and that
       // is a decision about what the site covers, not about this request.
       console.warn(
-        `${role} KRS ${parent} is not on the site (krs=${krs}), skipping the edge`,
+        `Owner KRS ${parent} is not on the site (krs=${krs}), skipping the edge`,
       );
       unknown += 1;
       continue;
     }
-    await createEdge(dbb, parentRef.id, target, "owns", publish, extra);
+    await draw(parentRef.id, factsOf(parent));
   }
-  // The Treasury. It owns 110 of the companies the register describes and it is
-  // the one owner that can only be named by a node id: it has no KRS number -
-  // it is not in the register - and it is not a territory, so there is no TERYT
-  // to resolve either. The pipeline therefore sends a flag and the id lives
-  // here, on the side of the wire that already deals in node ids.
-  if (owners.skarbPanstwa) {
-    // Checked rather than assumed. The id is stable on production, but a local
-    // stack seeded by `scripts/seed-emulator.ts` has no such node, and an edge
-    // pointing at a document that does not exist is worse than no edge: it
+  // The Treasury, KOWR and KZN: the owners that can only be named by a node id.
+  // They have no KRS number - they are not in the register - and are not
+  // territories, so there is no TERYT to resolve either. The pipeline therefore
+  // sends a name and the ids live here, on the side of the wire that already
+  // deals in node ids.
+  for (const body of owners.bodies ?? []) {
+    const bodyNodeId = OWNER_BODIES[body];
+    // Checked rather than assumed. The ids are stable on production, but a
+    // local stack seeded by `scripts/seed-emulator.ts` has no such nodes, and an
+    // edge pointing at a document that does not exist is worse than no edge: it
     // draws on the graph as a nameless dot and `computeNodes` folds it into
     // every employee's `targetNodeIds`.
-    const treasury = await db
-      .collection("nodes")
-      .doc(SKARB_PANSTWA_NODE_ID)
-      .get();
-    if (treasury.exists) {
-      await createEdge(
-        dbb,
-        SKARB_PANSTWA_NODE_ID,
-        target,
-        "owns",
-        publish,
-        extra,
-      );
+    if (
+      bodyNodeId &&
+      (await db.collection("nodes").doc(bodyNodeId).get()).exists
+    ) {
+      await draw(bodyNodeId, factsOf(body));
     } else {
       console.warn(
-        `No „Skarb Państwa" node (${SKARB_PANSTWA_NODE_ID}); skipping the Treasury ${role.toLowerCase()} edge for krs=${krs}`,
+        `No node for the owner ${body} (${bodyNodeId}); skipping its edge for krs=${krs}`,
       );
     }
   }
+  const regions = [];
   for (const owner of owners.teryts ?? []) {
     if (!owner) continue;
-    const regionNodeId = await findRegionByTeryt(db, owner);
-    if (!regionNodeId) {
+    const region = await findRegionByTeryt(db, owner);
+    if (!region) {
       // 985 gminy have a region node because they own something; a code that
       // resolves to no node is one the region ingest has not reached yet.
       // Reported rather than fatal, the same way an unknown seat is.
-      console.warn(
-        `No region node for ${role.toLowerCase()} TERYT ${owner} (krs=${krs})`,
-      );
+      console.warn(`No region node for owner TERYT ${owner} (krs=${krs})`);
       continue;
     }
-    await createEdge(dbb, regionNodeId, target, "owns", publish, extra);
+    regions.push({ ...region, facts: factsOf(owner) });
   }
-  return unknown;
+  // A gmina without a page is drawn on its powiat's, and nothing of its own is
+  // written there: neither its stake nor the day it left is the powiat's. Last,
+  // so that a powiat which is an owner itself is drawn as one.
+  regions.sort((a, b) => Number(b.exact) - Number(a.exact));
+  for (const { id, exact, facts } of regions) {
+    if (exact || facts.founder) await draw(id, facts);
+    else if (
+      !facts.end_date &&
+      (await createEdge(dbb, id, target, "owns", publish))
+    ) {
+      written += 1;
+    }
+  }
+  return { unknown, written };
+}
+
+/** Draws one owner's edge, or writes onto the one the pair has a stake it does
+ * not say. Returns whether it wrote anything.
+ *
+ * An edge keeps its review state as its stake changes, and one an admin removed
+ * is left as it is. A payload without a stake says nobody stated one, so the
+ * stored one stands. No form writes a stake or an end onto ownership, so there
+ * is no person's to keep.
+ *
+ * An end goes only onto an edge drawn with it, and comes off once the payload
+ * names the owner again. A pair without one keeps it so: the register strikes an
+ * owner out for falling under 10% as for selling, and an owner the payload no
+ * longer names is not touched either; the ones the site still shows are ended
+ * by hand (decision on 2026-12-23).
+ */
+async function drawOwner(
+  dbb: DBB,
+  source: string,
+  target: string,
+  publish: boolean,
+  facts: OwnerFacts,
+): Promise<boolean> {
+  const { db, batch, user, added } = dbb;
+  const edge = { source, target, type: "owns" as const, ...facts };
+  const edgeId = edgeDocumentId(edge);
+  if (added.has(edgeId)) return false;
+  added.add(edgeId);
+
+  const { same, documents } = await findEdgeMatches(db, edge);
+  // Of two copies the one still shown, if either is.
+  const storedId =
+    same.find((id) => documents.get(id)!.deleted !== true) ?? same[0];
+  if (!storedId) {
+    // No such edge exists, so there is nothing stored to carry.
+    createRevisionTransaction(
+      db,
+      batch,
+      user,
+      db.collection("edges").doc(edgeId),
+      edge,
+      { automatic: true, approve: publish, published: publish },
+    );
+    return true;
+  }
+  const stored = documents.get(storedId)!;
+  const learnsStake = facts.share !== undefined && facts.share !== stored.share;
+  const isBack = !!stored.end_date && !facts.end_date && !facts.founder;
+  if (stored.deleted === true || !(learnsStake || isBack)) return false;
+  const data = { ...withoutInternalFields(stored), ...facts };
+  if (isBack) delete data.end_date;
+  createRevisionTransaction(
+    db,
+    batch,
+    user,
+    db.collection("edges").doc(storedId),
+    data,
+    {
+      automatic: true,
+      approve:
+        pageIsPublic(stored) ||
+        approvedRevisionId(stored.revision_id) !== undefined,
+      stored,
+    },
+  );
+  return true;
 }
 
 /** Locate the company node for a KRS number.
@@ -531,7 +665,7 @@ async function findSeatFromAnotherRegion(
 async function findRegionByTeryt(
   db: FirebaseFirestore.Firestore,
   terytArg: string,
-): Promise<string | null> {
+): Promise<{ id: string; exact: boolean } | null> {
   // The exact code first, then the powiat above it. Which one answers depends
   // on where the code came from, and both callers are real:
   //
@@ -548,9 +682,10 @@ async function findRegionByTeryt(
   const candidates =
     terytArg.length > 4 ? [terytArg, terytArg.slice(0, 4)] : [terytArg];
   for (const teryt of candidates) {
+    const exact = teryt === terytArg;
     const regionNodeId = `teryt${teryt}`;
     if ((await db.collection("nodes").doc(regionNodeId).get()).exists) {
-      return regionNodeId;
+      return { id: regionNodeId, exact };
     }
     const snapshot = await db
       .collection("nodes")
@@ -558,7 +693,7 @@ async function findRegionByTeryt(
       .limit(1)
       .get();
     if (!snapshot.empty && snapshot.docs[0]) {
-      return snapshot.docs[0].id;
+      return { id: snapshot.docs[0].id, exact };
     }
   }
 
