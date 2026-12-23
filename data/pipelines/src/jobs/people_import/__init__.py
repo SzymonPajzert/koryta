@@ -383,6 +383,7 @@ DEFAULT_REFRESH = (
     "PeopleKorytaMerged",
     "PeopleMerged",
     "PeopleEnriched",
+    "PagesPKW",
 )
 
 #: Fingerprinted with the PESEL key, so only a machine holding it can rebuild
@@ -396,9 +397,9 @@ TAKEN = ("created", "updated", "unchanged")
 REFRESH_NONE = "none"
 
 #: The export `--on-koryta` and `--only-changed` compare the payloads with
-#: (`analysis.payloads.site.SiteSnapshot`). The pipelines read it without
-#: naming it among their sources, so `--refresh` cannot reach it and
-#: `--refresh none` would take a frame of it as it is on disk.
+#: (`analysis.payloads.site.SiteSnapshot`). `PeoplePayloads` reads it without
+#: naming it among its sources - only `PagesPKW` does - and `--refresh none`
+#: would take a frame of it as it is on disk.
 SNAPSHOT: tuple[type[KorytaExport], ...] = (KorytaNodes, KorytaEdges)
 
 

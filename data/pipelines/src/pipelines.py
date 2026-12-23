@@ -6,6 +6,7 @@ from analysis.extract import Extract
 from analysis.interesting import Companies
 from analysis.likely_public import CompaniesLikelyPublic
 from analysis.payloads import CompaniesPayloads, PeoplePayloads, RegionPayloads
+from analysis.payloads.pages import PagesPKW
 from analysis.people import PeopleEnriched, PeopleMerged
 from analysis.scores import (
     CompanyScores,
@@ -125,6 +126,7 @@ PIPELINES = [
     KorytaRemovedCandidacies,
     KorytaVotes,
     NamesCountByRegion,
+    PagesPKW,
     PeopleEnriched,
     PeopleKRS,
     PeopleKRSCombined,

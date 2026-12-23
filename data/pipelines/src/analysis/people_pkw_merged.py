@@ -18,9 +18,8 @@ class PeoplePKWMerged(Pipeline):
 
     def process(self, ctx: Context):
         pkw = self.pkw_pipeline.read_or_process(ctx)
-        # What was looked up first: a candidacy keeps the first end it is given.
-        changes = [researched_ends(pkw), self.mandates.read_or_process(ctx)]
-        return people_pkw_merged(ctx, pkw, pd.concat(changes, ignore_index=True))
+        changes = mandate_changes(pkw, self.mandates.read_or_process(ctx))
+        return people_pkw_merged(ctx, pkw, changes)
 
 
 #: What KBW says of a candidacy's seat, as the merge carries it.
@@ -86,6 +85,12 @@ def researched_ends(
     return pd.DataFrame(rows, columns=[*_RUN, "role", "day", "reason"])
 
 
+def mandate_changes(pkw: pd.DataFrame, kbw: pd.DataFrame) -> pd.DataFrame:
+    """What was looked up by hand (`researched_ends`), then what KBW says: a
+    candidacy keeps the first end it is given."""
+    return pd.concat([researched_ends(pkw), kbw], ignore_index=True)
+
+
 def with_mandate_changes(
     pkw: pd.DataFrame, changes: pd.DataFrame | None
 ) -> pd.DataFrame:
@@ -118,8 +123,29 @@ def with_mandate_changes(
     return merged.drop(columns=["_type", "_year", "_teryt", "_party"])
 
 
-def people_pkw_merged(ctx: Context, pkw_data, changes: pd.DataFrame | None = None):  # noqa: F841
-    con = ctx.con
+#: What the merge carries of each candidacy.
+CANDIDACY_FIELDS = (
+    "party",
+    "election_year",
+    "election_type",
+    "teryt_candidacy_wojewodztwo",
+    "teryt_candidacy_powiat",
+    "teryt_living_wojewodztwo",
+    "teryt_living_powiat",
+    "teryt_wojewodztwo",
+    "teryt_powiat",
+    "candidacy_success",
+    "office",
+    "party_member",
+    "supported_by",
+    *MANDATE_COLUMNS,
+)
+
+
+def candidacy_rows(con, pkw_data, changes: pd.DataFrame | None = None):  # noqa: F841
+    """Fills `people_pkw_merged_raw`: a row for each candidacy, whatever its
+    rounds (`fold_rounds`), with its candidate's names in lower case, the
+    `birth_year` its own age gives and `CANDIDACY_FIELDS`."""
     pkw_data = with_mandate_changes(pkw_data, changes)
     if "office" not in pkw_data.columns:
         # A `person_pkw` built before it had the column: every office unknown,
@@ -179,6 +205,11 @@ def people_pkw_merged(ctx: Context, pkw_data, changes: pd.DataFrame | None = Non
     )
     fold_rounds(con)
 
+
+def people_pkw_merged(ctx: Context, pkw_data, changes: pd.DataFrame | None = None):  # noqa: F841
+    con = ctx.con
+    candidacy_rows(con, pkw_data, changes)
+
     row_num = len(con.sql("select * from people_pkw_merged_raw").df())
     print(f"people_pkw_merged_raw has {row_num} rows")
 
@@ -187,24 +218,7 @@ def people_pkw_merged(ctx: Context, pkw_data, changes: pd.DataFrame | None = Non
         "people_pkw_merged",
         to_list=["full_name"],
         flatten_list=["teryt_wojewodztwo", "teryt_powiat"],
-        elections={
-            "party": "party",
-            "election_year": "election_year",
-            "election_type": "election_type",
-            "teryt_candidacy_wojewodztwo": "teryt_candidacy_wojewodztwo",
-            "teryt_candidacy_powiat": "teryt_candidacy_powiat",
-            "teryt_living_wojewodztwo": "teryt_living_wojewodztwo",
-            "teryt_living_powiat": "teryt_living_powiat",
-            "teryt_wojewodztwo": "teryt_wojewodztwo",
-            "teryt_powiat": "teryt_powiat",
-            "candidacy_success": "candidacy_success",
-            "office": "office",
-            "party_member": "party_member",
-            "supported_by": "supported_by",
-            "mandate_end": "mandate_end",
-            "end_reason": "end_reason",
-            "seat_from": "seat_from",
-        },
+        elections={field: field for field in CANDIDACY_FIELDS},
     )
 
     split_records_by_place(con)
