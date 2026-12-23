@@ -59,10 +59,11 @@
     <template v-if="row.url">
       <v-divider />
       <a
-        :href="row.url"
+        :href="sourceLink"
         target="_blank"
         rel="noopener noreferrer"
-        class="source-link d-flex align-center ga-2 px-4 py-3 text-primary"
+        class="source-link d-flex align-center ga-2 px-4 py-3"
+        :class="{ 'text-primary': sourceLink }"
       >
         <v-icon :icon="mdiLink" size="small" class="flex-shrink-0" />
         <span class="d-flex flex-column overflow-hidden">
@@ -72,7 +73,12 @@
           </span>
         </span>
         <v-spacer />
-        <v-icon :icon="mdiOpenInNew" size="small" class="flex-shrink-0" />
+        <v-icon
+          v-if="sourceLink"
+          :icon="mdiOpenInNew"
+          size="small"
+          class="flex-shrink-0"
+        />
       </a>
     </template>
     <template v-else>
@@ -92,7 +98,7 @@ import { noteKindConfig } from "~/composables/notes";
 import { generateEntityUrl } from "~~/shared/slugs";
 import type { NoteRow } from "~~/shared/model";
 import { entityIcon } from "~/utils/entityIcon";
-import { sourceDomain } from "~/utils/sourceDomain";
+import { sourceDomain, sourceHref } from "~/utils/sourceDomain";
 
 const { row } = defineProps<{ row: NoteRow }>();
 
@@ -115,6 +121,8 @@ const entityUrl = computed(() =>
 const sourceLabel = computed(() =>
   row.url ? (sourceDomain(row.url) ?? "Źródło") : "",
 );
+
+const sourceLink = computed(() => sourceHref(row.url) ?? undefined);
 
 const formattedDate = computed(() =>
   row.createdAt

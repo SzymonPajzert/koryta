@@ -89,6 +89,14 @@ describe("NoteTriageCard", () => {
     expect(wrapper.find(".node-name .v-icon").exists()).toBe(false);
   });
 
+  it("opens no address of another scheme, and shows it to the admin", async () => {
+    const url = "javascript://example.com/%0aalert(1)";
+    const wrapper = await mount({ url });
+
+    expect(wrapper.get("a.source-link").attributes("href")).toBeUndefined();
+    expect(wrapper.text()).toContain(url);
+  });
+
   it("shows something readable for a url that is not one", async () => {
     const wrapper = await mount({ url: "gazeta, strona 3" });
 

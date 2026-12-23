@@ -17,12 +17,24 @@
  * this, disagreeing about that last case; they now share this one.
  */
 export function sourceDomain(url: string | null | undefined): string | null {
+  // A host is what makes this worth showing: a url without one would render
+  // as an empty label on an empty link.
+  return sourceUrl(url)?.hostname.replace(/^www\./, "") || null;
+}
+
+/** The address to link a source to, with the `https://` its reader left out,
+ * and null where `sourceDomain` is. */
+export function sourceHref(url: string | null | undefined): string | null {
+  return sourceUrl(url)?.href ?? null;
+}
+
+/** Only http(s) is a source: another scheme, `javascript:` among them, is not
+ * handed to the browser. */
+function sourceUrl(url: string | null | undefined): URL | null {
   if (!url) return null;
   try {
     const parsed = new URL(url.includes("://") ? url : `https://${url}`);
-    // A host is what makes this worth showing. "https://" alone parses, and a
-    // hostname-less url would render as an empty label on an empty link.
-    return parsed.hostname.replace(/^www\./, "") || null;
+    return /^https?:$/.test(parsed.protocol) ? parsed : null;
   } catch {
     return null;
   }

@@ -28,8 +28,8 @@
         <!-- On an article's page an entry is a snippet of that article, so
              the source it would name is the page itself. -->
         <a
-          v-if="host && !snippetOnly"
-          :href="source.url"
+          v-if="href && !snippetOnly"
+          :href="href"
           :title="source.url"
           target="_blank"
           rel="noopener noreferrer"
@@ -167,7 +167,7 @@ import {
 } from "@mdi/js";
 import { generateEntityUrl } from "~~/shared/slugs";
 import { noteKindConfig, noteKindOf } from "~/composables/notes";
-import { sourceDomain } from "~/utils/sourceDomain";
+import { sourceDomain, sourceHref } from "~/utils/sourceDomain";
 import type { NoteEntryKind, NoteSource } from "~~/shared/model";
 
 defineEmits(["remove"]);
@@ -194,6 +194,7 @@ const kind = computed<NoteEntryKind>({
 /** The source named by its host, or null where what was typed is not an
  * address at all. The full url stays on the link. */
 const host = computed(() => sourceDomain(source.value.url));
+const href = computed(() => sourceHref(source.value.url) ?? undefined);
 
 /** Whether the row above the note says anything. A plain source with neither a
  * url nor an article behind it yet has nothing to put there, and an empty flex

@@ -97,6 +97,22 @@ describe("NoteSourceCard", () => {
     expect(wrapper.text()).not.toContain("utm_source");
   });
 
+  it("links an address typed without https:// to that site, not to a path here", async () => {
+    const wrapper = await mount({ note: "ciekawe", url: "wyborcza.pl/x" });
+
+    expect(wrapper.get("a.source-link").attributes("href")).toBe(
+      "https://wyborcza.pl/x",
+    );
+  });
+
+  it("links no address of another scheme", async () => {
+    const url = "javascript://wyborcza.pl/%0aalert(1)";
+    const wrapper = await mount({ note: "ciekawe", url });
+
+    expect(wrapper.find("a.source-link").exists()).toBe(false);
+    expect(wrapper.text()).toContain(url);
+  });
+
   it("shows a source that is not a url as the text it is", async () => {
     const wrapper = await mount({ note: "z papieru", url: "gazeta, strona 3" });
 

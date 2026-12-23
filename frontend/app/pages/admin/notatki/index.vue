@@ -178,7 +178,7 @@
             </div>
             <a
               v-if="item.url"
-              :href="item.url"
+              :href="sourceHref(item.url) ?? undefined"
               target="_blank"
               rel="noopener noreferrer"
               class="text-caption d-inline-flex align-center ga-1"
@@ -262,6 +262,7 @@ import { computed, ref, shallowRef, watch } from "vue";
 import { useRoute } from "vue-router";
 import { authRequest } from "~/composables/auth";
 import { entityIcon } from "~/utils/entityIcon";
+import { sourceHref } from "~/utils/sourceDomain";
 import { useEdges } from "~/composables/edges";
 import {
   noteAdminTypeConfig,
