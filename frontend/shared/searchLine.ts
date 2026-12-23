@@ -101,12 +101,16 @@ const LATEST_ELECTIONS: ReadonlySet<ElectionKey> = new Set(
     .map((option) => option.value),
 );
 
-/** A region's name as a line says it: „Gmina Mielec” and „Miasto Warszawa”
- * are the town, „Powiat mielecki” and „Województwo mazowieckie” lose the
- * capital they carry at the start of a page title. */
+/** A region's name as a line says it: „Gmina miejska Mielec”, „Gmina Tworóg”
+ * and „Miasto Warszawa” are the town, „Powiat mielecki” and „Województwo
+ * mazowieckie” lose the capital they carry at the start of a page title. */
 export function placeName(name: string): string {
   const trimmed = name.replace(/\s+/g, " ").trim();
-  const gmina = /^(?:Gmina|Miasto)\s+(.+)$/u.exec(trimmed);
+  // The kind in small letters: „Gmina Miejska Górka” is the town of that name.
+  const gmina =
+    /^(?:Gmina(?: (?:miejska|wiejska|miejsko-wiejska))?|Miasto) (.+)$/u.exec(
+      trimmed,
+    );
   if (gmina) return gmina[1]!;
   const powiat = /^Powiat\s+(.+)$/u.exec(trimmed);
   if (powiat) return `powiat ${powiat[1]}`;

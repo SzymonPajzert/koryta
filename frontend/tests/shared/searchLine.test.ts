@@ -87,6 +87,9 @@ const post = (id: string, fields: Partial<LineEdge> = {}): LineEdge => ({
 describe("placeName", () => {
   it("says a region the way a line does", () => {
     expect(placeName("Gmina Mielec")).toBe("Mielec");
+    expect(placeName("Gmina miejska Mielec")).toBe("Mielec");
+    expect(placeName("Gmina wiejska Mielec")).toBe("Mielec");
+    expect(placeName("Gmina Miejska Górka")).toBe("Miejska Górka");
     expect(placeName("Miasto Warszawa")).toBe("Warszawa");
     expect(placeName("Powiat mielecki")).toBe("powiat mielecki");
     expect(placeName("Województwo mazowieckie")).toBe("mazowieckie");
