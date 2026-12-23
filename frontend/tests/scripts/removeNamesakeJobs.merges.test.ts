@@ -167,7 +167,7 @@ const node = (id: string) => stored.get(`nodes/${id}`);
 const edge = (id: string) => stored.get(`edges/${id}`);
 const isUp = (id: string) =>
   edge(id)?.published === true && edge(id)?.deleted !== true;
-/** Every document but the audit log, which an undo leaves. */
+/** Every document but the audit log, some of which an undo leaves. */
 const state = () =>
   Object.fromEntries(
     [...stored].filter(([path]) => !path.startsWith("audit/")),
@@ -1135,11 +1135,13 @@ describe("the receipt and --undo", () => {
     // The rest is back.
     expect(isUp("bare")).toBe(true);
     expect(node("anna-maria")).not.toHaveProperty("merged_into");
-    // Nothing points at a revision that is gone.
+    // Nothing names a revision that is gone, a row of the audit log neither.
     for (const [path, { revision_id }] of stored) {
-      if (path.startsWith("audit/") || !revision_id) continue;
-      if ((revision_id as Ref).id === "later") continue;
-      expect(stored.has((revision_id as Ref).path), path).toBe(true);
+      if (!revision_id) continue;
+      const id =
+        typeof revision_id === "string" ? revision_id : (revision_id as Ref).id;
+      if (id === "later") continue;
+      expect(stored.has(`revisions/${id}`), path).toBe(true);
     }
   });
 
