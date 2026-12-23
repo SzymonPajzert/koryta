@@ -20,6 +20,11 @@ import revisionsByNode from "../../../server/api/revisions/byNode.get";
 import revisionHistory from "../../../server/api/revisions/node.get";
 import myProposals from "../../../server/api/revisions/mine.get";
 import myInteractions from "../../../server/api/interactions/mine.get";
+import factList from "../../../server/api/extractions/index.get";
+import factById from "../../../server/api/extractions/[id].get";
+import activity from "../../../server/api/activity/feed.get";
+import queueTiers from "../../../server/api/stats/queueTiers.get";
+import { resetFeedTargetCache } from "../../../server/utils/feedTargets";
 import { resetNoteNodeNames } from "../../../server/utils/notes";
 import { generateChunksLower } from "../../../shared/search";
 
@@ -85,7 +90,9 @@ vi.mock("firebase-admin/auth", () => ({
       uid: "reader",
       admin: token === "admin",
     }),
+    getUser: async () => ({ customClaims: { admin: true } }),
     getUsers: async () => ({ users: [] }),
+    listUsers: async () => ({ users: [] }),
   }),
 }));
 
@@ -124,6 +131,9 @@ vi.mock("firebase-admin/firestore", () => {
   const holds = (held: unknown, op: string, wanted: unknown): boolean => {
     const list = Array.isArray(held) ? held : [];
     if (op === "==") return held === wanted;
+    // Instants, every one of them ISO text here.
+    if (op === ">=") return String(held) >= String(wanted);
+    if (op === "<") return String(held) < String(wanted);
     if (op === "in") return (wanted as unknown[]).includes(held);
     if (op === "array-contains") return list.includes(wanted);
     if (op === "array-contains-any")
@@ -178,7 +188,10 @@ vi.mock("firebase-admin/firestore", () => {
     FieldPath: { documentId: () => "id" },
     FieldValue: { delete: () => null },
     Filter: { where: () => null, or: () => null },
-    Timestamp: { now: () => null },
+    Timestamp: {
+      now: () => null,
+      fromDate: (date: Date) => date.toISOString(),
+    },
   };
 });
 
@@ -192,7 +205,11 @@ const person = (name: string, fields: Doc = {}): Doc => ({
   published: true,
   revision_id: "approved",
   nameChunksLower: generateChunksLower(name, "person"),
-  stats: { isApproved: fields.published !== false, nodeGroupSize: 1 },
+  stats: {
+    isApproved: fields.published !== false,
+    nodeGroupSize: 1,
+    queueTier: 1,
+  },
   ...fields,
 });
 
@@ -215,7 +232,25 @@ const revision = (nodeId: string, name: string): Doc => ({
   update_time: "2026-11-01T00:00:00.000Z",
 });
 
+const fact = (nodeId: string, name: string): Doc => ({
+  personNodeId: nodeId,
+  personNodeName: name,
+  person: name,
+  organization: "MPWiK",
+  articleUrl: "https://example.com/a",
+  createdAt: "2026-11-01T00:00:00.000Z",
+});
+
+/** A vote cast a minute ago, which is inside the window /aktywnosc shows. */
+const vote = (on: Doc): Doc => ({
+  ...on,
+  userUid: "reader",
+  categoryVotes: { interesting: 2 },
+  updatedAt: new Date(Date.now() - 60_000).toISOString(),
+});
+
 beforeEach(() => {
+  resetFeedTargetCache();
   resetNoteNodeNames();
   store.collections = {
     nodes: {
@@ -292,13 +327,18 @@ beforeEach(() => {
       ofDuplicate: revision("mergedIntoAnna", "A. Nowak"),
       ofDraft: revision("draft", `Ewa ${DRAFT}`),
     },
+    extractions: {
+      ofRemoved: fact("removed", `Jan ${REMOVED}`),
+      ofMerged: fact("mergedIntoRemoved", `J. ${REMOVED}`),
+      ofAnna: fact("anna", "Anna Nowak"),
+      ofDuplicate: fact("mergedIntoAnna", "A. Nowak"),
+    },
     votes: {
-      removed_reader: {
-        nodeId: "removed",
-        userUid: "reader",
-        categoryVotes: { interesting: 2 },
-        updatedAt: "2026-11-01T00:00:00.000Z",
-      },
+      removed_reader: vote({ nodeId: "removed" }),
+      mergedIntoRemoved_reader: vote({ nodeId: "mergedIntoRemoved" }),
+      ofRemoved_reader: vote({ extractionId: "ofRemoved" }),
+      ofMerged_reader: vote({ extractionId: "ofMerged" }),
+      ofAnna_reader: vote({ extractionId: "ofAnna" }),
     },
     notes: Object.fromEntries(
       ["removed", "mergedIntoRemoved", "mergedIntoAnna"].map((nodeId) => [
@@ -364,6 +404,16 @@ const ROUTES: Record<string, [unknown, Request]> = {
   "the history": [revisionHistory, { query: { nodeId: "removed" } }],
   "the history of its post": [revisionHistory, { query: { nodeId: "e2" } }],
   "one revision": [revisionById, { params: { id: "ofRemoved" } }],
+  "the facts from articles": [factList, {}],
+  "the person's facts": [factList, { query: { personNodeId: "removed" } }],
+  "the facts by article": [factList, { query: { groupBy: "article" } }],
+  "one fact": [factById, { params: { id: "ofRemoved" } }],
+  "one fact of a page merged into it": [
+    factById,
+    { params: { id: "ofMerged" } },
+  ],
+  "/aktywnosc": [activity, {}],
+  "the examples on /pomoc": [queueTiers, {}],
 };
 
 /** What an admin needs to see what was taken down and to put it back. */
@@ -441,6 +491,34 @@ describe("a removed page", () => {
     ).toMatchObject({
       sources: [{ id: "removedArticle", name: null, sourceURL: null }],
     });
+  });
+
+  it("leaves the facts and the examples about others", async () => {
+    const { facts } = (await ask(factList, "signed in", {})) as {
+      facts: Doc[];
+    };
+    expect(facts.map((entry) => entry.id)).toEqual(["ofAnna", "ofDuplicate"]);
+    expect(
+      await ask(factById, "signed in", { params: { id: "ofDuplicate" } }),
+    ).toMatchObject({ fact: { personNodeName: "A. Nowak" } });
+    expect(await ask(queueTiers, "logged out", {})).toMatchObject({
+      tiers: [{ examples: [{ id: "anna" }] }, {}, {}],
+    });
+  });
+
+  it("is a line with no name or link on /aktywnosc", async () => {
+    const { batches } = (await ask(activity, "signed in", {})) as {
+      batches: { targets: Doc[] }[];
+    };
+    const named = batches
+      .flatMap((batch) => batch.targets)
+      .map(({ name, href }) => [name, href]);
+    expect(named).toHaveLength(2);
+    expect(named).toContainEqual(["bez nazwy", null]);
+    expect(named).toContainEqual([
+      "Anna Nowak · MPWiK",
+      "/ekstrakcje/kategoryzacja?fact=ofAnna",
+    ]);
   });
 
   // What somebody typed or voted on themselves is their own record.
