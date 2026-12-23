@@ -155,56 +155,6 @@
           </span>
         </div>
 
-        <!-- Who sat here before. A `v-for` over nought or one so the lookup is
-             read once per row rather than four times, and only the predecessor:
-             the section below the card carries both directions, and this row
-             already holds a company, a role, a chip, a bar and two dates. -->
-        <div
-          v-for="predecessor in predecessorOf(edge)"
-          :key="predecessor.edgeId"
-          class="history-row__rail"
-          :data-testid="`edge-predecessor-${edge.id}`"
-        >
-          <v-icon
-            :icon="mdiArrowUp"
-            size="13"
-            class="history-row__rail-icon"
-            aria-hidden="true"
-          />
-          <span class="history-row__rail-label">Wcześniej:</span>
-          <!-- „m.in." where a whole board changed on one day. The register
-               struck four names off and entered four, and which of them took
-               whose chair is an assignment the pairing made up; naming one of
-               them flatly would assert something nobody recorded. -->
-          <span
-            v-if="predecessor.batchSize > 1"
-            class="history-row__rail-label"
-            :title="batchNote(predecessor.batchSize)"
-          >
-            m.in.
-          </span>
-          <!-- Text, not a link. The row itself is an anchor to the other end of
-               the relation, and an anchor inside an anchor is invalid HTML -
-               the parser closes the outer one and reopens it around each
-               fragment, which split this row into three boxes. Clicking
-               through to the predecessor is what „Zmiany na stanowisku" below
-               is for. -->
-          <!-- Leading spaces, as in the dates above: the rail is a flex
-               row, so they are never drawn, but a snippet reads it as text. -->
-          <span class="history-row__rail-name">
-            {{ ` ${predecessor.personName}` }}
-          </span>
-          <PartyChip
-            v-for="chip in listedChips(predecessor)"
-            :key="chip.party"
-            :party="chip.party"
-            :tie="chip.tie"
-          />
-          <span class="history-row__rail-gap">
-            {{ ` ${gapLabel(predecessor.gapDays)}` }}
-          </span>
-        </div>
-
         <template #append>
           <div class="d-flex align-center ga-2">
             <!-- `data-nosnippet`: the bar captions the same two dates the
@@ -288,7 +238,6 @@
 
 <script lang="ts" setup>
 import {
-  mdiArrowUp,
   mdiFileDocumentMultipleOutline,
   mdiFileDocumentPlusOutline,
   mdiPencilOutline,
@@ -297,12 +246,10 @@ import {
 } from "@mdi/js";
 import { entityIcon } from "~/utils/entityIcon";
 import { relationPeriodLabel } from "~/utils/relationPeriod";
-import { gapLabel } from "~~/shared/succession";
 import { displayRole } from "~~/shared/companyBodies";
 import type { Company } from "~~/shared/model";
 import { withoutRedundantRoleless } from "~~/shared/rolelessSpells";
 import { placeClashes, type PlaceClash } from "~~/shared/twoPlaces";
-import type { PersonSuccession } from "~~/server/api/edges/successions.get";
 import { nodeLinkUrl } from "~~/shared/slugs";
 import { backingOf, membershipOf } from "~/utils/partyStatements";
 import {
@@ -310,12 +257,6 @@ import {
   type ListedChip,
   type PartyFields,
 } from "~~/shared/mainParty";
-
-/** Whoever held a seat before the spell an edge records, as the successions
- * endpoint names them, plus how many seats changed hands that day. */
-type Predecessor = NonNullable<PersonSuccession["predecessor"]> & {
-  batchSize: number;
-};
 
 const props = defineProps<{
   edges: EdgeNode[];
@@ -347,14 +288,6 @@ const props = defineProps<{
    * the second case needs telling, which is why this is optional - see
    * `roleOwner`. */
   company?: Company;
-  /** Who held each seat before, keyed by the edge id of the spell that took it
-   * over. Optional because most callers of this card do not ask
-   * `/api/edges/successions` at all - and because the successions of a company
-   * page's rows are somebody else's, not this person's.
-   *
-   * The endpoint answers per post rather than per edge, so a caller builds this
-   * with `predecessorsByEdge` (app/utils/succession.ts) rather than by hand. */
-  predecessors?: Record<string, Predecessor>;
   /** Whether a row opens the page at its far end in a tab of its own rather
    * than in place of this one. For a host whose place is worth keeping: the
    * note queue, whose „Cofnij" only reaches the verdicts given since the page
@@ -583,23 +516,6 @@ function isDated(edge: EdgeNode): boolean {
 function partiesOf(edge: EdgeNode): ListedChip[] {
   return listedChips(edgePerson(edge) as PartyFields | undefined);
 }
-
-/** The predecessor of one row, as nought or one of them.
- *
- * A list so the template can `v-for` it: `v-if` would mean looking the edge up
- * again for every field it prints, each behind a non-null assertion. */
-/** Why a predecessor is hedged, spelled out for whoever hovers it. */
-function batchNote(batchSize: number): string {
-  return (
-    `Tego dnia zmieniło się ${batchSize} stanowisk tej samej funkcji. ` +
-    "Rejestr nie wskazuje, kto zajął czyje miejsce."
-  );
-}
-
-function predecessorOf(edge: EdgeNode): Predecessor[] {
-  const predecessor = edge.id ? props.predecessors?.[edge.id] : undefined;
-  return predecessor ? [predecessor] : [];
-}
 </script>
 
 <style scoped>
@@ -624,46 +540,6 @@ function predecessorOf(edge: EdgeNode): Predecessor[] {
    fights the border above. */
 .history-row :deep(.v-list-item__overlay) {
   display: none;
-}
-
-/* ---- who sat here before ---- */
-
-/* An annotation on the row rather than a line in it: the rail says this hangs
-   off the company and role above, and keeps it out of the way of the duration
-   bar underneath. */
-.history-row__rail {
-  align-items: center;
-  border-left: 2px solid rgb(var(--v-theme-primary));
-  color: rgba(var(--v-theme-on-surface), 0.72);
-  display: flex;
-  flex-wrap: wrap;
-  font-size: 0.75rem;
-  gap: 4px;
-  line-height: 1.45;
-  margin-top: 7px;
-  padding-left: 9px;
-}
-
-.history-row__rail-icon {
-  color: rgba(var(--v-theme-on-surface), 0.45);
-}
-
-.history-row__rail-label {
-  color: rgba(var(--v-theme-on-surface), 0.6);
-}
-
-.history-row__rail-name {
-  color: rgba(var(--v-theme-on-surface), 0.87);
-  font-weight: 600;
-}
-
-.history-row__rail-gap {
-  background: rgba(var(--v-theme-on-surface), 0.06);
-  border-radius: 6px;
-  color: rgba(var(--v-theme-on-surface), 0.7);
-  font-size: 0.6875rem;
-  line-height: 1.6;
-  padding: 0 6px;
 }
 
 /* ---- what PKW says beyond the list ---- */

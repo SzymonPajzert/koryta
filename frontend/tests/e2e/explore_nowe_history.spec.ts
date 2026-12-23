@@ -90,6 +90,12 @@ test("the name opens the person's page, and Back returns to them", async ({
     timeout: 30_000,
   });
 
+  // The queue drew the same folded section, and the page's own still answers.
+  await page.getByTestId("person-successions-open").click();
+  await expect(page.getByTestId("person-successions-coverage")).toBeVisible({
+    timeout: 30_000,
+  });
+
   await page.goBack();
   await expectShowing(page, shown, name);
 });

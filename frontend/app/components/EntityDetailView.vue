@@ -181,17 +181,16 @@
               :can-correct="canEditRelations"
               :can-remove="canRemoveRelations"
               :subject-published="subjectPublished"
-              :predecessors="predecessors"
               @add="openAdd(undefined, 'Dodaj powiązanie')"
               @sources="openSources"
               @edit="openEdit"
               @remove="openRemove"
               @published="refreshEdges()"
             />
-            <!-- The rows above only hint at a handover; this states it, and
-                 says how much of the history it covers. It renders nothing at
-                 all when there is nothing to say. -->
+            <!-- Who held these seats before and after, where there is a post
+                 it can be known of. -->
             <SuccessionPersonChanges
+              v-if="hasDatedPosts"
               :person-id="node"
               :person-name="entity.name"
               :person-parties="entity as Person"
@@ -486,7 +485,6 @@ import type {
 } from "~~/shared/model";
 import { withoutRedundantRoleless } from "~~/shared/rolelessSpells";
 import { personPageCardProps } from "~/composables/personCard";
-import { predecessorsByEdge } from "~/utils/succession";
 import { employmentTowns } from "~/utils/companyLocation";
 import { backedParties } from "~/utils/partyStatements";
 import CommentsSection from "@/components/comment/CommentsSection.vue";
@@ -649,24 +647,14 @@ const listedRelationCount = computed(
   () => withoutRedundantRoleless(edges.value, employmentSpell).length,
 );
 
-/** Who held each of this person's seats before them, keyed by the relation it
- * is a hint on.
- *
- * `SuccessionPersonChanges` below reads the same response under the same key,
- * so asking here costs nothing beyond the join - and the join has to happen
- * here because only this component holds the edges the rows are drawn from.
- * Empty for a node that is not a person: the endpoint answers about employment
- * spells, and a region has none.
- */
-// Asked for at all only on a profile. `type` comes from the url prefix and
-// never changes for the life of the component - the page re-creates it by
-// `:key` when the node does - so the branch is safe to take at setup time, and
-// it keeps a region or a topic from asking about employment spells it has none
-// of.
-const successions = type === "person" ? usePersonSuccessions(node) : undefined;
-const predecessors = computed(() =>
-  predecessorsByEdge(successions?.data.value?.posts ?? [], edges.value),
+/** Whether anybody could be named before or after one of this person's posts:
+ * a handover is read off a start or an end date (shared/succession.ts). */
+const hasDatedPosts = computed(() =>
+  targets.value.some(
+    (edge) => edge.type === "employed" && (edge.start_date || edge.end_date),
+  ),
 );
+
 /** The towns this person stood for election in, off the edges the page already
  * holds.
  *

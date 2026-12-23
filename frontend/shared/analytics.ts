@@ -162,6 +162,14 @@ export const GOALS = {
     props: ["surface", "kind", "via", "to"],
   },
 
+  // --- The person page ----------------------------------------------------
+  // Folded to see whether anybody wants it (decision on 2026-12-23).
+  "osoba:successions-opened": {
+    description:
+      "Reader opened „Zmiany na stanowisku” on a person page, folded until then. Against the pageviews of /osoba/*, how many readers want to know who held a post before and after.",
+    props: [],
+  },
+
   // --- Signing in ---------------------------------------------------------
   "login:success": {
     description:
