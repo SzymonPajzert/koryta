@@ -312,6 +312,8 @@ export async function fetchEdges(): Promise<Edge[]> {
   return edges as unknown as Edge[];
 }
 
+/** The pages `nodeIds` name, less the removed and merged-away ones, which no
+ * graph draws for any reader. */
 export async function fetchNodesByIds(
   nodeIds: string[],
 ): Promise<NodeDataUnion[]> {
@@ -327,7 +329,7 @@ export async function fetchNodesByIds(
 
     nodes.push(
       ...snaps
-        .filter((snap) => snap.exists)
+        .filter((snap) => snap.exists && snap.data()?.deleted !== true)
         .map((snap) =>
           parseNodeDoc<NodeDataUnion>(
             snap as FirebaseFirestore.QueryDocumentSnapshot,

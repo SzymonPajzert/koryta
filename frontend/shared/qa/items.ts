@@ -264,6 +264,7 @@ export { default as rozszerzenie_link_do_procesu } from "./items/rozszerzenie-li
 export { default as sama_rada_spoleczna_ponizej_progu_kolejki } from "./items/sama-rada-spoleczna-ponizej-progu-kolejki";
 export { default as scalanie_duplikatow_osob } from "./items/scalanie-duplikatow-osob";
 export { default as scalanie_odmawia_dwoch_wpisow_rejestr_io } from "./items/scalanie-odmawia-dwoch-wpisow-rejestr-io";
+export { default as scalona_strona_po_zalogowaniu } from "./items/scalona-strona-po-zalogowaniu";
 export { default as scalony_duplikat_znika_z_list } from "./items/scalony-duplikat-znika-z-list";
 export { default as sitemap_data_ostatniej_zmiany } from "./items/sitemap-data-ostatniej-zmiany";
 export { default as sklad_spolki_z_osobami_bez_strony } from "./items/sklad-spolki-z-osobami-bez-strony";

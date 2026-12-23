@@ -2,12 +2,13 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { setResponseHeader } from "h3";
 import { getUser } from "~~/server/utils/auth";
+import { refuseRemovedPage } from "~~/server/utils/removedPages";
 import { approvedRevisionId, pageIsPublic } from "~~/shared/model";
 
 /** Every revision of one page, as raw documents - for a signed in reader only,
  * for the reason `/api/revisions/[id]` gives. */
 export default defineEventHandler(async (event) => {
-  await getUser(event);
+  const user = await getUser(event);
   setResponseHeader(event, "Cache-Control", "private, no-store");
   const query = getQuery(event);
   const nodeId = query.nodeId as string | undefined;
@@ -19,6 +20,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const db = getFirestore(getApp(), "koryta-pl");
+  await refuseRemovedPage(db, nodeId, user);
 
   // Query with both field name variants (node_id and nodeId)
   const [byUnderscore, byCamel, nodeDoc] = await Promise.all([

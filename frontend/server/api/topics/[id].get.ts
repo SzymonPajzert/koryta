@@ -39,7 +39,7 @@ export default editorFreshCachedEventHandler(async (event) => {
   const topicSnap = await db.collection("nodes").doc(id).get();
   const topicData = topicSnap.data();
 
-  if (!topicSnap.exists || topicData?.type !== "topic") {
+  if (topicData?.type !== "topic" || topicData.deleted === true) {
     throw createError({ statusCode: 404, message: "Nie ma takiego tematu." });
   }
   if (!includeDrafts && !pageIsPublic(topicData)) {
@@ -65,6 +65,7 @@ export default editorFreshCachedEventHandler(async (event) => {
 
   const articles: TopicArticle[] = snaps
     .filter((snap) => snap.exists && snap.data()?.type === "article")
+    .filter((snap) => snap.data()?.deleted !== true)
     .filter((snap) => includeDrafts || pageIsPublic(snap.data() ?? {}))
     .map((snap) => {
       const data = snap.data() ?? {};

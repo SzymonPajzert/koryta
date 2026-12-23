@@ -5,8 +5,13 @@ import {
 } from "firebase-admin/firestore";
 import { defineEventHandler, getValidatedQuery, setResponseHeader } from "h3";
 import { getUser } from "~~/server/utils/auth";
+import { refuseRemovedPage } from "~~/server/utils/removedPages";
 import { describeRevisions } from "~~/server/utils/revisionQueue";
-import { approvedRevisionId, pageIsPublic } from "~~/shared/model";
+import {
+  approvedRevisionId,
+  pageIsPublic,
+  revisionCollection,
+} from "~~/shared/model";
 import type { Proposal } from "~~/shared/proposals";
 
 const queryValidator = z.object({ nodeId: z.string().min(1) });
@@ -35,9 +40,10 @@ export type NodeRevisionHistory = {
  * here keeps the history and the queue from ever describing one revision two
  * ways.
  *
- * Any signed-in reader may ask - the revisions themselves are world-readable in
- * the rules, and the entry's page links contributors here - but only an admin
- * gets names and emails back, on the same terms as `/api/users/lookup`.
+ * Any signed-in reader may ask, as the entry's page links contributors here,
+ * but only an admin gets names and emails back, on the same terms as
+ * `/api/users/lookup`, and only an admin is answered about a removed page or a
+ * relation.
  *
  * Both spellings of the target field are queried, as `byNode` does: the older
  * documents say `nodeId`, and a history that dropped them would start partway
@@ -55,6 +61,7 @@ export default defineEventHandler(
 
     // Uids, emails and display names for an admin. Never cached, never shared.
     setResponseHeader(event, "Cache-Control", "private, no-store");
+    await refuseRemovedPage(db, nodeId, caller);
 
     const [byUnderscore, byCamel, node] = await Promise.all([
       db.collection("revisions").where("node_id", "==", nodeId).get(),
@@ -64,6 +71,10 @@ export default defineEventHandler(
 
     const docs = new Map<string, QueryDocumentSnapshot>();
     for (const doc of [...byUnderscore.docs, ...byCamel.docs]) {
+      // Described by the names of the pages it joins, a removed one among them.
+      if (caller.admin !== true && revisionCollection(doc.data()) === "edges") {
+        continue;
+      }
       if (!docs.has(doc.id)) docs.set(doc.id, doc);
     }
 

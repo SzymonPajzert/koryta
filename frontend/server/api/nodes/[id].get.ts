@@ -6,6 +6,7 @@ import {
   wantsLatest,
   WITHOUT_SWR,
 } from "~~/server/utils/handlers";
+import { getOptionalUser } from "~~/server/utils/auth";
 import { resolveMergedNode } from "~~/server/utils/merge";
 import { dropDraftStats, dropSearchIndex } from "~~/server/utils/fetch";
 import { z } from "zod";
@@ -58,7 +59,14 @@ export default editorFreshCachedEventHandler(async (event) => {
   // is `published` and `deleted`, which are there whatever else the document
   // holds, so a page nobody may read is a 404 however it is shaped - not a
   // 500 that tells a crawler to come back and try again.
-  if (!pageIsPublic(node) && !latest) {
+  //
+  // A removed page is gone for a signed in reader too. Only an admin still
+  // opens it, to see what was taken down or to put it back.
+  const mayRead =
+    node.deleted === true
+      ? latest && (await getOptionalUser(event))?.admin === true
+      : latest || pageIsPublic(node);
+  if (!mayRead) {
     throw createError({
       statusCode: 404,
       message: `Page ${id} is not approved`,
@@ -78,15 +86,16 @@ export default editorFreshCachedEventHandler(async (event) => {
 }, WITHOUT_SWR);
 
 async function getLatestRevision(db: FirebaseFirestore.Firestore, id: string) {
-  const [revisionSnapshot, stored] = await Promise.all([
-    db
-      .collection("revisions")
-      .where("node_id", "==", id)
-      .orderBy("update_time", "desc")
-      .limit(1)
-      .get(),
-    getEntity(db, id),
-  ]);
+  // The page first: a merged one is answered with the revisions of the page it
+  // went into, not with its own last copy.
+  const stored = await getEntity(db, id);
+  const pageId = stored?.id ?? id;
+  const revisionSnapshot = await db
+    .collection("revisions")
+    .where("node_id", "==", pageId)
+    .orderBy("update_time", "desc")
+    .limit(1)
+    .get();
   const revisionDoc = revisionSnapshot.docs[0];
   // TODO get rid of this, each node should have a revision
   if (!revisionDoc) {
@@ -98,11 +107,12 @@ async function getLatestRevision(db: FirebaseFirestore.Firestore, id: string) {
   // here. Without this line every signed in reader - which is every reader who
   // reaches this branch, `authFetch` asking for `latest` on their behalf - was
   // handed `published: undefined` for a live page, and anything drawing a
-  // "szkic" badge off it marked the whole site a draft.
+  // "szkic" badge off it marked the whole site a draft. `deleted` likewise.
   return {
-    id,
+    id: pageId,
     ...revisionDoc.data().data,
     published: stored?.published === true,
+    deleted: stored?.deleted,
   };
 }
 

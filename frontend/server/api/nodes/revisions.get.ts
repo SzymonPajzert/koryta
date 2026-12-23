@@ -19,10 +19,12 @@ const queryValidator = z.object({
  *
  * Whole node documents, drafts among them, so signed in readers only - the
  * page that reads this is behind the same login, and until 2026-10-14 the
- * route was not, which put every unpublished page a curl away.
+ * route was not, which put every unpublished page a curl away. A page removed or
+ * merged away is listed for admins only, so a reader's page of the list can
+ * come back short.
  */
 export default defineEventHandler(async (event) => {
-  await getUser(event);
+  const user = await getUser(event);
   setResponseHeader(event, "Cache-Control", "private, no-store");
   const query = await getValidatedQuery(event, (q) => queryValidator.parse(q));
 
@@ -58,7 +60,10 @@ export default defineEventHandler(async (event) => {
     fsQuery.count().get(),
   ]);
 
-  const nodesArray = snap.docs.map((doc) => {
+  const listed = snap.docs.filter(
+    (doc) => user.admin === true || doc.data().deleted !== true,
+  );
+  const nodesArray = listed.map((doc) => {
     const data = doc.data();
     if (data.revision_id) {
       if (typeof data.revision_id.path === "string") {
