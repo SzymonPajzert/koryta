@@ -1,11 +1,14 @@
+import collections
 import dataclasses
 from typing import Callable
 
 import pandas as pd
 
-from entities.company import KRS
+from entities.company import KRS, Owner
 from entities.person import RejestrIOKey
-from scrapers.map.jst import normalise
+from scrapers.krs.public_bodies import body_with_a_page
+from scrapers.krs.stakes import percent
+from scrapers.map.jst import SKARB_PANSTWA, normalise
 from scrapers.map.teryt import Teryt
 from scrapers.stores import Context, Pipeline
 from scrapers.stores.file import DownloadableFile as FileSource
@@ -213,6 +216,33 @@ def treasury_stakes(wykaz: pd.DataFrame) -> dict[str, str]:
         if digits:
             stakes[TREASURY_NIP_FIXES.get(digits, digits)] = str(share).strip()
     return stakes
+
+
+def treasury_owners(wykaz: pd.DataFrame) -> dict[str, list[Owner]]:
+    """Who holds the Treasury's stake in each company of the list, by NIP, with
+    how much: the Treasury, or KOWR or KZN, which a company's page names in its
+    place (`body_with_a_page`).
+
+    Four companies have two rows. Two holders are two owners, as KOWR's 0.44%
+    and the Treasury's 1.503% of PPZ Trzemeszno are; one holder's rows add up,
+    as ARP's and Lasy Państwowe's do at INWESTSTAR, both of them the Treasury's.
+
+    Read by position, as `treasury_stakes` reads: the body acting for the
+    Treasury is the last column.
+    """
+    held: dict[str, dict[str, float]] = collections.defaultdict(
+        lambda: collections.defaultdict(float)
+    )
+    for nip, stated, organ in zip(wykaz.iloc[:, 1], wykaz.iloc[:, 5], wykaz.iloc[:, 6]):
+        digits = nip_digits(nip)
+        if digits is None:
+            continue
+        shares = held[TREASURY_NIP_FIXES.get(digits, digits)]
+        shares[body_with_a_page(str(organ)) or SKARB_PANSTWA] += percent(stated) or 0
+    return {
+        nip: [Owner(None, holder, share=percent(s)) for holder, s in shares.items()]
+        for nip, shares in held.items()
+    }
 
 
 def read_treasury_list(ctx: Context) -> pd.DataFrame:

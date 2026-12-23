@@ -287,6 +287,7 @@ export { default as scalanie_zostawia_partie_wpisane_recznie } from "./items/sca
 export { default as scalona_strona_po_zalogowaniu } from "./items/scalona-strona-po-zalogowaniu";
 export { default as scalony_duplikat_znika_z_list } from "./items/scalony-duplikat-znika-z-list";
 export { default as sitemap_data_ostatniej_zmiany } from "./items/sitemap-data-ostatniej-zmiany";
+export { default as skarb_panstwa_wsrod_wlascicieli } from "./items/skarb-panstwa-wsrod-wlascicieli";
 export { default as sklad_spolki_z_osobami_bez_strony } from "./items/sklad-spolki-z-osobami-bez-strony";
 export { default as spolka_nie_wypisana_dwa_razy } from "./items/spolka-nie-wypisana-dwa-razy";
 export { default as spolki_skarbu_panstwa_maja_wlasciciela } from "./items/spolki-skarbu-panstwa-maja-wlasciciela";

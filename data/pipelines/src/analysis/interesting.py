@@ -195,6 +195,9 @@ class Companies(Pipeline[Company]):
                     wiki_categories=list(wiki.categories) if wiki is not None else [],
                     # Only KRS's output has it, off Prokuratoria's list.
                     treasury_share=krs.treasury_share if krs is not None else None,
+                    treasury_owners=(
+                        list(krs.treasury_owners) if krs is not None else []
+                    ),
                 )
             )
 
@@ -218,6 +221,11 @@ class Companies(Pipeline[Company]):
             # Sold by one public owner, and an article names another.
             if company.is_public:
                 company.former_parents = []
+        drawn = draw_the_treasury(outputs, struck_off)
+        print(
+            f"Treasury list: {drawn} owners nobody else named, the Treasury, KOWR "
+            "or KZN"
+        )
         return pd.DataFrame.from_records([dataclasses.asdict(o) for o in outputs])
 
     def graph(self, ctx: Context):
@@ -563,6 +571,47 @@ def public_through_wiki_owners(
                 marked.append(child)
                 queue.append(child)
     return marked
+
+
+def draw_the_treasury(
+    companies: list[Company], struck_off: typing.Collection[str]
+) -> int:
+    """Makes the Treasury an owner of every company on Prokuratoria's list, with
+    the stake the list gives; KOWR or KZN where the list says it holds the
+    stake (decision on 2026-12-23). Returns how many nobody else had named.
+
+    The list makes a company public, and the register often cannot say why: it
+    names no shareholder of an S.A. with several and none under 10% of a spółka
+    z o.o. Where the register does name the Treasury its own figure stands, and
+    an article's gives way to the list's.
+
+    The list goes by NIP, which a company passes on to its successor. So one
+    struck off, mostly the state enterprise the other was, takes the owner too -
+    unless its odpis names its own: POLSKA GRUPA GÓRNICZA (0000544386) was five
+    companies' to its last day, and only the next PGG is the Treasury's.
+
+    Run last: an article's owners stand in only for a company with none.
+    """
+    drawn = 0
+    for company in companies:
+        if company.krs in struck_off and company.parents:
+            continue
+        for listed in company.treasury_owners:
+            names = {listed.teryt}
+            if len(company.treasury_owners) == 1:
+                # The register's "SKARB PAŃSTWA, KTÓREGO PRAWA WYKONUJE KRAJOWY
+                # ZASÓB NIERUCHOMOŚCI" is the stake the list files under KZN.
+                names.add(SKARB_PANSTWA)
+            for i, owner in enumerate(company.parents):
+                if owner.teryt in names:
+                    if owner.share is None or owner.source == "wiki":
+                        owner = dataclasses.replace(owner, share=listed.share)
+                        company.parents[i] = owner
+                    break
+            else:
+                company.parents.append(listed)
+                drawn += 1
+    return drawn
 
 
 # TODO is there a pythonic way

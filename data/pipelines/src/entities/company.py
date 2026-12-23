@@ -462,6 +462,10 @@ class Company:
     #: not - see `scrapers.krs.data.treasury_stakes`. What files a company
     #: under `skarb-panstwa` (`entities.company_categories`).
     treasury_share: str | None = None
+    #: Who the list says holds it, each with its part - the Treasury, KOWR or
+    #: KZN (`scrapers.krs.data.treasury_owners`) - whom
+    #: `analysis.interesting.draw_the_treasury` makes the company's owners.
+    treasury_owners: list[Owner] = field(default_factory=list)
 
     def __post_init__(self):
         """Ensures the KRS ID is zero-padded to 10 digits."""

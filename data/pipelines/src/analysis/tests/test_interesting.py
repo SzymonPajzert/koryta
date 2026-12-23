@@ -1,11 +1,15 @@
 """What `Companies` writes to companies_merged."""
 
+import dataclasses
+
 import pandas as pd
 import pytest
 
 from analysis.interesting import Companies
 from entities.company import KRS, Owner, Wikipedia, WikiShareholder
 from entities.company import Company as KrsCompany
+from scrapers.krs.public_bodies import KOWR, KZN
+from scrapers.krs.stakes import percent
 from scrapers.map.jst import SKARB_PANSTWA, JstIndex, Unit
 
 ENERGA = "0000271591"
@@ -531,6 +535,128 @@ def test_an_owner_another_article_made_public_counts():
 
     assert row(df, "0000000020")["is_public"]
     assert row(df, "0000000010")["is_public"]
+
+
+def on_the_list(
+    krs: str, share: str, *parents: Owner, body=SKARB_PANSTWA
+) -> KrsCompany:
+    """A company Prokuratoria's list gives the Treasury `share` in."""
+    return KrsCompany(
+        krs=krs,
+        name="FIRMA",
+        is_public=True,
+        parents=list(parents),
+        treasury_share=share,
+        treasury_owners=[Owner(None, body, share=percent(share))],
+    )
+
+
+@pytest.mark.parametrize(
+    ("company", "expected"),
+    [
+        # PKO BP: an S.A. with many shareholders, so the register names none.
+        (on_the_list("0000026438", "29.43"), [(SKARB_PANSTWA, None, 29.43)]),
+        # Stadnina Koni Janów Podlaski: KOWR holds the Treasury's shares.
+        (on_the_list("0000109401", "100", body=KOWR), [(KOWR, None, 100.0)]),
+        # Polcargo: the register names the owner over 10% and not the Treasury.
+        (
+            on_the_list("0000185947", "9.09", Owner("0000001000", None, share=90.91)),
+            [("0000001000", None, 90.91), (SKARB_PANSTWA, None, 9.09)],
+        ),
+        # The register's own figure is the newer one.
+        (
+            on_the_list("0000000001", "40", Owner(None, SKARB_PANSTWA, share=45.5)),
+            [(SKARB_PANSTWA, None, 45.5)],
+        ),
+        (
+            on_the_list("0000000001", "40", Owner(None, SKARB_PANSTWA)),
+            [(SKARB_PANSTWA, None, 40.0)],
+        ),
+        # "SKARB PAŃSTWA, KTÓREGO PRAWA WYKONUJE KRAJOWY ZASÓB NIERUCHOMOŚCI".
+        (
+            on_the_list("0000000001", "2.85", Owner(None, SKARB_PANSTWA), body=KZN),
+            [(SKARB_PANSTWA, None, 2.85)],
+        ),
+        # A share the list does not give in figures.
+        (on_the_list("0000000001", "b.d."), [(SKARB_PANSTWA, None, None)]),
+    ],
+)
+def test_the_treasury_is_an_owner_of_every_company_on_its_list(company, expected):
+    assert owners(row(merge(company), company.krs)) == expected
+
+
+def test_two_holders_on_the_list_are_two_owners():
+    """PPZ Trzemeszno: KOWR's row and the Treasury's own."""
+    company = on_the_list("0000066285", "1.503", Owner("0000001000", None, share=98.0))
+    company.treasury_owners = [
+        Owner(None, KOWR, share=0.44),
+        Owner(None, SKARB_PANSTWA, share=1.503),
+    ]
+    named = dataclasses.replace(company, krs="0000000002")
+    named.parents = [Owner(None, SKARB_PANSTWA)]
+
+    df = merge(company, named)
+
+    assert owners(row(df, "0000066285")) == [
+        ("0000001000", None, 98.0),
+        (KOWR, None, 0.44),
+        (SKARB_PANSTWA, None, 1.503),
+    ]
+    assert owners(row(df, "0000000002")) == [
+        (SKARB_PANSTWA, None, 1.503),
+        (KOWR, None, 0.44),
+    ]
+
+
+def test_a_struck_off_company_that_names_an_owner_keeps_to_it():
+    """The first PGG was five companies', and its NIP is now the Treasury's."""
+    first, second = "0000544386", "0000709363"
+    enterprise = "0000028800"
+    df = merge(
+        on_the_list(first, "100", Owner("0000001000", None)),
+        on_the_list(second, "100"),
+        on_the_list(enterprise, "100"),
+        struck_off={first, enterprise},
+    )
+
+    assert owners(row(df, first)) == [("0000001000", None, None)]
+    assert owners(row(df, second)) == [(SKARB_PANSTWA, None, 100.0)]
+    assert owners(row(df, enterprise)) == [(SKARB_PANSTWA, None, 100.0)]
+
+
+def test_the_list_s_figure_replaces_an_article_s():
+    df = merge(
+        on_the_list("0000000001", "60"),
+        articles=[
+            article(
+                "Firma",
+                "0000000001",
+                WikiShareholder("Skarb Państwa", None, 51.0, skarb_panstwa=True),
+            )
+        ],
+    )
+
+    assert owners(row(df, "0000000001")) == [(SKARB_PANSTWA, "wiki", 60.0)]
+
+
+def test_two_companies_owning_each_other_do_not_hide_the_treasury():
+    """GLS TRAVEL and C.M.F.: each is the other's only owner in the register."""
+    gls, cmf = "0000229253", "0000096277"
+    df = merge(
+        on_the_list(gls, "15.6", Owner(cmf, None)),
+        KrsCompany(krs=cmf, name="C.M.F.", is_public=True, parents=[Owner(gls, None)]),
+    )
+
+    assert owners(row(df, gls)) == [
+        (cmf, None, None),
+        (SKARB_PANSTWA, None, 15.6),
+    ]
+
+
+def test_a_company_the_list_does_not_name_gets_no_owner_from_it():
+    df = merge(KrsCompany(krs="0000000001", name="FIRMA", is_public=True))
+
+    assert owners(row(df, "0000000001")) == []
 
 
 def test_a_former_owner_goes_through_only_where_the_company_stays_private():

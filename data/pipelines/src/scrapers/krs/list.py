@@ -28,6 +28,7 @@ from scrapers.krs.data import (
     public_name_key,
     read_treasury_list,
     regon_stem,
+    treasury_owners,
     treasury_stakes,
 )
 from scrapers.krs.graph import PARENT_RELATION, QueryRelation
@@ -813,8 +814,10 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         #: `scrapers.krs.data.public_regons`.
         self.public_regons: frozenset[str] = frozenset()
         self.public_nips: frozenset[str] = frozenset()
-        #: NIP -> the Treasury's share - see `scrapers.krs.data.treasury_stakes`.
+        #: NIP -> the Treasury's share, and who holds it with how much - see
+        #: `scrapers.krs.data.treasury_stakes` and `treasury_owners`.
         self.treasury_stakes: dict[str, str] = {}
+        self.treasury_owners: dict[str, list[Owner]] = {}
         #: The same for an owner: entities outside KRS only - see
         #: `scrapers.krs.data.public_owner_regons` - and their names, for an
         #: owner the register gives no REGON (`public_owner_names`).
@@ -1601,6 +1604,7 @@ class CompaniesKRS(Pipeline[KrsCompany]):
                 # register leaves out. The share files it under Skarb
                 # Państwa too (`entities.company_categories`).
                 company.treasury_share = self.treasury_stakes[nip]
+                company.treasury_owners = self.treasury_owners.get(nip, [])
                 if not company.is_public:
                     self.company_sources[company.krs] = self.company_sources.get(
                         company.krs, set()
@@ -1716,7 +1720,9 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         hardcoded = self.hardcoded_companies.all_companies_krs
         self.public_regons = self.hardcoded_companies.public_regons
         self.public_nips = self.hardcoded_companies.public_nips
-        self.treasury_stakes = treasury_stakes(read_treasury_list(ctx))
+        wykaz = read_treasury_list(ctx)
+        self.treasury_stakes = treasury_stakes(wykaz)
+        self.treasury_owners = treasury_owners(wykaz)
         self.public_owner_regons = self.hardcoded_companies.public_owner_regons
         self.public_owner_names = self.hardcoded_companies.public_owner_names
 

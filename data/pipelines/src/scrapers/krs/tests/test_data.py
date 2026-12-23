@@ -11,8 +11,10 @@ from scrapers.krs.data import (
     public_owner_regons,
     public_regons,
     regon_stem,
+    treasury_owners,
     treasury_stakes,
 )
+from scrapers.map.jst import SKARB_PANSTWA
 from scrapers.stores import Pipeline, ProcessPolicy
 from scrapers.tests.mocks import get_test_context, setup_test_context
 
@@ -309,12 +311,14 @@ def test_the_treasury_list_is_read_by_nip_with_the_share():
     assert treasury_stakes(wykaz) == {"8992321294": "100", "5861034090": "9.09"}
 
 
-def wykaz_of(*rows: tuple[str, str]) -> pd.DataFrame:
-    """Prokuratoria's list with these (NIP, share) rows."""
+def wykaz_of(*rows: tuple[str, str] | tuple[str, str, str]) -> pd.DataFrame:
+    """Prokuratoria's list with these (NIP, share) rows, a minister acting in
+    each that does not name another body."""
     return pd.DataFrame(
         [
-            [str(n), nip, f"Spółka {n}", "Poznań", "aktywna", share, "Minister"]
-            for n, (nip, share) in enumerate(rows, 1)
+            [str(n), nip, f"Spółka {n}", "Poznań", "aktywna", share]
+            + list(body or ["Minister Aktywów Państwowych"])
+            for n, (nip, share, *body) in enumerate(rows, 1)
         ],
         columns=["Lp.", "NIP", "Nazwa", "Siedziba", "Status", "Udział", "Organ"],
     )
@@ -327,3 +331,30 @@ def test_a_nip_the_list_prints_wrong_is_read_as_the_register_s():
     wykaz = wykaz_of(("787-000-61-69", "5.97"), ("584-025-35-79", "5.000039"))
 
     assert treasury_stakes(wykaz) == {"7820006169": "5.97", "5841008149": "5.000039"}
+
+
+def test_the_list_says_who_holds_how_much_of_each_company():
+    """Each row is one holder's: KOWR and the Treasury own PPZ Trzemeszno, and
+    both of INWESTSTAR's rows are the Treasury's."""
+    wykaz = wykaz_of(
+        ("5570002777", "0.44", "Krajowy Ośrodek Wsparcia Rolnictwa"),
+        ("5570002777", "1.5030000000000001"),
+        ("6640000325", "14.957915", "Agencja Rozwoju Przemysłu Spółka Akcyjna"),
+        (
+            "6640000325",
+            "3.760683760683761e-06",
+            "Dyrektor Generalny Lasów Państwowych",
+        ),
+        ("1111111111", "b.d.", "Krajowy Zasób Nieruchomości"),
+        ("", "100"),
+    )
+
+    held = {
+        nip: [(owner.teryt, owner.share) for owner in owners]
+        for nip, owners in treasury_owners(wykaz).items()
+    }
+    assert held == {
+        "5570002777": [("KOWR", 0.44), (SKARB_PANSTWA, 1.503)],
+        "6640000325": [(SKARB_PANSTWA, 14.9579)],
+        "1111111111": [("KZN", None)],
+    }

@@ -1299,6 +1299,20 @@ def test_a_company_on_the_treasury_list_carries_the_treasury_s_share():
     assert listed == {"0000185947": "9.09", "0000000001": None, "0000000002": None}
 
 
+def test_a_listed_company_says_who_holds_the_treasury_s_share():
+    kowr = Owner(None, KOWR, share=100.0)
+    pipeline = CompaniesKRS()
+    pipeline.treasury_stakes = {"5372382083": "100"}
+    pipeline.treasury_owners = {"5372382083": [kowr]}
+    pipeline.add_company(KrsCompany(krs="0000185947", nip="586-103-40-90"))
+    pipeline.add_company(KrsCompany(krs="0000109401", nip="5372382083"))
+
+    pipeline.compute_public_krss({})
+
+    listed = {krs: c.treasury_owners for krs, c in pipeline.companies.items()}
+    assert listed == {"0000185947": [], "0000109401": [kowr]}
+
+
 def test_a_companys_sources_are_listed_in_the_same_order_every_run():
     """They are collected in a set, which iterates differently every run."""
 
