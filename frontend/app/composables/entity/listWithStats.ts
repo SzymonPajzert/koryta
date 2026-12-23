@@ -39,11 +39,7 @@ export async function useListWithStats(
   const user = useCurrentUser();
   const isAuthReady = useIsCurrentUserLoaded();
 
-  const {
-    data: pageData,
-    pending,
-    status,
-  } = await useAsyncData(
+  const asyncData = useAsyncData(
     cacheKey,
     async () => {
       if (!isAuthReady.value) {
@@ -133,7 +129,7 @@ export async function useListWithStats(
       };
     },
     {
-      watch: [apiQuery, user],
+      watch: [apiQuery],
       enabled: options.enabled ?? true,
       lazy: options.lazy ?? false,
       server: options.server ?? apiQuery.value.visibility !== "private",
@@ -153,6 +149,18 @@ export async function useListWithStats(
       },
     },
   );
+  const { data: pageData, pending, status, refresh } = asyncData;
+
+  // Whoever signs in or out is answered again. Firebase's first word on who is
+  // reading is no such change, since the first request waits for it. Rows that
+  // came with the page did not wait, and are nobody's: a signed-in reader asks
+  // for their own.
+  watch(user, (reader, before) => {
+    if (before === undefined && !(reader && pageData.value)) return;
+    void refresh();
+  });
+
+  await asyncData;
 
   const fetchedItems = computed(() => pageData.value?.nodes || []);
   const totalItems = computed(() => pageData.value?.total || 0);
