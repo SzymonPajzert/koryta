@@ -448,6 +448,16 @@ class TestObronnosc(unittest.TestCase):
             categories_for("0000657652", ["30.11.Z", "33.15.Z", "30.12.Z"]),
             ["obronnosc"],
         )
+        # KRS 0000047582, Stocznia Remontowa Nauta: it repairs ships
+        self.assertEqual(
+            categories_for("0000047582", ["33.15.Z", "30.11.Z", "68.20.Z"]),
+            ["obronnosc"],
+        )
+        # KRS 0000410394, MS Warynski Development: it builds flats
+        self.assertEqual(
+            categories_for("0000410394", ["41.00.A", "43.11.Z", "43.12.Z"]),
+            ["obronnosc"],
+        )
         # KRS 0000044482, Centrum Bankowo-Finansowe Nowy Swiat: an office block
         self.assertEqual(
             categories_for("0000044482", ["68.20.Z", "68.32.Z", "41.20.Z"]),
@@ -474,6 +484,8 @@ class TestObronnosc(unittest.TestCase):
             ),
             ["obronnosc"],
         )
+        # KRS 0000295379, nr 4, struck off: rejestr.io gives it no codes
+        self.assertEqual(categories_for("0000295379", []), ["obronnosc"])
 
     def test_the_army_s_property_agency_s_companies(self):
         # KRS 0000394569, AMW Rewita: the army's holiday resorts
