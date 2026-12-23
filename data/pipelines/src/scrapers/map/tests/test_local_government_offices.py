@@ -400,8 +400,7 @@ def test_the_pipeline_reads_both_files_and_keeps_the_leading_zeros():
 
 
 def test_a_name_in_capitals_is_written_in_normal_case():
-    # What the site stores a new place under, so Szymon wants it this way
-    # rather than in the register's capitals (2026-11-11).
+    # What the site stores a new place under (decision on 2026-11-11).
     assert _recased("URZĄD MIASTA OPOLA") == "Urząd Miasta Opola"
     assert (
         _recased("WARMIŃSKO-MAZURSKI URZĄD WOJEWÓDZKI W OLSZTYNIE")

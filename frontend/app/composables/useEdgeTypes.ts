@@ -371,7 +371,7 @@ export function officeChoice(
     edgeTypeExt: "employed",
     direction: "outgoing",
     // Just the verb: the line above the chips already names the region, and
-    // where in it is the next question (Szymon, 2026-11-11).
+    // where in it is the next question (decision on 2026-11-11).
     verb: "pracował/a",
     icon: mdiOfficeBuildingOutline,
     viaOffice: true,

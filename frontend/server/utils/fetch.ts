@@ -103,8 +103,8 @@ export function applyPartiesFilter(
  * entity response.
  *
  * `offices` is what /api/nodes/<region>/offices answers from, which reads the
- * document itself. A powiat's lists every urząd of its gminy, and the region
- * list the browser fetches whole would carry them all. */
+ * document itself. The region list the browser fetches whole would carry every
+ * urząd in the country. */
 export function dropSearchIndex(
   data: FirebaseFirestore.DocumentData,
 ): FirebaseFirestore.DocumentData {

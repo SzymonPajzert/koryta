@@ -201,10 +201,10 @@ def _recased(name: str) -> str:
     OPOLA" is "Urząd Miasta Opola". A name in any other case is the office's
     own spelling and is kept.
 
-    A new place on the site is stored under this name, and Szymon wants those
-    in normal case rather than the register's capitals (2026-11-11). Each word
-    and each part of a hyphenated one starts with a capital, as in
-    "Warmińsko-Mazurski", except the words in `_LOWER_WORDS`.
+    A new place on the site is stored under this name, in normal case rather
+    than the register's capitals (decision on 2026-11-11). Each word and each
+    part of a hyphenated one starts with a capital, as in "Warmińsko-Mazurski",
+    except the words in `_LOWER_WORDS`.
     """
     if not name.isupper():
         return name

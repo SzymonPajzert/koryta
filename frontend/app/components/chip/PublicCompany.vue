@@ -48,7 +48,7 @@ const chip = computed(() => {
   if (!props.company) return undefined;
 
   // Public by definition, and not a company: said as what it is rather than
-  // with the badge a publicly owned company gets (Szymon, 2026-11-11).
+  // with the badge a publicly owned company gets (decision on 2026-11-11).
   if (isOfficeName(props.company.name)) {
     return {
       label: "Urząd",
