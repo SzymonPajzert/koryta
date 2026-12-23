@@ -6,8 +6,8 @@ pages" - it is whether the people who were published, or whom a reader marked
 interesting, had been scored at all by the time that happened, and how high.
 
 Today's export cannot answer it. `Population.population` makes a seed of anybody
-published or voted on, only the shortlist is banded, and `replace_scores`
-retracts the score of whoever leaves it - so almost every published page in
+published or voted on, only the shortlist is banded, and `ScoreUploader`
+takes the score off whoever leaves it - so almost every published page in
 today's export carries no model score, by design rather than by omission. What
 the models had said is only in the exports from before the event, which is what
 this reads: every export from `MULTI_MODEL_ERA` to `date`, all of a day's.
@@ -42,10 +42,10 @@ There is no bucket for a score of 0, because no model can store one:
 `banded_scores` drops a raw score of 0 or less rather than band it. A 0 on the
 site means that nothing scored the person.
 
-Only the models in `PEOPLE_SCORE_MODELS` count. The site takes the best
-pipeline vote of any uid (`computeVoteStats`, frontend/shared/stats.ts), and
-one run from outside this repo still has votes standing under its own uid;
-`models_before` lists it, and `site_score_before` keeps what the site stored.
+Only the models in `PEOPLE_SCORE_MODELS` count. The site takes a score under
+any uid (`computeVoteStats`, frontend/shared/stats.ts), and one run from
+outside this repo still has some standing under its own; `models_before` lists
+it, and `site_score_before` keeps what the site stored.
 
 Not part of the night: it reads every export since `MULTI_MODEL_ERA`, more each
 day, and nothing reads what it writes. Run it when the question is asked:
@@ -68,6 +68,7 @@ from scrapers.koryta.download import (
     KORYTA_DUMP,
     FirestoreCollection,
     export_timestamp,
+    model_scores,
     was_public,
 )
 from scrapers.stores import CloudStorage, Context, Pipeline
@@ -87,7 +88,13 @@ MULTI_MODEL_ERA = "2026-08-08"
 #: table of its own. Compared against `event_snapshot` as a string.
 NIGHTLY_SCORES_SINCE = "2026-10-08"
 
-#: The uids whose votes count as a model's score.
+#: The first export whose scores are read off the pages (`model_scores`).
+#: Until it they were votes under the models' uids, one document each; it holds
+#: both, the same 138,408, and later ones the votes out of date or not at all.
+#: Compared against an export's stamp as a string.
+SCORES_ON_PAGES_SINCE = "2026-12-23"
+
+#: The uids whose scores count as a model's.
 MODEL_TAGS = frozenset(model.model_tag for model in PEOPLE_SCORE_MODELS)
 
 PUBLISHED = "published"
@@ -174,6 +181,7 @@ def snapshot(stamp: str, nodes: pd.DataFrame, votes: pd.DataFrame) -> Snapshot:
     which no model has an opinion about.
     """
     snap = Snapshot(stamp=stamp)
+    on_pages = stamp >= SCORES_ON_PAGES_SINCE
     for page in nodes.to_dict(orient="records"):
         node_id = str(page.get("id") or "")
         if not node_id or _present(page.get("merged_into")):
@@ -184,6 +192,8 @@ def snapshot(stamp: str, nodes: pd.DataFrame, votes: pd.DataFrame) -> Snapshot:
         score = _site_score(page.get("stats"))
         if score is not None:
             snap.site_score[node_id] = score
+        if on_pages and (scores := model_scores(page)):
+            snap.bands[node_id] = scores
 
     for vote in votes.to_dict(orient="records"):
         target = vote.get("nodeId")
@@ -196,6 +206,8 @@ def snapshot(stamp: str, nodes: pd.DataFrame, votes: pd.DataFrame) -> Snapshot:
         value = categories.get("interesting")
         uid = str(vote.get("userUid") or "")
         if is_pipeline_uid(uid):
+            if on_pages:
+                continue
             if isinstance(value, (int, float)) and not pd.isna(value):
                 snap.bands.setdefault(node_id, {})[uid] = int(value)
             continue

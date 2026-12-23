@@ -30,8 +30,7 @@ from analysis.scores.coverage import (
 from scrapers.koryta.download import FirestoreCollection
 from scrapers.stores.file import DownloadableFile
 
-#: A uid that writes pipeline votes the site counts, from a run outside the
-#: repo's models.
+#: A uid whose scores the site counts, from a run outside the repo's models.
 OUTSIDE_RUN = "pipeline-deepseek-v4-flash-investigator-v0"
 
 
@@ -279,6 +278,38 @@ def test_snapshot_reads_pages_scores_and_human_votes_off_an_export():
     assert got.human_voted == {"a", "b"}
     # The earliest positive vote is when the page was first marked.
     assert got.marked_interesting == {"a": pd.Timestamp("2026-09-20T12:00:00Z")}
+
+
+def test_snapshot_reads_the_scores_off_the_pages_once_only_they_hold_them():
+    stamp = "2026-12-24T01:00:29Z"
+    nodes = nodes_frame(
+        stamp,
+        [
+            {
+                "id": "a",
+                "name": "A",
+                "published": False,
+                "stats": {"votes": {"interesting": 4, "models": {"pipeline": 4}}},
+            },
+            {"id": "b", "name": "B", "published": False, "stats": {"votes": {}}},
+        ],
+    )
+    # Documents the migration has not deleted yet: one the page has another
+    # score than, one for a score taken off since.
+    votes = pd.DataFrame(
+        [
+            {
+                "nodeId": node,
+                "userUid": "pipeline",
+                "categoryVotes": {"interesting": 1},
+            }
+            for node in ("a", "b")
+        ]
+    )
+
+    got = snapshot(stamp, nodes, votes)
+
+    assert got.bands == {"a": {"pipeline": 4}}
 
 
 def blob(stamp: str, kind: str, part: str = "output-0") -> DownloadableFile:

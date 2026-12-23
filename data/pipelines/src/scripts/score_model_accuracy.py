@@ -1,19 +1,20 @@
 """Which scoring model is worth a reader's time, measured against their votes.
 
-Every model in `analysis.scores` writes its verdict to the site as a vote under
+Every model in `analysis.scores` puts its verdict on the person's page under
 its own `pipeline-*` uid, and the site shows a person whose best model score
 reaches `QUEUE_THRESHOLD`. Nothing in that loop ever asked whether a model is
 right. This does, by reading the one label the site produces: a reader opens
 somebody, looks them up, and votes -5..+5 on whether they were worth it.
 
-The join is the awkward part, because a model's vote does not survive being
-answered. `Firestore.replace_scores` retracts the score of anybody who has left
-the shortlist, and a human vote is exactly what takes somebody off it - so by
-the time a verdict exists, the score that caused it has been deleted. The
-nightly Firestore export to GCS is what makes the pairing possible at all:
-every snapshot holds the scores standing that morning, and a human vote carries
-`updatedAt`, so the score a reader actually saw is the one in the newest
-snapshot before their vote.
+The join is the awkward part, because a model's score does not survive being
+answered. `ScoreUploader` takes the score off anybody who has left the
+shortlist, and a human vote is exactly what takes somebody off it - so by the
+time a verdict exists, the score that caused it is gone. The nightly Firestore
+export to GCS is what makes the pairing possible at all: every snapshot holds
+the scores standing that morning, and a human vote carries `updatedAt`, so the
+score a reader actually saw is the one in the newest snapshot before their
+vote. Exports from `SCORES_ON_PAGES_SINCE` on hold the scores on the pages
+alone, so of those it reads the people too, which takes about a minute each.
 
 That gives two populations, and they answer different questions:
 
@@ -44,10 +45,14 @@ import pandas as pd
 from leveldb_export import parse_leveldb_documents  # type: ignore
 
 from analysis.scores import PEOPLE_SCORE_MODELS, QUEUE_THRESHOLD
-from analysis.scores.coverage import MULTI_MODEL_ERA
+from analysis.scores.coverage import MULTI_MODEL_ERA, SCORES_ON_PAGES_SINCE
 from conductor import setup_context
 from entities.person import is_pipeline_uid
-from scrapers.koryta.download import export_timestamp
+from scrapers.koryta.download import (
+    FirestoreCollection,
+    export_timestamp,
+    model_scores,
+)
 from scrapers.stores import CloudStorage, Context
 from scrapers.stores.file import DownloadableFile
 
@@ -127,18 +132,37 @@ def read_export(ctx: Context, blobs: list[DownloadableFile]) -> list[dict]:
     return rows
 
 
-def panel(ctx: Context, since: str) -> pd.DataFrame:
-    """One row per (export, vote) for every export on or after `since`.
+def page_scores(ctx: Context, stamp: str) -> list[dict]:
+    """The models' scores in one export, off the people's pages, as the rows
+    `read_export` makes of the votes they were before."""
+    pages = FirestoreCollection("nodes", "person", stamp).process(ctx)
+    return [
+        {
+            "node_id": str(page["id"]),
+            "uid": uid,
+            "interesting": score,
+            "updated_at": None,
+        }
+        for page in pages.to_dict(orient="records")
+        for uid, score in model_scores(page).items()
+    ]
 
-    A pipeline vote carries no timestamp of its own - the model rewrites the
-    document rather than dating it - so which snapshot it appears in is the
-    only clock it has, and reading the exports is the only way to get one.
+
+def panel(ctx: Context, since: str) -> pd.DataFrame:
+    """One row per (export, vote or score) for every export on or after `since`.
+
+    A score carries no timestamp of its own, so which snapshot it appears in is
+    the only clock it has, and reading the exports is the only way to get one.
     """
     frames = []
     exports = vote_blobs(ctx, since)
     print(f"Reading {len(exports)} votes exports since {since}")
     for stamp, blobs in exports.items():
-        frame = pd.DataFrame.from_records(read_export(ctx, blobs))
+        rows = read_export(ctx, blobs)
+        if stamp >= SCORES_ON_PAGES_SINCE:
+            rows = [row for row in rows if not is_pipeline_uid(row["uid"])]
+            rows += page_scores(ctx, stamp)
+        frame = pd.DataFrame.from_records(rows)
         frame["snapshot"] = pd.Timestamp(stamp)
         frames.append(frame)
     if not frames:
@@ -153,8 +177,6 @@ def people(ctx: Context) -> dict[str, str]:
     opinion about either, so counting those would dilute every rate here with
     rows no model could have got right or wrong.
     """
-    from scrapers.koryta.download import FirestoreCollection  # noqa: PLC0415
-
     nodes, date = FirestoreCollection.latest_on_or_before(ctx, "nodes", "person")
     print(f"Read {len(nodes)} people from the {date} export")
     return dict(zip(nodes["id"].astype(str), nodes.get("name", nodes["id"])))
