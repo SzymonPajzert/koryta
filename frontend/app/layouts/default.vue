@@ -43,7 +43,14 @@
       </v-btn>
       <ClientOnly>
         <v-btn v-if="user && pictureURL" icon to="/profil" size="32">
-          <v-avatar :image="pictureURL" size="32" />
+          <v-avatar size="32">
+            <v-img
+              :src="pictureURL"
+              cover
+              alt=""
+              @error="brokenPicture = pictureURL"
+            />
+          </v-avatar>
         </v-btn>
         <v-btn v-if="user && !pictureURL" icon to="/profil">
           <v-icon :icon="mdiAccount" />
@@ -382,7 +389,14 @@ const onAdminPage = computed(() => {
     !onTeamPage.value
   );
 });
-const pictureURL = computed(() => userConfig?.data?.value?.photoURL);
+/** The reader's photo that did not load, as an expired Google one does not.
+ * The account icon stands in for it: on a phone it is the bar's only way to
+ * the account. */
+const brokenPicture = ref<string>();
+const pictureURL = computed(() => {
+  const url = userConfig?.data?.value?.photoURL;
+  return url === brokenPicture.value ? undefined : url;
+});
 </script>
 
 <style scoped>

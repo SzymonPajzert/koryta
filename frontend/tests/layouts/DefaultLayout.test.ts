@@ -31,14 +31,18 @@ mockNuxtImport("useRoute", () => () => route);
 
 function mountLayout(
   isAdmin = false,
-  { isDatascience = false, isOwner = false } = {},
+  {
+    isDatascience = false,
+    isOwner = false,
+    config = ref<Record<string, unknown>>({}),
+  } = {},
 ) {
   vi.mocked(useAuthState).mockReturnValue({
     user: ref({ uid: "test-admin" }),
     isAdmin: ref(isAdmin),
     isOwner: ref(isOwner),
     isDatascience: ref(isDatascience),
-    userConfig: { data: ref({}) },
+    userConfig: { data: config },
     logout: vi.fn(),
   } as MockAuthState);
 
@@ -59,7 +63,12 @@ function mountLayout(
           props: ["to", "active"],
         },
         "v-icon": true,
-        "v-avatar": true,
+        "v-avatar": { template: "<span><slot /></span>" },
+        "v-img": {
+          template: "<img :src='src' @error='$emit(\"error\")' />",
+          props: ["src"],
+          emits: ["error"],
+        },
         "v-main": { template: "<div><slot /></div>" },
         "v-toolbar": { template: "<div><slot /></div>" },
         "v-container": { template: "<div><slot /></div>" },
@@ -132,6 +141,30 @@ describe("DefaultLayout", () => {
       expect(await toolbarButton(wrapper, label)).toBeDefined();
     }
     expect(await toolbarButton(wrapper, "Admin")).toBeUndefined();
+  });
+
+  // An expired Google photo drew nothing, and on a phone the account's only
+  // control in the bar went with it.
+  it("puts the account icon where the reader's photo does not load", async () => {
+    const config = ref<Record<string, unknown>>({
+      photoURL: "https://photos.example/old",
+    });
+    const wrapper = mountLayout(false, { config });
+    await flushPromises();
+    const account = () => wrapper.get("button[to='/profil']");
+    expect(account().get("img").attributes("src")).toBe(
+      "https://photos.example/old",
+    );
+
+    await account().get("img").trigger("error");
+    expect(account().find("img").exists()).toBe(false);
+    expect(account().find("v-icon-stub").exists()).toBe(true);
+
+    config.value = { photoURL: "https://photos.example/new" };
+    await flushPromises();
+    expect(account().get("img").attributes("src")).toBe(
+      "https://photos.example/new",
+    );
   });
 
   it("folds the admin pages into one Admin menu", async () => {
