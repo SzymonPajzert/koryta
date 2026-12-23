@@ -44,7 +44,12 @@ export const LINKS_PER_DAY = 50;
 export async function draftPerson(db: Firestore, id: string): Promise<string> {
   const { id: personId, snapshot } = await resolveMergedNode(db, id);
   const person = snapshot?.data();
-  if (!person || person.type !== "person" || pageIsPublic(person)) {
+  if (
+    !person ||
+    person.type !== "person" ||
+    person.deleted === true ||
+    pageIsPublic(person)
+  ) {
     throw createError({ statusCode: 404, message: `No draft ${id}` });
   }
   return personId;
