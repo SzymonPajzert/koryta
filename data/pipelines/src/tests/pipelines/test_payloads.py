@@ -400,6 +400,25 @@ def test_every_gmina_is_a_region_named_by_its_kind_only_where_a_name_is_shared(
     }
 
 
+def test_a_gmina_renamed_since_the_teryt_edition_goes_by_its_new_name(mock_ctx):
+    # Both were „Nowe Miasto Lubawskie”: the town shares its name no more.
+    pipeline = Pipeline.create(RegionPayloads)
+    pipeline.companies = MockPipeline({"krs": [], "parents": []})
+    pipeline.regions = MockPipeline(
+        [
+            {"id": code, "name": "Nowe Miasto Lubawskie", "parent_id": "2812"}
+            for code in ("2812011", "2812052")
+        ]
+    )
+
+    result_df = pipeline.process(mock_ctx)
+
+    town, villages = (json.loads(text) for text in result_df["payload"])
+    assert town["name"] == "Gmina Nowe Miasto Lubawskie"
+    assert "replaces" not in town
+    assert villages["name"] == "Gmina Bratian"
+
+
 def test_upload_payloads_company_shape(mock_ctx, monkeypatch):
     """A company payload carries the categories the site stores.
 

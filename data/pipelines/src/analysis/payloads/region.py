@@ -16,6 +16,11 @@ GMINA_KINDS = {"1": "Gmina miejska", "2": "Gmina wiejska", "3": "Gmina miejsko-w
 #: RODZ of a Warsaw dzielnica, which has an urząd of its own like a gmina.
 DZIELNICA = "8"
 
+#: Gminy that have changed their name since the edition of TERYT `Regions`
+#: reads, 2025-11-15. The villages around Nowe Miasto Lubawskie are gmina
+#: Bratian since 2026-01-01 (Dz.U. 2025 poz. 1046).
+RENAMED_GMINY = {"2812052": "Bratian"}
+
 #: The parts of a gmina - the town (4) and the villages (5) of a gmina
 #: miejsko-wiejska, and the delegatury of four cities (9) - and how each is
 #: named. They have no urząd of their own.
@@ -59,7 +64,7 @@ class RegionPayloads(Pipeline):
 
     def process(self, ctx: Context) -> pd.DataFrame:
         keep_parts = self.gminy_owning_a_company(ctx)
-        regions_df = self.regions.read_or_process(ctx)
+        regions_df = with_current_names(self.regions.read_or_process(ctx))
         shared = shared_gmina_names(regions_df)
         # TODO type this correctly
         payloads: list[dict[str, Any]] = []
@@ -85,6 +90,12 @@ class RegionPayloads(Pipeline):
                 lambda x: json.dumps(x) if isinstance(x, (dict, list)) else x
             )
         return df
+
+
+def with_current_names(regions_df: pd.DataFrame) -> pd.DataFrame:
+    """The regions with the gminy of `RENAMED_GMINY` under their new names."""
+    renamed = regions_df["id"].astype(str).map(RENAMED_GMINY)
+    return regions_df.assign(name=renamed.fillna(regions_df["name"]))
 
 
 def shared_gmina_names(regions_df: pd.DataFrame) -> frozenset[tuple[str, str]]:
