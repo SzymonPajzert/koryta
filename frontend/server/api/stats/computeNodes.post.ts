@@ -87,7 +87,7 @@ const FIELDS = {
     "elected",
     "by_election",
   ],
-  notes: ["nodeId", "sources"],
+  notes: ["nodeId", "sources", "userUid"],
   votes: ["nodeId", "userUid", "updatedAt", "categoryVotes"],
   revisions: ["node_id", "nodeId", "update_time", "update_automatic"],
   // `fact_type` is what `queueTier` files a person by.

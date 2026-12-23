@@ -173,6 +173,8 @@ describe("POST /api/stats/computeNodes", () => {
       "revisions",
       "votes",
     ]);
+    // Whose each note is, which decides whether it counts.
+    expect(selected.get("notes")).toContain("userUid");
     expect(selected.get("nodes")).not.toContain("stats");
     expect(selected.get("nodes")).not.toContain("nameChunksLower");
     expect(selected.get("revisions")).not.toContain("data");

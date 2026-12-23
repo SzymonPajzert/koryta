@@ -707,6 +707,22 @@ describe("shared/stats.ts", () => {
       expect(stats.edges.all.targetNodeIds).toEqual(["t1", "region-XYZ"]);
     });
 
+    it("counts no note a robot filed: it is nobody's look at the page", () => {
+      const note = (userUid: string, entries: number) =>
+        ({
+          userUid,
+          nodeId: "p1",
+          sources: Array.from({ length: entries }, () => ({ note: "x" })),
+        }) as Note;
+      const counted = (...notes: Note[]) =>
+        computeNodeStats(false, [], notes, [], new Set()).notesCount;
+
+      expect(counted(note("pipeline-declarations", 3))).toBe(0);
+      expect(counted(note("pipeline-declarations", 3), note("reader", 2))).toBe(
+        2,
+      );
+    });
+
     /** Zero rather than absent: /eksploruj/tabela orders by this field, and
      * Firestore drops a document that does not carry it instead of sorting it
      * last - so a person with no facts has to say so to stay in the table. */

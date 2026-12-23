@@ -2,6 +2,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import * as logger from "firebase-functions/logger";
 import { getFirestore } from "firebase-admin/firestore";
 import { initializeApp, getApps } from "firebase-admin/app";
+import { isAutomatedUid } from "./stats";
 
 // Ensure the Firebase Admin SDK is initialized
 if (getApps().length === 0) {
@@ -37,7 +38,10 @@ export const onNoteWritten = onDocumentWritten(
         .collection("notes")
         .where("nodeId", "==", nodeId)
         .get();
-      const notesCount = notesSnapshot.size;
+      // People's alone, as `computeNodeStats` counts them.
+      const notesCount = notesSnapshot.docs.filter(
+        (doc) => !isAutomatedUid(doc.get("userUid")),
+      ).length;
 
       const nodeRef = db.collection("nodes").doc(nodeId);
       await nodeRef.update({

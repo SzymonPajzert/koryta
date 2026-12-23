@@ -3342,33 +3342,39 @@ def test_notes_count_matches_the_notes(notes, nodes, within_budget):
     anything else. Until the two agree, either is a current value, and only a
     count that is neither is stale.
 
+    Both count the notes people left (decision on 2026-12-23). The 1,084 a robot
+    filed stay until `frontend/scripts/migrate/delete-robot-notes.ts` has run,
+    and a count from before the rule includes them, so either is current too.
+
     A node or two is normally behind - the 2026-06-28 export had one - and the
     tolerance is there for that. A larger number means something stopped
     counting, not that a single edit went wrong.
     """
     RECOMPUTE_LAG = 5
 
-    sources_by_node: collections.Counter = collections.Counter()
-    notes_by_node: collections.Counter = collections.Counter()
+    # Each node's sources and notes: people's, then with the robots'.
+    counts: dict[str, list[int]] = collections.defaultdict(lambda: [0, 0, 0, 0])
     for note in notes:
-        sources = note.get("sources")
-        sources_by_node[note.get("nodeId")] += len(sources) if sources else 0
-        notes_by_node[note.get("nodeId")] += 1
+        node_counts = counts[str(note.get("nodeId"))]
+        sources = len(note.get("sources") or [])
+        if PIPELINE_USER not in str(note.get("userUid") or ""):
+            node_counts[0] += sources
+            node_counts[1] += 1
+        node_counts[2] += sources
+        node_counts[3] += 1
 
+    none = [0, 0, 0, 0]
     wrong = [
-        (
-            document["id"],
-            stored,
-            (sources_by_node[document["id"]], notes_by_node[document["id"]]),
-        )
+        (document["id"], stored, current)
         for document in nodes
         if (stored := stats_of(document).get("notesCount", 0))
-        not in (sources_by_node[document["id"]], notes_by_node[document["id"]])
+        not in (current := counts.get(document["id"], none))
     ]
 
     assert within_budget(len(wrong), RECOMPUTE_LAG, allowance=True), (
         f"{len(wrong)} nodes have a stats.notesCount that is neither the number of "
         f"their notes nor the number of sources in them, more than the "
         f"{RECOMPUTE_LAG} a normal recompute lag explains. "
-        f"As (node, stored, (sources, notes)): {sample(wrong, 5)}"
+        f"As (node, stored, [people's sources, their notes, all sources, all "
+        f"notes]): {sample(wrong, 5)}"
     )

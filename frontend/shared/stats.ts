@@ -499,8 +499,10 @@ export function computeNodeStats(
 ): NodeStats {
   return {
     isApproved: nodeIsApproved,
-    // We're interested in the total number of sources
+    // We're interested in the total number of sources people left: any note
+    // makes a page one somebody has looked at, and a robot looks at nothing.
     notesCount: nodeNotes
+      .filter((n) => !isAutomatedUid(n.userUid))
       .map((n) => n.sources?.length || 0)
       .reduce((a, b) => a + b, 0),
     factsCount: nodeFactsCount,
