@@ -32,7 +32,6 @@ const redirectOnly: Record<string, string> = {
  * adds it. The list only gets shorter, and the check below insists on it: a
  * page photographed since has to come off. */
 const notYetPhotographed: Record<string, string> = {
-  "admin/index": "admin; client rendered, so /api/admin/summary can be stubbed",
   "admin/krawedzie": "admin; the seed has edges to list",
   "admin/notatki/index": "admin; the seed has notes on Jan Kowalski",
   "admin/notatki/kategoryzacja": "admin",
