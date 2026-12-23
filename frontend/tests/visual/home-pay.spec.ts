@@ -44,11 +44,10 @@ test.describe("home pay panel", () => {
         ? route.fulfill({ body: CROPS[id], contentType: "image/webp" })
         : route.fulfill({ status: 404 });
     });
-    await openInApp(page, "/");
+    await openInApp(page, "/?widok=zarobki");
   });
 
   test("home-pay", { tag: pageTag("index") }, async ({ page }) => {
-    // The panel the page opens on, while the pay week lasts.
     await expect(page.getByTestId("home-pay")).toBeVisible();
     await expect(
       page.getByTestId("home-pay-side").locator(".prow").first(),
