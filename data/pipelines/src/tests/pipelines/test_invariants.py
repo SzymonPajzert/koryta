@@ -2486,11 +2486,18 @@ def test_an_edge_that_ends_has_a_beginning(edges):
     export read so far and across all eight stored edge types, so this is stated
     strictly rather than budgeted: the writers that fill in an end always know
     the start, and one that does not would be a new defect.
+
+    Ownership is left out. An `owns` edge that ends is a former owner's, which
+    a page names with the year it left (decision on 2026-12-23) and nothing
+    counts. Its start is not kept, as the register would give the day KRS
+    began for most.
     """
     dangling = [
         (edge["id"], edge.get("type"), edge["end_date"])
         for edge in edges
-        if has_date(edge, "end_date") and not has_date(edge, "start_date")
+        if edge.get("type") != "owns"
+        and has_date(edge, "end_date")
+        and not has_date(edge, "start_date")
     ]
 
     assert not dangling, (

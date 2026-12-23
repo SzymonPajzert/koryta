@@ -150,11 +150,14 @@ def split_owners(entries: object) -> tuple[list[str], list[str], bool]:
     return krss, teryts, skarb_panstwa
 
 
-def add_owners(payload: dict, parents: object) -> None:
-    """Who owns the company, and with what stake.
+def add_owners(payload: dict, parents: object, former_parents: object) -> None:
+    """Who owns the company, with what stake, and which public owner it had
+    before it was sold.
 
     The stakes go beside the owners, by the same names, and only the stated
-    ones: an owner without one the site lists as it did before it knew any.
+    ones: an owner without one the site lists as it did before it knew any. The
+    former owners go apart from the owners, so that a site which does not know
+    the field yet draws none of them as an owner.
     """
     payload["owners"], payload["owner_teryts"], payload["owner_skarb_panstwa"] = (
         split_owners(parents)
@@ -170,6 +173,14 @@ def add_owners(payload: dict, parents: object) -> None:
             shares.setdefault(owner_key(row), share)
     if shares:
         payload["owner_shares"] = shares
+    former = []
+    for row in owner_rows(former_parents):
+        key = owner_key(row)
+        kind = "krs" if row.get("krs") else "body" if key in OWNER_BODIES else "teryt"
+        if row.get("until"):
+            former.append({kind: key, "until": row["until"]})
+    if former:
+        payload["former_owners"] = former
 
 
 def wiki_categories(row: dict) -> list[str]:
@@ -286,7 +297,7 @@ def company_payload(row: dict, krs: str) -> dict:
     # `company_from_api_krs`. Split out into a flag the ingest resolves
     # to the site's own "Skarb Panstwa" node.
     owners: dict = {}
-    add_owners(owners, row.get("parents"))
+    add_owners(owners, row.get("parents"), row.get("former_parents"))
     founders, founder_teryts, founder_skarb_panstwa = split_owners(
         row.get("founded_by")
     )
@@ -369,7 +380,8 @@ class CompaniesPayloads(Pipeline):
     skips edges that already exist, so this is safe to re-run.
 
     Beside the owners go `owner_shares`, the stake each holds where somebody
-    states it (`add_owners`).
+    states it, and `former_owners`, the public owners a company had before it was
+    sold, each with the day it left (`add_owners`).
 
     Where `Companies` matched the company's own Polish Wikipedia article, the
     payload carries its address as `wikipedia`, which the site links from the
@@ -476,6 +488,7 @@ class CompaniesPayloads(Pipeline):
         with_jst = sum(1 for p in payloads if p["owner_teryts"])
         with_skarb = sum(1 for p in payloads if p["owner_skarb_panstwa"])
         with_shares = sum(1 for p in payloads if p.get("owner_shares"))
+        with_former = sum(1 for p in payloads if p.get("former_owners"))
         with_wikipedia = sum(1 for p in payloads if p.get("wikipedia"))
         with_founder = sum(
             1
@@ -486,8 +499,9 @@ class CompaniesPayloads(Pipeline):
             f"Emitting {len(payloads)} company payloads "
             f"({with_teryt} with a TERYT code, {with_owners} with a company "
             f"owner, {with_jst} with a JST owner, {with_skarb} owned by the "
-            f"Treasury, {with_shares} with an owner's stake, {with_founder} "
-            f"with a public founder, {with_wikipedia} with a Wikipedia article)"
+            f"Treasury, {with_shares} with an owner's stake, {with_former} "
+            f"sold by a public owner, {with_founder} with a public founder, "
+            f"{with_wikipedia} with a Wikipedia article)"
         )
         if not payloads:
             return pd.DataFrame(
@@ -505,6 +519,7 @@ class CompaniesPayloads(Pipeline):
                     "owner_skarb_panstwa",
                     "owner_bodies",
                     "owner_shares",
+                    "former_owners",
                     "founders",
                     "founder_teryts",
                     "founder_skarb_panstwa",

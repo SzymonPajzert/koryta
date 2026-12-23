@@ -35,8 +35,8 @@ breaks or a gap closes, never from rows that were already wrong.
 
 Filling `checked` never turns the night red: `yes` changes nothing, and a
 correction (another status, or a note) skips the row until it is applied to
-`expected`. `formerly_public` rows stay skipped: nothing records a "public
-until" date yet.
+`expected`. `formerly_public` rows stay skipped: `Company.former_parents` records
+who left such a company and when, but nothing here reads it yet.
 """
 
 import csv

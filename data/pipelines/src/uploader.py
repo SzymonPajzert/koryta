@@ -786,7 +786,7 @@ class CompanyUploader(Uploader):
         # there has `parents` and nothing else, and one that comes through
         # `CompaniesPayloads` is the other way round.
         if "owners" not in payload and "owner_teryts" not in payload:
-            add_owners(payload, payload.get("parents"))
+            add_owners(payload, payload.get("parents"), payload.get("former_parents"))
         # Who set it up, where a public body did, on the same terms: a company
         # straight from `Companies` carries `founded_by` and no `founders`.
         if "founders" not in payload:

@@ -84,6 +84,10 @@ PUBLIC_BODY_PREFIXES = (
     # "CENTRUM BADAŃ KOSMICZNYCH PAN", which `PUBLIC_BODY_DESIGNATIONS` misses.
     "INSTYTUT BIOTECHNOLOGII I ANTYBIOTYKOW",
     "CENTRUM BADAN KOSMICZNYCH",
+    # A state enterprise of the Łódź voivode's (0000057517, struck off in 2008),
+    # which had 28.7% of CENTRUM PALI (0000025178) until 2006. The odpis prints
+    # no number of it.
+    "KUTNOWSKIE PRZEDSIEBIORSTWO BUDOWLANE",
 )
 
 #: Statutory designations, read anywhere in an owner's name. Only a state

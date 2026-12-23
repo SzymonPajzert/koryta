@@ -143,17 +143,21 @@ class Implied:
         node_id = str(node["id"])
 
         named: dict[str, list[str]] = {"krs": [], "teryt": [], "body": []}
-        shares = {}
+        shares, former = {}, []
         for source, stored in self.into[(node_id, "owns")]:
             for kind, names in (
                 ("body", self.body_of),
                 ("krs", self.krs_of),
                 ("teryt", self.teryt_of),
             ):
-                if source in names:
+                if source not in names:
+                    continue
+                if until := stored_value(stored, "end_date"):
+                    former.append({kind: names[source], "until": until})
+                else:
                     named[kind].append(names[source])
                     shares[names[source]] = stored_value(stored, "share")
-                    break
+                break
 
         seat = None
         for source, stored in self.into[(node_id, "seat")]:
@@ -177,6 +181,7 @@ class Implied:
             "owner_skarb_panstwa": SKARB_PANSTWA in named["body"],
             "owner_bodies": [b for b in named["body"] if b != SKARB_PANSTWA],
             "owner_shares": shares,
+            "former_owners": former,
         }
         for stored_key, payload_key in (
             ("legalForm", "legal_form"),

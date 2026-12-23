@@ -254,6 +254,8 @@ COMPANY_UNAPPROVED = "company node has no approved revision"
 NEW_OWNER = "owner link not stored"
 SMALL_STAKE = "owner link moves to or from 10%"
 OWNER_STAKE = "owner link learns the stake"
+OWNER_BACK = "former owner link loses its end"
+NEW_FORMER_OWNER = "former owner link not stored"
 NEW_FOUNDER = "founder link not stored"
 NEW_SEAT = "seat not stored"
 
@@ -516,6 +518,13 @@ def _stake_change(stored: list[dict], share: float | None) -> str | None:
     small = share <= UDZIAL_LIMIT
     was_small = before is not None and before <= UDZIAL_LIMIT
     return SMALL_STAKE if small != was_small else OWNER_STAKE
+
+
+def _ended(stored: list[dict]) -> bool:
+    """Whether the ownership edge the ingest would write onto is a former
+    owner's: of two copies, the one not removed."""
+    live = [e for e in stored if e.get("deleted") != 1]
+    return bool(live) and field(live[0], "end_date") is not None
 
 
 def field(edge: typing.Mapping[str, typing.Any], name: str) -> typing.Any:
@@ -1577,12 +1586,15 @@ class SiteSnapshot:
         self, company_id: str, payload: typing.Mapping[str, typing.Any]
     ) -> list[str]:
         """The ownership edges the upload would draw and the site has not, and
-        the ones whose stake it would write.
+        the ones whose stake it would write or whose end it would take off.
 
         An owner the site does not hold a node for is skipped by the ingest
         rather than created, so it is not a change: the register names 238
         companies as shareholders that koryta.pl does not track, and a TERYT
         the region ingest has not reached yet resolves to nothing.
+
+        A former owner is a change only where the pair has no edge: the ingest
+        ends no owner the site shows, however the register reads.
         """
         shares = _shares(payload.get("owner_shares"))
         owners = self._owner_nodes(
@@ -1596,8 +1608,21 @@ class SiteSnapshot:
             stored = self.edges.get((source, company_id, "owns"))
             if not stored:
                 reasons.append(NEW_OWNER)
+            elif key and _ended(stored):
+                reasons.append(OWNER_BACK)
             elif key and (reason := _stake_change(stored, shares.get(key))):
                 reasons.append(reason)
+        for former in _as_list(payload.get("former_owners")):
+            body = former.get("body")
+            nodes = self._owner_nodes(
+                [former["krs"]] if former.get("krs") else [],
+                [former["teryt"]] if former.get("teryt") else [],
+                body == SKARB_PANSTWA,
+                [body] if body else [],
+            )
+            for source, key in nodes.items():
+                if key and source not in owners and not self._owns(source, company_id):
+                    reasons.append(NEW_FORMER_OWNER)
         return reasons
 
     def _founder_changes(

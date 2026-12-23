@@ -3,7 +3,9 @@ import dataclasses
 import json
 import re
 import typing
+from collections.abc import Callable, Collection, Mapping
 from datetime import datetime
+from functools import partial
 from typing import Type
 
 import pandas as pd
@@ -34,6 +36,13 @@ from scrapers.krs.odpis_history import (
     KrsOdpisSeats,
     PeselKeyMissing,
 )
+from scrapers.krs.odpis_holdings import (
+    OWNER_ROLES,
+    SOLE_SHAREHOLDER,
+    Holdings,
+    nobody_unlisted,
+    read_holdings,
+)
 from scrapers.krs.organs import supervision_kind
 from scrapers.krs.public_bodies import body_with_a_page, public_body
 from scrapers.krs.researched_owners import (
@@ -43,8 +52,14 @@ from scrapers.krs.researched_owners import (
     RESEARCHED_OWNERS,
     ResearchedOwner,
 )
-from scrapers.krs.stakes import amount, percent, register_stakes
-from scrapers.map.jst import AMBIGUOUS, SKARB_PANSTWA, JstIndex, rounded_up
+from scrapers.krs.stakes import UDZIAL_LIMIT, amount, percent, register_stakes
+from scrapers.map.jst import (
+    AMBIGUOUS,
+    SKARB_PANSTWA,
+    JstIndex,
+    normalise,
+    rounded_up,
+)
 from scrapers.map.postal_codes import PostalCodes
 from scrapers.map.teryt import Jst, Teryt, normalize_unit_name
 from scrapers.stores import CloudStorage, Context, Pipeline, ProcessPolicy
@@ -498,10 +513,85 @@ BECAME_PUBLIC: dict[str, str] = {
 }
 
 
-#: The roles an odpis pełny names a company's owners under
-#: (`odpis_pdf.ROLE_BY_RUBRYKA`): the wspólnicy of a spółka z o.o. and the sole
-#: shareholder of a spółka akcyjna.
-OWNER_ROLES = ("wspolnik", "jedyny_akcjonariusz")
+#: The same for a holding that ended before the owner was public, which
+#: `CompaniesKRS.add_former_owners` then leaves out: to a reader it would say
+#: that the company was the state's. Apart from `BECAME_PUBLIC`, which also
+#: decides whether a struck-off company is public.
+FORMERLY_PRIVATE: dict[str, str] = {
+    **BECAME_PUBLIC,
+    # ENEA ELEKTROWNIA POŁANIEC, Electrabel's and then Engie's: ENEA entered as
+    # its sole shareholder on that day (odpis pełny, entry 56).
+    "0000053769": "2017-04-10",
+    # PGE ENERGIA CIEPŁA was EDF Polska, KOGENERACJA its subsidiary and the
+    # foundation its own, until PGE bought EDF's Polish companies.
+    # https://www.gkpge.pl/en/for-investors/current-reports/closing-of-acquisition-of-edf-8217-s-polish-assets
+    "0000013479": "2017-11-13",
+    "0000001010": "2017-11-13",
+    "0000204954": "2017-11-13",
+    # BANK PEKAO, and its investment fund with it: UniCredit's from 1999 until
+    # PZU and PFR bought 32.8%. https://pl.wikipedia.org/wiki/Bank_Pekao
+    "0000014843": "2017-06-07",
+    "0000041540": "2017-06-07",
+    # ALIOR BANK, Carlo Tassara's until PZU's first purchase.
+    # https://forsal.pl/artykuly/898800,pzu-rozliczy-transakcje-nabycia-996-akcji-alior-banku-12-pazdziernika.html
+    "0000305178": "2015-10-12",
+    # GÓRNOŚLĄSKI ZAKŁAD ELEKTROENERGETYCZNY, Vattenfall's until Tauron's
+    # purchase. https://forsal.pl/artykuly/575348,tauron-sfinalizowal-kupno-gze.html
+    "0000013196": "2011-12-13",
+    # ORLEN TERMIKA, Vattenfall's Warsaw heat plants until PGNiG's purchase.
+    "0000025667": "2012-01-11",
+    # PKO LEASING PRO was NORDEA FINANCE POLSKA until PKO BP bought Nordea's
+    # Polish companies.
+    "0000038727": "2014-04-01",
+    # PGE EKOSERWIS was EDF EKOSERWIS, sold with the rest of EDF's.
+    "0000024592": "2017-11-13",
+    # RUCH: the Treasury's until 2010, then Lurena's until Orlen's purchase.
+    "0000020446": "2020-11-24",
+    # WARYŃSKI is PGZ's. No source found says since when, so this is the day
+    # one was looked for.
+    "0000099611": "2026-12-24",
+    # The rest as their odpisy pełne have it, by the day the public owner
+    # entered: PHN 7, a law firm's shelf company, REFLEX, private persons', and
+    # INVEST PV 40, a private fund's until KGHM's purchase.
+    "0000372935": "2016-07-12",
+    "0000130996": "2022-12-30",
+    "0000873926": "2024-06-26",
+}
+
+#: The other way round: private in our data, but a public owner's, if only in
+#: part, when they had one of its companies, which was then handed on and not
+#: sold. The register can seldom say so: it lists no owners of a spółka akcyjna
+#: that has several.
+GROUPS_OWN: frozenset[str] = frozenset(
+    {
+        # WALCOWNIA METALI ŁABĘDY and the plate maker HEFRA, both KGHM's.
+        "0000037044",
+        "0000040919",
+        # POL-MOT WARFAMA, now URSUS, POL-MOT HOLDING's.
+        "0000013785",
+        # ELSTAL-ŁABĘDY, HUTA ŁABĘDY's, and a fund company of PFR VENTURES.
+        "0000086806",
+        "0001054719",
+        # COIG-4, of the state mines' computer centre, and DROBNICA-PORT
+        # SZCZECIN, the port authority's until 2007, now DB PORT SZCZECIN.
+        "0000101883",
+        "0000029909",
+        # EMC INSTYTUT MEDYCZNY: PZU's group had a stake from 2005, 28.58% in
+        # 2014, and sold the last of it in March 2025 (EMC's report 8/2025).
+        "0000222636",
+        # WARYŃSKI: nobody dates it (`FORMERLY_PRIVATE`), so in doubt it counts
+        # as public here.
+        "0000099611",
+        # FUNDACJA "CELWISKOZA", which took JELCHEM-POLIMERY over from JELCHEM
+        # and sits at its address: nobody names its founder, so the same.
+        "0000315083",
+    }
+)
+
+#: How the name of an investment fund that may hold shares reads, by `normalise`.
+#: The register does not say whose a fund is.
+CLOSED_END_FUND = "FUNDUSZ INWESTYCYJNY ZAM"
+
 
 #: `CompaniesKRS`'s sources that only a machine with the PESEL key builds, read
 #: by `process` itself - see `CompaniesKRS.preprocess_sources`.
@@ -554,20 +644,109 @@ def outlived(name: str, entry_removed: str, owners: list[tuple[str, str]]) -> bo
     return any(other != name and struck_out_by(entry) > gone for other, entry in owners)
 
 
+class Listed(typing.NamedTuple):
+    """One owner an odpis pełny lists, or listed, for a company."""
+
+    name: str
+    role: str
+    #: The entry that listed the owner and its day, then the one that struck it
+    #: out; "" while it is listed.
+    entry_added: str
+    added: str
+    entry_removed: str
+    removed: str
+
+
+def owners_listed(seats: DataFrame) -> dict[str, list[Listed]]:
+    """Every owner row of `KrsOdpisSeats`, by the company."""
+    rows = seats.loc[seats["role"].isin(OWNER_ROLES)]
+    listed: dict[str, list[Listed]] = collections.defaultdict(list)
+    for krs, *cells in zip(
+        padded_krs(rows["krs"]),
+        rows["surname"].map(_cell),
+        rows["role"].map(_cell),
+        rows["entry_added"].map(_cell),
+        iso_dates(rows["date_added"]),
+        rows["entry_removed"].map(_cell),
+        iso_dates(rows["date_removed"]),
+    ):
+        listed[krs].append(Listed(*cells))
+    return listed
+
+
+class Departure(typing.NamedTuple):
+    """A public owner struck out of a company, and the entries that did it."""
+
+    owner: Owner
+    entries: set[int]
+
+    def had_little(self, held: Holdings | None) -> bool:
+        """Whether it had 10% or less when it left, so a „Udział” and no more.
+        Several struck out together are told apart by their KRS numbers, and
+        where the odpis prints none, the smallest stake speaks for all."""
+        gone = [g for entry in self.entries for g in held.gone(entry)] if held else []
+        own = [stake for number, stake in gone if number == self.owner.krs]
+        stakes = [stake for stake in own or [s for _, s in gone] if stake is not None]
+        return bool(stakes) and min(stakes) <= UDZIAL_LIMIT
+
+
+def struck_out(same: list[Listed], owners: list[Listed]) -> Listed | None:
+    """The row that says an owner left, of its rows (`same`) among all of a
+    company's: the last to be struck out, where none is still listed.
+
+    None where nobody stayed listed after it, for a sole shareholder where the
+    same entry does not name the next, and where that entry lists the owner
+    again, under the legal form it changed to.
+    """
+    if not all(row.entry_removed.isdigit() and row.removed for row in same):
+        return None
+    last = max(same, key=lambda row: int(row.entry_removed))
+    if not outlived(
+        last.name, last.entry_removed, [(r.name, r.entry_removed) for r in owners]
+    ):
+        return None
+    if last.role == SOLE_SHAREHOLDER and not any(
+        row.role == SOLE_SHAREHOLDER and row.entry_added == last.entry_removed
+        for row in owners
+    ):
+        return None
+    if any(
+        row.entry_added == last.entry_removed
+        and short_name(row.name) == short_name(last.name)
+        for row in owners
+    ):
+        return None
+    return last
+
+
+def name_key(name: str | None) -> str:
+    """A company's name with nothing two registers write differently: its legal
+    form, quotes and Polish letters."""
+    return normalise((short_name(name) or "").replace('"', ""))
+
+
 #: How an odpis describes the entry that strikes a company off KRS altogether.
 #: Not "WYKREŚLENIE Z REJESTRU PRZEDSIĘBIORCÓW": that one moves it to the
 #: register of associations, where it lives on.
 STRUCK_OFF_KRS = "WYKREŚLENIE Z KRAJOWEGO REJESTRU SĄDOWEGO"
 
 
-def struck_off_on_file(entries: DataFrame) -> dict[str, str]:
-    """KRS number to the day of its last entry before the strike-off, per the odpis.
+class StrikeOff(typing.NamedTuple):
+    """The day a company was struck off, and that of its last entry before."""
+
+    day: str
+    before: str
+
+
+def struck_off_on_file(entries: DataFrame) -> dict[str, StrikeOff]:
+    """KRS number to when the company was struck off, per the odpis.
 
     `entries` is `KrsOdpisEntries`: the list of entries that opens each odpis
     pełny on file. A company is struck off where its last entry is
     `STRUCK_OFF_KRS`. Only the last: in 15 of the odpisy on file on 2026-10-10
     entries follow such a strike-off - it was set aside - and those companies
-    are live. Where the strike-off is the only entry, its own day stands in.
+    are live. Where the strike-off is the only entry, its own day stands in for
+    the one before.
     """
     frame = DataFrame(
         {
@@ -581,7 +760,8 @@ def struck_off_on_file(entries: DataFrame) -> dict[str, str]:
     frame["before"] = frame.groupby("krs")["day"].shift(1)
     last = frame.groupby("krs").tail(1)
     struck = last[last["what"].str.upper().str.startswith(STRUCK_OFF_KRS)]
-    return dict(zip(struck["krs"], struck["before"].fillna(struck["day"])))
+    before = struck["before"].fillna(struck["day"])
+    return dict(zip(struck["krs"], map(StrikeOff, struck["day"], before)))
 
 
 class CompaniesKRS(Pipeline[KrsCompany]):
@@ -618,8 +798,17 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         #: Each struck-off company rejestr.io has described, with the day of its
         #: last entry before the strike-off - see `struck_off_after`.
         self.struck_off: dict[str, str] = {}
+        #: The day a company was struck off itself, where its odpis is on file.
+        self.struck_off_on: dict[str, str] = {}
         #: The shareholdings the historical feeds list, `(owner, owned, ended)`.
         self.past_owners: list[tuple[str, str, str]] = []
+        #: KRS numbers whose listed owners hold the whole capital today - see
+        #: `odpis_holdings.nobody_unlisted`.
+        self.wholly_listed: set[str] = set()
+        #: For `add_former_owners`: the KRS numbers of the companies of each name
+        #: (`name_key`), and the last day a public owner of a company left it.
+        self.named: dict[str, set[str]] = collections.defaultdict(set)
+        self.public_until: dict[str, str] = {}
         #: REGON and NIP numbers of publicly owned entities - see
         #: `scrapers.krs.data.public_regons`.
         self.public_regons: frozenset[str] = frozenset()
@@ -794,7 +983,8 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         of.
         """
         noted = 0
-        for krs, last in struck_off_on_file(entries).items():
+        for krs, (day, last) in struck_off_on_file(entries).items():
+            self.struck_off_on[krs] = day
             if krs not in self.companies:
                 continue
             noted += krs not in self.struck_off
@@ -963,6 +1153,250 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         resolved = index.resolve(name, seat) if index is not None else None
         return resolved or body_with_a_page(name)
 
+    def add_former_owners(
+        self,
+        seats: DataFrame,
+        read: Callable[[Collection[str]], Mapping[str, Holdings]],
+    ) -> tuple[int, int]:
+        """Give each private company the public owners that sold it, and when.
+
+        A company sold since shows its former owner with the year, and stays
+        private in every count (decision on 2026-12-23), so these go in
+        `former_parents` and never among the `parents`. Run last, once it is
+        settled who is public.
+
+        The register strikes an owner out for falling under 10% as for selling,
+        so the shares and the capital on the odpis have to show a sale
+        (`Holdings.sold`; `read` gives them for the companies asked about).
+        Where they do not read, the owners listed today have to hold the whole.
+        No night takes back a former owner it wrote, so in doubt there is none:
+        a company gets one only where it left public hands with the last of them
+        (`kept_some`, `handed_on`).
+
+        Returns how many companies it gave one, and how many struck-out owners
+        it left out.
+        """
+        listed = owners_listed(seats)
+        departures = self.departures(listed)
+        holdings = read(departures)
+        for company in self.companies.values():
+            self.named[name_key(company.name)].add(company.krs)
+        for krs, gone in departures.items():
+            self.public_until[krs] = max(d.owner.until or "" for d in gone)
+        for owner, owned, ended in self.past_owners:
+            if self.public_on(owner, ended):
+                known = self.public_until.get(owned, ended)
+                self.public_until[owned] = max(ended, known)
+
+        given = left_out = 0
+        for krs, gone in departures.items():
+            owners, held = listed[krs], holdings.get(krs)
+            if held:
+                gone = gone + self.departures_by_number(gone, owners, held)
+                gone.sort(key=lambda d: d.owner.until or "")
+            sold = [
+                d
+                for d in gone
+                if self.sold(d, krs, owners, held) and not d.had_little(held)
+            ]
+            if sold and (
+                self.kept_some(krs, gone, owners, held)
+                or self.handed_on(krs, sold, owners, held)
+            ):
+                sold = []
+            self.companies[krs].former_parents = [
+                self.gone_by_then(d.owner) for d in sold
+            ]
+            given += bool(sold)
+            left_out += len(gone) - len(sold)
+        return given, left_out
+
+    def gone_by_then(self, owner: Owner) -> Owner:
+        """A former owner that was struck off itself has left on that day at the
+        latest. The register strikes it out of a company it had only once that
+        company asks: PPKS OSTROWIEC (0000015011) a year later."""
+        if owner.krs is None or owner.until is None:
+            return owner
+        ended = self.struck_off_on.get(owner.krs, owner.until)
+        return dataclasses.replace(owner, until=min(owner.until, ended))
+
+    def public_on(self, krs: str, day: str) -> bool:
+        """Whether a company that is public today was so on `day` already."""
+        company = self.companies.get(krs)
+        since = FORMERLY_PRIVATE.get(krs, day)
+        return company is not None and company.is_public and day >= since
+
+    def departures_by_number(
+        self, known: list[Departure], owners: list[Listed], held: Holdings
+    ) -> list[Departure]:
+        """The public companies struck out that the feeds miss, by the KRS number
+        the odpis prints; where an entry struck out more than one owner, it does
+        not say which of them had which."""
+        found: dict[str, Departure] = {}
+        for row in sorted(owners, key=lambda row: struck_out_by(row.entry_removed)):
+            if not struck_out([row], owners):
+                continue
+            entry = int(row.entry_removed)
+            gone = held.gone(entry)
+            number = gone[0][0] if len(gone) == 1 else None
+            if number and self.public_on(number, row.removed):
+                owner = Owner(number, None, until=row.removed)
+                found[number] = Departure(owner, {entry})
+        return [d for d in found.values() if d.owner not in {k.owner for k in known}]
+
+    def kept_some(
+        self,
+        krs: str,
+        gone: list[Departure],
+        owners: list[Listed],
+        held: Holdings | None,
+    ) -> bool:
+        """Whether a public owner was struck out with no sale shown, so that it
+        may be there still: under 10% the register lists nobody. SPÓŁKA
+        RESTRUKTURYZACJI KOPALŃ has had 4.9% of GRABINEX (0000060824) since 2004.
+        A government or a public body is told by its name, as in `handed_on`.
+        """
+        if held is None:
+            return False
+        entries = {entry for d in gone for entry in d.entries}
+        entries |= {
+            int(row.entry_removed)
+            for row in owners
+            if row.entry_removed.isdigit()
+            and (
+                self.owner_outside_krs(row.name, self.companies[krs])
+                or public_body(row.name)
+            )
+        }
+        return any(held.sold(entry) is False for entry in entries)
+
+    def handed_on(
+        self,
+        krs: str,
+        sold: list[Departure],
+        owners: list[Listed],
+        held: Holdings | None,
+    ) -> bool:
+        """Whether a public holder had a company after the last of those that
+        `sold` it: it only passed to another then, and left later.
+
+        WROCŁAWSKI FUNDUSZ PORĘCZEŃ KREDYTOWYCH (0000120112) went from the city
+        to the voivodeship's fund, which held it to its strike-off. A government
+        or a public body is told by its name, a company by the KRS numbers the
+        odpis prints of it, or, where it prints none, by its name.
+        """
+        last = max(entry for d in sold for entry in d.entries)
+        since = max(d.owner.until or "" for d in sold)
+        days = {row.entry_added: row.added for row in owners}
+        days |= {row.entry_removed: row.removed for row in owners}
+        company = self.companies[krs]
+        for row in owners:
+            if struck_out_by(row.entry_removed) <= last:
+                continue
+            if self.owner_outside_krs(row.name, company) or public_body(row.name):
+                return True
+            entries = struck_out_by(row.entry_added), struck_out_by(row.entry_removed)
+            numbers = held.numbers(*entries) if held else {}
+            came = {n: days.get(str(entry), "") for n, entry in numbers.items()}
+            came = came or dict.fromkeys(self.named[name_key(row.name)], row.added)
+            if any(
+                n in GROUPS_OWN or self.public_between(n, max(since, day), row.removed)
+                for n, day in came.items()
+                if n != krs
+            ):
+                return True
+        return False
+
+    def public_between(self, krs: str, since: str, until: str) -> bool:
+        """Whether a company was public at some time between two days, `until`
+        "" for today, by what the feeds and the odpisy on file say of it."""
+        company = self.companies.get(krs)
+        if company is not None and company.is_public:
+            return not until or self.public_on(krs, until)
+        return self.public_until.get(krs, "") > since
+
+    def sold(
+        self,
+        departure: Departure,
+        krs: str,
+        owners: list[Listed],
+        held: Holdings | None,
+    ) -> bool:
+        """Whether the odpis shows that an owner struck out had sold.
+
+        Not where an investment fund came in its place, which may be its own:
+        PKO BP's NEPTUN took over BANKOWE TOWARZYSTWO KAPITAŁOWE.
+        """
+        entries = {str(entry) for entry in departure.entries}
+        if any(
+            row.entry_added in entries and CLOSED_END_FUND in normalise(row.name)
+            for row in owners
+        ):
+            return False
+        verdicts = {held.sold(e) if held else None for e in departure.entries}
+        if False in verdicts:
+            return False
+        return None not in verdicts or krs in self.wholly_listed
+
+    def departures(
+        self, listed: Mapping[str, list[Listed]]
+    ) -> dict[str, list[Departure]]:
+        """The public owners the register struck out of each private company,
+        the first to go first, each with the day (`Owner.until`).
+
+        A government is read off its name on the odpis pełny; one resolved only
+        to its powiat is left out (`rounded_up`). A company is taken off the
+        historical feeds, which give its number, where the odpis struck an owner
+        out on the very day the feed gives, or entered the next sole
+        shareholder: a merger renames the owner in its row (UNIMOT TERMINALE:
+        Grupa Lotos, then ORLEN).
+        """
+        holdings: dict[str, dict[str, str]] = collections.defaultdict(dict)
+        for owner, owned, ended in self.past_owners:
+            holdings[owned][owner] = max(ended, holdings[owned].get(owner, ended))
+
+        departures: dict[str, list[Departure]] = {}
+        for krs, owners in listed.items():
+            company = self.companies.get(krs)
+            if company is None or company.is_public:
+                continue
+            outside_krs: dict[str, list[Listed]] = collections.defaultdict(list)
+            for row in owners:
+                resolved = self.owner_outside_krs(row.name, company)
+                if (
+                    resolved
+                    and resolved != AMBIGUOUS
+                    and not rounded_up(row.name, resolved)
+                ):
+                    outside_krs[resolved].append(row)
+            gone = [
+                Departure(
+                    Owner(None, resolved, until=last.removed), {int(last.entry_removed)}
+                )
+                for resolved, same in outside_krs.items()
+                if (last := struck_out(same, owners))
+            ]
+            days: dict[str, set[int]] = collections.defaultdict(set)
+            for row in owners:
+                if struck_out([row], owners):
+                    days[row.removed].add(int(row.entry_removed))
+                if row.role == SOLE_SHAREHOLDER and row.entry_added.isdigit():
+                    days[row.added].add(int(row.entry_added))
+            for number, ended in holdings.get(krs, {}).items():
+                if ended in days and self.public_on(number, ended):
+                    former = Owner(number, None, until=ended)
+                    gone.append(Departure(former, days[ended]))
+            gone = [d for d in gone if d.owner not in company.parents]
+            if gone:
+                departures[krs] = sorted(
+                    gone,
+                    key=lambda d: (
+                        d.owner.until or "",
+                        d.owner.krs or d.owner.teryt or "",
+                    ),
+                )
+        return departures
+
     def add_owners_by_regon(self) -> int:
         """Join a company to an owner the register names by REGON, not KRS.
 
@@ -1122,6 +1556,8 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         self.add_company_source(c.krs, blob_name)
         if names_an_owner(data, self.jst_index):
             self.owner_on_record.add(c.krs)
+        if nobody_unlisted(data):
+            self.wholly_listed.add(c.krs)
         self.owner_regons.extend((regon, c.krs) for regon in unplaced_owners(data))
 
     def take_odpis_name(self, blob_name: str, c: KrsCompany | None) -> None:
@@ -1325,6 +1761,12 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         public_krss = self.compute_public_krss(hardcoded)
         parent_to_children = self.build_parent_to_children()
         self.propagate_is_public(public_krss, parent_to_children)
+        if seats is not None:
+            sold, left_out = self.add_former_owners(seats, partial(read_holdings, ctx))
+            print(
+                f"Former public owners: {sold} private companies; {left_out} "
+                "owners struck out with no sale the register shows"
+            )
         output = self.build_output(hardcoded)
 
         self.check_awaiting()

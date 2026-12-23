@@ -339,6 +339,7 @@ NOT_COMPANY_FACTS = {
     "owner_skarb_panstwa",
     "owner_bodies",
     "owner_shares",
+    "former_owners",
     "founders",
     "founder_teryts",
     "founder_skarb_panstwa",
@@ -384,6 +385,7 @@ def test_every_fact_a_company_payload_states_is_listed_here(monkeypatch):
             "wikipedia": "https://pl.wikipedia.org/wiki/KARR",
             "teryt_code": "1261",
             "parents": [{"krs": None, "teryt": "KOWR", "share": 40.0}],
+            "former_parents": [{"krs": "28860", "teryt": None, "until": "2023-06-01"}],
         }
     )
 

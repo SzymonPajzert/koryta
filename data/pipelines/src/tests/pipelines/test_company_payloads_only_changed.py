@@ -18,9 +18,11 @@ from analysis.payloads.site import (
     COMPANY_FIELDS,
     COMPANY_UNAPPROVED,
     NEW_COMPANY,
+    NEW_FORMER_OWNER,
     NEW_FOUNDER,
     NEW_OWNER,
     NEW_SEAT,
+    OWNER_BACK,
     OWNER_BODY_NODES,
     OWNER_STAKE,
     SKARB_PANSTWA_NODE_ID,
@@ -463,6 +465,42 @@ class TestTheStakes:
         )
         drawn = owns(source="teryt2262")
         assert changes(sent, edge_rows=[drawn]) == [OWNER_STAKE]
+
+
+class TestTheFormerOwners:
+    def test_a_former_owner_the_site_has_no_edge_for_is_a_change(self):
+        gone = [
+            {"krs": OWNER_KRS, "until": "2023-06-01"},
+            {"teryt": "2262", "until": "2014-03-07"},
+        ]
+        assert changes(payload(former_owners=gone)) == [NEW_FORMER_OWNER] * 2
+
+    @pytest.mark.parametrize("stored", [{}, {"end_date": "2022-10-19"}])
+    def test_an_owner_the_site_shows_is_not_ended_by_the_register(self, stored):
+        """Gmina Barwice kept 4.5% of a company the register stopped naming it
+        at, so nobody's relation is ended for them."""
+        gone = [{"krs": OWNER_KRS, "until": "2023-06-01"}]
+        assert changes(payload(former_owners=gone), edge_rows=[owns(**stored)]) == []
+
+    def test_one_the_site_does_not_track_is_skipped(self):
+        gone = [{"krs": "0000999999", "until": "2023-06-01"}]
+        assert changes(payload(former_owners=gone)) == []
+
+    def test_a_gmina_without_a_page_is_not_drawn_on_its_powiat(self):
+        gone = [{"teryt": "2262011", "until": "2007-10-10"}]
+        assert changes(payload(former_owners=gone)) == []
+
+    @pytest.mark.parametrize("stakes", [{}, {OWNER_KRS: 40.0}])
+    def test_an_owner_listed_again_loses_its_end(self, stakes):
+        sent = payload(owners=[OWNER_KRS], owner_shares=stakes)
+        ended = owns(end_date="2015-10-08")
+        assert changes(sent, edge_rows=[ended]) == [OWNER_BACK]
+        assert changes(sent, edge_rows=[ended | {"deleted": True}]) == []
+
+    def test_a_gmina_s_ownership_takes_no_end_off_its_powiat(self):
+        sent = payload(owner_teryts=["2262011"])
+        ended = owns(source="teryt2262", end_date="2015-10-08")
+        assert changes(sent, edge_rows=[ended]) == []
 
 
 class TestTheFounders:

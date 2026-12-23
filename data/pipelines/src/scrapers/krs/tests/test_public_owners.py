@@ -141,6 +141,11 @@ def test_the_two_state_institutes_szymon_named_are_public():
     assert public_body("CENTRUM BADAŃ KOSMICZNYCH PAN")
 
 
+def test_a_state_enterprise_the_odpis_gives_no_number_of_is_public():
+    # CENTRUM PALI (0000025178)'s owner until 2006, as its odpis pełny names it.
+    assert public_body("KUTNOWSKIE PRZEDSIĘBIORSTWO BUDOWLANE")
+
+
 def test_a_state_research_institute_or_an_academy_institute_by_its_designation():
     assert public_body(
         "NARODOWY INSTYTUT ONKOLOGII IM. MARII SKŁODOWSKIEJ-CURIE - "

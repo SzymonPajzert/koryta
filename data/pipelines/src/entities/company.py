@@ -31,9 +31,12 @@ class Owner:
     #: falls back to only where the register names no owner at all.
     source: Literal["wiki"] | None = None
     #: The stake in per cent, None where nobody states it
-    #: (`scrapers.krs.stakes`). It takes no part in whether two owners are one:
-    #: the site keeps one relation per pair.
+    #: (`scrapers.krs.stakes`). Like `until` it takes no part in whether two
+    #: owners are one: the site keeps one relation per pair.
     share: float | None = field(default=None, compare=False)
+    #: The day the register struck the owner out, for one of
+    #: `Company.former_parents`.
+    until: str | None = field(default=None, compare=False)
 
 
 def add_owner(owners: list[Owner], owner: Owner) -> bool:
@@ -427,6 +430,12 @@ class Company:
     #: fields to the ingest, where `founders` is the payload's list of KRS
     #: numbers.
     founded_by: list[Owner] = field(default_factory=list)
+    #: The public owners a company that is private now had, each with the day
+    #: it left (`Owner.until`) - see `CompaniesKRS.add_former_owners`. Kept
+    #: apart from `parents` so that nothing counts one as an owner: the company
+    #: stays private (decision on 2026-12-23). Not `former_owners`, for the
+    #: reason `founded_by` is not `founders`.
+    former_parents: list[Owner] = field(default_factory=list)
     is_public: bool = False
     #: Which kind of organ supervises the company, normalised - see
     #: `scrapers.krs.organs.SUPERVISION_KINDS`. None is "no odpis was read

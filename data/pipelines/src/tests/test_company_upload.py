@@ -211,7 +211,7 @@ def test_the_treasury_is_split_out_of_the_parents_shape():
     assert payload["owners"] == []
 
 
-def test_the_parents_shape_brings_its_stakes():
+def test_the_parents_shape_brings_its_stakes_and_former_owners():
     instance = uploader()
     instance.submit_company(
         "0000102608",
@@ -219,11 +219,15 @@ def test_the_parents_shape_brings_its_stakes():
             "krs": "0000102608",
             "name": "Unimot Terminale",
             "parents": [{"krs": "0000386590", "teryt": None, "share": 100.0}],
+            "former_parents": [
+                {"krs": "0000028860", "teryt": None, "until": "2023-06-01"}
+            ],
         },
     )
     payload = sent(instance)
     assert payload["owners"] == ["0000386590"]
     assert payload["owner_shares"] == {"0000386590": 100.0}
+    assert payload["former_owners"] == [{"krs": "0000028860", "until": "2023-06-01"}]
 
 
 def test_a_payload_that_states_its_owners_keeps_its_treasury_flag():

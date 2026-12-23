@@ -227,6 +227,9 @@ def pomorskie() -> JstIndex:
         ("22", None, None, None, "POMORSKIE"),
         ("22", "61", None, None, "Gdańsk"),
         ("22", "61", "01", "1", "Gdańsk"),
+        ("32", "08", None, None, "kołobrzeski"),
+        ("32", "08", "01", "1", "Kołobrzeg"),
+        ("32", "08", "02", "2", "Kołobrzeg"),
     ]
     return JstIndex.from_terc(
         pd.DataFrame(rows, columns=["WOJ", "POW", "GMI", "RODZ", "NAZWA"])
@@ -604,7 +607,7 @@ def test_the_odpis_strikes_off_with_its_last_entry():
         )
     )
 
-    assert struck_off_on_file(on_file) == {MRFP: "2026-07-02"}
+    assert struck_off_on_file(on_file) == {MRFP: ("2026-09-10", "2026-07-02")}
 
 
 def test_the_entries_are_ordered_by_number_not_as_text():
@@ -618,7 +621,9 @@ def test_the_entries_are_ordered_by_number_not_as_text():
         )
     )
 
-    assert struck_off_on_file(on_file) == {GDANSKIE_WODOCIAGI: "2025-06-27"}
+    assert struck_off_on_file(on_file) == {
+        GDANSKIE_WODOCIAGI: ("2025-07-10", "2025-06-27")
+    }
 
 
 def test_an_odpis_that_goes_on_after_a_strike_off_is_a_live_company():
@@ -649,7 +654,7 @@ def test_leaving_the_register_of_companies_for_associations_is_not_a_strike_off(
 def test_a_strike_off_that_is_the_only_entry_stands_in_for_the_one_before():
     on_file = pd.DataFrame(entries(MRFP, ("1", "2004-12-17", STRUCK_OFF_KRS)))
 
-    assert struck_off_on_file(on_file) == {MRFP: "2004-12-17"}
+    assert struck_off_on_file(on_file) == {MRFP: ("2004-12-17", "2004-12-17")}
 
 
 def mazowieckie() -> JstIndex:
@@ -695,6 +700,7 @@ def test_a_company_rejestr_io_still_lists_takes_its_owner_at_the_odpis_strike_of
     # A company the run does not know is not added to it.
     assert noted == 1
     assert pipeline.struck_off == {MRFP: "2026-07-02"}
+    assert pipeline.struck_off_on[MRFP] == "2026-09-10"
     assert public_of(pipeline) == {MRFP}
     assert pipeline.companies[MRFP].parents == [Owner(krs=None, teryt="14")]
 

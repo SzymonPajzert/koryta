@@ -188,6 +188,9 @@ class Companies(Pipeline[Company]):
                     # it, and like `parents` it is dropped on the way to the
                     # site unless it is named here.
                     founded_by=list(krs.founded_by) if krs is not None else [],
+                    # Who held it before it was sold - see
+                    # `CompaniesKRS.add_former_owners` - on the same terms.
+                    former_parents=list(krs.former_parents) if krs is not None else [],
                     wikipedia=wiki.source if wiki is not None else None,
                     wiki_categories=list(wiki.categories) if wiki is not None else [],
                     # Only KRS's output has it, off Prokuratoria's list.
@@ -211,6 +214,10 @@ class Companies(Pipeline[Company]):
             + ", ".join(marked[:20])
             + (", ..." if len(marked) > 20 else "")
         )
+        for company in outputs:
+            # Sold by one public owner, and an article names another.
+            if company.is_public:
+                company.former_parents = []
         return pd.DataFrame.from_records([dataclasses.asdict(o) for o in outputs])
 
     def graph(self, ctx: Context):

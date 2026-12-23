@@ -609,6 +609,7 @@ def test_each_owner_s_stake_goes_beside_it_under_the_same_name():
             # Nobody says how much.
             Owner(None, "22"),
         ],
+        None,
     )
 
     assert payload == {
@@ -622,6 +623,36 @@ def test_each_owner_s_stake_goes_beside_it_under_the_same_name():
             SKARB_PANSTWA: 1.48105e-05,
             "KOWR": 0.5,
         },
+    }
+
+
+def test_a_former_owner_goes_apart_from_the_owners():
+    """A site that does not know the field yet then draws none as an owner."""
+    payload: dict = {}
+    add_owners(
+        payload,
+        [{"krs": "386590", "teryt": None, "share": float("nan")}],
+        np.array(
+            [
+                {"krs": "0000028860", "teryt": None, "until": "2023-06-01"},
+                {"krs": None, "teryt": "2261011", "until": "2014-03-07"},
+                {"krs": None, "teryt": SKARB_PANSTWA, "until": "2012-01-09"},
+                # Whoever cannot say when is left out.
+                {"krs": None, "teryt": "22", "until": None},
+            ],
+            dtype=object,
+        ),
+    )
+
+    assert payload == {
+        "owners": ["0000386590"],
+        "owner_teryts": [],
+        "owner_skarb_panstwa": False,
+        "former_owners": [
+            {"krs": "0000028860", "until": "2023-06-01"},
+            {"teryt": "2261011", "until": "2014-03-07"},
+            {"body": SKARB_PANSTWA, "until": "2012-01-09"},
+        ],
     }
 
 

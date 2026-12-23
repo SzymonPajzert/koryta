@@ -531,3 +531,27 @@ def test_an_owner_another_article_made_public_counts():
 
     assert row(df, "0000000020")["is_public"]
     assert row(df, "0000000010")["is_public"]
+
+
+def test_a_former_owner_goes_through_only_where_the_company_stays_private():
+    """An article can name a public owner the register does not."""
+    orlen = KrsCompany(krs=ORLEN, name="ORLEN", is_public=True)
+    left = [Owner(None, SKARB_PANSTWA, until="2012-01-09")]
+    sold, bought_back = (
+        KrsCompany(krs=krs, name=name, former_parents=list(left))
+        for krs, name in ((ENERGA, "SPRZEDANA"), (PKM, "ODKUPIONA"))
+    )
+    df = merge(
+        orlen,
+        sold,
+        bought_back,
+        articles=[
+            article("Odkupiona", PKM, WikiShareholder("Orlen", "Orlen", krs=ORLEN))
+        ],
+    )
+
+    [former] = row(df, ENERGA)["former_parents"]
+    assert (former["teryt"], former["until"]) == (SKARB_PANSTWA, "2012-01-09")
+    assert not row(df, ENERGA)["is_public"]
+    assert row(df, PKM)["is_public"]
+    assert list(row(df, PKM)["former_parents"]) == []
