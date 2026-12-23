@@ -1020,6 +1020,64 @@ def test_a_fund_is_read_as_the_company_holding_its_certificates():
     assert public == {"0000466256", "0000689614"}
 
 
+# ─── an owner entered under the company's own KRS number ────
+
+BEST_LEASING = "0000091137"
+VITRA_TRADE = "0000465110"
+
+
+def entered_as(krs: str, nazwa: str, regon: str) -> dict:
+    return {"nazwa": nazwa, "identyfikator": {"regon": regon}, "krs": {"krs": krs}}
+
+
+def test_a_company_does_not_own_itself_through_its_own_shares():
+    own = entered_as(BEST_LEASING, f'"BEST LEASING" {SPZOO}', "19134472500000")
+    odpis = owned(BEST_LEASING, SPZOO, wspolnicy=[own])
+    company = company_from_api_krs(NO_POSTAL_CODES, NO_TERYT, odpis)
+
+    assert company is not None
+    assert company.parents == []
+    assert not company.is_public
+    assert not names_an_owner(odpis)
+
+
+def test_an_owner_entered_under_the_company_s_number_is_read_by_its_name():
+    # KOWR, which has no KRS number, holds all of VITRA TRADE
+    kowr = entered_as(
+        VITRA_TRADE, "KRAJOWY OŚRODEK WSPARCIA ROLNICTWA", "36784953800000"
+    )
+    company = company_from_api_krs(
+        NO_POSTAL_CODES, NO_TERYT, owned(VITRA_TRADE, SPZOO, wspolnicy=[kowr])
+    )
+
+    assert company is not None
+    assert company.parents == []
+    assert company.is_public
+
+
+def test_an_owner_entered_under_the_company_s_number_is_joined_by_its_regon():
+    weglokoks = {**WEGLOKOKS_BY_REGON, "krs": {"krs": "0000087037"}}
+    public = public_after(
+        [
+            with_regon(owned(WEGLOKOKS, SA), "271883564"),
+            owned("0000087037", SPZOO, wspolnicy=[weglokoks]),
+        ],
+        regon_public={WEGLOKOKS},
+    )
+
+    assert public == {WEGLOKOKS, "0000087037"}
+
+
+def test_a_feed_that_lists_a_company_under_itself_draws_no_edge():
+    pipeline = CompaniesKRS()
+    pipeline.add_company(KrsCompany(krs=BEST_LEASING))
+    pipeline.add_relation(BEST_LEASING, BEST_LEASING)
+
+    company = pipeline.companies[BEST_LEASING]
+    assert company.parents == []
+    assert company.children == []
+
+
 # ─── the Treasury's stakes, as Prokuratoria lists them ─────
 
 
