@@ -10,11 +10,14 @@ would have left as they were, 4 of them among the 100 the night sent.
 """
 
 import dataclasses
+import typing
 
 import pandas as pd
 import pytest
 
+from analysis.payloads.company import CompaniesPayloads
 from analysis.payloads.site import (
+    COMPANY_FIELDS,
     EDGE_SEMANTICS,
     ENDED_EMPLOYMENT,
     ENRICHED_CANDIDACY,
@@ -23,6 +26,7 @@ from analysis.payloads.site import (
 )
 from entities.composite import Person
 from scrapers.koryta.download import KorytaEdges, KorytaExport, KorytaNodes
+from scrapers.stores import Context, Pipeline
 
 PERSON = {
     "id": "person-1",
@@ -216,3 +220,121 @@ def test_a_stored_end_is_read_as_the_ingest_reads_it(tmp_path, stored, expected)
     snapshot = SiteSnapshot(nodes, edges)
 
     assert snapshot.changes(payload(companies=[ENDED])) == expected
+
+
+#: What a company payload states about the node itself, and what
+#: `company.post.ts` stores for it.
+COMPANY_FACTS: dict[str, tuple[dict, dict]] = {
+    "name": ({"name": "KARR"}, {"name": "KARR"}),
+    "activity": ({"activity": ["70.22.Z"]}, {"activity": ["70.22.Z"]}),
+    "categories": ({"categories": ["koleje"]}, {"categories": ["koleje"]}),
+    "owned publicly": ({"is_public": True}, {"isPublic": True}),
+    "supervisory body": (
+        {"supervisory_body": "rada-spoleczna"},
+        {"supervisoryBody": "rada-spoleczna"},
+    ),
+    "legal form": ({"legal_form": "FUNDACJA"}, {"legalForm": "FUNDACJA"}),
+    "supervisory organ": (
+        {"supervisory_organ": "rada nadzorcza"},
+        {"supervisoryOrgan": "rada nadzorcza"},
+    ),
+    "wikipedia": (
+        {"wikipedia": "https://pl.wikipedia.org/wiki/KARR"},
+        {"wikipedia": "https://pl.wikipedia.org/wiki/KARR"},
+    ),
+    "unpaid seats": (
+        {"paid_seats": "unpaid", "paid_seats_reason": "Statut"},
+        {"paidSeats": False, "paidSeatsReason": "Statut"},
+    ),
+    "paid seats": (
+        {"paid_seats": "paid", "paid_seats_reason": "Statut"},
+        {"paidSeats": True, "paidSeatsReason": "Statut"},
+    ),
+}
+
+#: The payload's fields that are not facts about the node: the number its page
+#: is found by, and the edges.
+NOT_COMPANY_FACTS = {
+    "krs",
+    "owners",
+    "owner_teryts",
+    "owner_skarb_panstwa",
+    "founders",
+    "founder_teryts",
+    "founder_skarb_panstwa",
+    "teryt_code",
+}
+
+
+def company_changes(company: dict, sent: dict, tmp_path) -> list[str]:
+    """What a payload stating `sent` would write on the page `company`, as the
+    company step reads that page."""
+    nodes = through_the_export([company, REGION], KorytaNodes, tmp_path)
+    snapshot = SiteSnapshot(nodes, pd.DataFrame())
+    return snapshot.company_changes(
+        {"krs": COMPANY["krsNumber"], "name": COMPANY["name"], **sent}
+    )
+
+
+class Rows:
+    """A pipeline's output, however it is read."""
+
+    def __init__(self, *rows: dict):
+        self.rows = list(rows)
+
+    def read_or_process(self, ctx) -> pd.DataFrame:
+        return pd.DataFrame.from_records(self.rows)
+
+
+def test_every_fact_a_company_payload_states_is_listed_here(monkeypatch):
+    """So that a field the payload learns to state is tested below, too."""
+    monkeypatch.setattr("sys.argv", ["koryta"])
+    monkeypatch.setattr(
+        "analysis.payloads.company.KorytaCompanies",
+        lambda date: Rows({"krs": COMPANY["krsNumber"]}),
+    )
+    pipeline = Pipeline.create(CompaniesPayloads)
+    pipeline.companies = Rows(  # type: ignore[assignment]
+        {
+            "krs": COMPANY["krsNumber"],
+            "name": "KARR",
+            "is_public": True,
+            "form": "FUNDACJA",
+            "supervisory_organ": "rada nadzorcza",
+            "wikipedia": "https://pl.wikipedia.org/wiki/KARR",
+            "teryt_code": "1261",
+        }
+    )
+
+    (built,) = pipeline.build(typing.cast(Context, None))
+
+    listed = {name for sent, _ in COMPANY_FACTS.values() for name in sent}
+    assert set(built) - NOT_COMPANY_FACTS == listed
+
+
+@pytest.mark.parametrize("fact", COMPANY_FACTS)
+def test_a_company_page_already_saying_what_the_payload_says_is_not_news(
+    tmp_path, fact
+):
+    sent, stored = COMPANY_FACTS[fact]
+    company = dict(COMPANY, revision_id="rev-1", **stored)
+
+    assert company_changes(company, sent, tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    ("marker", "expected"), [("manual", []), (None, [COMPANY_FIELDS])]
+)
+def test_the_marker_of_a_persons_answer_on_pay_is_exported(tmp_path, marker, expected):
+    """The ingest leaves an answer a person gave alone, so the payload's is no
+    news there."""
+    company = dict(
+        COMPANY,
+        revision_id="rev-1",
+        paidSeats=True,
+        paidSeatsReason="Uchwała zjazdu",
+        paidSeatsSource=marker,
+    )
+    sent = {"paid_seats": "unpaid", "paid_seats_reason": "Statut"}
+
+    assert company_changes(company, sent, tmp_path) == expected
