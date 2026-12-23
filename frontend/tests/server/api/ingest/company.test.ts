@@ -1535,6 +1535,32 @@ describe("api/ingest/company", () => {
     expect(createRevisionTransaction).toHaveBeenCalledTimes(1);
   });
 
+  it("draws no owner again whose link has been removed", async () => {
+    // scripts/migrate/take-powiat-owners-off.ts and the admin's button rely on
+    // it: the next night sends the company again.
+    mockReadBody.mockResolvedValue({
+      krs: "123456",
+      name: "Gmina-owned Company",
+      owner_teryts: ["1802"],
+    });
+    const link = { source: "teryt1802", target: "company-id", type: "owns" };
+    mockGet.mockResolvedValueOnce({ empty: true, docs: [] });
+    mockDoc.mockReturnValueOnce({ id: "company-id" });
+    mockDoc.mockReturnValueOnce({
+      id: "teryt1802",
+      get: vi.fn().mockResolvedValue({ exists: true }),
+    });
+    mockGet.mockResolvedValueOnce({
+      empty: false,
+      docs: [{ id: "removed", data: () => ({ ...link, deleted: true }) }],
+    });
+
+    await handler({} as any);
+
+    // Node revision only.
+    expect(createRevisionTransaction).toHaveBeenCalledTimes(1);
+  });
+
   it("skips a seat already stored as a pre-split owns edge", async () => {
     mockReadBody.mockResolvedValue({
       krs: "123456",

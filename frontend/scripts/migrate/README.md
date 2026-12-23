@@ -120,6 +120,12 @@ and it stays here once a list has been put back rather than going to
 `archive/`. The same ids run again are refused as not removed, which is its
 "nothing left to change".
 
+`take-powiat-owners-off.ts` takes a list too: owner links that name a powiat,
+or the villages of a town's name, where the register names another gmina. It
+leaves a page alone until that gmina is an owner there, so the same list is run
+again after the next night. Without `--input` or `--undo` it has nothing to say,
+so it stays here as well.
+
 Everything above still applies to these: the dry run reports, a clean run
 writes nothing, and it takes `--prod --commit` to touch production.
 
