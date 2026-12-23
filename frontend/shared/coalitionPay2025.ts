@@ -32,7 +32,6 @@ export const PAY_COMPANIES: Record<string, PayCompany> = {
   "0000020227": { name: "Dalmor", id: "zn2xPezSieQjH02h6Hsu" },
   "0000099256": { name: "Dolnośląskie Centrum Hurtu Rolno-Spożywczego", id: "mubxoKNcawBHLDARSta8" },
   "0000085139": { name: "Dolnośląskie Zakłady Usługowo-Produkcyjne „Dozamel”", id: "rpDWEuwtQf0pounjdbGD" },
-  "0000233164": { name: "Dom Hutników w Skierniewicach", id: "1DVZzmlMd2T6MbmNVVW4" },
   "0000012483": { name: "Enea", id: "c0UUePElXYSrTpAX5J2F" },
   "0000162581": { name: "Energop", id: "H3ehhQt18brBqArl1G2l" },
   "0000044577": { name: "Exatel", id: "tUoIduL7rn8er88rWzBT" },
@@ -56,7 +55,6 @@ export const PAY_COMPANIES: Record<string, PayCompany> = {
   "0001072055": { name: "KZN SIM Tarnów", id: "NjQ5na7h3ibgPzcv3vkC" },
   "0001090812": { name: "KZN SIM Ziemia Krakowska", id: "kYEf5fDOyhEq1tWea4GK" },
   "0000106403": { name: "Katowicka SSE", id: "3eACesuLQnQgnXpGFNse" },
-  "0000056561": { name: "Koksownia Victoria", id: "jtdPXOB6H9y3p8eSixhA" },
   "0000478929": { name: "Kopalnia Soli Bochnia", id: "FkaHM7Y8XtXfmFmQE2G9" },
   "0000278401": { name: "Kopalnia Soli Wieliczka", id: "vNEk9YaNi1DyfClZssBq" },
   "0000066104": { name: "Kostrzyńsko-Słubicka SSE", id: "0xTkUK9XdoR9wj244gN8" },
@@ -83,7 +81,7 @@ export const PAY_COMPANIES: Record<string, PayCompany> = {
   "0000019193": { name: "PKP", id: "0qGH8AL9bwUCQvrLNwiO" },
   "0000037568": { name: "PKP PLK", id: "aWSKfSnqolFdsSgWGfZD" },
   "0000222666": { name: "PKS Częstochowa w Częstochowie", id: "sdtfTKGHfxcVwizlj7zf" },
-  "0000087670": { name: "PKS Gdańsk", id: "zcw0HRZEETI71u1sS7ce" },
+  "0000087670": { name: "PPT PKS Katowice", id: "zcw0HRZEETI71u1sS7ce" },
   "0000000893": { name: "PKS Zielona Góra", id: "0dAWkchqcdtsLN1NY52p" },
   "0000050306": { name: "PKS w Ostrowcu Świętokrzyskim", id: "AzoYiPvMVOxgCwVhURxE" },
   "0000376721": { name: "PKS „Polonus” w Warszawie", id: "NecRIQ2lb9DOAnCldJh4" },
@@ -102,7 +100,6 @@ export const PAY_COMPANIES: Record<string, PayCompany> = {
   "0000383595": { name: "Polski Holding Nieruchomości", id: "qdQtXxULsfwmPOr0jhmx" },
   "0000027151": { name: "Polski Holding Obronny", id: "Au0YBAQbCZnFUq9YobDD" },
   "0000347416": { name: "Polskie Elektrownie Jądrowe", id: "30NIdEY3fAwZnFolbAqt" },
-  "0000144370": { name: "Polskie Radio Rzeszów", id: "KU8BCAaZ8B0MUOernZOI" },
   "0000052733": { name: "Pomorska Agencja Rozwoju Regionalnego", id: "pViIjN1wkHRBc2EOWC1Q" },
   "0000033744": { name: "Pomorska SSE", id: "JGH7XDm6z8jgWUTIxcvo" },
   "0000083121": { name: "Pomorskie Hurtowe Centrum Rolno-Spożywcze", id: "6E9VjCIC9gbaIqCrHVuN" },
@@ -155,7 +152,6 @@ export const PAY_COMPANIES: Record<string, PayCompany> = {
   "0000935844": { name: "SIM Łódzkie", id: "imDi7k5pXo8ytxQZXLgy" },
   "0000924757": { name: "SIM Śląsk", id: "hd4kmR831Xh2SEkBOyRy" },
   "0000960339": { name: "SIM Śląsk Południe", id: "n7YSPQVoc1qdFa9NB5x5" },
-  "0000982366": { name: "SIM Śląsk Północ", id: "iO5EFV73unIETYGo6AJI" },
   "0000951883": { name: "SIM „KZN-Bydgoski”", id: "iO7wxfjN06nXjaRNJulK" },
   "0001086684": { name: "SIM „KZN-Kaszuby”", id: "YsLwGKMwu39oWkR3H06Y" },
   "0000959255": { name: "SIM „KZN-Lubuskie Trójmiasto”", id: "edIXauouXKpfmZWF4hew" },
@@ -202,7 +198,7 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "D2sSCOFtZe3yYBDLaRAn", name: "Ireneusz Sitarski", party: "Lewica", rz: 150,
     seats: [
-      { krs: "0000028860", role: "członek zarządu", start: "2024-06-07", pay: 2359939, basis: "sprawozdanie", evidence: { title: "Sprawozdanie o wynagrodzeniach Zarządu i Rady Nadzorczej Orlen za 2025, s. 10", url: "https://www.orlen.pl/content/dam/internet/orlen/pl/pl/relacje-inwestorskie/akcje-i-obligacje/walne-zgromadzenie/dokumenty/09-06-2026/9.%20Sprawozdanie_RN_%20Wynagrodzenia_za_2025.pdf.coredownload.pdf", page: "https://www.orlen.pl/pl/relacje-inwestorskie/archiwum-walnych-zgromadzen/zwyczajne-walne-zgromadzenie-09-06-2026", crop: "sprawozdanie-orlen_2025-s10-sitarski", width: 1200, height: 349, reading: "2 359 939,05 zł, kolumna E (całkowite wynagrodzenie wypłacone w 2025 r.)" } },
+      { krs: "0000028860", role: "wiceprezes zarządu", start: "2024-06-07", pay: 2359939, basis: "sprawozdanie", evidence: { title: "Sprawozdanie o wynagrodzeniach Zarządu i Rady Nadzorczej Orlen za 2025, s. 10", url: "https://www.orlen.pl/content/dam/internet/orlen/pl/pl/relacje-inwestorskie/akcje-i-obligacje/walne-zgromadzenie/dokumenty/09-06-2026/9.%20Sprawozdanie_RN_%20Wynagrodzenia_za_2025.pdf.coredownload.pdf", page: "https://www.orlen.pl/pl/relacje-inwestorskie/archiwum-walnych-zgromadzen/zwyczajne-walne-zgromadzenie-09-06-2026", crop: "sprawozdanie-orlen_2025-s10-sitarski", width: 1200, height: 349, reading: "2 359 939,05 zł, kolumna E (całkowite wynagrodzenie wypłacone w 2025 r.)" } },
     ],
   },
   {
@@ -254,19 +250,13 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "ygg3lf1rxWPMgRr3IucP", name: "Dariusz Grajda", party: "PSL", rz: 165,
     seats: [
-      { krs: "0000019193", role: "członek zarządu", start: "2024-05-09", pay: 941096, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe PKP S.A. za 2025 r., informacja dodatkowa, pkt 5.4 (KRS 0000019193)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000019193-2025-s6", width: 1200, height: 185, reading: "3 764 383,02 zł wypłacone w 2025 r. członkom zarządu PKP S.A. (cztery osoby przez cały rok według KRS), po równo: ok. 941 100 zł; jako wiceprezes zapewne mniej niż prezes" } },
+      { krs: "0000019193", role: "wiceprezes zarządu", start: "2024-05-09", pay: 941096, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe PKP S.A. za 2025 r., informacja dodatkowa, pkt 5.4 (KRS 0000019193)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000019193-2025-s6", width: 1200, height: 185, reading: "3 764 383,02 zł wypłacone w 2025 r. członkom zarządu PKP S.A. (cztery osoby przez cały rok według KRS), po równo: ok. 941 100 zł; jako wiceprezes zapewne mniej niż prezes" } },
     ],
   },
   {
     id: "66i4siV2CaRZbnM1aHIM", name: "Paweł Jan Lisiewicz", party: "KO", rz: 166,
     seats: [
       { krs: "0000019193", role: "członek zarządu", start: "2024-05-09", pay: 941096, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe PKP S.A. za 2025 r., informacja dodatkowa, pkt 5.4 (KRS 0000019193)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000019193-2025-s6", width: 1200, height: 185, reading: "3 764 383,02 zł wypłacone w 2025 r. członkom zarządu PKP S.A. (cztery osoby przez cały rok według KRS), po równo: ok. 941 100 zł; jako członek zarządu zapewne mniej niż prezes" } },
-    ],
-  },
-  {
-    id: "s1TRrsB8lVQiiqe6NVFd", name: "Wiesław Witkowski", party: "KO",
-    seats: [
-      { krs: "0000056561", role: "prezes zarządu", start: "2024-07-22", pay: 479303, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025, część VII", url: "https://bip.strzegom.pl/public/getFile?id=625345", page: "https://bip.strzegom.pl/public/?id=230922", crop: "oswiadczenie-s1TRrsB8lVQiiqe6NVFd-2025", width: 1200, height: 425, reading: "479 303,33 zł, pierwsza z dwóch kwot. Kwoty idą w kolejności spółek i mandatów: pierwsza to Wałbrzyskie Zakłady Koksownicze Victoria i zarząd od 13-07-2024, druga (31 481,59 zł) to Zakład Wodociągów i Kanalizacji w Świebodzicach i rada nadzorcza od 10-10-2024" } },
     ],
   },
   {
@@ -290,7 +280,7 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "jM0CrBub6Bi2FJvvezLL", name: "Leszek Jan Świętochowski", party: "PSL", rz: 32,
     seats: [
-      { krs: "0000084678", role: "członek zarządu", start: "2025-04-23", pay: 402065, basis: "widełki", evidence: { title: "Uchwała nr 16 NWZ Krajowej Spółki Cukrowej (dziś Krajowa Grupa Spożywcza) z 18.10.2019, s. 2-3", url: "https://www.gov.pl/attachment/77a92e74-404d-4abb-a51b-6b1b7b63857e", page: "https://www.gov.pl/web/aktywa-panstwowe/zasady", crop: "uchwala-0000084678-zarzad", width: 1200, height: 1405, reading: "widełki 7-15 x podstawa, środek 11 x 4 403,78 zł x 8,3 mies. (od 23.04.2025) = 402 065 zł, szacunek" } },
+      { krs: "0000084678", role: "prezes zarządu", start: "2025-04-23", pay: 402065, basis: "widełki", evidence: { title: "Uchwała nr 16 NWZ Krajowej Spółki Cukrowej (dziś Krajowa Grupa Spożywcza) z 18.10.2019, s. 2-3", url: "https://www.gov.pl/attachment/77a92e74-404d-4abb-a51b-6b1b7b63857e", page: "https://www.gov.pl/web/aktywa-panstwowe/zasady", crop: "uchwala-0000084678-zarzad", width: 1200, height: 1405, reading: "widełki 7-15 x podstawa, środek 11 x 4 403,78 zł x 8,3 mies. (od 23.04.2025) = 402 065 zł, szacunek" } },
     ],
   },
   {
@@ -320,13 +310,13 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "bZVVfpFFBLYrzMfxcR4A", name: "Karol Przybyszewski", party: "Lewica",
     seats: [
-      { krs: "0000006791", role: "członek zarządu", start: "2024-10-17", pay: 367367, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe ZCh „Nitro-Chem” S.A. za 2025 r., nota 34.1 (KRS 0000006791)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000006791-2025-s52", width: 1200, height: 324, reading: "744 799,65 zł dla zarządu w 2025 r.; on i A. Miszuk przez cały rok, prezes odwołany 10.01.2025 (KRS); podział według miesięcy: ok. 367 400 zł; mniej, jeśli odwołany prezes dostał w 2025 r. odprawę" } },
+      { krs: "0000006791", role: "prezes zarządu", start: "2024-10-17", pay: 367367, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe ZCh „Nitro-Chem” S.A. za 2025 r., nota 34.1 (KRS 0000006791)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000006791-2025-s52", width: 1200, height: 324, reading: "744 799,65 zł dla zarządu w 2025 r.; on i A. Miszuk przez cały rok, prezes odwołany 10.01.2025 (KRS); podział według miesięcy: ok. 367 400 zł; mniej, jeśli odwołany prezes dostał w 2025 r. odprawę" } },
     ],
   },
   {
     id: "V2F6ZQC4rhW46audFUV3", name: "Marek Rząsowski", party: "KO", rz: 8,
     seats: [
-      { krs: "0000394569", role: "członek zarządu", start: "2024-08-14", pay: 404440, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe AMW Rewita za 2025 r., dodatkowe informacje, pkt 26 (KRS 0000394569)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000394569-2025-s3", width: 1200, height: 79, reading: "988 384,32 zł wypłacone członkom zarządu w 2025 r.; M. Modrzejewski i M. Rząsowski przez cały rok, prezes A. Sobieraj-Kozakiewicz do 11.06.2025 (KRS); podział według miesięcy: ok. 404 400 zł" } },
+      { krs: "0000394569", role: "wiceprezes zarządu", start: "2024-08-14", pay: 404440, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe AMW Rewita za 2025 r., dodatkowe informacje, pkt 26 (KRS 0000394569)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000394569-2025-s3", width: 1200, height: 79, reading: "988 384,32 zł wypłacone członkom zarządu w 2025 r.; M. Modrzejewski i M. Rząsowski przez cały rok, prezes A. Sobieraj-Kozakiewicz do 11.06.2025 (KRS); podział według miesięcy: ok. 404 400 zł" } },
     ],
   },
   {
@@ -338,7 +328,7 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "kuwf03W84E2xcP5MfvZO", name: "Michał Modrzejewski", party: "PSL", rz: 7,
     seats: [
-      { krs: "0000394569", role: "członek zarządu", start: "2024-08-14", pay: 404440, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe AMW Rewita za 2025 r., dodatkowe informacje, pkt 26 (KRS 0000394569)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000394569-2025-s3", width: 1200, height: 79, reading: "988 384,32 zł wypłacone członkom zarządu w 2025 r.; M. Modrzejewski i M. Rząsowski przez cały rok, prezes A. Sobieraj-Kozakiewicz do 11.06.2025 (KRS); podział według miesięcy: ok. 404 400 zł" } },
+      { krs: "0000394569", role: "prezes zarządu", start: "2024-08-14", pay: 404440, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe AMW Rewita za 2025 r., dodatkowe informacje, pkt 26 (KRS 0000394569)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000394569-2025-s3", width: 1200, height: 79, reading: "988 384,32 zł wypłacone członkom zarządu w 2025 r.; M. Modrzejewski i M. Rząsowski przez cały rok, prezes A. Sobieraj-Kozakiewicz do 11.06.2025 (KRS); podział według miesięcy: ok. 404 400 zł" } },
     ],
   },
   {
@@ -350,7 +340,7 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "AnMurCjHbeWcIe34usmK", name: "Piotr Krysiak", party: "Trzecia Droga", rz: 154,
     seats: [
-      { krs: "0000162581", role: "członek zarządu", start: "2024-10-09", pay: 122000, basis: "sprawozdanie", evidence: { title: "Jednostkowe sprawozdanie finansowe Energop za 2025 r. (MSSF), nota 33.4 (KRS 0000162581)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000162581-2025-s47", width: 1200, height: 750, reading: "122 tys. zł, krótkoterminowe świadczenia dla zarządu w 2025 r.; zarząd jednoosobowy przez cały rok (nota 1.4)" } },
+      { krs: "0000162581", role: "prezes zarządu", start: "2024-10-09", pay: 122000, basis: "sprawozdanie", evidence: { title: "Jednostkowe sprawozdanie finansowe Energop za 2025 r. (MSSF), nota 33.4 (KRS 0000162581)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000162581-2025-s47", width: 1200, height: 750, reading: "122 tys. zł, krótkoterminowe świadczenia dla zarządu w 2025 r.; zarząd jednoosobowy przez cały rok (nota 1.4)" } },
     ],
   },
   {
@@ -373,12 +363,6 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
-    id: "Y3dftxu3WXruiZBmE6bU", name: "Łukasz Sadkiewicz", party: "KO",
-    seats: [
-      { krs: "0000278401", role: "członek zarządu", start: "2024-05-23", pay: 376994, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025 r., część VII", url: "https://bip.malopolska.pl/api/files/4272553", reading: "376 993,85 zł, Kopalnia Soli „Wieliczka”, zarząd od 20.05.2024" } },
-    ],
-  },
-  {
     id: "7vM8oAlsvleRrfzOrIkL", name: "Maciej Rżeński", party: "PSL", rz: 13,
     seats: [
       { krs: "0000080451", role: "członek zarządu", start: "2024-05-29", end: "2025-09-30", pay: 81709, basis: "szacunek" },
@@ -387,7 +371,7 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "qhfgTBQtvbt827Kj2ZiN", name: "Michał Szczupaczyński", party: "KO", rz: 194,
     seats: [
-      { krs: "0000033744", role: "członek zarządu", start: "2024-11-20", pay: 443856, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe Pomorskiej SSE za 2025 r., informacja dodatkowa, nota 32 (KRS 0000033744)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000033744-2025-s40", width: 1200, height: 227, reading: "1 331 568,85 zł dla organu zarządzającego w 2025 r. (trzy osoby przez cały rok według sprawozdania), po równo: ok. 443 900 zł; jako członek zarządu zapewne mniej niż prezes" } },
+      { krs: "0000033744", role: "wiceprezes zarządu", start: "2024-11-20", pay: 443856, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe Pomorskiej SSE za 2025 r., informacja dodatkowa, nota 32 (KRS 0000033744)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000033744-2025-s40", width: 1200, height: 227, reading: "1 331 568,85 zł dla organu zarządzającego w 2025 r. (trzy osoby przez cały rok według sprawozdania), po równo: ok. 443 900 zł; jako członek zarządu zapewne mniej niż prezes" } },
     ],
   },
   {
@@ -418,13 +402,13 @@ export const PAY_PEOPLE: PayPerson[] = [
     id: "PoT0pIpPeWuUcI5QbGeH", name: "Rafał Wardziński", party: "KO",
     seats: [
       { krs: "0000028860", role: "prokurent", start: "2024-09-06", pay: 181390, basis: "szacunek" },
-      { krs: "0000171101", role: "rada nadzorcza", start: "2024-09-11", pay: 42609, basis: "szacunek" },
+      { krs: "0000171101", role: "rada nadzorcza", start: "2024-09-11", pay: 0, basis: "szacunek" },
     ],
   },
   {
     id: "9pYPB7hLvcChL8Ta1E3m", name: "Andrzej Adam Kulig", party: "PSL", rz: 198,
     seats: [
-      { krs: "0000058058", role: "członek zarządu", start: "2024-07-08", pay: 380266, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe Krakowskiego Parku Technologicznego za 2025 r., nota V.4 (KRS 0000058058)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000058058-2025-s38", width: 1200, height: 211, reading: "1 003 894,32 zł wypłacone zarządowi w 2025 r., minus 242 320,95 zł z oświadczenia K. Jarubasa za 2025 r.; reszta podzielona według miesięcy między niego (prezes przez cały rok) i dwóch wiceprezesów, z których jeden odszedł, a drugi przyszedł 10.07.2025: ok. 380 300 zł" } },
+      { krs: "0000058058", role: "prezes zarządu", start: "2024-07-08", pay: 380266, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe Krakowskiego Parku Technologicznego za 2025 r., nota V.4 (KRS 0000058058)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000058058-2025-s38", width: 1200, height: 211, reading: "1 003 894,32 zł wypłacone zarządowi w 2025 r., minus 242 320,95 zł z oświadczenia K. Jarubasa za 2025 r.; reszta podzielona według miesięcy między niego (prezes przez cały rok) i dwóch wiceprezesów, z których jeden odszedł, a drugi przyszedł 10.07.2025: ok. 380 300 zł" } },
     ],
   },
   {
@@ -448,7 +432,7 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "eejVdjVQze4JjCSHqAfc", name: "Krystian Jarubas", party: "PSL", rz: 199,
     seats: [
-      { krs: "0000058058", role: "członek zarządu", start: "2025-01-15", pay: 242321, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe radnego województwa świętokrzyskiego za 2025 r., część VII", url: "https://bip.sejmik.kielce.pl/1305-vii-kadencja-lata-2024-2029/16008-oswiadczenia-majatkowe-radnych-wojewodztwa-swietokrzyskiego-zlozone-za-2025-rok.html", reading: "242 320,95 zł, Krakowski Park Technologiczny, zarząd od 30.12.2024" } },
+      { krs: "0000058058", role: "wiceprezes zarządu", start: "2025-01-15", pay: 242321, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe radnego województwa świętokrzyskiego za 2025 r., część VII", url: "https://bip.sejmik.kielce.pl/1305-vii-kadencja-lata-2024-2029/16008-oswiadczenia-majatkowe-radnych-wojewodztwa-swietokrzyskiego-zlozone-za-2025-rok.html", reading: "242 320,95 zł, Krakowski Park Technologiczny, zarząd od 30.12.2024" } },
     ],
   },
   {
@@ -500,12 +484,6 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
-    id: "dH8c1fqeWatPLpblKm9f", name: "Marek Ireneusz Lorych", party: "PSL",
-    seats: [
-      { krs: "0000148087", role: "prezes zarządu", start: "2024-10-23", pay: 285027, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe PR Długie Stare za 2025 r., informacja dodatkowa, pkt 4 (KRS 0000148087)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000148087-2025-s21", width: 1200, height: 369, reading: "519 296,14 zł dla zarządu w 2025 r.; on prezes przez cały rok, G. Martyn wiceprezes od 07.03.2025 (według sprawozdania); podział według miesięcy: ok. 285 000 zł; jako prezes zapewne więcej" } },
-    ],
-  },
-  {
     id: "e1ePXwiqZPLd9c1sgMmI", name: "Ryszard Józef Mićko", party: "PSL", rz: 29,
     seats: [
       { krs: "0000063875", role: "prezes zarządu", start: "2024-07-04", pay: 289302, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe OHZ Lubiana za 2025 r., informacja dodatkowa, pkt 16 (KRS 0000063875)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000063875-2025-s22", width: 971, height: 489, reading: "508,58 tys. zł dla zarządu w 2025 r., w tym 56 000 zł wynagrodzenia uzupełniającego byłej prezes i byłego wiceprezesa; resztę podzielono według miesięcy z wiceprezesem, który odszedł 25.07.2025 (KRS): ok. 289 300 zł" } },
@@ -544,7 +522,7 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "PCzw3ion04Jbn5i9podT", name: "Tomasz Pisarek", party: "KO", rz: 201,
     seats: [
-      { krs: "0000066104", role: "członek zarządu", start: "2024-07-24", pay: 386940, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe Kostrzyńsko-Słubickiej SSE S.A. za 2025 r., informacja dodatkowa, pkt 5.4 (KRS 0000066104)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000066104-2025-s15", width: 1200, height: 500, reading: "stałe wynagrodzenie prezesa 6 × 4 403,78 zł × 12 mies. = 317 072,16 zł (krotności podane w informacji dodatkowej) oraz część wynagrodzenia zmiennego za 2024 r. (449 259,04 zł dla zarządu, wypłacone w 2025 r.) w proporcji do stałego wynagrodzenia z 2024 r.: ok. 69 900 zł; razem ok. 386 900 zł" } },
+      { krs: "0000066104", role: "prezes zarządu", start: "2024-07-24", pay: 386940, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe Kostrzyńsko-Słubickiej SSE S.A. za 2025 r., informacja dodatkowa, pkt 5.4 (KRS 0000066104)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000066104-2025-s15", width: 1200, height: 500, reading: "stałe wynagrodzenie prezesa 6 × 4 403,78 zł × 12 mies. = 317 072,16 zł (krotności podane w informacji dodatkowej) oraz część wynagrodzenia zmiennego za 2024 r. (449 259,04 zł dla zarządu, wypłacone w 2025 r.) w proporcji do stałego wynagrodzenia z 2024 r.: ok. 69 900 zł; razem ok. 386 900 zł" } },
     ],
   },
   {
@@ -556,13 +534,13 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "dycNVusqrylw7jZsRuR2", name: "Anna Naszkiewicz", party: "KO", rz: 195,
     seats: [
-      { krs: "0000044260", role: "członek zarządu", start: "2024-06-19", pay: 155536, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025 r., część VII", url: "https://bip.podlaskie.eu/wojewodztwo/oswiadczenia/oswiadczenia_majatkowe_od_2009/oswiadczenie-majatkowe-anna-naszkiewicz-19.html", reading: "155 536,08 zł, Suwalska SSE, zarząd od 04.2024" } },
+      { krs: "0000044260", role: "wiceprezes zarządu", start: "2024-06-19", pay: 155536, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025 r., część VII", url: "https://bip.podlaskie.eu/wojewodztwo/oswiadczenia/oswiadczenia_majatkowe_od_2009/oswiadczenie-majatkowe-anna-naszkiewicz-19.html", reading: "155 536,08 zł, Suwalska SSE, zarząd od 04.2024" } },
     ],
   },
   {
     id: "JsEY4MDPSKvd3fu1rkCo", name: "Arkadiusz Andrzej Dybiec", party: "KO", rz: 210,
     seats: [
-      { krs: "0000072790", role: "członek zarządu", start: "2024-06-07", pay: 266374, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe SSE Małej Przedsiębiorczości S.A. za 2025 r., informacja dodatkowa, pkt 5d (KRS 0000072790)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000072790-2025-s11", width: 1200, height: 468, reading: "532 748,70 zł wypłacone członkom zarządu w 2025 r. (dwie osoby przez cały rok według KRS, z wynagrodzeniem zmiennym za 2024 r.), po równo: ok. 266 400 zł; jako prezes zapewne więcej" } },
+      { krs: "0000072790", role: "prezes zarządu", start: "2024-06-07", pay: 266374, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe SSE Małej Przedsiębiorczości S.A. za 2025 r., informacja dodatkowa, pkt 5d (KRS 0000072790)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000072790-2025-s11", width: 1200, height: 468, reading: "532 748,70 zł wypłacone członkom zarządu w 2025 r. (dwie osoby przez cały rok według KRS, z wynagrodzeniem zmiennym za 2024 r.), po równo: ok. 266 400 zł; jako prezes zapewne więcej" } },
     ],
   },
   {
@@ -578,7 +556,7 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
-    id: "L2jWzsO9Ot9O3XPYe486", name: "Cezary Cieślukowski", party: "KO",
+    id: "L2jWzsO9Ot9O3XPYe486", name: "Cezary Cieślukowski", party: "PSL",
     seats: [
       { krs: "0000044260", role: "prezes zarządu", start: "2024-06-19", end: "2026-10-12", pay: 277411, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025 r., część VIII", url: "https://bip.podlaskie.eu/wojewodztwo/oswiadczenia/oswiadczenia_majatkowe_od_2009/oswiadczenie-majatkowe-cezary-cieslukowski-21.html", reading: "277 411,09 zł, „działalność wykonywana osobiście”, bez nazwy płatnika; według KRS jedyna jego funkcja w zarządzie w 2025 r. to prezes Suwalskiej SSE" } },
     ],
@@ -586,7 +564,7 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "RGAYeSqdMeblXxeEAPTo", name: "Kajetan Bator", party: "KO", rz: 191,
     seats: [
-      { krs: "0000033018", role: "członek zarządu", start: "2024-09-11", pay: 418121, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe Legnickiej SSE S.A. za 2025 r., informacja dodatkowa (plik DOCX) (KRS 0000033018)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "836 241,79 zł wypłacone w 2025 r. członkom zarządu (dwie osoby przez cały rok według KRS), po równo: ok. 418 100 zł; jako prezes zapewne więcej" } },
+      { krs: "0000033018", role: "prezes zarządu", start: "2024-09-11", pay: 418121, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe Legnickiej SSE S.A. za 2025 r., informacja dodatkowa (plik DOCX) (KRS 0000033018)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "836 241,79 zł wypłacone w 2025 r. członkom zarządu (dwie osoby przez cały rok według KRS), po równo: ok. 418 100 zł; jako prezes zapewne więcej" } },
     ],
   },
   {
@@ -598,19 +576,19 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "rnqmmfa5yX3ORkV3tlk8", name: "Krzysztof Ferensztajn", party: "PSL", rz: 141,
     seats: [
-      { krs: "0000025769", role: "członek zarządu", start: "2024-07-10", pay: 282472, basis: "sprawozdanie", evidence: { title: "Sprawozdanie finansowe RSRH S.A. za 2025 r., informacja dodatkowa, s. 11 (skan) (KRS 0000025769)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000025769-2025-s11", width: 1200, height: 442, reading: "282 472,17 zł wypłacone zarządowi w 2025 r.; zarząd jednoosobowy przez cały rok (KRS)" } },
+      { krs: "0000025769", role: "prezes zarządu", start: "2024-07-10", pay: 282472, basis: "sprawozdanie", evidence: { title: "Sprawozdanie finansowe RSRH S.A. za 2025 r., informacja dodatkowa, s. 11 (skan) (KRS 0000025769)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000025769-2025-s11", width: 1200, height: 442, reading: "282 472,17 zł wypłacone zarządowi w 2025 r.; zarząd jednoosobowy przez cały rok (KRS)" } },
     ],
   },
   {
     id: "FfUH9dKQqYq4cyEjQeAU", name: "Krzysztof Urbaś", party: "PSL", rz: 133,
     seats: [
-      { krs: "0000047934", role: "członek zarządu", start: "2024-06-24", pay: 241978, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe Lubelskiego Rynku Hurtowego S.A. za 2025 r., noty (KRS 0000047934)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000047934-2025-s12", width: 1200, height: 266, reading: "483 955,55 zł wynagrodzenia członków zarządu w 2025 r. (dwie osoby przez cały rok według KRS), po równo: ok. 242 000 zł; jako prezes zapewne więcej" } },
+      { krs: "0000047934", role: "prezes zarządu", start: "2024-06-24", pay: 241978, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe Lubelskiego Rynku Hurtowego S.A. za 2025 r., noty (KRS 0000047934)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000047934-2025-s12", width: 1200, height: 266, reading: "483 955,55 zł wynagrodzenia członków zarządu w 2025 r. (dwie osoby przez cały rok według KRS), po równo: ok. 242 000 zł; jako prezes zapewne więcej" } },
     ],
   },
   {
     id: "ccXYLPX7XuCQXpgufyaD", name: "Patryk Wroński", party: "KO", rz: 136,
     seats: [
-      { krs: "0000099256", role: "członek zarządu", start: "2024-06-18", pay: 349262, basis: "sprawozdanie" },
+      { krs: "0000099256", role: "prezes zarządu", start: "2024-06-18", pay: 349262, basis: "sprawozdanie" },
     ],
   },
   {
@@ -634,7 +612,7 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "HrZUq7l6ynSBgfdFdBTL", name: "Grzegorz Piotr Martyn", party: "Trzecia Droga", rz: 39,
     seats: [
-      { krs: "0000148087", role: "członek zarządu", start: "2025-03-28", pay: 234269, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe PR Długie Stare za 2025 r., informacja dodatkowa, pkt 4 (KRS 0000148087)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000148087-2025-s21", width: 1200, height: 369, reading: "519 296,14 zł dla zarządu w 2025 r.; prezes M. Lorych przez cały rok, on wiceprezes od 07.03.2025 (według sprawozdania); podział według miesięcy: ok. 234 300 zł" } },
+      { krs: "0000148087", role: "wiceprezes zarządu", start: "2025-03-28", pay: 234269, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe PR Długie Stare za 2025 r., informacja dodatkowa, pkt 4 (KRS 0000148087)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000148087-2025-s21", width: 1200, height: 369, reading: "519 296,14 zł dla zarządu w 2025 r.; prezes M. Lorych przez cały rok, on wiceprezes od 07.03.2025 (według sprawozdania); podział według miesięcy: ok. 234 300 zł" } },
     ],
   },
   {
@@ -653,12 +631,6 @@ export const PAY_PEOPLE: PayPerson[] = [
     id: "sa1cnnww69L9C7fmIsEb", name: "Grzegorz Adam Sawicki", party: "PSL",
     seats: [
       { krs: "0000981070", role: "prezes zarządu", start: "2024-11-13", end: "2026-08-20", pay: 184959, basis: "sprawozdanie", evidence: { title: "Sprawozdanie finansowe SIM Opolskie za 2025 r., informacja dodatkowa, nota 44 (skan, s. 13) (KRS 0000981070)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000981070-2025-s13", width: 1200, height: 223, reading: "184 958,76 zł dla organu zarządzającego w 2025 r.; jedyny członek zarządu w 2025 r. (KRS: delegowany z rady nadzorczej, potem prezes)" } },
-    ],
-  },
-  {
-    id: "ZM3o7JUvJP3Wa9Qn9Bgr", name: "Józef Korpak", party: "KO", rz: 77,
-    seats: [
-      { krs: "0000982366", role: "prezes zarządu", start: "2024-06-18", pay: 136077, basis: "szacunek" },
     ],
   },
   {
@@ -687,35 +659,21 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
-    id: "4wPGvlIggFHHvdKwEJLd", name: "Kazimierz Karolczak", party: "Lewica",
-    seats: [
-      { krs: "0000037568", role: "rada nadzorcza", start: "2024-10-15", end: "2025-11-06", pay: 85345, basis: "uchwała", evidence: { title: "Uchwała nr 58/2021 NWZ PKP Polskich Linii Kolejowych z 29.09.2021", url: "https://www.gov.pl/attachment/300085de-8a8b-43bc-8a90-0c7165e31a2f", page: "https://www.gov.pl/web/infrastruktura/uchwaly-wzzw-w-sprawie-zasad-ksztaltowania-wynagrodzen-czlonkow-organow-spolek", crop: "uchwala-0000037568-rn", width: 1200, height: 749, reading: "1,9 x podstawa 4 403,78 zł (zamrożona w 2025) x 10,2 mies. = 85 345 zł" } },
-      { krs: "0000009831", role: "rada nadzorcza", start: "2025-10-30", end: "2026-05-26", pay: 28130, basis: "sprawozdanie", evidence: { title: "Sprawozdanie o wynagrodzeniach Zarządu i Rady Nadzorczej PZU za 2025, s. 10", url: "https://www.pzu.pl/_fileserver/item/1577592", page: "https://www.pzu.pl/relacje-inwestorskie/o-grupie/lad-korporacyjny", crop: "sprawozdanie-pzu_2025-s10-karolczak", width: 1200, height: 320, reading: "28,13 tys. zł w kolumnie Suma wynagrodzeń (tabela podaje kwoty w tys. zł) = 28 130 zł" } },
-      { krs: "0000009831", role: "członek zarządu", start: "2026-05-26", pay: 0, basis: "sprawozdanie" },
-    ],
-  },
-  {
     id: "7G8OztIWuHb7ki3M6TDq", name: "Andrzej Rzońca", party: "KO",
     seats: [
       { krs: "0000059307", role: "rada nadzorcza", start: "2024-02-13", pay: 113030, basis: "sprawozdanie", evidence: { title: "Sprawozdanie o wynagrodzeniach Zarządu i Rady Nadzorczej PGE za 2025, s. 9", url: "https://www.gkpge.pl/content/download/5a130841d468927831877d1ea9e8608e/file/10.-sprawozdanie-o-wynagrodzeniach-zarzadu-i-rn-2025-pl.pdf?inLanguage=pol-PL&version=2&contentId=257207", page: "https://www.gkpge.pl/dla-inwestorow/lad-korporacyjny/polityka-wynagrodzen", crop: "sprawozdanie-pge_2025-s9-rzonca", width: 1200, height: 385, reading: "113 030,38 zł, kolumna RAZEM, okres 2025.01.01 - 2025.12.31" } },
     ],
   },
   {
-    id: "9HHSdKYdDJ8fJuuoeW68", name: "Rafał Jan Wilczek", party: "PSL", rz: 53,
+    id: "9HHSdKYdDJ8fJuuoeW68", name: "Rafał Jan Wilczek", party: "Polska 2050", rz: 53,
     seats: [
-      { krs: "0000928790", role: "członek zarządu", start: "2025-09-30", pay: 101532, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025, część VII", url: "https://bip.warmia.mazury.pl/upload/files/oswiadczenia/zlozone_2026/Wilczek_Rafał_oświadczenie_ZA_2025.pdf", page: "https://bip.warmia.mazury.pl/4127/oswiadczenia-majatkowe-zlozone-w-2026-roku.html", crop: "oswiadczenie-9HHSdKYdDJ8fJuuoeW68-2025", width: 1200, height: 262, reading: "pozycja 1 z trzech: 101531,71 zł za zarząd od 07.07.2025. Zarząd to SIM KZN-Północ, spółka nr 1 na liście i spółka, w której zarządzie jest według KRS; pozycja 2 (4782,31 zł) to wcześniejsza rada nadzorcza tej samej spółki, pozycja 3 (9264 zł) rada nadzorcza EKO PASYM" } },
+      { krs: "0000928790", role: "prezes zarządu", start: "2025-09-30", pay: 101532, basis: "oświadczenie", evidence: { title: "Oświadczenie majątkowe za 2025, część VII", url: "https://bip.warmia.mazury.pl/upload/files/oswiadczenia/zlozone_2026/Wilczek_Rafał_oświadczenie_ZA_2025.pdf", page: "https://bip.warmia.mazury.pl/4127/oswiadczenia-majatkowe-zlozone-w-2026-roku.html", crop: "oswiadczenie-9HHSdKYdDJ8fJuuoeW68-2025", width: 1200, height: 262, reading: "pozycja 1 z trzech: 101531,71 zł za zarząd od 07.07.2025. Zarząd to SIM KZN-Północ, spółka nr 1 na liście i spółka, w której zarządzie jest według KRS; pozycja 2 (4782,31 zł) to wcześniejsza rada nadzorcza tej samej spółki, pozycja 3 (9264 zł) rada nadzorcza EKO PASYM" } },
     ],
   },
   {
     id: "p1HPFg4Y63DNYZOeJFtz", name: "Witold Heronim Stępień", party: "KO", rz: 168,
     seats: [
       { krs: "0000037568", role: "rada nadzorcza", start: "2024-05-09", pay: 100406, basis: "uchwała", evidence: { title: "Uchwała nr 58/2021 NWZ PKP Polskich Linii Kolejowych z 29.09.2021", url: "https://www.gov.pl/attachment/300085de-8a8b-43bc-8a90-0c7165e31a2f", page: "https://www.gov.pl/web/infrastruktura/uchwaly-wzzw-w-sprawie-zasad-ksztaltowania-wynagrodzen-czlonkow-organow-spolek", crop: "uchwala-0000037568-rn", width: 1200, height: 749, reading: "1,9 x podstawa 4 403,78 zł (zamrożona w 2025) x 12 mies. = 100 406 zł" } },
-    ],
-  },
-  {
-    id: "mVL3ixG7rNLIuHGutREJ", name: "Mirosław Nowak", party: "KO", rz: 92,
-    seats: [
-      { krs: "0001065303", role: "członek zarządu", start: "2025-05-27", pay: 176302, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe SIM KZN Ziemi Podkarpackiej za 2025 r., informacja dodatkowa (plik DOCX), pkt 4 (KRS 0001065303)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", reading: "293 837,19 zł dla organu zarządzającego w 2025 r.; prezes do 27.05.2025, on od tego dnia jako członek rady nadzorczej delegowany do pełnienia funkcji prezesa (KRS); podział według miesięcy: ok. 176 300 zł" } },
     ],
   },
   {
@@ -817,7 +775,7 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "6OL9gtL5TTGWL3M9pIn9", name: "Rafał Łataś", party: "Polska 2050", rz: 52,
     seats: [
-      { krs: "0000924757", role: "członek zarządu", start: "2025-08-08", pay: 126829, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe SIM Śląsk za 2025 r., informacja dodatkowa, nota 33 (KRS 0000924757)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000924757-2025-s23", width: 1200, height: 360, reading: "317 072,26 zł wynagrodzenia zarządu I i II kadencji w 2025 r.; on prezes od 08.08.2025 (KRS): 146 z 365 dni, ok. 126 800 zł; odprawa i odszkodowanie (po 52 845,36 zł) przypadły prezesowi I kadencji" } },
+      { krs: "0000924757", role: "prezes zarządu", start: "2025-08-08", pay: 126829, basis: "ze sprawozdania", evidence: { title: "Sprawozdanie finansowe SIM Śląsk za 2025 r., informacja dodatkowa, nota 33 (KRS 0000924757)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0000924757-2025-s23", width: 1200, height: 360, reading: "317 072,26 zł wynagrodzenia zarządu I i II kadencji w 2025 r.; on prezes od 08.08.2025 (KRS): 146 z 365 dni, ok. 126 800 zł; odprawa i odszkodowanie (po 52 845,36 zł) przypadły prezesowi I kadencji" } },
     ],
   },
   {
@@ -851,7 +809,7 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
-    id: "ywmZ2l7feXf0Sw9opJid", name: "Jarosław Zawalich", party: "PSL",
+    id: "ywmZ2l7feXf0Sw9opJid", name: "Jarosław Zawalich", party: "Trzecia Droga",
     seats: [
       { krs: "0000056031", role: "rada nadzorcza", start: "2024-08-28", pay: 52845, basis: "uchwała", evidence: { title: "Uchwała nr 7 NWZ Warszawskiego Rolno-Spożywczego Rynku Hurtowego z 23.10.2019 (akt notarialny, s. 18), z dodatkami za funkcje z uchwały nr 4 z 28.12.2016", url: "https://www.gov.pl/attachment/f6766419-7527-4d8d-87c3-a52026252553", page: "https://www.gov.pl/web/aktywa-panstwowe/zasady", crop: "uchwala-0000056031-rn", width: 1200, height: 1656, reading: "1 x 4 403,78 zł x 12 mies. = 52 845 zł (członek)" } },
     ],
@@ -954,7 +912,7 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
-    id: "0CtYvT2jxTYYc7M9TcRa", name: "Czesław Alfred Kwaśniak", party: "PSL",
+    id: "0CtYvT2jxTYYc7M9TcRa", name: "Czesław Alfred Kwaśniak", party: "Trzecia Droga",
     seats: [
       { krs: "0000140528", role: "rada nadzorcza", start: "2024-06-19", pay: 42609, basis: "szacunek" },
     ],
@@ -1138,7 +1096,7 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "Q4qgbl72Lu7xD30HAwHs", name: "Sebastian Ziemowit Sadziński", party: "Polska 2050", rz: 108,
     seats: [
-      { krs: "0001196573", role: "członek zarządu", start: "2025-09-26", pay: 32164, basis: "sprawozdanie", evidence: { title: "Sprawozdanie finansowe SIM KZN Kujawy za 2025 r. (6.05-31.12.2025), informacja dodatkowa, pkt 3, s. 11 (KRS 0001196573)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0001196573-2025-s11", width: 1186, height: 412, reading: "32 164,00 zł wypłacone członkom zarządu w 2025 r.; prezes od 26.09.2025 i jedyny członek zarządu (KRS)" } },
+      { krs: "0001196573", role: "prezes zarządu", start: "2025-09-26", pay: 32164, basis: "sprawozdanie", evidence: { title: "Sprawozdanie finansowe SIM KZN Kujawy za 2025 r. (6.05-31.12.2025), informacja dodatkowa, pkt 3, s. 11 (KRS 0001196573)", url: "https://rdf-przegladarka.ms.gov.pl/wyszukaj-podmiot", crop: "rdf-0001196573-2025-s11", width: 1186, height: 412, reading: "32 164,00 zł wypłacone członkom zarządu w 2025 r.; prezes od 26.09.2025 i jedyny członek zarządu (KRS)" } },
     ],
   },
   {
@@ -1277,7 +1235,7 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
-    id: "QZbrdfTcbttMBdyTmsbC", name: "Leszek Sierputowicz", party: "PSL",
+    id: "QZbrdfTcbttMBdyTmsbC", name: "Leszek Sierputowicz", party: "Trzecia Droga",
     seats: [
       { krs: "0001094511", role: "rada nadzorcza", start: "2024-03-15", pay: 23564, basis: "inny członek" },
     ],
@@ -1385,7 +1343,7 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
-    id: "QNqLyA8ryqfVWTWjDEGU", name: "Anna Maria Kibortt", party: "PSL",
+    id: "QNqLyA8ryqfVWTWjDEGU", name: "Anna Maria Kibortt", party: "Polska 2050",
     seats: [
       { krs: "0001107561", role: "rada nadzorcza", start: "2025-06-06", pay: 13173, basis: "szacunek" },
     ],
@@ -1569,7 +1527,7 @@ export const PAY_PEOPLE: PayPerson[] = [
     id: "JzUVJ55KWV6yqDLAshr3", name: "Dariusz Lubera", party: "KO",
     seats: [
       { krs: "0000059307", role: "rada nadzorcza", start: "2025-12-15", end: "2026-02-06", pay: 1172, basis: "sprawozdanie", evidence: { title: "Sprawozdanie o wynagrodzeniach Zarządu i Rady Nadzorczej PGE za 2025, s. 9", url: "https://www.gkpge.pl/content/download/5a130841d468927831877d1ea9e8608e/file/10.-sprawozdanie-o-wynagrodzeniach-zarzadu-i-rn-2025-pl.pdf?inLanguage=pol-PL&version=2&contentId=257207", page: "https://www.gkpge.pl/dla-inwestorow/lad-korporacyjny/polityka-wynagrodzen", crop: "sprawozdanie-pge_2025-s9-lubera", width: 1200, height: 540, reading: "1 171,97 zł, kolumna RAZEM, okres 2025.12.05 - 2025.12.31" } },
-      { krs: "0000059307", role: "członek zarządu", start: "2025-12-15", pay: 0, basis: "sprawozdanie" },
+      { krs: "0000059307", role: "prezes zarządu", start: "2025-12-15", pay: 0, basis: "sprawozdanie" },
     ],
   },
   {
@@ -1587,13 +1545,13 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "NP9t5eXY4Oc56Ck8zbtb", name: "Adam Halwa", party: "PSL", rz: 4,
     seats: [
-      { krs: "0000392868", role: "członek zarządu", start: "2026-10-02", pay: 0, basis: "szacunek" },
+      { krs: "0000392868", role: "wiceprezes zarządu", start: "2026-10-02", pay: 0, basis: "szacunek" },
     ],
   },
   {
     id: "rAt02xQmvSpvhYbQKH8q", name: "Adrian Tumidański", party: "PSL", rz: 38,
     seats: [
-      { krs: "0000142644", role: "członek zarządu", start: "2026-07-31", pay: 0, basis: "szacunek" },
+      { krs: "0000142644", role: "prezes zarządu", start: "2026-07-31", pay: 0, basis: "szacunek" },
     ],
   },
   {
@@ -1687,13 +1645,7 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
-    id: "eYWyS3xRX8owJNFvvuC5", name: "Janusz Przetacznik", party: "Lewica",
-    seats: [
-      { krs: "0000144370", role: "rada nadzorcza", start: "2026-06-09", pay: 0, basis: "szacunek" },
-    ],
-  },
-  {
-    id: "KKh8Z22pRFfyW65c5s7i", name: "Jarosław Adam Babiec", party: "Polska 2050", rz: 72,
+    id: "KKh8Z22pRFfyW65c5s7i", name: "Jarosław Adam Babiec", party: "PSL", rz: 72,
     seats: [
       { krs: "0000967973", role: "rada nadzorcza", start: "2026-08-13", pay: 0, basis: "inny członek" },
     ],
@@ -1845,7 +1797,7 @@ export const PAY_PEOPLE: PayPerson[] = [
   {
     id: "NfUSSbzyataxW1CM3Ymc", name: "Paweł Wojtunik", party: "KO", rz: 151,
     seats: [
-      { krs: "0000028860", role: "członek zarządu", start: "2026-04-07", pay: 0, basis: "inny członek" },
+      { krs: "0000028860", role: "wiceprezes zarządu", start: "2026-04-07", pay: 0, basis: "inny członek" },
     ],
   },
   {
@@ -1855,27 +1807,9 @@ export const PAY_PEOPLE: PayPerson[] = [
     ],
   },
   {
-    id: "9z8HByVjTn8xiiLVjwbp", name: "Piotr Ludomir Szymanek", party: "PSL",
-    seats: [
-      { krs: "0000012483", role: "rada nadzorcza", start: "2024-03-18", end: "2024-06-13", pay: 0, basis: "sprawozdanie" },
-    ],
-  },
-  {
     id: "vSoFNbhwuaSvvG84MlcW", name: "Radosław Kycia", party: "PSL",
     seats: [
       { krs: "0000029621", role: "prokurent", start: "2026-11-19", pay: 0, basis: "szacunek" },
-    ],
-  },
-  {
-    id: "Ee313K2H7aV7Vdz1JABh", name: "Rafał Krzemień", party: "KO",
-    seats: [
-      { krs: "0000007411", role: "prezes zarządu", start: "2024-04-16", end: "2024-11-15", pay: 0, basis: "widełki" },
-    ],
-  },
-  {
-    id: "HwWWwvOqv55OvgzLYRCZ", name: "Renata Anna Kwiatkowska", party: "PSL", rz: 14,
-    seats: [
-      { krs: "0000233164", role: "członek zarządu", start: "2026-05-28", pay: 0, basis: "szacunek" },
     ],
   },
   {
@@ -1972,12 +1906,6 @@ export const PAY_PEOPLE: PayPerson[] = [
     id: "CKJ59mk6K2AwozTl0Yvu", name: "Łukasz Sztubecki", party: "PSL", rz: 36,
     seats: [
       { krs: "0000085336", role: "prezes zarządu", start: "2026-09-25", pay: 0, basis: "szacunek" },
-    ],
-  },
-  {
-    id: "MMqb1c6h7SR8LAaW2jZz", name: "Łukasz Żelewski", party: "KO",
-    seats: [
-      { krs: "0000023302", role: "rada nadzorcza", start: "2026-02-09", pay: 0, basis: "inny członek" },
     ],
   },
 ];
