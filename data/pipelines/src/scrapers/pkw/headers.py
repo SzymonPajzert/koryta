@@ -414,6 +414,11 @@ CSV_HEADERS: dict[str, SetField | None] = {
     "Siedziba\nOKW": SetField("teryt_candidacy", skippable=True).from_teryt(
         lookup_teryt_from_city
     ),
+    # 2024's local lists write it after „Nazwa komitetu”, and it is what
+    # `person_pkw` keeps: `process_csv` reads a row without asking `skippable`,
+    # so the later column wins. The committee tells one stored candidacy from
+    # another (`EDGE_SEMANTICS` in frontend/server/utils/edges.ts), so keeping
+    # the full name instead takes a migration of the stored 2024 runs first.
     "Skrót nazwy komitetu": SetField("party", skippable=True),
     "Sygnatura": None,
     "Syn": None,

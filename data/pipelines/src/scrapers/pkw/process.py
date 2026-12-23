@@ -183,7 +183,9 @@ def process_csv(
             if p is None:
                 continue
             val = p.processor(v, ElectionContext(config.year, config.election_type))
-            # Only overwrite if the new value is truthy, or if not yet set
+            # Only overwrite if the new value is truthy, or if not yet set.
+            # `skippable` is left out on purpose: stored 2024 candidacies are
+            # told apart by „Skrót nazwy komitetu” (see it in `headers.py`).
             if val or p.name not in mapped:
                 mapped[p.name] = val
 
