@@ -12,6 +12,7 @@ import {
   READ_PRIORITY,
   readingReached,
   settleReading,
+  sumUpOutcomes,
   type ReaderAnswer,
 } from "../../shared/declarations";
 
@@ -371,6 +372,33 @@ describe("readingReached", () => {
     );
     expect(readingReached([settled()], "nowak")).toBe(false);
     expect(readingReached([], "kowalska")).toBe(false);
+  });
+});
+
+describe("sumUpOutcomes", () => {
+  it("is a match once any page has the date, and compared again while any may change", () => {
+    for (const outcome of ["confirmed", "queued", "held"] as const) {
+      expect(sumUpOutcomes({ hers: outcome })).toEqual({
+        pageMatch: "same",
+        pageRecheck: false,
+      });
+      expect(sumUpOutcomes({ hers: "different", his: outcome })).toEqual({
+        pageMatch: "same",
+        pageRecheck: true,
+      });
+    }
+    expect(sumUpOutcomes({ hers: "different", his: "no_date" })).toEqual({
+      pageMatch: "different",
+      pageRecheck: true,
+    });
+    expect(sumUpOutcomes({ hers: "no_date" })).toEqual({
+      pageMatch: "no_date",
+      pageRecheck: true,
+    });
+    expect(sumUpOutcomes({})).toEqual({
+      pageMatch: "no_date",
+      pageRecheck: false,
+    });
   });
 });
 

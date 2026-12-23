@@ -205,23 +205,29 @@ describe("api/declarations/publications/[id]/restore", () => {
 });
 
 describe("api/declarations/publications/[id]/crops", () => {
-  it("answers with the crops that read another day, and which an admin can still decide", async () => {
-    const waiting = {
-      get: () => ["kowalska", "nowak"],
-      data: () => ({ status: "agreed", pageMatch: "different" }),
-    };
-    // Another page's declaration, matched to that page already.
-    const settled = {
-      get: () => ["kowalska", "nowak"],
-      data: () => ({ status: "agreed", pageMatch: "same" }),
-    };
+  it("answers with the crops that read another day, and which an admin can decide", async () => {
+    const crop = (outcomes: Record<string, string>, pageMatch = "same") => ({
+      get: (field: string) =>
+        field === "personIds"
+          ? ["kowalska", "nowak"]
+          : field === "pageMatch"
+            ? pageMatch
+            : outcomes[field.replace("pageOutcomes.", "")],
+    });
+    // His declaration, matched to his page: on hers it is taken back.
+    const waiting = crop({ kowalska: "different", nowak: "confirmed" });
+    // Not compared with her page since her date changed.
+    const stale = crop({ kowalska: "confirmed", nowak: "different" });
+    // Not compared since an upload named one more page.
+    const uncompared = crop({ kowalska: "different" }, "");
     const people = new Map();
-    mocks.readingsOfAnotherDay.mockResolvedValue([waiting, settled]);
+    mocks.readingsOfAnotherDay.mockResolvedValue([waiting, stale, uncompared]);
     mocks.peopleById.mockResolvedValue(people);
     mocks.reviewRow.mockReturnValue({ id: "crop" });
 
     await expect(crops(event)).resolves.toEqual([
       { id: "crop", decidable: true },
+      { id: "crop", decidable: false },
       { id: "crop", decidable: false },
     ]);
 
@@ -231,6 +237,8 @@ describe("api/declarations/publications/[id]/crops", () => {
       "1979-07-15",
     );
     expect(mocks.peopleById).toHaveBeenCalledWith(db, [
+      "kowalska",
+      "nowak",
       "kowalska",
       "nowak",
       "kowalska",

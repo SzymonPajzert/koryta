@@ -3949,6 +3949,44 @@ describe("what an admin does about a held page", () => {
       ]);
     });
 
+    it("lets her go once a namesake's declaration is off her page, and leaves it on his", async () => {
+      await queued();
+      person("namesake", { published: true }, { birthDate: "1981-02-03" });
+      extract("his-crop", {
+        agreed: { value: "1981-02-03", kind: "date", by: "readers" },
+        personIds: ["kowalska", "namesake"],
+      });
+      await matchPages(firestore, "his-crop", NOON);
+      await drain();
+      expect(record()).toMatchObject({ reason: "conflicting_reading" });
+
+      await decideExtract(firestore, {
+        extractId: "his-crop",
+        uid: ADMIN,
+        decision: { verdict: "withdraw", pageId: "kowalska" },
+        now: NOON,
+      });
+
+      await expect(
+        readingsOfAnotherDay(firestore, "kowalska", BORN),
+      ).resolves.toEqual([]);
+      await expect(recheck()).resolves.toEqual({ outcome: "published" });
+      await expect(
+        confirmedDeclarations(
+          firestore,
+          record("namesake"),
+          read("nodes/namesake")!,
+        ),
+      ).resolves.toMatchObject([
+        { url: "https://bip.strzelin.pl/download/his-crop" },
+      ]);
+      // Compared again, it does not come back to her.
+      await matchPages(firestore, "his-crop", LATER);
+      expect(read("declarationExtracts/his-crop")).toMatchObject({
+        pageOutcomes: { namesake: "confirmed" },
+      });
+    });
+
     it("leaves out a crop with the page's date, and one no longer settled", async () => {
       await heldForAnotherReading();
       await decideExtract(firestore, {

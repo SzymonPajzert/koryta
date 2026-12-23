@@ -621,8 +621,12 @@ describe("/admin/oswiadczenia", () => {
 
     await row.get("[data-withdraw-confirm]").trigger("click");
     await flushPromises();
+    // Off her page, not off a namesake's it may name too.
     expect(writes()).toEqual([
-      [`${base(DIFFERENT)}/withdraw`, { method: "POST" }],
+      [
+        `${base(DIFFERENT)}/withdraw`,
+        { method: "POST", body: { pageId: HALINA.personId } },
+      ],
     ]);
     expect(overviewLoads()).toBe(2);
     expect(snackbar(page)).toEqual({ text: "Wycinek wycofany.", color: null });
@@ -852,7 +856,7 @@ describe("/admin/oswiadczenia", () => {
     expect(info("Inna data niż na stronie")).toBe(
       "Osoby, których oświadczenie podaje inną datę urodzenia niż ich strona. " +
         "Najpierw te, których daty nie potwierdza żadne oświadczenie, a wśród nich strony publiczne. " +
-        "Jedna cyfra różnicy to zwykle źle odczytany wycinek albo literówka na stronie; inny rok to częściej oświadczenie innej osoby, i wtedy wycinek się wycofuje. " +
+        "Jedna cyfra różnicy to zwykle źle odczytany wycinek albo literówka na stronie; inny rok to częściej oświadczenie innej osoby, i wtedy wycinek się wycofuje, tylko z tej strony. " +
         "Przyjęta tu data, która dalej różni się od strony, wraca na tę listę, a szkic z tą samą datą trafia do sekcji „Wstrzymane publikacje”.",
     );
     // The three ways out of a hold, and that a publication by hand closes it
@@ -1368,13 +1372,12 @@ describe("/admin/oswiadczenia", () => {
         expect(line.find("[data-page-crops] [data-settle]").exists()).toBe(
           true,
         );
-        expect(line.find("[data-hold-crops-others]").exists()).toBe(false);
+        expect(line.find("[data-crop-settled]").exists()).toBe(false);
       });
 
-      it("says whose a settled crop is, offers nothing on it, and no recheck", async () => {
+      it("says whose a namesake's crop is, and only takes it off this page", async () => {
         answer("/api/declarations/publications/hp3/crops", [
           crop({
-            decidable: false,
             people: [
               {
                 id: "hp3",
@@ -1384,7 +1387,7 @@ describe("/admin/oswiadczenia", () => {
               },
               {
                 id: "namesake",
-                name: "Jan Imiennik",
+                name: "Osoba hp3",
                 published: true,
                 birthDate: "1971-09-03",
               },
@@ -1394,15 +1397,43 @@ describe("/admin/oswiadczenia", () => {
         const page = await mountPage();
         const line = await openHeld(page, "hp3");
 
-        expect(line.get("[data-hold-crops-others]").text()).toBe(
-          "Inną datę podają wycinki innych stron. Opublikuj ręcznie albo nie publikuj.",
+        const crops = line.get("[data-page-crops]");
+        expect(crops.get("[data-crop-settled]").text()).toBe(
+          "To wycinek innej strony: zgadza się z jej datą.",
         );
-        expect(line.find("[data-hold-note]").exists()).toBe(false);
-        expect(line.find("[data-hold-recheck]").exists()).toBe(false);
+        // His reading stands: it confirms his page.
+        expect(crops.find("[data-settle]").exists()).toBe(false);
+        expect(crops.find("[data-unreadable]").exists()).toBe(false);
+
+        await crops.get("[data-withdraw]").trigger("click");
+        await flushPromises();
+        expect(crops.text()).toContain(
+          "Wycofać wycinek? Odczyt przestanie się liczyć dla tej strony.",
+        );
+        await crops.get("[data-withdraw-confirm]").trigger("click");
+        await flushPromises();
+
+        expect(writes()).toEqual([
+          [
+            `/api/declarations/${"c".repeat(64)}-p0/withdraw`,
+            { method: "POST", body: { pageId: "hp3" } },
+          ],
+        ]);
+        // And then the page can be checked again.
+        expect(line.find("[data-hold-recheck]").exists()).toBe(true);
+      });
+
+      it("offers nothing on a crop not compared with the page since", async () => {
+        answer("/api/declarations/publications/hp3/crops", [
+          crop({ decidable: false }),
+        ]);
+        const page = await mountPage();
+        const line = await openHeld(page, "hp3");
+
         expect(line.get("[data-crop-settled]").text()).toBe(
-          "To wycinek strony Jan Imiennik: zgadza się z jej datą.",
+          "Ten wycinek czeka na porównanie ze stroną.",
         );
-        expect(line.find("[data-page-crops] [data-settle]").exists()).toBe(
+        expect(line.find("[data-page-crops] [data-withdraw]").exists()).toBe(
           false,
         );
       });

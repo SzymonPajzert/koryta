@@ -37,6 +37,7 @@ const mocks = vi.hoisted(() => {
     restage: vi.fn(),
     restageCrops: vi.fn(),
     requeue: vi.fn(),
+    requeuePages: vi.fn(),
   };
 });
 
@@ -75,6 +76,7 @@ vi.mock("../../../../server/utils/declarationPeopleCount", () => ({
 // tests/server/utils/declarationPublish.test.ts runs.
 vi.mock("../../../../server/utils/readingQueue", () => ({
   requeueCropPeople: mocks.requeue,
+  requeueQuietly: mocks.requeuePages,
 }));
 
 const ID = `${"a".repeat(64)}-p0`;
@@ -355,8 +357,37 @@ describe("api/declarations/[id]/withdraw", () => {
     expect(headers()["Cache-Control"]).toBe("private, no-store");
     // Its people move in the people count, and their other crops take their
     // place in the readers' queue again: this may have been the only reading.
-    expect(mocks.restageCrops).toHaveBeenCalledWith(expect.anything(), [ID]);
+    expect(mocks.restageCrops).toHaveBeenCalledWith(
+      expect.anything(),
+      [ID],
+      [],
+    );
     expect(mocks.requeue).toHaveBeenCalledWith(expect.anything(), ID);
+  });
+
+  it("takes it off the page named, which the crop no longer leads to", async () => {
+    mocks.state.body = { pageId: "fx0002" };
+
+    await withdraw(event);
+
+    expect(mocks.decideExtract.mock.calls[0]![1]).toMatchObject({
+      decision: { verdict: "withdraw", pageId: "fx0002" },
+    });
+    expect(mocks.restageCrops).toHaveBeenCalledWith(
+      expect.anything(),
+      [ID],
+      ["fx0002"],
+    );
+    expect(mocks.requeuePages).toHaveBeenCalledWith(expect.anything(), [
+      "fx0002",
+    ]);
+  });
+
+  it("refuses what cannot be a page's id", async () => {
+    mocks.state.body = { pageId: "nodes/fx0002" };
+
+    await expect(withdraw(event)).rejects.toThrow();
+    expect(mocks.decideExtract).not.toHaveBeenCalled();
   });
 
   it("drops the cached pages when a public page linked the crop", async () => {

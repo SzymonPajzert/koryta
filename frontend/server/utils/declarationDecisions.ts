@@ -1,6 +1,11 @@
 import type { DocumentData, Firestore } from "firebase-admin/firestore";
 import { FieldValue, Timestamp } from "firebase-admin/firestore";
-import { readingKind, type ExtractStatus } from "~~/shared/declarations";
+import {
+  readingKind,
+  sumUpOutcomes,
+  type ExtractStatus,
+  type PageOutcome,
+} from "~~/shared/declarations";
 import {
   dataUrl,
   EXTRACT_IMAGES,
@@ -9,6 +14,7 @@ import {
 } from "./declarations";
 import type { StoredPublication } from "./declarationPublish";
 import { restageDeclarationPeople } from "./declarationPeopleCount";
+import { resolveMergedNode } from "./merge";
 
 /**
  * The decisions /admin/oswiadczenia offers on a crop the readers left to an
@@ -17,11 +23,16 @@ import { restageDeclarationPeople } from "./declarationPeopleCount";
  * the person's.
  *
  * Only a crop on one of the overview's two lists is decided: one readers
- * could not agree on (`disputed`), and an agreed reading its page contradicts
- * (`pageMatch` `different`). Anything else was settled in the meantime - by
+ * could not agree on (`disputed`), and an agreed reading a page it names
+ * contradicts (`pageOutcomes`). Anything else was settled in the meantime - by
  * another admin, or by a reviewer who corrected the page so that the sweep
  * matched it - and a decision made on the old state is refused rather than
  * laid over theirs.
+ *
+ * A crop can name the pages of several namesakes. One taken back from a page
+ * stays on the others, and is withdrawn once it would be on none. One that
+ * has another page's birth date is that person's declaration: a namesake's
+ * page can only be taken off it.
  *
  * A date settles the crop as the admin's (`agreed.by` "admin") and is
  * compared with its pages afresh, but the automation publishes nobody on it:
@@ -58,7 +69,8 @@ export const OVERVIEW_CACHE_BASE = `nitro:functions:${OVERVIEW_CACHE}`;
 export type AdminDecision =
   | { verdict: "date"; value: string }
   | { verdict: "unreadable" }
-  | { verdict: "withdraw" };
+  /** `pageId`: the page it is taken back from; every page without one. */
+  | { verdict: "withdraw"; pageId?: string };
 
 /** What a decision left the crop as. */
 export type DecidedExtract = {
@@ -72,12 +84,45 @@ export type DecidedExtract = {
  * crop the job read itself may have come without one: null then. */
 export type CropImages = { date: string | null; name: string | null };
 
-/** Whether a crop is on one of the overview's lists that ask an admin. */
+/** Whether a crop is on one of the overview's lists that ask an admin. One
+ * that gives a page another date is, even where the date is a namesake's. One
+ * without a `pageMatch` is not: its outcomes are those of an older comparison. */
 export function waitsForAdmin(data: DocumentData | undefined): boolean {
   return (
     data?.status === "disputed" ||
-    (data?.status === "agreed" && data.pageMatch === "different")
+    (data?.status === "agreed" &&
+      !!data.pageMatch &&
+      Object.values(outcomesOf(data)).includes("different"))
   );
+}
+
+/** What the crop's settled reading said of each page it names. */
+function outcomesOf(data: DocumentData): Record<string, PageOutcome> {
+  return (data.pageOutcomes as Record<string, PageOutcome> | undefined) ?? {};
+}
+
+/** The crop's fields once it is off one page, or null where no other page is
+ * left for it. `withdrawnFrom` keeps an upload that names the page again from
+ * bringing it back (server/api/ingest/declarations.post.ts). */
+async function withoutPage(
+  db: Firestore,
+  data: DocumentData,
+  pageId: string,
+  by: { uid: string; at: Timestamp },
+): Promise<DocumentData | null> {
+  const { [pageId]: _taken, ...pageOutcomes } = outcomesOf(data);
+  if (Object.keys(pageOutcomes).length === 0) return null;
+  const personIds: string[] = [];
+  for (const id of (data.personIds as string[] | undefined) ?? []) {
+    // An id merged into the page since leads to it too.
+    if ((await resolveMergedNode(db, id)).id !== pageId) personIds.push(id);
+  }
+  return {
+    personIds,
+    pageOutcomes,
+    ...sumUpOutcomes(pageOutcomes),
+    withdrawnFrom: { ...data.withdrawnFrom, [pageId]: by },
+  };
 }
 
 /** Records of pages read to tell whether any public one links a crop. A crop
@@ -165,7 +210,11 @@ export async function decideExtract(
         message: "Ten wycinek czeka jeszcze na czytelników.",
       });
     }
-    if (!waitsForAdmin(data)) {
+    const page = decision.verdict === "withdraw" ? decision.pageId : undefined;
+    if (
+      !waitsForAdmin(data) ||
+      (page && outcomesOf(data)[page] !== "different")
+    ) {
       throw createError({
         statusCode: 409,
         message: "Ten wycinek ktoś już rozstrzygnął.",
@@ -173,6 +222,18 @@ export async function decideExtract(
     }
 
     const at = Timestamp.fromDate(now);
+    const left =
+      page && (await withoutPage(db, data, page, { uid: args.uid, at }));
+    if (left) {
+      tx.update(ref, { ...left, updatedAt: at });
+      return { id: args.extractId, status: data.status, compare: false };
+    }
+    if (data.pageMatch === "same") {
+      throw createError({
+        statusCode: 409,
+        message: "To data innej strony: ten wycinek można tylko wycofać.",
+      });
+    }
     tx.update(ref, {
       status,
       agreed: kind ? { value, kind, by: "admin", uid: args.uid, at } : null,

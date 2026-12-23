@@ -118,7 +118,7 @@
           <AdminSectionHead
             title="Inna data niż na stronie"
             :count="formatCount(overview.lists.different.length)"
-            info="Osoby, których oświadczenie podaje inną datę urodzenia niż ich strona. Najpierw te, których daty nie potwierdza żadne oświadczenie, a wśród nich strony publiczne. Jedna cyfra różnicy to zwykle źle odczytany wycinek albo literówka na stronie; inny rok to częściej oświadczenie innej osoby, i wtedy wycinek się wycofuje. Przyjęta tu data, która dalej różni się od strony, wraca na tę listę, a szkic z tą samą datą trafia do sekcji „Wstrzymane publikacje”."
+            info="Osoby, których oświadczenie podaje inną datę urodzenia niż ich strona. Najpierw te, których daty nie potwierdza żadne oświadczenie, a wśród nich strony publiczne. Jedna cyfra różnicy to zwykle źle odczytany wycinek albo literówka na stronie; inny rok to częściej oświadczenie innej osoby, i wtedy wycinek się wycofuje, tylko z tej strony. Przyjęta tu data, która dalej różni się od strony, wraca na tę listę, a szkic z tą samą datą trafia do sekcji „Wstrzymane publikacje”."
           >
             <AdminDeclarationsShowAll
               v-model="showAllDifferent"
@@ -138,7 +138,10 @@
                 @update:expanded="
                   (open: boolean) => setOpen(`different:${row.personId}`, open)
                 "
-                @crop="decide"
+                @crop="
+                  (crop, decision, value) =>
+                    decide(crop, decision, value, row.personId)
+                "
               />
             </AdminRowList>
             <p v-else class="dsection__empty">
@@ -187,7 +190,10 @@
                 @recheck="decideHold(row, 'recheck')"
                 @decline="decideHold(row, 'decline')"
                 @restore="decideHold(row, 'restore')"
-                @crop="decide"
+                @crop="
+                  (crop, decision, value) =>
+                    decide(crop, decision, value, row.personId)
+                "
               />
             </AdminRowList>
             <p v-else class="dsection__empty">Nic nie jest wstrzymane.</p>
@@ -586,17 +592,23 @@ function notify(text: string, isError = false) {
 /** The decision on each crop being sent, by id. */
 const busy = reactive(new Map<string, CropDecision>());
 
+/** `pageId`: the page a withdrawn crop comes off, where it is listed under
+ * one. */
 async function decide(
   row: DeclarationReviewRow,
   decision: CropDecision,
   value?: string,
+  pageId?: string,
 ) {
   if (busy.has(row.id)) return;
   busy.set(row.id, decision);
   const base = `/api/declarations/${encodeURIComponent(row.id)}`;
   try {
     if (decision === "withdraw") {
-      await authRequest(`${base}/withdraw`, { method: "POST" });
+      await authRequest(`${base}/withdraw`, {
+        method: "POST",
+        ...(pageId ? { body: { pageId } } : {}),
+      });
       notify("Wycinek wycofany.");
     } else if (decision === "unreadable") {
       await authRequest(`${base}/settle`, {

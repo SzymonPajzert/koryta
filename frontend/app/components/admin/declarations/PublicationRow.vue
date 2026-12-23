@@ -52,10 +52,6 @@
     <p v-if="cropsGone" class="dpub__reason" data-hold-crops-empty>
       Żaden wycinek nie podaje już innej daty. Sprawdź ponownie.
     </p>
-    <p v-else-if="cropsOthers" class="dpub__reason" data-hold-crops-others>
-      Inną datę podają wycinki innych stron. Opublikuj ręcznie albo nie
-      publikuj.
-    </p>
     <AdminDeclarationsPageCrops
       v-if="showCrops"
       v-show="!cropsGone"
@@ -113,7 +109,7 @@
         Opublikuj ręcznie
       </v-btn>
       <v-btn
-        v-if="actions.recheck && !cropsOthers"
+        v-if="actions.recheck"
         class="dpub__decision"
         variant="outlined"
         :prepend-icon="declarationHoldIsOver(row) ? mdiCheckAll : mdiRefresh"
@@ -233,19 +229,9 @@ const crops = ref<HeldCropRow[] | null>(null);
  * for: it stops asking, and what is left to do is to check the page again. */
 const cropsGone = computed(() => showCrops.value && crops.value?.length === 0);
 
-/** Every crop that gives another date is another page's, settled already:
- * nothing here can be decided, and a recheck will hold the page again. */
-const cropsOthers = computed(
-  () =>
-    showCrops.value &&
-    !!crops.value?.length &&
-    crops.value.every((crop) => !crop.decidable),
-);
-
 const holdNote = computed(() =>
   (props.row.status === "held" || props.row.status === "declined") &&
-  !cropsGone.value &&
-  !cropsOthers.value
+  !cropsGone.value
     ? declarationHoldNote(props.row)
     : null,
 );

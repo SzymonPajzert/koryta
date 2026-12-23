@@ -231,9 +231,11 @@ export default defineEventHandler(async (event) => {
       now,
       personIds.map((pageId) => pages.get(pageId)?.birthDate),
     );
+    // Not the pages an admin took it back from (`decideExtract`).
+    const withdrawnFrom = Object.keys(existing?.withdrawnFrom ?? {});
     const nextPersonIds = unique([
       ...asStrings(existing?.personIds),
-      ...personIds,
+      ...personIds.filter((pageId) => !withdrawnFrom.includes(pageId)),
     ]);
     const nextUnits = unitsOf(candidacies, existing?.units);
     // A settled crop is compared with the pages it named when it settled, so

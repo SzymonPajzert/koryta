@@ -32,7 +32,11 @@ function snapshot(path: string) {
 
 const db = {
   collection: (collection: string) => ({
-    doc: (id: string) => ({ path: `${collection}/${id}`, id }),
+    doc: (id: string) => ({
+      path: `${collection}/${id}`,
+      id,
+      get: async () => snapshot(`${collection}/${id}`),
+    }),
   }),
   getAll: async (...refs: { path: string }[]) =>
     refs.map((ref) => snapshot(ref.path)),
@@ -102,17 +106,28 @@ beforeEach(() => {
 });
 
 describe("waitsForAdmin", () => {
-  it("is the overview's two lists: a dispute, and a reading its page contradicts", () => {
+  it("is the overview's two lists: a dispute, and a reading a page contradicts", () => {
+    const pageOutcomes = { fx0002: "different" };
+    const compared = { status: "agreed", pageMatch: "different" };
     expect(waitsForAdmin({ status: "disputed" })).toBe(true);
-    expect(waitsForAdmin({ status: "agreed", pageMatch: "different" })).toBe(
-      true,
-    );
+    expect(waitsForAdmin({ ...compared, pageOutcomes })).toBe(true);
+    // Where the date is a namesake's too: his page asks nothing, hers does.
+    expect(
+      waitsForAdmin({
+        status: "agreed",
+        pageMatch: "same",
+        pageOutcomes: { ...pageOutcomes, fx0003: "confirmed" },
+      }),
+    ).toBe(true);
     for (const data of [
-      { status: "agreed", pageMatch: "same" },
-      { status: "agreed", pageMatch: null },
+      { ...compared, pageOutcomes: { fx0002: "queued", fx0003: "held" } },
+      { ...compared, pageOutcomes: { fx0002: "no_date" } },
+      // An upload named one more page: not compared since.
+      { status: "agreed", pageMatch: null, pageOutcomes },
+      { status: "agreed" },
       { status: "open" },
-      { status: "unreadable" },
-      { status: "withdrawn" },
+      { status: "unreadable", pageOutcomes },
+      { status: "withdrawn", pageOutcomes },
       undefined,
     ]) {
       expect(waitsForAdmin(data)).toBe(false);
@@ -207,6 +222,104 @@ describe("decideExtract", () => {
       agreed: null,
       decision: { verdict: "withdraw", uid: "admin-uid" },
       pageMatch: null,
+    });
+  });
+
+  describe("a crop that names several pages", () => {
+    /** His declaration, public with it, on the pages of two namesakes too. */
+    const his = {
+      status: "agreed",
+      agreed: { value: "1971-09-03", kind: "date", by: "readers", at: EARLIER },
+      pageMatch: "same",
+      pageRecheck: true,
+      pageOutcomes: { his: "confirmed", hers: "different", other: "different" },
+      personIds: ["his", "hers", "other"],
+    };
+    const takeOff = (pageId: string) =>
+      decide("wspolny", { verdict: "withdraw", pageId });
+
+    beforeEach(() => {
+      stored.set("declarationExtracts/wspolny", structuredClone(his));
+      for (const id of ["his", "hers", "other"]) {
+        stored.set(`nodes/${id}`, { type: "person" });
+      }
+    });
+
+    it("comes off the page it is taken back from, and stays on the others", async () => {
+      await expect(takeOff("hers")).resolves.toEqual({
+        id: "wspolny",
+        status: "agreed",
+        compare: false,
+      });
+      expect(crop("wspolny")).toEqual({
+        ...his,
+        pageOutcomes: { his: "confirmed", other: "different" },
+        personIds: ["his", "other"],
+        withdrawnFrom: { hers: { uid: "admin-uid", at: AT } },
+        updatedAt: AT,
+      });
+
+      // Off the other as well, nothing is left to compare it with again.
+      await takeOff("other");
+      expect(crop("wspolny")).toMatchObject({
+        status: "agreed",
+        agreed: his.agreed,
+        pageOutcomes: { his: "confirmed" },
+        pageMatch: "same",
+        pageRecheck: false,
+        personIds: ["his"],
+      });
+      expect(Object.keys(crop("wspolny").withdrawnFrom as Data)).toEqual([
+        "hers",
+        "other",
+      ]);
+      expect(waitsForAdmin(crop("wspolny"))).toBe(false);
+    });
+
+    it("comes off a page its id was merged into", async () => {
+      stored.set("nodes/hers-before", { type: "person", merged_into: "hers" });
+      stored.set("declarationExtracts/wspolny", {
+        ...his,
+        personIds: ["his", "hers-before", "other"],
+      });
+
+      await takeOff("hers");
+
+      expect(crop("wspolny").personIds).toEqual(["his", "other"]);
+    });
+
+    it("is withdrawn once it would be on no page", async () => {
+      await expect(
+        decide("inna-data", { verdict: "withdraw", pageId: "fx0002" }),
+      ).resolves.toMatchObject({ status: "withdrawn" });
+      expect(crop("inna-data")).toMatchObject({
+        agreed: null,
+        decision: { verdict: "withdraw", uid: "admin-uid" },
+      });
+    });
+
+    it("is not read otherwise, nor withdrawn whole, while the date is another page's", async () => {
+      for (const decision of [
+        { verdict: "date", value: "1971-03-09" },
+        { verdict: "unreadable" },
+        { verdict: "withdraw" },
+      ] as const) {
+        expect(await failure(decide("wspolny", decision))).toMatchObject({
+          statusCode: 409,
+          message: "To data innej strony: ten wycinek można tylko wycofać.",
+        });
+      }
+      expect(crop("wspolny")).toEqual(his);
+    });
+
+    it("is not taken off the page whose date it has, nor off one it does not name", async () => {
+      for (const pageId of ["his", "nobody"]) {
+        expect(await failure(takeOff(pageId))).toMatchObject({
+          statusCode: 409,
+          message: "Ten wycinek ktoś już rozstrzygnął.",
+        });
+      }
+      expect(crop("wspolny")).toEqual(his);
     });
   });
 

@@ -56,7 +56,7 @@
       </AdminRowFact>
     </template>
 
-    <p v-if="!decidable" class="drev__settled" data-crop-settled>
+    <p v-if="settledNote" class="drev__settled" data-crop-settled>
       {{ settledNote }}
     </p>
     <div class="drev__grid">
@@ -240,7 +240,11 @@
     </div>
 
     <template v-if="decidable" #footer>
-      <form class="drev__settle" @submit.prevent="settleTyped">
+      <form
+        v-if="!ofAnother"
+        class="drev__settle"
+        @submit.prevent="settleTyped"
+      >
         <v-text-field
           v-model="typed"
           class="drev__field"
@@ -268,6 +272,7 @@
         </v-btn>
       </form>
       <v-btn
+        v-if="!ofAnother"
         class="drev__decision"
         variant="outlined"
         :prepend-icon="mdiEyeOffOutline"
@@ -351,9 +356,9 @@ import { shortWarsawTime } from "~~/shared/jobs";
  * crops is a list of handwriting nobody asked to see yet - with what readers
  * typed, the pages it is for and the whole form on BIP. The decisions are
  * the reader's three, made final: a date, "unreadable", or taking the crop
- * back when it is not this person's. The row only asks for them; the page
- * sends them and reloads, as `FeedbackReportRow` leaves its writes to
- * /admin/opinie. */
+ * back when it is not this person's - the only one offered where the date is
+ * another page's. The row only asks for them; the page sends them and reloads,
+ * as `FeedbackReportRow` leaves its writes to /admin/opinie. */
 const props = withDefaults(
   defineProps<{
     row: DeclarationReviewRow;
@@ -364,7 +369,7 @@ const props = withDefaults(
     /** The page the reading is compared with, where the row is listed under
      * one person (a held publication's crops); else the crop's first page. */
     pageId?: string;
-    /** False for a crop settled already, which nobody decides here. */
+    /** False for a crop nobody decides here now. */
     decidable?: boolean;
   }>(),
   { busy: null, pageId: undefined, decidable: true },
@@ -385,16 +390,22 @@ const firstPerson = computed(
     null,
 );
 
-/** Of a settled crop: the page whose date it is, which is why it holds this
- * one, and why it is not this list's to decide. */
+/** Whether the crop gives another page's date: the declaration is that
+ * person's, so the reading stands, and it can only be taken off this page. */
+const ofAnother = computed(
+  () =>
+    !!props.row.agreed &&
+    props.row.people.some(
+      (person) =>
+        person.id !== props.pageId && person.birthDate === props.row.agreed,
+    ),
+);
+
+/** The other page is not named: a crop's pages are namesakes'. The list of
+ * them beside the crop has its date. */
 const settledNote = computed(() => {
-  const owner = props.row.people.find(
-    (person) =>
-      person.id !== props.pageId && person.birthDate === props.row.agreed,
-  );
-  return owner
-    ? `To wycinek strony ${owner.name}: zgadza się z jej datą.`
-    : "Ten wycinek jest już rozstrzygnięty.";
+  if (ofAnother.value) return "To wycinek innej strony: zgadza się z jej datą.";
+  return props.decidable ? null : "Ten wycinek czeka na porównanie ze stroną.";
 });
 
 const difference = computed(() =>

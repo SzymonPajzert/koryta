@@ -56,6 +56,7 @@ import {
   DECLARATION_ACTOR,
   nameFitsPage,
   PEOPLE_IMPORT_WINDOW,
+  sumUpOutcomes,
   type DrainResult,
   type LocalOffice,
   type PageMatch,
@@ -325,15 +326,7 @@ export async function matchPages(
     changed = wrote || changed;
   }
 
-  const pageMatch: PageMatch =
-    born.length > 0
-      ? "same"
-      : Object.values(outcomes).includes("different")
-        ? "different"
-        : "no_date";
-  const pageRecheck = Object.values(outcomes).some(
-    (outcome) => outcome === "no_date" || outcome === "different",
-  );
+  const { pageMatch, pageRecheck } = sumUpOutcomes(outcomes);
   if (
     extract.pageMatch !== pageMatch ||
     extract.pageRecheck !== pageRecheck ||

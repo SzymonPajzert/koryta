@@ -1185,6 +1185,27 @@ export type PageOutcome = (typeof pageOutcomes)[number];
  * when any page has the date, else `different` when any has another one. */
 export type PageMatch = "same" | "different" | "no_date";
 
+/** The outcomes of a crop's pages as the crop keeps them summed up: its match,
+ * and whether it is compared again later (`pageRecheck`), since the import may
+ * bring an undated page a date and a reviewer may correct another's. */
+export function sumUpOutcomes(
+  outcomes: Readonly<Record<string, PageOutcome>>,
+): {
+  pageMatch: PageMatch;
+  pageRecheck: boolean;
+} {
+  const said = Object.values(outcomes);
+  const different = said.includes("different");
+  const undated = said.includes("no_date");
+  const matched = said.some(
+    (outcome) => outcome !== "different" && outcome !== "no_date",
+  );
+  return {
+    pageMatch: matched ? "same" : different ? "different" : "no_date",
+    pageRecheck: different || undated,
+  };
+}
+
 /** Why a relation of an automatically published page stayed off the site: its
  * company is a draft, or it fails the rule the people import uses for jobs it
  * puts live without a reviewer (`waitingEdgeRefusal` in
@@ -1297,9 +1318,8 @@ export type DeclarationReviewRow = {
   updatedAt: string;
 };
 
-/** A crop that gives a page another date, as its row lists it: whether an
- * admin can still decide it here, or it was settled already, as another
- * page's declaration with that page's date. */
+/** A crop that gives a page another date, as the page's row lists it, and
+ * whether an admin can decide it there. */
 export type HeldCropRow = DeclarationReviewRow & { decidable: boolean };
 
 /** A page some of whose declarations give another birth date than its own, as

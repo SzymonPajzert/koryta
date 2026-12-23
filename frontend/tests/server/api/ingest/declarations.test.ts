@@ -706,6 +706,30 @@ describe("api/ingest/declarations", () => {
     expect(mockMatchAndDrain.mock.calls[0]![1]).toEqual([`${SHA}-p0`]);
   });
 
+  it("does not bring back a page an admin took the crop off", async () => {
+    stored["nodes/namesake"] = { type: "person", name: "Anna Kowalska" };
+    const both = candidacy({ kids: ["kowalska", "namesake"] });
+    await send({ candidacies: [both], extracts: [extract()] });
+    stored[EXTRACT] = {
+      ...stored[EXTRACT],
+      status: "agreed",
+      agreed: { value: "1979-07-15", kind: "date", by: "readers" },
+      answerCount: 2,
+      personIds: ["kowalska"],
+      withdrawnFrom: { namesake: { uid: "admin-uid" } },
+      pageMatch: "same",
+    };
+    mockMatchAndDrain.mockClear();
+
+    await send({ candidacies: [both], extracts: [extract()] });
+
+    expect(stored[EXTRACT]).toMatchObject({
+      personIds: ["kowalska"],
+      pageMatch: "same",
+    });
+    expect(mockMatchAndDrain).not.toHaveBeenCalled();
+  });
+
   it("leaves a settled crop sent again for the same pages as it was", async () => {
     await send({ candidacies: [candidacy()], extracts: [extract()] });
     stored[EXTRACT] = {

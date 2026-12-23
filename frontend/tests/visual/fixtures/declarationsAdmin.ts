@@ -484,7 +484,7 @@ export function heldCrops(row: DeclarationPublicationRow): HeldCropRow[] {
 }
 
 /** The same, when the crop is a namesake's: settled on the date of another
- * page it names, so it is not this page's to decide. */
+ * page it names, so all there is to do is take it off this one. */
 export function heldCropsOfAnother(
   row: DeclarationPublicationRow,
 ): HeldCropRow[] {
@@ -492,12 +492,11 @@ export function heldCropsOfAnother(
   return [
     {
       ...crop!,
-      decidable: false,
       people: [
         ...crop!.people,
         {
           id: fakeId(4000),
-          name: "Jan Imiennikowski",
+          name: row.name,
           published: true,
           birthDate: crop!.agreed,
         },

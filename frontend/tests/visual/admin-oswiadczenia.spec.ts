@@ -371,7 +371,7 @@ test(
 );
 
 /** A page held for a conflicting reading whose crop is a namesake's: the crop
- * is shown without its decisions, and no recheck is offered. */
+ * says whose it is, and all there is to do is take it off this page. */
 test(
   "admin-oswiadczenia-inna-data-cudzy",
   OSWIADCZENIA,
@@ -380,7 +380,7 @@ test(
     await openOverview(page, declarationOverview);
     const row = await openRow(page, "#wstrzymane", OF_ANOTHER.personId);
 
-    await expect(row.locator("[data-hold-crops-others]")).toBeVisible();
+    await expect(row.locator("[data-crop-settled]")).toBeVisible();
     const image = row.locator("[data-crop] img").first();
     await expect(image).toBeVisible({ timeout: 30_000 });
     await expect
@@ -390,7 +390,10 @@ test(
         ),
       )
       .toBe(true);
-    await expect(row.locator("[data-hold-recheck]")).toHaveCount(0);
+    await expect(row.locator("[data-withdraw]")).toBeVisible();
+    await expect(row.locator("[data-settle], [data-unreadable]")).toHaveCount(
+      0,
+    );
 
     await readyForElementShot(page);
     await expect(row).toHaveScreenshot(
