@@ -1454,7 +1454,7 @@ def main():
 
     # The recount sends nothing: it asks the site to recount what it holds.
     if args.type == "computeNodes":
-        entities = [{}]
+        entities: list[dict] = [{}]
     else:
         entities = read_payloads_filtered(args)
     print(f"Query returned {len(entities)} rows.", file=sys.stderr)
