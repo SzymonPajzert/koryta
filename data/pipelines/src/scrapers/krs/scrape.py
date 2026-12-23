@@ -27,6 +27,11 @@ from scrapers.krs.list import WITHOUT_PESEL, CompaniesKRS, PeopleKRS
 from scrapers.krs.odpis_people import PeopleKRSCombined, odpis_days
 from scrapers.krs.people_parsing import is_not_found
 from scrapers.krs.public_owners import CompaniesPublicByRegister
+from scrapers.krs.researched_owners import (
+    PUBLIC_FOUNDERS,
+    PUBLIC_MEMBERS,
+    RESEARCHED_OWNERS,
+)
 from scrapers.krs.updates import KRSUpdates, latest_changes
 from scrapers.stores import (
     CloudStorage,
@@ -1386,9 +1391,11 @@ class ScrapeRejestrIO(Pipeline[RejestrIOQuery]):
             )
             from_register = set(scraped.loc[method.str.startswith("api_krs"), "krs"])
         companies = self.companies.read_or_process(ctx)
-        named = set()
+        # What only our own tables name is owed one too: no feed lists Wodny
+        # Park Warszawianka (0000039836), so its founder had no row to reach.
+        named = {*RESEARCHED_OWNERS, *PUBLIC_FOUNDERS, *PUBLIC_MEMBERS}
         if companies is not None and "krs" in companies:
-            named = {str(krs).zfill(10) for krs in companies["krs"]}
+            named |= {str(krs).zfill(10) for krs in companies["krs"]}
         missing = (from_rejestrio | named) - from_register
         print(
             f"Companies with no register entry: {len(missing)} "
