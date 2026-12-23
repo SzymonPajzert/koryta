@@ -8,6 +8,7 @@ const install = () => (chunkReload as unknown as () => void)();
 describe("chunk-reload plugin", () => {
   afterEach(() => {
     vi.useRealTimers();
+    vi.unstubAllGlobals();
     sessionStorage.removeItem(GUARD);
   });
 
@@ -41,5 +42,17 @@ describe("chunk-reload plugin", () => {
     } finally {
       Object.defineProperty(globalThis, "sessionStorage", storage);
     }
+  });
+
+  it("lets the clear go in a browser that refuses storage", () => {
+    vi.useFakeTimers({ toFake: ["setTimeout"] });
+    install();
+
+    vi.stubGlobal("sessionStorage", {
+      removeItem: () => {
+        throw new DOMException("The operation is insecure.", "SecurityError");
+      },
+    });
+    expect(() => vi.advanceTimersByTime(10_000)).not.toThrow();
   });
 });
