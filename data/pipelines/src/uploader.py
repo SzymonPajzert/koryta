@@ -71,6 +71,10 @@ OUTCOME_RANK: dict[str, int] = {"unchanged": 0, "updated": 1, "created": 2}
 #: notices; bounded, it is one person's failure and the run goes on.
 REQUEST_TIMEOUT = 120
 
+#: Seconds the region upload may take: every region and urząd in one request,
+#: so as long as the site gives any.
+REGION_TIMEOUT = 300
+
 #: How much of a refused request's answer an error keeps: enough for the
 #: site's message, not its whole error page.
 ERROR_TEXT_CHARS = 300
@@ -1361,7 +1365,9 @@ class RegionUploader(Uploader):
         max_new = getattr(self.args, "max_new", None)
         if max_new is not None:
             body["maxCreated"] = max_new
-        resp = self.post(url, json.dumps(body, cls=NumpyEncoder))
+        resp = self.post(
+            url, json.dumps(body, cls=NumpyEncoder), timeout=REGION_TIMEOUT
+        )
         if resp.status_code not in (200, 201):
             print(f"FAILED ({resp.status_code}): {resp.text}", file=sys.stderr)
             raise IngestRefused(

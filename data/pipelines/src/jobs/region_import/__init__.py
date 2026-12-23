@@ -160,6 +160,7 @@ def run(args: argparse.Namespace) -> int:
     try:
         uploader.submit_results(rows)
     except Exception as error:
+        print(f"The upload failed: {one_line(error)}", file=sys.stderr)
         status.finish("failed", errors=[one_line(error)], exit_code=EXIT_FAILED)
         return EXIT_FAILED
 

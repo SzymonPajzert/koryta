@@ -65,6 +65,8 @@ class World:
     def __init__(self):
         self.rows: list[dict] | BaseException = list(ROWS)
         self.status = 200
+        #: What the request raised in place of an answer.
+        self.unanswered: Exception | None = None
         self.answer: dict = {
             "regions": {
                 "sent": 1,
@@ -104,6 +106,8 @@ def world(monkeypatch) -> World:
 
         def post(url, data, *args, **kwargs):
             w.posts.append((url, json.loads(data)))
+            if w.unanswered is not None:
+                raise w.unanswered
             response = MagicMock(status_code=w.status, text="refused")
             response.json.return_value = w.answer
             return response
@@ -208,6 +212,15 @@ def test_a_refused_upload_fails_the_run(world):
     ending = world.run().ending()
     assert ending["state"] == "failed"
     assert ending["errors"]
+
+
+def test_a_request_with_no_answer_fails_the_run_and_says_so(world, capsys):
+    world.unanswered = TimeoutError("read timed out")
+
+    assert job.main([]) == job.EXIT_FAILED
+
+    assert "read timed out" in capsys.readouterr().err
+    assert world.run().ending()["state"] == "failed"
 
 
 def test_outputs_it_cannot_read_fail_it_before_anything_is_sent(world):
