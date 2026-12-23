@@ -701,15 +701,14 @@ const railChips = computed<DressedChip[]>(() =>
  * form of each of these is the chip's own `short` label from
  * `shared/queryUrl`, so the two never drift.
  *
- * `hideVoted` is named after the setting rather than after the parameter: „+
- * Głosy” beside „+ Min. głosy” gave the reader two shortcuts saying the same
- * word, and the only way to tell them apart was to open one - the exact cost
- * the work row exists to remove. */
+ * Each says what setting it does rather than what its parameter is called:
+ * „+ Głosy” would make the reader open it to find out, which is the cost the
+ * work row exists to remove. */
 const VERIFICATION_SHORTCUTS = [
   { key: "visibility", label: "Widoczność" },
   { key: "hideVoted", label: "Bez ocenionych" },
   { key: "minEmploymentDate", label: "Od kiedy" },
-  { key: "minVotes", label: "Min. głosy" },
+  { key: "minVotes", label: "Min. wynik" },
 ] as const;
 
 const workRowFilters = computed(() =>

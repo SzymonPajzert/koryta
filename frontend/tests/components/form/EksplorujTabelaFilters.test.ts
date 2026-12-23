@@ -410,24 +410,21 @@ describe("the query bar's work row", () => {
         "Widoczność",
         "Bez ocenionych",
         "Od kiedy",
-        "Min. głosy",
+        "Min. wynik",
       ]),
     );
   });
 
-  /** „+ Głosy” next to „+ Min. głosy” made the reader open one of them to find
-   * out which was which - the cost the work row exists to remove. The unset
-   * shortcut is named after what setting it does, exactly as its chip is. */
+  /** „+ Głosy” made the reader open it to find out what it sets - the cost the
+   * work row exists to remove. The unset shortcut is named after what setting
+   * it does, exactly as its chip is. */
   it("names each shortcut after what it sets", async () => {
     const wrapper = await mount({ showProgress: true });
 
     const labels = workRow(wrapper)
       .findAll(".v-btn")
       .map((button) => button.text());
-    expect(labels).not.toContain("Głosy");
-    expect(labels.filter((label) => label.includes("głos"))).toEqual([
-      "Min. głosy",
-    ]);
+    expect(labels.filter((label) => /głos/i.test(label))).toEqual([]);
   });
 
   it("turns a set filter into a chip and takes its shortcut away", async () => {
@@ -462,7 +459,7 @@ describe("the query bar's work row", () => {
     await workRow(wrapper).get(".v-chip").trigger("click");
     await nextTick();
 
-    expect(openOverlayText()).toContain("Min. głosy łącznie");
+    expect(openOverlayText()).toContain("Min. wynik");
     // Exactly that one control, not the whole panel.
     expect(openOverlayText()).not.toContain("Region osoby");
   });
