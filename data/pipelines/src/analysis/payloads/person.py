@@ -12,6 +12,7 @@ import pandas as pd
 
 from analysis.extract import Extract, category_companies
 from analysis.payloads.election import get_election_type
+from analysis.payloads.pages import PagesPKW
 from analysis.payloads.priority import MISSING, Pick, prioritised
 from analysis.payloads.site import (
     BY_NAME_AND_DATE,
@@ -22,6 +23,7 @@ from analysis.payloads.site import (
     day_of,
     election_kind,
     field,
+    is_live,
     register_entry,
 )
 from analysis.payloads.target import (
@@ -65,6 +67,7 @@ class PeoplePayloads(Pipeline[Person]):
     volatile = True
 
     people: Extract
+    pages: PagesPKW
     _snapshot: SiteSnapshot | None = None
     _prints: dict[str, frozenset[str]] | None = None
 
@@ -285,9 +288,10 @@ class PeoplePayloads(Pipeline[Person]):
         snapshot = self.site_snapshot(ctx)
         payloads = self.payloads_of(ctx, people_df, snapshot)
         report_collapsed_people()
+        on_site = matching_one_page(payloads, snapshot)
         return prioritised(
             missing_from_koryta(payloads, snapshot),
-            matching_one_page(payloads, snapshot),
+            on_site + self.page_payloads(ctx, snapshot, on_site),
             snapshot,
             public_krs=self.people.public_companies(ctx),
             published_ids=self.published_people(ctx),
@@ -306,6 +310,32 @@ class PeoplePayloads(Pipeline[Person]):
                 if group.of_declarations
             },
         )
+
+    def page_payloads(
+        self, ctx: Context, snapshot: SiteSnapshot, on_site: list[Person]
+    ) -> list[Person]:
+        """The PKW candidacies of the pages no register person stands for
+        (`PagesPKW`), a payload a page, less the pages `on_site` names.
+
+        With no parties, and no main one for a published page: it would show
+        them before anybody has looked at the candidacies they come from. It
+        takes a candidacy's when a reviewer approves it."""
+        reached = {person.korytaId for person in on_site}
+        payloads = [
+            Person(
+                name=row["name"],
+                companies=[],
+                elections=_extract_elections(row),
+                sources=[],
+                korytaId=row["koryta_id"],
+            )
+            for _, row in self.pages.read_or_process(ctx).iterrows()
+            if row["koryta_id"] not in reached
+        ]
+        for payload in payloads:
+            if not is_live(snapshot.people_by_id.get(str(payload.korytaId), {})):
+                payload.mainParty = main_party_on_page(snapshot, payload)
+        return matching_one_page(payloads, snapshot)
 
     def group_companies(self, ctx: Context, group: Group) -> frozenset[str]:
         """The KRS numbers of a priority group's companies: its category's,
