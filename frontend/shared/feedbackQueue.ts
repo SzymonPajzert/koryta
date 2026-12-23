@@ -23,6 +23,10 @@ export const QUEUE_STEP = 1024;
  * than the team is writing them. */
 export const OPEN_CAP = 500;
 
+/** The writer filter's value (`/admin/opinie?author=`) for the reports sent
+ * without signing in; any other value is a uid. */
+export const ANONYMOUS_WRITER = "anonim";
+
 /** Settled means nobody has to read it again: it was dealt with, or a decision
  * was made not to. "W trakcie" is still work in the queue. Spelled out per
  * status so that a new one does not compile until it is put on a side - the

@@ -53,12 +53,30 @@
       <!-- What it shows, not what it counts: the numbers, the "#1" on a row
            and "Do kolejki" all go by the whole queue, so a report keeps its
            place whichever of these is on. -->
-      <FeedbackFilterChips
-        v-if="items.length > 0"
-        v-model="source"
-        :options="sourceOptions"
-        class="mb-2"
-      />
+      <div
+        v-if="items.length > 0 || author"
+        class="d-flex align-center flex-wrap ga-2 mb-2"
+      >
+        <FeedbackFilterChips
+          v-if="items.length > 0"
+          v-model="source"
+          :options="sourceOptions"
+        />
+        <!-- One writer's reports, as /admin/rewizje has one author's
+             proposals. No list of writers to pick from: the way in is
+             „Czekają na odpowiedź” on /admin. -->
+        <v-chip
+          v-if="author"
+          closable
+          variant="tonal"
+          data-author-filter
+          @click:close="author = null"
+        >
+          <span class="mr-1">Tylko:</span>
+          <UserChip v-if="author !== ANONYMOUS_WRITER" :uid="author" />
+          <template v-else>anonimowe</template>
+        </v-chip>
+      </div>
 
       <template v-for="section in sections" :key="section.key">
         <template v-if="section.count > 0">
@@ -132,7 +150,7 @@ import { computed, nextTick, onMounted, reactive, ref, watch } from "vue";
 import { mdiCheck, mdiChevronDown, mdiChevronUp, mdiSort } from "@mdi/js";
 import { useFeedbackAdmin } from "~/composables/feedbackAdmin";
 import { useQueryFilters } from "~/composables/queryFilters";
-import { OPEN_CAP } from "~~/shared/feedbackQueue";
+import { ANONYMOUS_WRITER, OPEN_CAP } from "~~/shared/feedbackQueue";
 import type { Feedback } from "~~/shared/model";
 
 definePageMeta({
@@ -190,7 +208,7 @@ const setOpen = (id: string, open: boolean) =>
 type Source = "wszystkie" | "zgloszenia" | "qa";
 const SOURCES: readonly Source[] = ["wszystkie", "zgloszenia", "qa"];
 
-const { choiceFilter } = useQueryFilters();
+const { choiceFilter, stringFilter } = useQueryFilters();
 const sourceParam = choiceFilter<Source>("zrodlo", "wszystkie");
 /** Anything the url says that is not a view is the default one. */
 const source = computed<Source>({
@@ -199,16 +217,29 @@ const source = computed<Source>({
   set: (value) => (sourceParam.value = value),
 });
 
+/** Whose reports: a uid, or `ANONYMOUS_WRITER` for the ones sent without
+ * signing in. Like the source, it narrows the view and not the queue. */
+const author = stringFilter("author");
+
+const writtenBy = (item: Feedback) =>
+  !author.value ||
+  (author.value === ANONYMOUS_WRITER
+    ? !item.userUid
+    : item.userUid === author.value);
+
 const fromQa = (item: Feedback) => !!item.context.qa;
 
 const shows = (item: Feedback) =>
-  source.value === "wszystkie" || fromQa(item) === (source.value === "qa");
+  writtenBy(item) &&
+  (source.value === "wszystkie" || fromQa(item) === (source.value === "qa"));
 
-/** Counted over what is still open - the closed ones have their own count on
- * the fold. */
+/** Counted over what is still open, from the writer picked if one is - the
+ * closed ones have their own count on the fold. */
 const sourceOptions = computed(
   (): { value: Source; title: string; count: number }[] => {
-    const open = [...requests.value, ...inbox.value, ...queue.value];
+    const open = [...requests.value, ...inbox.value, ...queue.value].filter(
+      writtenBy,
+    );
     const qa = open.filter(fromQa).length;
     return [
       { value: "wszystkie", title: "Wszystkie", count: open.length },
@@ -294,9 +325,10 @@ async function focusTarget() {
   }
   if (!shows(item)) {
     // Replaced rather than pushed, and with the hash kept: the link is where
-    // the reader went, the filter is only in its way.
+    // the reader went, the filters are only in its way.
     const query = { ...route.query };
     delete query.zrodlo;
+    delete query.author;
     await router.replace({ query, hash: route.hash });
   }
   if (sectionOf(item) === "closed") showClosed.value = true;
