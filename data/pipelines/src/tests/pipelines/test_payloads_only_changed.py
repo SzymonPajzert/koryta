@@ -35,6 +35,7 @@ from analysis.payloads.site import (
     mandate_end,
 )
 from entities.composite import Election, Person
+from entities.kbw import UNKNOWN_END_REASON
 from scrapers.koryta.download import EDGE_FIELDS, KorytaNodes
 from scrapers.stores import Context, Pipeline, ProcessPolicy
 
@@ -822,12 +823,26 @@ def test_a_seat_taken_over_already_stored_is_dropped():
     assert snapshot.changes(payload(elections=[TAKEN_OVER_RUN])) == []
 
 
-def test_a_reason_without_its_day_is_not_written():
-    """`createElection` stores a reason only with the day the mandate ended."""
+def test_the_reason_of_an_end_without_a_day_is_written_once():
+    undated = dict(CANDIDACY, elected=True, end_reason=UNKNOWN_END_REASON)
     snapshot = SiteSnapshot(nodes(), edges(STORED_WON))
-    reason_only = dict(CANDIDACY, elected=True, end_reason="zrzeczenie się mandatu")
+    assert snapshot.changes(payload(elections=[undated])) == [ENRICHED_CANDIDACY]
 
-    assert snapshot.changes(payload(elections=[reason_only])) == []
+    stored = dict(STORED_WON, end_reason=UNKNOWN_END_REASON)
+    snapshot = SiteSnapshot(nodes(), edges(stored))
+    assert snapshot.changes(payload(elections=[undated])) == []
+
+
+def test_a_reason_is_written_over_an_unknown_one_and_not_the_other_way_round():
+    stored = dict(STORED_WON, end_reason=UNKNOWN_END_REASON)
+    snapshot = SiteSnapshot(nodes(), edges(stored))
+    known = dict(CANDIDACY, elected=True, end_reason=ENDING["end_reason"])
+    assert snapshot.changes(payload(elections=[known])) == [ENRICHED_CANDIDACY]
+
+    stored = dict(STORED_WON, end_reason=ENDING["end_reason"])
+    snapshot = SiteSnapshot(nodes(), edges(stored))
+    unknown = dict(CANDIDACY, elected=True, end_reason=UNKNOWN_END_REASON)
+    assert snapshot.changes(payload(elections=[unknown])) == []
 
 
 def test_the_export_carries_every_annotation_of_a_candidacy():

@@ -221,8 +221,8 @@ const electionRequestSchema = z.object({
    * as long as it went undeclared. */
   elected: z.boolean().optional(),
   /** From KBW's „zmiany w składach” (decision on 2026-11-29): the day the
-   * mandate won in this candidacy ended before its term did, and why. Sent on
-   * a won candidacy only, the reason only with the day. */
+   * mandate won in this candidacy ended before its term did, and why. The
+   * reason comes alone where KBW gives no day. */
   end_date: fullDay(),
   end_reason: z.string().optional(),
   /** The day a candidate who lost the vote took over a seat that fell vacant.

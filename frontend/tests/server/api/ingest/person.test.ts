@@ -11,6 +11,7 @@ import {
 } from "../../../../server/utils/edges";
 import { logger } from "firebase-functions/logger";
 import handler from "../../../../server/api/ingest/person.post";
+import { UNKNOWN_END_REASON } from "../../../../shared/electionDays";
 import { generateChunksLower } from "../../../../shared/search";
 
 // Mock dependencies
@@ -408,13 +409,16 @@ describe("api/ingest/person", () => {
       });
     });
 
-    it("stores no reason without the day the mandate ended", async () => {
+    it("stores the reason alone where nobody gives the day", async () => {
       const written = await newCandidacy({
         elected: true,
-        end_reason: "zrzeczenie się mandatu",
+        end_reason: UNKNOWN_END_REASON,
       });
 
-      expect(written).not.toHaveProperty("end_reason");
+      expect(written).toMatchObject({
+        elected: true,
+        end_reason: UNKNOWN_END_REASON,
+      });
       expect(written).not.toHaveProperty("end_date");
     });
 
@@ -1774,6 +1778,21 @@ describe("api/ingest/person", () => {
         expect(call[3]).toMatchObject({ id: "stored-0" });
         expect(call[4]).toEqual({ ...ended, committee: "KWW Nasza Gmina" });
         expect(result.elections).toEqual(placedOnStored);
+      });
+
+      it("dates and explains an end stored without a day or a reason", async () => {
+        personWithStoredEdges([{ ...won, end_reason: UNKNOWN_END_REASON }]);
+        mockReadBody.mockResolvedValue(
+          payload({ ...ending, committee: "KWW Nasza Gmina" }),
+        );
+
+        await handler({} as any);
+
+        // Both go out at once, whatever else the row leaves for a reviewer.
+        const [written] = vi.mocked(createRevisionTransaction).mock.calls;
+        expect(written![3]).toMatchObject({ id: "stored-0" });
+        expect(written![4]).toEqual(ended);
+        expect(written![5]).toMatchObject({ approve: true });
       });
 
       it("fills in an end the edit form saved on the vote day", async () => {

@@ -30,6 +30,7 @@ import pandas as pd
 import regex
 
 from entities.company_categories import REGISTER_FACTS
+from entities.kbw import UNKNOWN_END_REASON
 from scrapers.koryta.download import KorytaEdges, KorytaNodes
 from scrapers.pkw.elections import OTHER_PARTY, party_key, party_sort_key
 from scrapers.stores import Context
@@ -566,6 +567,8 @@ def learns(
     before = field(stored, name)
     if before is None:
         return True
+    if specifies(name, before, after):
+        return True
     return name in semantics(incoming.get("type")).restated and before != after
 
 
@@ -582,19 +585,22 @@ def edge_identity(edge: typing.Mapping[str, typing.Any]) -> tuple:
 def narrows(name: str, stored: typing.Any, incoming: typing.Any) -> bool:
     """Whether the stored value says what the incoming one says, more precisely.
 
-    Only the office has such a pair: a reviewer who told the site which council
-    a "Samorząd" candidacy was for has not contradicted the payload's
-    "Samorząd". The other way round is `specifies`. See `narrows` in
-    `frontend/server/utils/edges.ts`.
+    A reviewer who told the site which council a "Samorząd" candidacy was for
+    has not contradicted the payload's "Samorząd", nor has one who said why a
+    mandate ended contradicted its `UNKNOWN_END_REASON`. The other way round is
+    `specifies`. See `narrows` in `frontend/server/utils/edges.ts`.
     """
     return specifies(name, incoming, stored)
 
 
 def specifies(name: str, stored: typing.Any, incoming: typing.Any) -> bool:
     """Whether the incoming value names the office a stored candidacy only says
-    was local - a blank the ingest fills in, writing the office over the word.
-    See `specifies` in `frontend/server/utils/edges.ts`.
+    was local, or the reason it only calls unknown - a blank the ingest fills
+    in, writing over the word. See `specifies` in
+    `frontend/server/utils/edges.ts`.
     """
+    if name == "end_reason":
+        return stored == UNKNOWN_END_REASON and incoming not in (None, "", stored)
     return (
         name == "position"
         and stored == UNNAMED_LOCAL_OFFICE
@@ -1861,12 +1867,9 @@ def candidacy_edge(
         edge["elected"] = True
     # A mandate that ended early and why, and a seat taken over from the list,
     # as `createElection` writes them.
-    if field(election, "end_date") is not None:
-        edge["end_date"] = election["end_date"]
-        if field(election, "end_reason") is not None:
-            edge["end_reason"] = election["end_reason"]
-    if field(election, "seat_from") is not None:
-        edge["seat_from"] = election["seat_from"]
+    for name in ("end_date", "end_reason", "seat_from"):
+        if field(election, name) is not None:
+            edge[name] = election[name]
     # PKW's statements, as `createElection` writes them.
     for name in ("party_member", "supported_by"):
         if election.get(name):

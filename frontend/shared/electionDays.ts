@@ -153,6 +153,11 @@ export function mandateEnd(
   return endDate;
 }
 
+/** The `end_reason` of a seat KBW lists as given up with neither a day nor a
+ * reason: it was not held to the end of its term, and there is no more to say
+ * of it. Mirrors `UNKNOWN_END_REASON` in data/pipelines/src/entities/kbw.py. */
+export const UNKNOWN_END_REASON = "nieznany";
+
 /** One general election, the way /eksploruj/tabela filters people by it:
  * `parliament-2023`, `local-2024`, `european-2019`.
  *

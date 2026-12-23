@@ -22,6 +22,7 @@ import {
   type EdgeCopy,
   type EdgeLike,
 } from "../../../server/utils/edges";
+import { UNKNOWN_END_REASON } from "../../../shared/electionDays";
 
 const owns: EdgeLike = { source: "a", target: "b", type: "owns" };
 const spell: EdgeLike = {
@@ -626,6 +627,26 @@ describe("a mandate that ended, and a seat taken over", () => {
     expect(
       enrichedEdge({ ...ended }, { ...later, committee: kww }),
     ).toMatchObject({ end_date: "2024-06-04", committee: kww });
+  });
+
+  it("take a reason over an unknown one, and never the other way round", () => {
+    const undated: EdgeLike = { ...won, end_reason: UNKNOWN_END_REASON };
+    expect(edgeRelation(won, undated)).toBe("enriches");
+    expect(edgeRelation(undated, undated)).toBe("same");
+
+    expect(edgeRelation(undated, ended)).toBe("enriches");
+    expect(addsOnlyRecordedFacts(undated, ended)).toBe(true);
+    expect(enrichedEdge({ ...undated }, ended)).toEqual(ended);
+    expect(
+      withRecordedFacts({ ...undated }, { ...ended, committee: kww }),
+    ).toEqual(ended);
+
+    expect(edgeRelation(ended, undated)).toBe("same");
+    expect(enrichedEdge({ ...ended }, undated)).toEqual(ended);
+    // A copy whose form left the reason blank has none to give.
+    expect(enrichedEdge({ ...undated }, { ...won, end_reason: "" })).toEqual(
+      undated,
+    );
   });
 
   it("stay off once somebody cleared them", () => {

@@ -1,7 +1,9 @@
 import pandas as pd
+import pytest
 
 from analysis.payloads.person import _extract_elections
 from analysis.people_pkw_merged import with_mandate_changes
+from entities.kbw import UNKNOWN_END_REASON
 
 
 def pkw(**fields) -> pd.DataFrame:
@@ -42,10 +44,29 @@ def test_an_end_reaches_its_candidacy_whatever_the_spelling_of_its_columns():
     assert pd.isna(row["seat_from"])
 
 
-def test_an_undated_change_says_nothing():
-    changes = pd.DataFrame([change("ended", None, "zrzeczenie się mandatu")])
+@pytest.mark.parametrize(
+    ("reason", "said"),
+    [
+        ("zrzeczenie się mandatu", "zrzeczenie się mandatu"),
+        (None, UNKNOWN_END_REASON),
+    ],
+)
+def test_an_end_nothing_dates_has_its_reason_alone(reason, said):
+    changes = pd.DataFrame([change("ended", None, reason)])
     [row] = with_mandate_changes(pkw(), changes).to_dict("records")
-    assert pd.isna(row["mandate_end"]) and pd.isna(row["end_reason"])
+    assert pd.isna(row["mandate_end"]) and row["end_reason"] == said
+
+
+def test_a_dated_end_without_a_reason_has_none():
+    changes = pd.DataFrame([change("ended", "2024-05-31")])
+    [row] = with_mandate_changes(pkw(), changes).to_dict("records")
+    assert row["mandate_end"] == "2024-05-31" and pd.isna(row["end_reason"])
+
+
+def test_a_seat_taken_over_on_an_unknown_day_says_nothing():
+    changes = pd.DataFrame([change("took_over", None)])
+    [row] = with_mandate_changes(pkw(), changes).to_dict("records")
+    assert pd.isna(row["seat_from"]) and pd.isna(row["end_reason"])
 
 
 def test_another_committees_candidacy_is_not_touched():
@@ -84,6 +105,12 @@ def test_the_payload_says_when_and_why_a_mandate_ended():
         "zrzeczenie się mandatu",
         None,
     )
+
+
+def test_the_payload_gives_the_reason_of_an_end_without_a_day():
+    [election] = elections(candidacy_success="TRUE", end_reason=UNKNOWN_END_REASON)
+    assert (election.elected, election.end_date) == (True, None)
+    assert election.end_reason == UNKNOWN_END_REASON
 
 
 def test_a_seat_taken_over_is_sent_as_won():

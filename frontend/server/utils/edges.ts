@@ -5,6 +5,7 @@ import {
   electionKind,
   electionKindsIn,
   mandateEnd,
+  UNKNOWN_END_REASON,
 } from "../../shared/electionDays";
 
 /** What kind of assertion an edge type makes, which is what decides when two of
@@ -431,14 +432,17 @@ export function isLocalOffice(position: unknown): position is string {
 /** Whether a stored value says what the incoming one says, only more
  * precisely.
  *
- * The office is the one field with such a pair. The relation dialogs let a
+ * The office is a field with such a pair. The relation dialogs let a
  * reader say which council a „Samorząd" candidacy was for, and a candidacy
  * narrowed down to „Rada gminy" still asserts everything the pipeline's row
  * does. Read as a disagreement, the next run would store that row beside it as
  * a second candidacy - putting back, as a duplicate, the vague row the
  * correction replaced. The other way round - a named office arriving for a
  * stored „Samorząd" - is `specifies`, and a national office is never a local
- * one. */
+ * one.
+ *
+ * Why a mandate ended is another: a reason somebody gave stands against the
+ * pipeline's `UNKNOWN_END_REASON`. */
 function narrows(name: string, stored: unknown, incoming: unknown): boolean {
   return specifies(name, incoming, stored);
 }
@@ -452,8 +456,14 @@ function narrows(name: string, stored: unknown, incoming: unknown): boolean {
  * would ever learn its name. It is filling in a blank - the blank this word
  * stands for - so it enriches, and `enrichedEdge` writes the office over the
  * word. Never the other way round, and a national office is never a local
- * one. */
+ * one.
+ *
+ * `UNKNOWN_END_REASON` stands for a blank the same way: KBW dates and explains
+ * some of its changes later than it lists them. */
 function specifies(name: string, stored: unknown, incoming: unknown): boolean {
+  if (name === "end_reason") {
+    return stored === UNKNOWN_END_REASON && !!incoming && incoming !== stored;
+  }
   return (
     name === "position" &&
     stored === UNNAMED_LOCAL_OFFICE &&
@@ -611,7 +621,7 @@ function learns(stored: EdgeLike, incoming: EdgeLike, name: string): boolean {
   const after = field(incoming, name);
   if (after === null || cleared(stored, incoming, name)) return false;
   const before = field(stored, name);
-  if (before === null) return true;
+  if (before === null || specifies(name, before, after)) return true;
   return (
     restates(incoming.type, name) &&
     JSON.stringify(before) !== JSON.stringify(after)
