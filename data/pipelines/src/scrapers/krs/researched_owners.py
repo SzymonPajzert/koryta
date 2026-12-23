@@ -219,9 +219,9 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
         ),
         "https://www.biznesradar.pl/a/115053,cpk-zawarl-przedwstepna-umowe-kupna-38-akcji-torpolu",
     ),
-    # WARYŃSKI S.A. GRUPA HOLDINGOWA, through PGZ's MARS FIZ.
+    # WARYŃSKI S.A. GRUPA HOLDINGOWA.
     "0000099611": Researched(
-        (dataclasses.replace(PGZ, share=">90%"),),
+        (dataclasses.replace(PGZ, share="97.98%"),),
         "https://www.warynski.pl/o-nas/akcjonariusze/",
     ),
     # MS WARYŃSKI DEVELOPMENT S.A.: Waryński's alone until 2013. The register

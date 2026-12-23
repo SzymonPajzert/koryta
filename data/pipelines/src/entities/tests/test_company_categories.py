@@ -354,7 +354,7 @@ class TestOverrideListsAreWellFormed(unittest.TestCase):
 class TestObronnosc(unittest.TestCase):
     """The state's defence companies, and the arms makers whoever owns them.
 
-    Two codes place an arms maker; everything else in the state's group is
+    Three codes place an arms maker; everything else in the state's group is
     named by KRS, because it files the code of its own trade and the register
     does not draw the group.
     """
@@ -401,6 +401,36 @@ class TestObronnosc(unittest.TestCase):
                 ],
             ),
         )
+
+    def test_a_maker_of_military_aircraft(self):
+        # KRS 0000051791, Polskie Zaklady Lotnicze in Mielec, and 0001187687,
+        # Hornet: 30.32, which only the 2025 revision has
+        for krs, activity in (
+            ("0000051791", ["30.32.Z", "33.11.Z", "30.31.Z", "33.16.Z"]),
+            ("0001187687", ["30.32.Z", "24..", "25..", "30.31.Z"]),
+        ):
+            self.assertEqual(categories_for(krs, activity), ["obronnosc"])
+
+    def test_the_codes_the_2025_revision_renumbered_are_told_by_the_company(self):
+        # "Produkcja broni i amunicji" is 25.30 since, and KRS 0001064339, MBDA
+        # Polska, files it. KRS 0000486911, E003B7, still files the 25.30 of
+        # before, steam generators.
+        self.assertEqual(
+            categories_for("0001064339", ["25.30.Z", "25..", "26.."]), ["obronnosc"]
+        )
+        self.assertEqual(categories_for("0000486911", ["25.30.Z", "25.61.Z"]), [])
+        # 25.40 went to "kucie i formowanie metali": KRS 0000172742, Hydrapres,
+        # and 0000125933, Kuznia Sulkowice
+        self.assertEqual(categories_for("0000172742", ["25.40.Z", "33.12.Z"]), [])
+        self.assertEqual(categories_for("0000125933", ["25.40.Z", "25.11.Z"]), [])
+
+    def test_a_maker_of_car_parts_is_not_a_military_works(self):
+        # KRS 0000320810, Warszawskie Zaklady Mechaniczne PZL-WZM: diesel
+        # injection parts, and no licensed or strategic product (the state assets
+        # ministry on 2025-03-13, Sejm interpellation 8137). It holds 45% of KRS
+        # 0000187449, Diesel Centrum-Polska.
+        self.assertEqual(categories_for("0000320810", ["29.32.Z", "25.61.Z"]), [])
+        self.assertEqual(categories_for("0000187449", ["45.31.Z", "26.51.Z"]), [])
 
     def test_a_steelworks_listing_the_arms_code_second_is_not_an_arms_maker(self):
         # KRS 0000123124, Celsa Huta Ostrowiec

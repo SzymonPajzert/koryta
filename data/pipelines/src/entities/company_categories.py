@@ -810,17 +810,23 @@ OBRONNOSC = Category(
     value="obronnosc",
     title="Obronnosc",
     # 25.40 Produkcja broni i amunicji
+    # 30.32 Produkcja wojskowych statkow powietrznych (PKD 2025 only)
     # 30.40 Produkcja wojskowych pojazdow bojowych
     #
-    # Main-code only, and only these two: they are the register's only codes
-    # that mean arms and nothing else. They place the arms makers whoever owns
-    # them - Mesko, Rosomak, Bumar-Labedy, Dezamet, Wojskowe Zaklady
-    # Uzbrojenia, and the private shell and ammunition makers. 30.30 (aircraft)
-    # is left out, being the glider and light-aircraft makers as much as any
-    # engine works, and so is 84.22 (obrona narodowa): the one company in the
-    # 2026-10-20 crawl filing it first is Wojskowy Instytut Medycyny
-    # Lotniczej, a research institute.
-    pkd_main_prefixes=("25.40", "30.40"),
+    # Main-code only, and only these three: they are the register's only codes
+    # that mean arms. They place the arms makers whoever owns them - Mesko,
+    # Rosomak, Bumar-Labedy, Dezamet, Wojskowe Zaklady Uzbrojenia, Hornet's
+    # drones and the Black Hawks of Mielec, and the private shell and
+    # ammunition makers. 30.30 (aircraft) is left out, being the glider and
+    # light-aircraft makers as much as any engine works, and so is 84.22
+    # (obrona narodowa): the one company in the 2026-10-20 crawl filing it
+    # first is Wojskowy Instytut Medycyny Lotniczej, a research institute.
+    #
+    # The 2025 revision moved arms to 25.30, steam generators until then, and
+    # gave 25.40 to forging. The stored code does not say which revision it is
+    # of; the register's wording does. So a company filed under either since
+    # is listed by hand below, `include` or `exclude`.
+    pkd_main_prefixes=("25.40", "30.32", "30.40"),
     # Read only for a company nothing else places. 4 companies in the
     # 2026-10-20 crawl: WB Electronics and Hertz Systems, outside PGZ, ZURAD,
     # which plwiki files under PGZ's group, and Osrodek Badawczo-Rozwojowy
@@ -1015,12 +1021,13 @@ OBRONNOSC = Category(
         Override(
             "0000066424",
             "Fadroma Development",
-            "Polski Holding Obronny's, PKD 28.92",
+            "Polski Holding Obronny holds 20%, a person the rest; PKD 28.92",
         ),
         Override(
             "0000017328",
             "Huta Gliwice-Osie w likwidacji",
-            "Polski Holding Obronny's, in liquidation; PKD 35.20",
+            "Polski Holding Obronny holds 10%, under its old name PHZ Bumar; "
+            "in liquidation, PKD 35.20",
         ),
         # The military works and the army's other companies, all the
         # Treasury's. Each files the code of the work it does for the army.
@@ -1042,7 +1049,8 @@ OBRONNOSC = Category(
         Override(
             "0000312175",
             "Laboratorium Badan Napedow Lotniczych Polonia Aero",
-            "Wojskowe Zaklady Lotnicze nr 2's engine laboratory, PKD 72.19",
+            "an engine laboratory: GE Avio's, and Wojskowe Zaklady Lotnicze nr 2 "
+            "holds 11%; PKD 72.19",
         ),
         Override(
             "0000294799",
@@ -1075,26 +1083,10 @@ OBRONNOSC = Category(
             "the army's shops, PKD 47.11",
         ),
         Override(
-            "0000320810",
-            "Warszawskie Zaklady Mechaniczne PZL-WZM",
-            "a Treasury engine works, PKD 29.32",
-        ),
-        Override(
-            "0000187449",
-            "Diesel Centrum-Polska",
-            "PZL-WZM's, PKD 45.31",
-        ),
-        Override(
             "0000071223",
             "Wytwornia Sprzetu Komunikacyjnego PZL-Kalisz",
             "a state aircraft-engine works plwiki files under PGZ's group; "
             "PKD 30.30, which is left out above",
-        ),
-        Override(
-            "0001187687",
-            "Hornet - Polskie Drony",
-            "drones, owned by the Instytut Techniczny Wojsk Lotniczych and "
-            "Boryszew; PKD 30.32",
         ),
         # Agencja Mienia Wojskowego's companies. The agency holds them for the
         # Treasury and is not in the register itself, so the register names
@@ -1124,6 +1116,24 @@ OBRONNOSC = Category(
             "0000140528",
             "AMW Towarzystwo Budownictwa Spolecznego Kwatera",
             "AMW's housing for soldiers, PKD 68.32",
+        ),
+        # A private arms maker whose code alone does not say so.
+        Override(
+            "0001064339",
+            "MBDA Polska",
+            "missiles, filed under 25.30 by the 2025 revision",
+        ),
+    ),
+    exclude=(
+        Override(
+            "0000172742",
+            "Hydrapres",
+            "cold-stamped car parts, 25.40 by the 2025 revision",
+        ),
+        Override(
+            "0000125933",
+            "Kuznia Sulkowice",
+            "hand tools and forgings, 25.40 by the 2025 revision",
         ),
     ),
 )
