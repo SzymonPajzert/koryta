@@ -895,6 +895,11 @@ OBRONNOSC = Category(
             "PGZ's naval shipyard, PKD 30.11",
         ),
         Override(
+            "0000047582",
+            "Stocznia Remontowa Nauta",
+            "in PGZ's group through its MARS fund; a ship-repair yard, PKD 33.15",
+        ),
+        Override(
             "0000300687",
             "Osrodek Badawczo-Rozwojowy Urzadzen Mechanicznych OBRUM",
             "PGZ's armoured-vehicle design bureau, PKD 72.19",
@@ -944,6 +949,11 @@ OBRONNOSC = Category(
             "0000045537",
             "Warynski Trade w likwidacji",
             "Warynski's, in liquidation; PKD 46.63",
+        ),
+        Override(
+            "0000410394",
+            "MS Warynski Development",
+            "Warynski's developer company, PKD 41.00",
         ),
         Override(
             "0000044482",
@@ -1023,6 +1033,11 @@ OBRONNOSC = Category(
             "0000295719",
             "Wojskowe Zaklady Lotnicze nr 2",
             "overhauls the army's aircraft, PKD 33.16",
+        ),
+        Override(
+            "0000295379",
+            "Wojskowe Zaklady Lotnicze nr 4",
+            "overhauled the army's aircraft engines, nr 2's since 2020; PKD 33.16",
         ),
         Override(
             "0000312175",
