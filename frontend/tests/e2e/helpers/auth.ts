@@ -7,7 +7,8 @@ export const USERS = {
   normal: { email: "user@koryta.pl", password: "password123" },
 } as const;
 
-type User = (typeof USERS)[keyof typeof USERS];
+/** One of those, or an account a spec made for itself. */
+type User = { email: string; password: string };
 
 /** The `Authorization` header a signed in reader's browser sends, for a spec
  * that asks the api directly. Straight from the auth emulator, which the
