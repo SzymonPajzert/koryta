@@ -97,20 +97,45 @@
              the menu at once - so it is lit by hand instead. -->
         <v-menu
           v-if="isAdmin || isDatascience"
+          v-model="adminMenu"
           location="bottom start"
           content-class="user-toolbar-menu"
         >
           <template #activator="{ props: menu }">
-            <v-btn
-              v-bind="menu"
-              :prepend-icon="mdiShieldAccount"
-              :append-icon="mdiChevronDown"
-              :active="onAdminPage"
-              :aria-current="onAdminPage || undefined"
-              variant="text"
+            <!-- What waits for an admin: how much on the button, what the
+                 number counts in a tooltip, and the same in the open menu
+                 under the page that lists it, since a phone never hovers.
+                 `menu` goes last below: the last ref wins, and a menu opened
+                 from the keyboard is placed against it. -->
+            <v-tooltip
+              :disabled="adminMenu || waitingTotal === 0"
+              location="bottom"
+              content-class="admin-waiting-tip"
             >
-              Admin
-            </v-btn>
+              <template #activator="{ props: tip }">
+                <v-btn
+                  v-bind="mergeProps(tip, menu)"
+                  :prepend-icon="mdiShieldAccount"
+                  :append-icon="mdiChevronDown"
+                  :active="onAdminPage"
+                  :aria-current="onAdminPage || undefined"
+                  variant="text"
+                >
+                  Admin
+                  <span
+                    v-if="waitingTotal > 0"
+                    class="admin-waiting-count"
+                    data-admin-waiting
+                  >
+                    {{ polishNumber(waitingTotal) }}
+                  </span>
+                </v-btn>
+              </template>
+              <div class="admin-waiting-tip__head">Od innych, do decyzji</div>
+              <div v-for="line in waitingWords.panel" :key="line">
+                {{ line }}
+              </div>
+            </v-tooltip>
           </template>
           <v-list density="compact" min-width="220">
             <v-list-item
@@ -119,6 +144,8 @@
               to="/admin"
               exact
               title="Panel administracyjny"
+              :subtitle="waitingWords.panel.join(' · ') || undefined"
+              :lines="waitingWords.panel.length > 0 ? 'two' : undefined"
             />
             <v-divider v-if="isAdmin" />
             <!-- The queue is the first section of /admin/rewizje, which is
@@ -149,6 +176,8 @@
               :prepend-icon="mdiSitemapOutline"
               to="/admin/zadania"
               title="Zadania"
+              :subtitle="waitingWords.tasks"
+              :lines="waitingWords.tasks ? 'two' : undefined"
             />
             <v-list-item
               v-if="isOwner"
@@ -284,9 +313,11 @@ import {
   mdiEmailFastOutline,
   mdiFileDocumentCheckOutline,
 } from "@mdi/js";
-import { computed, ref } from "vue";
+import { computed, mergeProps, ref, watch } from "vue";
 import { useAuthState } from "@/composables/auth";
+import { useAdminWaiting } from "~/composables/adminWaiting";
 import { APP_BAR_HEIGHT, useSsrLayoutTop } from "~/composables/appBar";
+import { polishNumber } from "~/composables/polish";
 
 const ssrLayoutTop = useSsrLayoutTop();
 /** A page whose content arrives after it is drawn holds the footer back
@@ -297,6 +328,19 @@ const { user, userConfig, logout, isAdmin, isOwner, isDatascience } =
   useAuthState();
 const route = useRoute();
 const loginDialog = ref(false);
+const adminMenu = ref(false);
+/** What waits for an admin, asked for on the way into every page; `load`
+ * goes to the server once the last answer is a minute old. */
+const { load: loadWaiting, total, words: waitingWords } = useAdminWaiting();
+watch(
+  [() => (isAdmin.value ? user.value?.uid : undefined), () => route?.fullPath],
+  ([uid]) => {
+    if (uid) void loadWaiting(uid);
+  },
+  { immediate: true },
+);
+/** None for whoever signs in on this tab after an admin and is not one. */
+const waitingTotal = computed(() => (isAdmin.value ? total.value : 0));
 /** The page's column, drawn as padding on a container that always spans the
  * main area, rather than as the container's max-width. The container outlives
  * a client-side navigation, so with a max-width it slid sideways whenever the
@@ -384,5 +428,33 @@ const pictureURL = computed(() => userConfig?.data?.value?.photoURL);
 
 .user-toolbar :deep(.v-btn) {
   flex: 0 0 auto;
+}
+
+/* The number on „Admin”: the pill the section heads count in. */
+.admin-waiting-count {
+  min-width: 20px;
+  margin-inline-start: 6px;
+  padding: 0 6px;
+  border-radius: 99px;
+  font-size: 0.75rem;
+  font-weight: 700;
+  line-height: 1.25rem;
+  letter-spacing: 0;
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  background: rgb(var(--v-theme-ink-strong));
+  color: rgb(var(--v-theme-on-ink-strong));
+}
+</style>
+
+<style>
+/* The tooltip is drawn outside the layout, so not scoped. */
+.admin-waiting-tip {
+  line-height: 1.5;
+}
+
+.admin-waiting-tip__head {
+  font-weight: 600;
+  margin-bottom: 2px;
 }
 </style>
