@@ -13,7 +13,8 @@ state groups' listed and dispersed S.A.s by the count of people on several state
 supervisory boards - and its owners were then read off a source that says so,
 given beside it: the company's own shareholder page, its parent's group page, a
 stock-exchange disclosure, a NIK audit, a ministry's answer to the Sejm, a
-voivodeship's or city's own page, the press where nothing better exists.
+voivodeship's or city's own page, the court gazette (MSiG), the press where
+nothing better exists.
 
 Owners are written the way an odpis writes them, so that `CompaniesKRS` treats
 them like one: a company by its KRS number becomes an ownership edge, which
@@ -30,9 +31,9 @@ being a public owner (decision on 2026-11-24). Checked 2026-10-09, the three
 defence companies 2026-10-20, Energa Elektrownie Ostrołęka 2026-10-30, the 31
 the likely-public read found 2026-11-19, the KRUS fund's two mutuals and the
 companies Szymon asked about 2026-11-29, the state groups' S.A.s 2026-12-08,
-the last of PGZ's, two found on Każdy Musi Gdzieś Pracować and eight research
-institutes 2026-12-23; a sale changes it, so a source older than a year or two
-is worth reading again before a page quotes it.
+the last of PGZ's, two found on Każdy Musi Gdzieś Pracować, eight research
+institutes and the leads still open 2026-12-23; a sale changes it, so a source
+older than a year or two is worth reading again before a page quotes it.
 """
 
 import dataclasses
@@ -896,11 +897,9 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
         "https://api.sejm.gov.pl/sejm/term10/interpellations/attachment/ATTDTDHRL/z03305-o1.pdf",
     ),
     # ROSOMAK (NIK 2018 and 2021): the rest its employees' and its own shares.
+    # The Treasury put its 0.05% into PGZ in 2024.
     "0000231611": Researched(
-        (
-            dataclasses.replace(PGZ, share="99.59%"),
-            dataclasses.replace(SKARB_PANSTWA, share="0.05%"),
-        ),
+        (dataclasses.replace(PGZ, share="99.59%"),),
         "https://bip.nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,kgp~p_18_017_201809030946211535967981~02,typ,kk.pdf",
     ),
     # POLREGIO: ARP holds 50% and one share, the 16 voivodeships the rest.
@@ -969,6 +968,74 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
         ),
         "https://raportroczny.orlen.pl/pliki/ORL_SFS.pdf",
     ),
+    # Read on 2026-12-23: leads the read of 2026-11-19 left open, and companies
+    # other reads led to.
+    # ELEKTROWNIA OSTROŁĘKA, the Ostrołęka C project, turned into the sp. z o.o.
+    # 0000719342 (now ENERGA STORAGE) on 2018-02-27 and struck off that October.
+    # Its own entry names Energa until 2017-02-23, while it was alone; the
+    # successor's first entry gives both.
+    "0000348557": Researched(
+        (
+            ResearchedOwner("ENERGA S.A.", "0000271591", "76.21%"),
+            dataclasses.replace(ENEA, share="23.79%"),
+        ),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000719342?rejestr=P&format=json",
+    ),
+    # ZAKŁADY METALOWE "ŁUCZNIK", Radom, bankrupt from 2000, the Treasury's until
+    # it was struck off in 2016. No odpis of it is on file: the night reads those
+    # of public companies.
+    "0000081443": Researched(
+        (SKARB_PANSTWA,),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000081443?rejestr=P&format=json",
+    ),
+    # AGENCJA ROZWOJU REGIONALNEGO "KARPATY", Krosno, struck off in 2015: the
+    # shareholders a court let call its meeting in 2009, the year its
+    # liquidation began.
+    "0000187450": Researched(
+        (SKARB_PANSTWA, ResearchedOwner("WOJEWÓDZTWO PODKARPACKIE")),
+        "https://www.imsig.pl/pozycja/2009/87/5494,AGENCJA_ROZWOJU_REGIONALNEGO_%22KARPATY%22_SP%C3%93%C5%81KA_AKCYJNA",
+    ),
+    # UNIMOR DEVELOPMENT, the Gdańsk electronics works turned property company,
+    # through PGZ's MARS fund: the register of beneficial owners (CRBR, NIP
+    # 5830001296) gives PGZ's whole management board.
+    "0000061394": Researched(
+        (PGZ,),
+        "https://eurobuildcee.com/news/19658-mars-polubil-deweloperke",
+    ),
+    # VEOLIA ENERGIA WARSZAWA, the city's SPEC until 2011: the city kept one
+    # share. Veolia Mała Kogeneracja Warszawa 1 follows it.
+    "0000146143": Researched(
+        (ResearchedOwner("MIASTO STOŁECZNE WARSZAWA", share="1 share"),),
+        "https://energiadlawarszawy.pl/kim-jestesmy/dla-akcjonariuszy/",
+    ),
+    # BESKIDZKI HURT TOWAROWY: the city's report on 2025, p. 76; the Treasury's
+    # share is Prokuratoria's list of 2026-06-30.
+    "0000144861": Researched(
+        (
+            ResearchedOwner("GMINA BIELSKO-BIAŁA", share="64.81%"),
+            dataclasses.replace(SKARB_PANSTWA, share="28.91%"),
+        ),
+        "https://bielsko-biala.pl/sites/default/files/2026-07/1-raport-za-rok-2025.pdf",
+    ),
+    # BIALSKI KLUB SPORTOWY, volleyball: the same page of the report.
+    "0000406674": Researched(
+        (
+            ResearchedOwner("ZAKŁAD GOSPODARKI ODPADAMI S.A.", "0000044393", "56.57%"),
+            ResearchedOwner("GMINA BIELSKO-BIAŁA", share="0.03%"),
+        ),
+        "https://bielsko-biala.pl/sites/default/files/2026-07/1-raport-za-rok-2025.pdf",
+    ),
+    # MKS LUBLIN, handball, with Akademia Nauk Stosowanych Wincentego Pola; the
+    # majority is CRBR's word (NIP 9462560809).
+    "0000311899": Researched(
+        (ResearchedOwner("GMINA LUBLIN", share="majority"),),
+        "https://www.mkslublin.pl/klub/wladze",
+    ),
+    # WIGRY SUWAŁKI, football: the city's report on 2025, p. 107-108.
+    "0000720064": Researched(
+        (ResearchedOwner("MIASTO SUWAŁKI", share="200 shares"),),
+        "https://bip.um.suwalki.pl/resource/162438/97585/Raport+o+stanie+miasta+2025_v2.pdf",
+    ),
 }
 
 
@@ -983,10 +1050,10 @@ GUS_S13 = "https://dane.gov.pl/pl/dataset/1609"
 #: rule of 2026-11-11 ("the public founder counts"), as a public shareholder
 #: makes a company public. The register never names a foundation's founder, so
 #: each was found by hand: 23 by the koryciarze leads of 2026-10-09, 17 by the
-#: likely-public read of 2026-11-19, the rest by GUS counting them in the
-#: general-government sector, with the founder read off the source given
-#: beside it. One public founder is enough, beside private ones too (decision
-#: on 2026-11-19).
+#: likely-public read of 2026-11-19, one by a lead it left open, the rest by GUS
+#: counting them in the general-government sector, with the founder read off the
+#: source given beside it. One public founder is enough, beside private ones
+#: too (decision on 2026-11-19).
 #:
 #: A founder is not a shareholder, so `CompaniesKRS.add_public_founders` puts
 #: it in `founded_by` rather than among the owners: the site lists it under
@@ -1298,6 +1365,13 @@ PUBLIC_FOUNDERS: dict[str, Founded] = {
             ResearchedOwner("GMINA RUCIANE-NIDA"),
         ),
         "https://jeziora.com.pl/o-nas/",
+    ),
+    # FUNDACJA PARK ŚLĄSKI, at the park company's address: CRBR (NIP 6272734162)
+    # names two members of its founder's board, the company's president and
+    # vice-president.
+    "0000439455": Founded(
+        (ResearchedOwner("PARK ŚLĄSKI IM. GEN. JERZEGO ZIĘTKA S.A.", "0000169777"),),
+        "https://crbr.podatki.gov.pl/adcrbr/#/wyszukaj",
     ),
 }
 
@@ -2239,6 +2313,31 @@ PUBLIC_MEMBERS: dict[str, Members] = {
         "Agencja Rozwoju Mazowsza S.A. (a company of the Mazowieckie voivodeship;"
         " ownership not checked in KRS)",
         "https://pifs.org.pl/files/OTWARTE/Lista_Czlonkow/Lista_Członkowie_PIFS.pdf",
+    ),
+    # Associations of local governments, read in the register on 2026-12-23. A
+    # voivode supervises each, as the law has it for such an association.
+    # INSTYTUT ROZWOJU SAMORZĄDU TERYTORIALNEGO WOJEWÓDZTWA LUBELSKIEGO, until
+    # 2019 DOM EUROPY
+    "0000046748": Members(
+        "Województwo Lubelskie, Powiat Krasnostawski, Gmina Łuków and Gmina Stanin,"
+        " its founding committee",
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000046748?rejestr=S&format=json",
+    ),
+    # STOWARZYSZENIE NA RZECZ BEZPIECZEŃSTWA POWIATU GOLENIOWSKIEGO
+    "0000254666": Members(
+        "Powiat Goleniowski, Gmina Nowogard, Gmina Osina and Gmina Stepnica, its"
+        " founding committee",
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000254666?rejestr=S&format=json",
+    ),
+    # STOWARZYSZENIE GMIN I POWIATÓW POJEZIERZA DRAWSKIEGO, struck off in 2012
+    "0000175510": Members(
+        "gminas and powiats, by its registered aim; none named",
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000175510?rejestr=S&format=json",
+    ),
+    # STOWARZYSZENIE GMIN REGIONU POŁUDNIOWO-ZACHODNIEGO MAZOWSZA, Ujazd
+    "0000180495": Members(
+        "gminas, by its name and registered aim; none named",
+        "https://api-krs.ms.gov.pl/api/krs/OdpisAktualny/0000180495?rejestr=S&format=json",
     ),
 }
 
