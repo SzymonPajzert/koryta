@@ -1,6 +1,7 @@
 import { getFirestore, FieldPath } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { fetchEdgeEndpointNodes } from "~~/server/utils/edgeNodes";
+import { postScanIsCut } from "~~/server/utils/postScan";
 import { asArray, pageIsPublic } from "~~/shared/model";
 import { partyMergedLabels } from "~~/shared/misc";
 import {
@@ -91,11 +92,6 @@ function partyStackOf(
 
 /** How many edges to read per round trip while scanning. */
 const SCAN_PAGE = 500;
-
-/** The most edge documents one computation will read. Six times the 3,256
- * published employments on the 2026-09-12 export, so the ceiling is a guard
- * against a runaway query rather than a limit the data is near. */
-const MAX_SCAN = 20000;
 
 /** The node fields this endpoint reads.
  *
@@ -259,7 +255,8 @@ export const postTimelines = defineCachedFunction(
         edges.push(edge);
       }
 
-      if (snap.size < SCAN_PAGE || scanned >= MAX_SCAN) break;
+      if (snap.size < SCAN_PAGE || postScanIsCut("postTimelines", scanned))
+        break;
     }
 
     const [nodes, seats] = await Promise.all([
