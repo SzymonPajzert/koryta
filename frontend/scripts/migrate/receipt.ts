@@ -227,10 +227,14 @@ function changeOf(
  * A page or a relation goes back with its revisions, all of them or none, so
  * that it never points at one saying something else: a revision the commit
  * wrote is deleted, one it approved gets its earlier verdict. Left alone is
- * what says anything but what the commit wrote. The audit rows stay. */
+ * what says anything but what the commit wrote. The audit rows stay.
+ *
+ * A merge goes back whole or not at all, and while it stands so does what was
+ * done before to the page that went: its runs would come back on either page.
+ */
 export async function undoing(
   db: Firestore,
-  { documents }: CommitReceipt,
+  { page, documents }: CommitReceipt,
 ): Promise<{
   work: Recording;
   back: number;
@@ -238,6 +242,17 @@ export async function undoing(
   kept: { path: string; why: string }[];
 }> {
   const work = recording(db);
+  const node = `nodes/${page}`;
+  const leave = (why: string) => ({
+    work: recording(db),
+    back: 0,
+    already: 0,
+    kept: [{ path: node, why }],
+  });
+  const merge = documents.some(({ after }) => after?.merged_into);
+  if (!merge && (await documentAt(db, node).get()).data()?.merged_into) {
+    return leave("still merged into another page");
+  }
   const groups = new Map<string, DocumentChange[]>();
   for (const change of documents) {
     if (change.path.startsWith("audit/")) continue;
@@ -275,6 +290,10 @@ export async function undoing(
     }
     for (const change of each) putBack(work.batch, change);
     back++;
+  }
+  if (merge && kept.length > 0) {
+    const { path, why } = kept[0]!;
+    return leave(`a merge goes back whole, and ${path} ${why}`);
   }
   return { work, back, already, kept };
 }

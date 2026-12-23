@@ -41,7 +41,7 @@ import {
 } from "../../shared/model";
 import { partiesAfterApproval } from "../../shared/pageParties";
 import { latestPublishableRevision } from "../../shared/revisions";
-import { isPublicEmployment } from "../../shared/stats";
+import { isAutomatedUid, isPublicEmployment } from "../../shared/stats";
 
 /**
  * Publishes the people of a list the owner has read, or hides them again.
@@ -289,6 +289,15 @@ export async function lastWords(
     }
   }
   return last;
+}
+
+/** Whether the last word on who may see a page or a relation is a person's,
+ * and this one. */
+export function saidByPerson(
+  last: AuditEntry | undefined,
+  action: "publish" | "unpublish",
+): boolean {
+  return last?.action === action && !isAutomatedUid(last.user);
 }
 
 /** The day somebody last took the page off the site, where that is the last

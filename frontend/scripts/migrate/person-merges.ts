@@ -10,6 +10,10 @@ import {
 } from "../../server/utils/edgePublication";
 import { removeEdgeInBatch } from "../../server/utils/edgeRemoval";
 import {
+  isVerdictRemoval,
+  UNNAMED_LOCAL_OFFICE,
+} from "../../server/utils/edges";
+import {
   applyNodeMerge,
   carriedFields,
   mergeRefusal,
@@ -20,6 +24,7 @@ import { withOwnParties } from "../../shared/mainParty";
 import { sortParties } from "../../shared/misc";
 import { asArray, pageIsPublic } from "../../shared/model";
 import { sameParties } from "../../shared/pageParties";
+import { lastWords, partyNames, saidByPerson } from "../ops/publish-people";
 import { recording, rehearsal, type Recording } from "./receipt";
 
 /**
@@ -52,10 +57,12 @@ export const foldSchema = z
 
 type Fold = z.infer<typeof foldSchema>;
 
-/** A page as the review saw it. */
+/** A page as it is to be once the page steps are done. */
 const reviewedPage = z.object({
   name: z.string().min(1),
   link: z.string().nullable(),
+  content: z.string().nullable(),
+  parties: z.array(z.string().min(1)),
 });
 
 export const mergeSchema = z.object({
@@ -166,12 +173,39 @@ export function checkEdge(
 const yearOf = ({ start_date }: Fields) =>
   typeof start_date === "string" ? start_date.slice(0, 4) : undefined;
 
-/** Why `into` cannot stand for a run taken off, or null. */
+/** What a reader sees of a run, by its field. */
+const SHOWN = {
+  elected: "elected",
+  position: "office",
+  committee: "committee",
+  party: "party",
+};
+
+/** What the copy of a run says that the run does not. */
+function onlyCopySays(copy: Fields, run: Fields): string[] {
+  const says = (data: Fields, field: string) =>
+    !!data[field] && data[field] !== UNNAMED_LOCAL_OFFICE;
+  return Object.entries(SHOWN).flatMap(([field, label]) =>
+    says(copy, field) && !says(run, field) ? [label] : [],
+  );
+}
+
+const HIDDEN = "was hidden by a person";
+
+async function hiddenByPerson(db: Firestore, edge: string): Promise<boolean> {
+  return saidByPerson((await lastWords(db, [edge])).get(edge), "unpublish");
+}
+
+const onlyCopyPublic = (copy: Fields, run: Fields) =>
+  pageIsPublic(copy) && !pageIsPublic(run);
+
+/** Why `into`, a run of `holder`, cannot stand for its copy on `page`, or
+ * null. */
 async function twinRefusal(
   db: Firestore,
   copy: Fields,
   into: Fields | undefined,
-  holder: string,
+  { id, page, holder }: { id: string; page: string; holder: string },
 ): Promise<string | null> {
   if (!into) return "is not there";
   if (into.deleted === true) return "was removed";
@@ -180,11 +214,16 @@ async function twinRefusal(
   const [year, other] = [yearOf(copy), yearOf(into)];
   if (!year || year !== other) return `is of ${other ?? "no year"}`;
   const region = await db.collection("nodes").doc(String(into.target)).get();
-  return pageIsPublic(region.data() ?? {}) ? null : "is in a hidden region";
+  if (!pageIsPublic(region.data() ?? {})) return "is in a hidden region";
+  // A merge fills a run in from a fuller one it finds on the page that goes.
+  const lacks = onlyCopySays(copy, into).filter((what) => what !== "elected");
+  if (page !== holder && lacks.length > 0) {
+    return `lacks the ${lacks.join(", ")} of its copy`;
+  }
+  return onlyCopyPublic(copy, into) && (await hiddenByPerson(db, id))
+    ? HIDDEN
+    : null;
 }
-
-/** What a reader sees of a run. */
-const SHOWN = ["elected", "party", "committee"];
 
 /** Takes a copy of a run off `page`, and puts up the run it is a copy of, on
  * `holder`, where only the copy was public. The line about it names what only
@@ -215,14 +254,15 @@ export async function foldCopy(
     "election",
   );
   if (!check.act) return stays(check);
-  const why = await twinRefusal(db, copy.data!, into.data, holder);
+  const ends = { id: twin, page, holder };
+  const why = await twinRefusal(db, copy.data!, into.data, ends);
   if (why) return stays({ act: false, done: false, why: `${twin} ${why}` });
 
   const { batch } = work;
   await removeEdgeInBatch(db, batch, AUTHOR, copy.ref, copy.data!, item.reason);
-  const raised = pageIsPublic(copy.data!) && !pageIsPublic(into.data!);
+  const raised = onlyCopyPublic(copy.data!, into.data!);
   if (raised) await putUp(db, work, into.ref, into.data!);
-  const lost = SHOWN.filter((name) => copy.data![name] && !into.data![name]);
+  const lost = onlyCopySays(copy.data!, into.data!);
   return {
     act: true,
     raised,
@@ -274,6 +314,13 @@ function pairRefusal(
     }
     if (entryOf(data.rejestrIo) !== entryOf(expected.link)) {
       return `${id} links ${String(data.rejestrIo ?? "nothing")} now, the review saw ${expected.link ?? "nothing"}`;
+    }
+    if ((text(data.content) ?? "") !== (expected.content ?? "")) {
+      return `${id} has another description now than the review saw`;
+    }
+    const parties = asArray<string>(data.parties);
+    if (!sameParties(parties, expected.parties)) {
+      return `${id} names the parties ${partyNames(parties)} now, the review saw ${partyNames(expected.parties)}`;
     }
   }
   const differ = (a: string | undefined, b: string | undefined) =>
@@ -374,9 +421,25 @@ async function mergePages(
     to.data(),
     votes,
   );
-  for (const twin of await raiseTwins(db, work, plan, relations)) {
-    counts.raised++;
-    lines.push(`    put up ${twin}, whose public copy goes`);
+  const twins = await raiseTwins(db, work, plan, relations);
+  if ("why" in twins) return twins;
+  counts.raised += twins.length;
+  lines.push(
+    ...twins.map((twin) => `    put up ${twin}, whose public copy goes`),
+  );
+  // The night reads off the page a removed run is on whose it is not.
+  const own = db.collection("edges").where("source", "==", duplicate);
+  const verdicts = (await own.get()).docs.filter((doc) => {
+    const { type, deleted, delete_reason } = doc.data();
+    return (
+      type === "election" && deleted === true && isVerdictRemoval(delete_reason)
+    );
+  });
+  for (const { ref } of verdicts) work.batch.update(ref, { source: survivor });
+  if (verdicts.length > 0) {
+    lines.push(
+      `    removed runs of namesakes that go along: ${verdicts.length}`,
+    );
   }
   if (work.size() > MOST_WRITES) {
     return {
@@ -404,13 +467,14 @@ async function mergePages(
 }
 
 /** Puts up each draft that a public relation of the page that goes folds onto,
- * so that no public post or run is lost with it. Their ids. */
+ * so that no public post or run is lost with it. Their ids, or why not: one a
+ * person hid. */
 async function raiseTwins(
   db: Firestore,
   work: Recording,
   plan: MergePlan,
   relations: ReadonlyMap<string, Fields>,
-): Promise<string[]> {
+): Promise<string[] | { why: string }> {
   const raised: string[] = [];
   for (const { edge_id, disposition, duplicate_of } of plan.edges) {
     if (disposition !== "collapsed" && disposition !== "enriched") continue;
@@ -418,6 +482,9 @@ async function raiseTwins(
     const ref = db.collection("edges").doc(duplicate_of);
     const twin = work.after(ref, relations.get(duplicate_of))!;
     if (pageIsPublic(twin)) continue;
+    if (await hiddenByPerson(db, duplicate_of)) {
+      return { why: `${duplicate_of} ${HIDDEN}` };
+    }
     await putUp(db, work, ref, twin);
     raised.push(duplicate_of);
   }
