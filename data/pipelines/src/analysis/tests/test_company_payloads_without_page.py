@@ -125,9 +125,9 @@ def test_the_flag_emits_the_live_public_companies_with_no_page(monkeypatch, ctx)
     emitted = [p["krs"] for p in payloads(monkeypatch, ctx, without_page=True)]
 
     # Not the pages the site has, a private company, one struck off by either
-    # source or not crawled, an SPZOZ, or one with no name to give the page.
+    # source or not crawled, or one with no name to give the page.
     assert sorted(emitted) == sorted(
-        [NEW, INSTITUTE, SUBSIDIARY, PARENT, MOVED_REGISTER]
+        [NEW, CLINIC, INSTITUTE, SUBSIDIARY, PARENT, MOVED_REGISTER]
     )
 
 
