@@ -34,11 +34,9 @@ from scrapers.wiki.util import lead_birth_date, parse_date
 from util.lists import WIKI_POLITICAL_LINKS
 from util.polish import LOWER, UPPER
 
-SAVE_ARTICLES = [
-    "Stefan Wilkanowicz",
-    "Jan Pamuła (ekonomista)",
-    "Wojciech Wróblewski (socjolog)",
-]
+#: Titles to save under tests/wiki as they come by, for a look at the
+#: article; not to be committed when it is about a person.
+SAVE_ARTICLES: list[str] = []
 
 # Heurisic used to ignore some articles without parsing (expensive operation)
 REQUIRED_WORDS = [

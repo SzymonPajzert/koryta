@@ -90,10 +90,10 @@ def test_a_stake_on_a_line_of_its_own_belongs_to_the_owner_above():
 
 
 def test_a_comma_inside_parentheses_ends_nothing():
-    value = "[[Zygmunt Solorz-Żak]] (pośrednio, 65,96%)<br />Pozostali (16,06%)"
+    value = "[[Zygmunt Modelorz-Żetak]] (pośrednio, 65,96%)<br />Pozostali (16,06%)"
 
     assert entries(value) == [
-        ("Zygmunt Solorz-Żak (pośrednio)", "Zygmunt Solorz-Żak", 65.96),
+        ("Zygmunt Modelorz-Żetak (pośrednio)", "Zygmunt Modelorz-Żetak", 65.96),
         ("Pozostali", None, 16.06),
     ]
 
@@ -335,6 +335,8 @@ def test_a_company_does_not_own_itself(links):
 
 
 def test_a_person_stays_a_name(links):
-    owner = links.resolve(WikiShareholder("Zygmunt Solorz-Żak", "Zygmunt Solorz-Żak"))
+    owner = links.resolve(
+        WikiShareholder("Zygmunt Modelorz-Żetak", "Zygmunt Modelorz-Żetak")
+    )
 
     assert (owner.krs, owner.teryt, owner.skarb_panstwa) == (None, None, False)

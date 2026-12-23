@@ -320,7 +320,9 @@ def test_nobody_the_site_has_a_node_for_is_no_owner():
                 "Eesti Energia",
                 "0000000001",
                 WikiShareholder("skarb państwa Estonii"),
-                WikiShareholder("Zygmunt Solorz-Żak", "Zygmunt Solorz-Żak", 65.96),
+                WikiShareholder(
+                    "Zygmunt Modelorz-Żetak", "Zygmunt Modelorz-Żetak", 65.96
+                ),
                 WikiShareholder("Nationale-Nederlanden OFE", None, 5.4),
             )
         ],
@@ -473,7 +475,7 @@ def test_an_article_naming_only_private_owners_changes_nothing():
                 "Firma",
                 "0000002000",
                 WikiShareholder("Właściciel", "Właściciel", 100.0, krs="0000001000"),
-                WikiShareholder("Zygmunt Solorz-Żak", "Zygmunt Solorz-Żak"),
+                WikiShareholder("Zygmunt Modelorz-Żetak", "Zygmunt Modelorz-Żetak"),
             )
         ],
     )

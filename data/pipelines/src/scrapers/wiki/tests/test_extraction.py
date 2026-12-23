@@ -21,8 +21,8 @@ from scrapers.wiki.shareholders import article_url
 from util.lists import TEST_FILES
 
 NORMALIZED_LINKS_EXPECTED = {
-    "Józef Śliwa": ["Grodków", "Uniwersytet Przyrodniczy we Wrocławiu"],
-    "Grzegorz Michał Pastuszko": [],
+    "Zenon Modelarczyk": ["Grodków", "Uniwersytet Przyrodniczy we Wrocławiu"],
+    "Ludwik Michał Notatkowski": [],
     "Marcin Chludziński": [],
     "Agata (przedsiębiorstwo)": [],
     "Agencja Mienia Wojskowego": [],
@@ -47,21 +47,21 @@ NORMALIZED_LINKS_EXPECTED = {
 }
 
 PEOPLE_EXPECTED = {
-    "Józef Śliwa": People(
-        source=("https://pl.wikipedia.org/wiki/Józef_Śliwa"),
-        full_name="Józef Andrzej Śliwa",
+    "Zenon Modelarczyk": People(
+        source=("https://pl.wikipedia.org/wiki/Zenon_Modelarczyk"),
+        full_name="Zenon Andrzej Modelarczyk",
         party="Sojusz Lewicy Demokratycznej",
-        birth_iso8601="1954-11-17",
+        birth_iso8601="1954-11-08",
         birth_year=1954,
         infoboxes=["Biogram"],
         content_score=1,
         links=[],
     ),
-    "Grzegorz Pastuszko": People(
-        source=("https://pl.wikipedia.org/wiki/Grzegorz_Pastuszko"),
-        full_name="Grzegorz Michał Pastuszko",
+    "Ludwik Notatkowski": People(
+        source=("https://pl.wikipedia.org/wiki/Ludwik_Notatkowski"),
+        full_name="Ludwik Michał Notatkowski",
         party="",
-        birth_iso8601="1981-09-17",
+        birth_iso8601="1981-06-04",
         birth_year=1981,
         infoboxes=["Naukowiec"],
         content_score=1,
@@ -235,7 +235,9 @@ COMPANIES_EXPECTED = {
         "0000021374",
         0,
         # "(pośrednio, 65,96%)": a comma inside parentheses ends nothing.
-        WikiShareholder("Zygmunt Solorz-Żak (pośrednio)", "Zygmunt Solorz-Żak", 65.96),
+        WikiShareholder(
+            "Zygmunt Modelorz-Żetak (pośrednio)", "Zygmunt Modelorz-Żetak", 65.96
+        ),
         WikiShareholder("OFE PZU „Złota Jesień”", None, 9.12),
         WikiShareholder("Nationale – Nederlanden OFE", None, 8.86),
         WikiShareholder("Pozostali", None, 16.06),
@@ -469,22 +471,22 @@ def test_an_infobox_of_a_kind_no_list_names_is_a_persons():
 
 
 def test_a_biography_naming_none_of_the_kinds_is_still_read():
-    # Weronika Marczuk's article, an actor's: no word the parser used to look
-    # for before parsing anything, so it was skipped unread.
+    # An actor's article: no word the parser used to look for before parsing
+    # anything, so it was skipped unread.
     article = WikiArticle.parse_text(
-        "Weronika Marczuk",
+        "Weronika Rysopis",
         "{{Aktor infobox\n"
-        " |imię i nazwisko = Weronika Marczuk\n"
-        " |data urodzenia = 28 listopada 1971\n"
-        " |miejsce urodzenia = [[Kijów]]\n"
+        " |imię i nazwisko = Weronika Rysopis\n"
+        " |data urodzenia = 17 sierpnia 1971\n"
+        " |miejsce urodzenia = [[Lwów]]\n"
         "}}\n"
-        "'''Weronika Olena Marczuk''' (ur. 28 listopada 1971 w Kijowie)\n",
+        "'''Weronika Olena Rysopis''' (ur. 17 sierpnia 1971 we Lwowie)\n",
     )
 
     assert article is not None
     person = extract_from_article(article)
     assert isinstance(person, People)
-    assert person.birth_iso8601 == "1971-11-28"
+    assert person.birth_iso8601 == "1971-08-17"
 
 
 def test_a_biography_without_an_infobox_is_read():

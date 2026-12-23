@@ -350,7 +350,7 @@ def _append_text(entries: list[_Entry], text: str, depth: int) -> int:
     """Adds a run of text, ending an entry at each break that is not nested.
 
     A line always ends one. A semicolon or a comma ends one only outside
-    parentheses - ZE PAK's owner is "[[Zygmunt Solorz-Zak]] (posrednio,
+    parentheses - ZE PAK's owner is "[[Zygmunt Modelorz-Zetak]] (posrednio,
     65,96%)" - and a comma between two digits never does, being a decimal one.
     Returns how deep in parentheses the text leaves off, since a parenthesis
     can open before a link and close after it.

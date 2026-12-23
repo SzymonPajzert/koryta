@@ -3,16 +3,12 @@ from typing import TYPE_CHECKING
 if TYPE_CHECKING:
     pass
 
-# Which wiki files should be saved locally for easier testing
-# You can run scrape_wiki and it will save them locally.
+# The articles kept in tests/wiki.
 TEST_FILES = {
     # People
-    "Józef Śliwa",
+    "Zenon Modelarczyk",
+    "Ludwik Notatkowski",
     "Marcin Chludziński",
-    # TODO reenable them
-    # "Paweł Gruza",
-    # "Grzegorz Pastuszko",
-    # "Grzegorz Michał Pastuszko",
     # Companies
     "Agata (przedsiębiorstwo)",
     "Agencja Mienia Wojskowego",

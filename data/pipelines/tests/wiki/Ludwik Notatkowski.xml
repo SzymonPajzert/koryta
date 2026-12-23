@@ -1,0 +1,72 @@
+<ns0:page xmlns:ns0="http://www.mediawiki.org/xml/export-0.11/">
+    <ns0:title>Ludwik Notatkowski</ns0:title>
+    <ns0:ns>0</ns0:ns>
+    <ns0:id>9000003</ns0:id>
+    <ns0:revision>
+      <ns0:id>90000021</ns0:id>
+      <ns0:parentid>90000020</ns0:parentid>
+      <ns0:timestamp>2024-12-18T08:24:04Z</ns0:timestamp>
+      <ns0:contributor>
+        <ns0:username>TestBot</ns0:username>
+        <ns0:id>9000002</ns0:id>
+      </ns0:contributor>
+      <ns0:comment>Anulowanie wersji [[Special:Diff/90000020|90000020]] autorstwa [[Special:Contributions/192.0.2.1|192.0.2.1]] ([[User talk:192.0.2.1|dyskusja]])</ns0:comment>
+      <ns0:origin>90000021</ns0:origin>
+      <ns0:model>wikitext</ns0:model>
+      <ns0:format>text/x-wiki</ns0:format>
+      <ns0:text xml:space="preserve">{{Naukowiec infobox
+ |imię i nazwisko           = Ludwik Notatkowski
+ |grafika                   =
+ |opis grafiki              =
+ |państwo                   = Polska
+ |wariant flagi             =
+ |data urodzenia            = 4 czerwca 1981
+ |miejsce urodzenia         =
+ |data śmierci              =
+ |miejsce śmierci           =
+ |stopień lub tytuł naukowy = doktor habilitowany
+ |jakich nauk               = o Ziemi
+ |specjalność               = kartografia
+ |almamater                 = [[Uniwersytet Śląski w Katowicach]]
+ |doktorat data             = 2008
+ |doktorat dyscyplina       = geografia
+ |doktorat uczelnia         = UŚ
+ |habilitacja data          = 2020
+ |habilitacja dyscyplina    = geografia
+ |habilitacja uczelnia      = UŚ
+ |profesura data            =
+ |aktywność zawodowa        =
+ |jednostka1 typ            =
+ |jednostka1 nazwa          =
+ |okres zatr1               =
+ |odznaczenia               =
+ |commons                   =
+ |wikicytaty                =
+}}
+'''Ludwik Michał Notatkowski''' (ur. [[4 czerwca]] [[1981]]) – [[Polska|polski]] [[geograf]], [[Habilitacja|doktor habilitowany]] [[Nauki o Ziemi|nauk o Ziemi]], [[nauczyciel akademicki]] [[Uniwersytet Śląski w Katowicach|Uniwersytetu Śląskiego]].
+
+== Życiorys ==
+W 2005 ukończył studia geograficzne na [[Uniwersytet Śląski w Katowicach|Uniwersytecie Śląskim]], broniąc pracy magisterskiej ''Mapy miast, których nie ma''. W 2008 na podstawie rozprawy pt. ''Skala i odwzorowanie map z lat 1945–1989'' otrzymał stopień naukowy [[Doktor (stopień naukowy)|doktora]]. Tam też uzyskał w 2020 stopień doktora habilitowanego{{r|ln}}. Autor ponad 50 publikacji naukowych, w tym rozdziałów w dwóch podręcznikach akademickich (współautor){{r|us}}.
+
+W 2013 podjął współpracę jako ekspert ze [[Stowarzyszenie „Republikanie”|Stowarzyszeniem „Republikanie”]]{{r|gp}}. W 2015 ogłoszony kandydatem do [[Sejm Rzeczypospolitej Polskiej|Sejmu]] z listy [[Prawo i Sprawiedliwość|Prawa i Sprawiedliwości]]{{r|gp}}, jednak ostatecznie nie wystartował. Zasiadał w radzie nadzorczej zmyślonej spółki&lt;ref&gt;{{Cytuj |data dostępu = 2024-01-26 |opublikowany = example.pl |url = https://example.pl/aktualnosci/Wydarzenia.aspx?ItemSID=969-0dc6&amp;ListName=Wydarzenia |tytuł=Nowy członek rady}}&lt;/ref&gt;. Jego wykład „o mapach zmyślonych i prawdziwych” ukazał się drukiem&lt;ref&gt;{{Cytuj | url=https://example.pl/wyklad?i=001-213200 | tytuł=Wykład - Mapy&lt;!-- Tytuł wygenerowany przez bota --&gt; | opublikowany=example.pl | data dostępu=2024-06-29}}&lt;/ref&gt;.
+
+== Przypisy ==
+{{Przypisy|
+&lt;ref name="ln"&gt;{{ludzie nauki|900001|osoba=dr hab. Ludwik Michał Notatkowski|data dostępu=2022-09-29}}&lt;/ref&gt;
+&lt;ref name="us"&gt;{{Cytuj stronę | url = https://example.pl/autoreferat-nr-2.pdf | tytuł = Autoreferat habilitacyjny | opublikowany = example.pl | data dostępu = 2022-09-29}}&lt;/ref&gt;
+&lt;ref name="gp"&gt;{{Cytuj stronę | url = https://example.pl/news/view/5734/kandydaci | tytuł = Kto będzie kandydatem? | data = 12 sierpnia 2015 | opublikowany = example.pl | data dostępu = 2022-09-29}}&lt;/ref&gt;
+}}
+
+== Bibliografia ==
+* {{ludzie nauki|900001|osoba=dr hab. Ludwik Michał Notatkowski|data dostępu=2022-09-29}}
+
+{{Kontrola autorytatywna}}
+{{SORTUJ:Notatkowski, Ludwik}}
+
+[[Kategoria:Absolwenci Uniwersytetu Śląskiego w Katowicach]]
+[[Kategoria:Działacze Stowarzyszenia „Republikanie”]]
+[[Kategoria:Polscy geografowie]]
+[[Kategoria:Urodzeni w 1981]]</ns0:text>
+      <ns0:sha1>0000000000000000000000000000002</ns0:sha1>
+    </ns0:revision>
+  </ns0:page>
