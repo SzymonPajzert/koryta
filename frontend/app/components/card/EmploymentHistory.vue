@@ -148,12 +148,19 @@
                width - so below md the row prints them and drops the track.
                The leading space is for a reader of the text, where the row
                read "ZarządPO2026-08-28"; at the start of a flex item it is
-               never drawn. -->
+               never drawn. A line breaks between the two days only. -->
           <span
             v-if="isDated(edge)"
             class="d-md-none text-caption text-medium-emphasis"
           >
-            {{ ` ${relationPeriodLabel(edge.start_date, edge.end_date)}` }}
+            <template
+              v-for="day in periodDays(
+                relationPeriodLabel(edge.start_date, edge.end_date),
+              )"
+              :key="day"
+            >
+              {{ " " }}<span class="text-no-wrap">{{ day }}</span>
+            </template>
           </span>
         </div>
 
@@ -166,8 +173,12 @@
           :data-testid="`edge-mandate-${edge.id}`"
         >
           <span class="history-row__rail-label">{{ mandate.label }}</span>
-          <span v-if="mandate.days" class="history-row__rail-name">
-            {{ ` ${mandate.days}` }}
+          <span
+            v-for="day in periodDays(mandate.days)"
+            :key="day"
+            class="history-row__rail-name text-no-wrap"
+          >
+            {{ ` ${day}` }}
           </span>
           <span v-if="mandate.reason" class="history-row__rail-gap">
             {{ ` ${mandate.reason}` }}
@@ -264,7 +275,7 @@ import {
   mdiTrashCanOutline,
 } from "@mdi/js";
 import { entityIcon } from "~/utils/entityIcon";
-import { relationPeriodLabel } from "~/utils/relationPeriod";
+import { periodDays, relationPeriodLabel } from "~/utils/relationPeriod";
 import { displayRole } from "~~/shared/companyBodies";
 import { UNKNOWN_END_REASON } from "~~/shared/electionDays";
 import type { Company } from "~~/shared/model";

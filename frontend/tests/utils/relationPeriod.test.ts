@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { relationPeriodLabel } from "~/utils/relationPeriod";
+import { periodDays, relationPeriodLabel } from "~/utils/relationPeriod";
 
 describe("relationPeriodLabel", () => {
   it("reads both ends of a closed period", () => {
@@ -30,5 +30,23 @@ describe("relationPeriodLabel", () => {
     // `connection` edges have no date fields in the schema, and the row asks
     // for a label before it knows that.
     expect(relationPeriodLabel(undefined, undefined)).toBe("");
+  });
+});
+
+describe("periodDays", () => {
+  it("parts a period between its two days and nowhere else", () => {
+    expect(periodDays("2024-04-07 - 2024-10-31")).toEqual([
+      "2024-04-07 -",
+      "2024-10-31",
+    ]);
+    expect(periodDays("2024-04-07 - obecnie")).toEqual([
+      "2024-04-07 -",
+      "obecnie",
+    ]);
+  });
+
+  it("leaves a single day whole, and no period without pieces", () => {
+    expect(periodDays("2024-04-07")).toEqual(["2024-04-07"]);
+    expect(periodDays("")).toEqual([]);
   });
 });
