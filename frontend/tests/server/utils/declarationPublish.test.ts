@@ -414,6 +414,20 @@ function candidacy(id: string, source: string, fields: Data = {}) {
   });
 }
 
+/** A proposal of the import's on a candidacy, which it withdrew as it filed
+ * another there (`proposeRevisionTransaction`). */
+function withdrawn(edgeId: string) {
+  put(`revisions/proposal_${edgeId}_older`, {
+    ...revision(edgeId, "edges", {
+      ...read(`edges/${edgeId}`)!,
+      position: "Samorząd",
+    }),
+    status: "rejected",
+    reject_reason: "zastąpiona nowszą propozycją",
+    review_user: "pipeline-people-import",
+  });
+}
+
 function job(id: string, source: string, company: string, fields: Data = {}) {
   edge(id, {
     type: "employed",
@@ -1688,6 +1702,22 @@ describe("publishing a queued page", () => {
       expect(read("edges/kowalska-namesake")!.deleted).toBeUndefined();
     });
 
+    it("whose draft candidacies stand in two places, the import having withdrawn a proposal on one", async () => {
+      // That says nothing about whose run it is, as a reviewer's no would.
+      await queued();
+      candidacy("kowalska-namesake", "kowalska", {
+        target: "teryt0401",
+        start_date: "2018-01-01",
+      });
+      candidacy("kowalska-namesake-2", "kowalska", {
+        target: "teryt1465",
+        position: "Rada miasta",
+        start_date: "2018-01-01",
+      });
+      withdrawn("kowalska-namesake");
+      await holds("two_places");
+    });
+
     it("whose run elsewhere somebody has reviewed", async () => {
       await queued();
       candidacy("kowalska-namesake", "kowalska", { target: "teryt0401" });
@@ -1821,6 +1851,16 @@ describe("publishing a queued page", () => {
     expect(read("declarationPublications/kowalska")).toMatchObject({
       approvedRevision: "rev-kowalska",
     });
+  });
+
+  it("is not held for a proposal the import withdrew on her candidacy", async () => {
+    await queued();
+    withdrawn("kowalska-run");
+
+    const result = await drain();
+
+    expect(result.published).toEqual(["kowalska"]);
+    expect(read("edges/kowalska-run")!.published).toBe(true);
   });
 
   it("is not held for a namesake's run a reviewer rejected", async () => {
