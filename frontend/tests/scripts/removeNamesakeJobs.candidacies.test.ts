@@ -119,6 +119,8 @@ async function migrate(input: Data, ...flags: string[]): Promise<string> {
 }
 
 beforeEach(() => {
+  // By day: nothing is written while the night's import may be running.
+  vi.useFakeTimers({ now: new Date("2026-12-29T11:00:00Z"), toFake: ["Date"] });
   vi.stubEnv("FIRESTORE_EMULATOR_HOST", "nowhere");
   folder = mkdtempSync(join(tmpdir(), "namesake-candidacies-"));
   stored = new Map<string, Data>([
@@ -130,6 +132,7 @@ afterEach(() => {
   rmSync(folder, { recursive: true });
   process.argv = argv;
   console.info = info;
+  vi.useRealTimers();
   vi.unstubAllEnvs();
   vi.restoreAllMocks();
 });

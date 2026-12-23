@@ -20,8 +20,11 @@ function step(overrides: Partial<PageStep> = {}): PageStep {
     move: [],
     new_pages: [],
     drop_parties: [],
+    pin_parties: true,
     remove_mentions: [],
     remove_runs: [],
+    set_elected: [],
+    folds: [],
     unpublish: false,
     ...overrides,
   };

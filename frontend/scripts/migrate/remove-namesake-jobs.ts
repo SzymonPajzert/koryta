@@ -1,11 +1,4 @@
-import { readFileSync } from "node:fs";
-import { initializeApp } from "firebase-admin/app";
-import {
-  getFirestore,
-  type DocumentReference,
-  type Firestore,
-  type WriteBatch,
-} from "firebase-admin/firestore";
+import type { DocumentReference, Firestore } from "firebase-admin/firestore";
 import { z } from "zod";
 import { recordAudit } from "../../server/utils/audit";
 import { removeEdgeInBatch } from "../../server/utils/edgeRemoval";
@@ -16,15 +9,49 @@ import {
   unpublishEdgeInBatch,
 } from "../../server/utils/edgePublication";
 import { edgeDocumentId, edgeIdentity } from "../../server/utils/edges";
+import { readPersonPage } from "../../server/utils/pageParties";
 import {
   createRevisionTransaction,
   withoutInternalFields,
 } from "../../server/utils/revisions";
 import type { EdgeLike } from "../../server/utils/edges";
 import { CONTENT_CHANGED_AT } from "../../shared/lastmod";
+import { withOwnParties } from "../../shared/mainParty";
 import { sortParties } from "../../shared/misc";
-import { pageIsPublic } from "../../shared/model";
+import { asArray, pageIsPublic } from "../../shared/model";
+import { sameParties } from "../../shared/pageParties";
+import { partyFloor, showsCandidacyAndPaidPost } from "../../shared/partyFloor";
+import {
+  connect,
+  openFile,
+  parseAs,
+  receiptBeside,
+  runScript,
+  UsageError,
+  whyNotNow,
+} from "../ops/publish-people";
+import {
+  AUTHOR,
+  checkEdge,
+  entryOf,
+  foldCopy,
+  foldSchema,
+  mergeSchema,
+  runMerge,
+  type Counts,
+  type Run,
+} from "./person-merges";
+import {
+  commitSchema,
+  recording,
+  rehearsal,
+  undoing,
+  type CommitReceipt,
+  type Recording,
+} from "./receipt";
 import { reportRemaining } from "./remaining";
+
+export { checkEdge, entryOf } from "./person-merges";
 
 /**
  * Take the jobs of a namesake's register entry off the person pages that hold
@@ -86,11 +113,26 @@ import { reportRemaining } from "./remaining";
  *   - `drop_parties`: the list's party off, in that revision. The parties left
  *     are pinned with `partiesSource: "manual"`, as a reviewer's edit pins
  *     them, or the night's set union would put back a party it matched to a
- *     namesake's candidacy.
+ *     namesake's candidacy. With `pin_parties: false` the list stays the
+ *     night's to add to, and names „Inne” at least, as where an administrator
+ *     takes a namesake's run off (decision on 2026-11-28, `fileRemovalParties`);
+ *     a list pinned already stays pinned.
  *   - `remove_mentions`: the relation to the list, removed like a job.
  *   - `unpublish`: hidden as `/api/nodes/publish` hides a page - its published
  *     relations first, then the page - for a page with no candidacy of its own
  *     once the line is gone (decision on 2026-11-17).
+ *
+ * And for a run or a person kept twice (person-merges.ts, decision on
+ * 2026-12-23):
+ *   - `set_elected`: the result PKW records on a run, in an approved revision.
+ *     A loss is written as `elected: false`.
+ *   - `folds`: a second copy of a run off the page, and the run it is a copy of
+ *     put up in the same commit where only the copy was public.
+ *   - `merges`, beside `pages` and after all of them: one page folded into the
+ *     other as `/api/nodes/merge` folds it, once its copies of runs the other
+ *     has are off (`folds`, a commit of their own). A draft that a public
+ *     relation folds onto goes up, so no public post or run is lost. The page
+ *     that stays names the plan's `parties`, not both lists together.
  *
  * WHAT IT WILL NOT DO, each reported and skipped rather than guessed:
  *   - touch a page whose link is not the one the review saw - somebody has
@@ -100,8 +142,20 @@ import { reportRemaining } from "./remaining";
  *   - touch a job or a candidacy that has moved, changed company or region,
  *     or carries a revision a person wrote: a reviewer's own edit outranks
  *     this list;
+ *   - fold a run into one that is not there any more, or is another page's,
+ *     another year's or in a hidden region;
+ *   - merge two pages of two register entries or two birth dates, a public page
+ *     into a draft, a pair whose names or links are not what the review saw, or
+ *     one that takes over 400 writes;
  *   - remove a job or a candidacy again, or write a link or a birth date the
  *     page already has. A second run writes nothing.
+ *
+ * A page is one commit. Its receipt is saved beside the plan before it is
+ * made, and `--undo` puts the commits of a receipt back, the last one first,
+ * but not a document that says something else by then (receipt.ts). The night
+ * stops once scripts have changed more than ten party lists people pinned, so a
+ * run says how many it would change, and how many its undo would, before it
+ * writes anything.
  *
  * Every write is signed `migration:remove-namesake-jobs` (`isMigrationUid`).
  * Each removed or created relation fires `onEdgeWritten`, which recomputes its
@@ -118,13 +172,13 @@ import { reportRemaining } from "./remaining";
  *   ... --input plan.json --commit                                       # apply, emulator
  *   ... --input plan.json --prod                                         # dry run, PRODUCTION
  *   ... --input plan.json --prod --commit                                # apply, PRODUCTION
+ *   ... --undo plan-receipt-<time>.json --prod [--commit]                # put it back
  *
- * `--page <id>` does that one page, `--limit N` the first N of the plan,
- * `--tiers 1,2` takes off only the candidacies of those tiers, and `--verbose`
- * prints what the shared server code logs as it files each write.
+ * `--page <id>` does that one page and its merge, `--limit N` the first N pages
+ * of the plan, then its merges, `--tiers 1,2` takes off only the candidacies of
+ * those tiers, and `--verbose` prints what the shared server code logs as it
+ * files each write. The plan and the receipt stay out of the repository.
  */
-
-const AUTHOR = { uid: "migration:remove-namesake-jobs" };
 
 /** A birth date as a page stores it. */
 const isoDate = z
@@ -183,6 +237,14 @@ const runRemoval = z.object({
   tier: z.number().optional(),
 });
 
+/** What PKW records of a run. */
+const result = z.object({
+  edge: z.string().min(1),
+  /** The region it is filed under, as the review saw it. */
+  target: z.string().min(1),
+  elected: z.boolean(),
+});
+
 export const planSchema = z.object({
   pages: z.array(
     z
@@ -203,8 +265,12 @@ export const planSchema = z.object({
         /** The description to leave, "" for none. */
         set_content: z.string().optional(),
         drop_parties: z.array(z.string().min(1)).default([]),
+        /** Whether the list left is set by hand from then on. */
+        pin_parties: z.boolean().default(true),
         remove_mentions: z.array(mentionRemoval).default([]),
         remove_runs: z.array(runRemoval).default([]),
+        set_elected: z.array(result).default([]),
+        folds: z.array(foldSchema).default([]),
         unpublish: z.boolean().default(false),
       })
       .refine(
@@ -228,6 +294,13 @@ export const planSchema = z.object({
         "A description to write needs the one the review saw (expect_content, null for none).",
       ),
   ),
+  merges: z.array(mergeSchema).default([]),
+});
+
+const receiptSchema = z.object({
+  target: z.string(),
+  at: z.string(),
+  pages: z.array(commitSchema),
 });
 
 export type Plan = z.infer<typeof planSchema>;
@@ -267,21 +340,13 @@ export function newPerson(page: NewPage): Record<string, unknown> {
   };
 }
 
-/** `registerEntry` of the person ingest: the number in a rejestr.io link, else
- * the link. Compared by number, as the ingest compares them, because a link
- * pasted from a browser carries the person's name after it. */
-export function entryOf(link: unknown): string | undefined {
-  if (typeof link !== "string" || !link) return undefined;
-  return /rejestr\.io\/osoby\/(\d+)/.exec(link)?.[1] ?? link;
-}
-
 export type PageVerdict =
   | {
       ok: true;
       linkToWrite: string | undefined;
       birthDateToWrite?: string | undefined;
       contentToWrite?: string | undefined;
-      /** The parties left once the plan's are off, to write pinned. */
+      /** The parties left once the plan's are off. */
       partiesToWrite?: string[] | undefined;
     }
   | { ok: false; why: string };
@@ -297,19 +362,20 @@ function storedContent(stored: Record<string, unknown>): string {
 }
 
 /** The page's parties without the plan's, or undefined where there is nothing
- * to write: none of them is there and the list is already pinned. */
+ * to write: none of them is there and the list is already pinned, or is not to
+ * be. */
 export function partiesLeft(
   stored: Record<string, unknown>,
   drop: readonly string[],
+  pin = true,
 ): string[] | undefined {
   if (drop.length === 0) return undefined;
   const held = Array.isArray(stored.parties)
     ? (stored.parties as string[])
     : [];
   const kept = held.filter((party) => !drop.includes(party));
-  if (kept.length === held.length && stored.partiesSource === "manual") {
-    return undefined;
-  }
+  const pinned = stored.partiesSource === "manual";
+  if (kept.length === held.length && (pinned || !pin)) return undefined;
   return sortParties(kept);
 }
 
@@ -367,56 +433,8 @@ export function checkPage(
     linkToWrite: linked ? undefined : step.set_link,
     birthDateToWrite: dated ? undefined : step.set_birth_date,
     contentToWrite: described ? undefined : step.set_content,
-    partiesToWrite: partiesLeft(stored, step.drop_parties),
+    partiesToWrite: partiesLeft(stored, step.drop_parties, step.pin_parties),
   };
-}
-
-export type EdgeVerdict =
-  { act: true } | { act: false; done: boolean; why: string };
-
-/** Whether a listed job (or, with `type`, another relation of the page) can be
- * taken off the page now: it is still there, at the company the review saw,
- * and nobody but a pipeline has written it. */
-export function checkEdge(
-  stored: Record<string, unknown> | undefined,
-  pageId: string,
-  target: string,
-  revisions: readonly { update_automatic?: unknown; update_user?: unknown }[],
-  type: "employed" | "mentions" | "election" = "employed",
-): EdgeVerdict {
-  if (!stored) return { act: false, done: false, why: "no such relation" };
-  if (stored.deleted === true) {
-    return { act: false, done: true, why: "already removed" };
-  }
-  if (stored.type !== type) {
-    return { act: false, done: false, why: `a ${String(stored.type)} edge` };
-  }
-  if (stored.source !== pageId) {
-    return {
-      act: false,
-      done: false,
-      why: `now on ${String(stored.source)}, not this page`,
-    };
-  }
-  if (stored.target !== target) {
-    return {
-      act: false,
-      done: false,
-      why: `now at ${String(stored.target)}, the review saw ${target}`,
-    };
-  }
-  const human = revisions.find(
-    (revision) =>
-      revision.update_automatic !== true && revision.update_user !== AUTHOR.uid,
-  );
-  if (human) {
-    return {
-      act: false,
-      done: false,
-      why: `a person wrote it (${String(human.update_user)}): theirs to remove`,
-    };
-  }
-  return { act: true };
 }
 
 /** A moved job as it is written on the other entry's page: the same fields,
@@ -428,20 +446,27 @@ export function movedCopy(
   return { ...withoutInternalFields(stored), source: to };
 }
 
-type Counts = {
-  remove: number;
-  move: number;
-  link: number;
-  birthDate: number;
-  pages: number;
-  content: number;
-  parties: number;
-  mentions: number;
-  runs: number;
-  hidden: number;
-  done: number;
-  refused: number;
-};
+const nothing = (): Counts => ({
+  remove: 0,
+  move: 0,
+  link: 0,
+  birthDate: 0,
+  pages: 0,
+  content: 0,
+  parties: 0,
+  mentions: 0,
+  runs: 0,
+  results: 0,
+  copies: 0,
+  raised: 0,
+  merges: 0,
+  hidden: 0,
+  done: 0,
+  refused: 0,
+  pinned: 0,
+  pinnedByUndo: 0,
+  back: 0,
+});
 
 function argValue(flag: string): string | undefined {
   const index = process.argv.indexOf(flag);
@@ -476,14 +501,31 @@ async function pagesLinking(
     .map((doc) => doc.id);
 }
 
-/** One page of the plan, in one batch. Returns what it did (or, on a dry run,
- * would do). */
-async function runPage(
+/** The parties to leave on a page whose list stays the night's: „Inne” at
+ * least, where a candidacy and a paid public post still show once `work` is
+ * written. Undefined where the page names them already. */
+async function flooredParties(
   db: Firestore,
-  step: PageStep,
-  commit: boolean,
-  counts: Counts,
-): Promise<void> {
+  work: Recording,
+  pageId: string,
+  left: string[],
+): Promise<string[] | undefined> {
+  const page = (await readPersonPage(db, pageId))!;
+  const relations = page.relations.map(({ id, data }) =>
+    work.after(db.collection("edges").doc(id), data),
+  );
+  const floor =
+    pageIsPublic(page.data) &&
+    showsCandidacyAndPaidPost(relations, page.companyOf)
+      ? partyFloor({ parties: left, partiesSource: page.data.partiesSource })
+      : null;
+  const parties = floor ?? left;
+  return sameParties(asArray(page.data.parties), parties) ? undefined : parties;
+}
+
+/** One page of the plan, in one commit. */
+async function runPage(run: Run, step: PageStep): Promise<void> {
+  const { db, counts, say } = run;
   const pageRef = db.collection("nodes").doc(step.page);
   const pageSnap = await pageRef.get();
   const page = pageSnap.data();
@@ -495,22 +537,20 @@ async function runPage(
     step.remove.length +
     step.move.length +
     step.remove_mentions.length +
-    step.remove_runs.length;
+    step.remove_runs.length +
+    step.set_elected.length +
+    step.folds.length;
   if (!verdict.ok) {
     say(`  SKIP ${title}: ${verdict.why}`);
     counts.refused += listed;
     return;
   }
 
-  const batch: WriteBatch = db.batch();
-  let writes = 0;
+  const work = recording(db);
+  const { batch } = work;
   const lines: string[] = [];
-  // The relations this batch takes off the page, which hiding it then leaves
-  // alone: their removal already takes them off the site.
-  const removed = new Set<string>();
 
-  const { linkToWrite, birthDateToWrite, contentToWrite, partiesToWrite } =
-    verdict;
+  const { linkToWrite, birthDateToWrite, contentToWrite } = verdict;
   if (linkToWrite) {
     const others = await pagesLinking(db, linkToWrite, step.page);
     if (others.length > 0) {
@@ -521,76 +561,6 @@ async function runPage(
       counts.refused += listed;
       return;
     }
-  }
-  const revised =
-    linkToWrite !== undefined ||
-    birthDateToWrite !== undefined ||
-    contentToWrite !== undefined ||
-    partiesToWrite !== undefined;
-  if (revised) {
-    const { revisionRef } = createRevisionTransaction(
-      db,
-      batch,
-      AUTHOR,
-      pageRef,
-      {
-        ...withoutInternalFields(page!),
-        ...(linkToWrite ? { rejestrIo: linkToWrite } : {}),
-        ...(birthDateToWrite ? { birthDate: birthDateToWrite } : {}),
-        ...(contentToWrite !== undefined ? { content: contentToWrite } : {}),
-        ...(partiesToWrite !== undefined
-          ? { parties: partiesToWrite, partiesSource: "manual" }
-          : {}),
-      },
-      // Approved, and published or not as it was: the review is what decided
-      // whose page it is. Hiding it, where the plan says so, comes last.
-      { stored: page, approve: true },
-    );
-    recordAudit(
-      db,
-      {
-        action: "approve",
-        collection: "nodes",
-        target_id: step.page,
-        revision_id: revisionRef.id,
-        user: AUTHOR.uid,
-      },
-      batch,
-    );
-    writes++;
-    if (linkToWrite) {
-      counts.link++;
-      lines.push(
-        `    link ${String(page!.rejestrIo ?? "none")} -> ${linkToWrite}`,
-      );
-    }
-    if (birthDateToWrite) {
-      counts.birthDate++;
-      lines.push(
-        `    birth date ${String(page!.birthDate ?? "none")} -> ${birthDateToWrite}`,
-      );
-    }
-    if (contentToWrite !== undefined) {
-      counts.content++;
-      lines.push(
-        `    description ${contentToWrite ? `-> ${contentToWrite}` : "taken off"}`,
-      );
-    }
-    if (partiesToWrite !== undefined) {
-      counts.parties++;
-      lines.push(
-        `    parties ${JSON.stringify(page!.parties ?? [])} -> ` +
-          `${JSON.stringify(partiesToWrite)}, pinned`,
-      );
-    }
-  }
-  if (step.set_link && !linkToWrite) counts.done++;
-  if (step.set_birth_date && !birthDateToWrite) counts.done++;
-  if (step.set_content !== undefined && contentToWrite === undefined) {
-    counts.done++;
-  }
-  if (step.drop_parties.length > 0 && partiesToWrite === undefined) {
-    counts.done++;
   }
 
   /** Takes a listed relation off the page, or reports why it stays. */
@@ -617,8 +587,6 @@ async function runPage(
       return false;
     }
     await removeEdgeInBatch(db, batch, AUTHOR, edgeRef, stored!, item.reason);
-    removed.add(item.edge);
-    writes++;
     return true;
   }
 
@@ -633,6 +601,55 @@ async function runPage(
     counts.runs++;
     const run = [item.year, item.office].filter(Boolean).join(" ");
     lines.push(`    remove the candidacy ${item.edge} (${run})`);
+  }
+
+  for (const { edge, target, elected } of step.set_elected) {
+    const edgeRef = db.collection("edges").doc(edge);
+    const stored = work.after(edgeRef, (await edgeRef.get()).data());
+    const was = String(stored?.elected ?? "not stored");
+    if (stored && stored.deleted !== true && stored.elected === elected) {
+      counts.done++;
+      lines.push(`    done ${edge}: elected ${was}`);
+      continue;
+    }
+    const revisions = stored ? await edgeRevisions(db, edge) : [];
+    const check = checkEdge(stored, step.page, target, revisions, "election");
+    if (!check.act) {
+      counts.refused++;
+      lines.push(`    SKIP ${edge}: ${check.why}`);
+      continue;
+    }
+    const { revisionRef } = createRevisionTransaction(
+      db,
+      batch,
+      AUTHOR,
+      edgeRef,
+      { ...withoutInternalFields(stored!), elected },
+      { stored: stored!, approve: true },
+    );
+    recordAudit(
+      db,
+      {
+        action: "approve",
+        collection: "edges",
+        target_id: edge,
+        revision_id: revisionRef.id,
+        user: AUTHOR.uid,
+      },
+      batch,
+    );
+    counts.results++;
+    lines.push(`    elected ${was} -> ${elected} on ${edge}`);
+  }
+
+  for (const item of step.folds) {
+    const fold = await foldCopy(db, work, item, step.page, step.page);
+    lines.push(fold.line);
+    if (fold.act) {
+      counts.copies++;
+      if (fold.raised) counts.raised++;
+    } else if (fold.done) counts.done++;
+    else counts.refused++;
   }
 
   for (const item of step.remove) {
@@ -665,8 +682,6 @@ async function runPage(
       }
     }
     await removeEdgeInBatch(db, batch, AUTHOR, edgeRef, stored!, item.reason);
-    removed.add(item.edge);
-    writes++;
     counts.remove++;
     lines.push(`    remove ${item.edge} (${item.entry})`);
   }
@@ -748,7 +763,6 @@ async function runPage(
       batch,
     );
     pageOf.set(wanted.entry, { id: madeRef.id, made: true });
-    writes++;
     counts.pages++;
     lines.push(
       `    new page ${madeRef.id} for ${wanted.entry} (${wanted.name})`,
@@ -795,8 +809,6 @@ async function runPage(
     const earlier = copied.get(identity);
     if (earlier) {
       await removeEdgeInBatch(db, batch, AUTHOR, edgeRef, stored, item.reason);
-      removed.add(item.edge);
-      writes++;
       counts.move++;
       lines.push(
         `    move ${item.edge} -> ${to} (the same spell as ${earlier}, ` +
@@ -857,14 +869,88 @@ async function runPage(
       copied.set(identity, created.id);
     }
     await removeEdgeInBatch(db, batch, AUTHOR, edgeRef, stored, item.reason);
-    removed.add(item.edge);
-    writes++;
     counts.move++;
     lines.push(
       `    move ${item.edge} -> ${to} ` +
         (created ? `as ${created.id}` : `(already there: ${twin!.id})`),
     );
   }
+
+  const parties =
+    verdict.partiesToWrite && !step.pin_parties
+      ? await flooredParties(db, work, step.page, verdict.partiesToWrite)
+      : verdict.partiesToWrite;
+  const pinning = parties !== undefined && step.pin_parties;
+  const reviewed =
+    linkToWrite !== undefined ||
+    birthDateToWrite !== undefined ||
+    contentToWrite !== undefined ||
+    pinning;
+  const revised = reviewed || parties !== undefined;
+  const said: string[] = [];
+  if (revised) {
+    const { revisionRef } = createRevisionTransaction(
+      db,
+      batch,
+      AUTHOR,
+      pageRef,
+      {
+        ...withoutInternalFields(page!),
+        ...(linkToWrite ? { rejestrIo: linkToWrite } : {}),
+        ...(birthDateToWrite ? { birthDate: birthDateToWrite } : {}),
+        ...(contentToWrite !== undefined ? { content: contentToWrite } : {}),
+        ...(parties ? withOwnParties(page!, parties) : {}),
+        ...(pinning ? { partiesSource: "manual" } : {}),
+      },
+      // Approved, and published or not as it was: the review is what decided
+      // whose page it is. Hiding it, where the plan says so, comes last. A list
+      // that only follows from the runs taken off is nobody's word.
+      { stored: page, approve: true, automatic: !reviewed },
+    );
+    recordAudit(
+      db,
+      {
+        action: "approve",
+        collection: "nodes",
+        target_id: step.page,
+        revision_id: revisionRef.id,
+        user: AUTHOR.uid,
+      },
+      batch,
+    );
+    if (linkToWrite) {
+      counts.link++;
+      said.push(
+        `    link ${String(page!.rejestrIo ?? "none")} -> ${linkToWrite}`,
+      );
+    }
+    if (birthDateToWrite) {
+      counts.birthDate++;
+      said.push(
+        `    birth date ${String(page!.birthDate ?? "none")} -> ${birthDateToWrite}`,
+      );
+    }
+    if (contentToWrite !== undefined) {
+      counts.content++;
+      said.push(
+        `    description ${contentToWrite ? `-> ${contentToWrite}` : "taken off"}`,
+      );
+    }
+    if (parties !== undefined) {
+      counts.parties++;
+      said.push(
+        `    parties ${JSON.stringify(page!.parties ?? [])} -> ` +
+          JSON.stringify(parties) +
+          (pinning || page!.partiesSource === "manual" ? ", pinned" : ""),
+      );
+    }
+  }
+  if (step.set_link && !linkToWrite) counts.done++;
+  if (step.set_birth_date && !birthDateToWrite) counts.done++;
+  if (step.set_content !== undefined && contentToWrite === undefined) {
+    counts.done++;
+  }
+  if (step.drop_parties.length > 0 && parties === undefined) counts.done++;
 
   // Last, and as `/api/nodes/publish` hides a page: the relations still
   // published first, so that none outlives its page, then the page.
@@ -873,8 +959,8 @@ async function runPage(
     counts.done++;
     lines.push("    already hidden");
   } else if (step.unpublish) {
-    const shown = (await fetchEdgesForNode(db, step.page)).filter(
-      (edge) => pageIsPublic(edge) && !removed.has(edge.id),
+    const shown = (await fetchEdgesForNode(db, step.page)).filter((edge) =>
+      pageIsPublic(work.after(db.collection("edges").doc(edge.id), edge)),
     );
     if (shown.length > EDGE_PUBLISH_CHUNK) {
       // Two writes each, on top of the rest: past this the batch could pass
@@ -905,7 +991,6 @@ async function runPage(
         batch,
       );
       hidden = true;
-      writes++;
       counts.hidden++;
       lines.push(`    hide the page and ${shown.length} published relations`);
     }
@@ -917,22 +1002,56 @@ async function runPage(
   }
 
   say(`  ${title}`);
-  for (const line of lines) say(line);
-  if (commit && writes > 0) await batch.commit();
+  for (const line of [...said, ...lines]) say(line);
+  if (work.size() > 0) {
+    await run.commit(work, step.page, String(page?.name ?? "?"));
+  }
+}
+
+/** Puts one commit of a receipt back. */
+async function runUndo(run: Run, receipt: CommitReceipt): Promise<void> {
+  const { page, name } = receipt;
+  const { work, back, already, kept } = await undoing(run.db, receipt);
+  run.counts.back += back;
+  run.counts.done += already;
+  run.counts.refused += kept.length;
+  run.say(`  ${page} ${name}: ${back} back as they were`);
+  for (const { path, why } of kept) run.say(`    SKIP ${path}: ${why}`);
+  if (work.size() > 0) await run.commit(work, page, name);
+}
+
+type Step = (run: Run) => Promise<void>;
+
+/** Takes the steps one after another: in the database where `save` gets the
+ * receipt of each commit, in a rehearsal of it where there is no `save`. */
+async function take(
+  db: Firestore,
+  steps: readonly Step[],
+  say: Run["say"],
+  save?: (receipt: CommitReceipt) => void,
+): Promise<{ counts: Counts; stopped: string | null }> {
+  const counts = nothing();
+  const run: Run = {
+    db: save ? db : rehearsal(db),
+    counts,
+    say,
+    commit: async (work, page, name) => {
+      const pinned = await work.commit({ page, name }, save ?? (() => {}));
+      counts.pinned += pinned.changed;
+      counts.pinnedByUndo += pinned.undoing;
+    },
+  };
+  for (const step of steps) {
+    const stopped = save ? await whyNotNow() : null;
+    if (stopped) return { counts, stopped };
+    await step(run);
+  }
+  return { counts, stopped: null };
 }
 
 export async function main(): Promise<void> {
-  const input = argValue("--input");
-  if (!input) {
-    console.error(
-      "--input <plan.json> is required: the reviewed list of page fixes.",
-    );
-    process.exit(2);
-  }
-  const plan = planSchema.parse(JSON.parse(readFileSync(input, "utf8")));
-
-  const isProd = process.argv.includes("--prod");
-  const commit = process.argv.includes("--commit");
+  const [input, undo] = [argValue("--input"), argValue("--undo")];
+  const { path, text } = openFile({ input, undo });
   const only = argValue("--page");
   const limit = Number(argValue("--limit") ?? Number.POSITIVE_INFINITY);
   if (!(limit > 0)) {
@@ -944,58 +1063,111 @@ export async function main(): Promise<void> {
     console.error("--tiers takes tier numbers, as 1,2.");
     process.exit(2);
   }
+  if (undo && (only || tiers || Number.isFinite(limit))) {
+    throw new UsageError("--undo puts back the whole receipt");
+  }
 
-  if (!isProd) {
-    process.env.FIRESTORE_EMULATOR_HOST =
-      process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8080";
+  const { info } = console;
+  const commit = process.argv.includes("--commit");
+  const prod = process.argv.includes("--prod");
+  const { db, target } = await connect({ prod, commit });
+
+  let steps: Step[];
+  let leftOut = 0;
+  if (undo) {
+    const receipt = parseAs(receiptSchema, text);
+    if (receipt.target !== target) {
+      throw new UsageError(`That receipt is from ${receipt.target}`);
+    }
+    steps = [...receipt.pages].reverse().map((of) => (run) => runUndo(run, of));
+    say(`${steps.length} commits of the receipt, the last one first:`);
+  } else {
+    const plan = planSchema.parse(JSON.parse(text));
+    const pages = plan.pages
+      .filter((step) => !only || step.page === only)
+      .slice(0, limit);
+    const merges = plan.merges
+      .filter(
+        (merge) => !only || [merge.duplicate, merge.survivor].includes(only),
+      )
+      .slice(0, limit - pages.length);
+    const picked = pages.map((step) => ofTiers(step, tiers));
+    for (const [i, step] of pages.entries()) {
+      leftOut += step.remove_runs.length - picked[i]!.remove_runs.length;
+    }
+    steps = [
+      ...picked.map(
+        (step): Step =>
+          (run) =>
+            runPage(run, step),
+      ),
+      ...merges.map(
+        (merge): Step =>
+          (run) =>
+            runMerge(run, merge),
+      ),
+    ];
+    say(
+      `${pages.length} of the plan's ${plan.pages.length} pages, ` +
+        `${merges.length} of its ${plan.merges.length} merges:`,
+    );
+  }
+
+  if (commit) {
+    const { counts } = await take(db, steps, () => {});
+    say(`Before anything is written. ${pinnedLists(counts, !!undo)}`);
   }
   // The shared server code logs every approval and audit entry it files, which
   // buries the per-page report under a few hundred lines. `--verbose` keeps it.
-  if (!process.argv.includes("--verbose")) console.info = () => {};
-  const app = initializeApp({ projectId: "koryta-pl" });
-  const db = getFirestore(app, "koryta-pl");
-
-  say(
-    `${isProd ? "PRODUCTION" : `emulator ${process.env.FIRESTORE_EMULATOR_HOST}`}` +
-      (commit ? "" : " (dry run - pass --commit to apply)"),
-  );
-  const steps = plan.pages
-    .filter((step) => !only || step.page === only)
-    .slice(0, limit);
-  say(`${steps.length} of the plan's ${plan.pages.length} pages:`);
-
-  const counts: Counts = {
-    remove: 0,
-    move: 0,
-    link: 0,
-    birthDate: 0,
-    pages: 0,
-    content: 0,
-    parties: 0,
-    mentions: 0,
-    runs: 0,
-    hidden: 0,
-    done: 0,
-    refused: 0,
-  };
-  let leftOut = 0;
-  for (const step of steps) {
-    const picked = ofTiers(step, tiers);
-    leftOut += step.remove_runs.length - picked.remove_runs.length;
-    await runPage(db, picked, commit, counts);
+  if (process.argv.includes("--verbose")) console.info = info;
+  const receipt = receiptBeside<CommitReceipt>(path, { target });
+  const save = undo ? () => {} : receipt.save;
+  try {
+    const taken = await take(db, steps, say, commit ? save : undefined);
+    report(taken.counts, { commit, undo: !!undo, leftOut: tiers && leftOut });
+    if (taken.stopped) say(`Stopped: ${taken.stopped}. Run it again later.`);
+  } finally {
+    receipt.say();
   }
+}
 
-  say(
-    `\n${commit ? "Wrote" : "Would write"}: ${counts.link} links, ` +
-      `${counts.birthDate} birth dates, ` +
-      `${counts.pages} new pages, ${counts.remove} removals, ` +
-      `${counts.move} moves, ${counts.content} descriptions, ` +
-      `${counts.parties} party lists, ${counts.mentions} mentions, ` +
-      `${counts.runs} candidacies, ${counts.hidden} pages hidden. ` +
-      `Already done: ${counts.done}. Skipped: ${counts.refused}.` +
-      (tiers ? ` Left out by --tiers: ${leftOut}.` : ""),
+function pinnedLists({ pinned, pinnedByUndo }: Counts, undo: boolean): string {
+  return (
+    `Pinned lists changed: ${pinned}.` +
+    (undo ? "" : ` By an --undo of it: ${pinnedByUndo}.`)
   );
-  if (!commit) {
+}
+
+function report(
+  counts: Counts,
+  of: { commit: boolean; undo: boolean; leftOut: number | undefined },
+): void {
+  const { commit, undo, leftOut } = of;
+  const rest = `Already done: ${counts.done}. Skipped: ${counts.refused}.`;
+  if (undo) {
+    say(
+      `\n${commit ? "Put" : "Would put"} back: ${counts.back} pages, ` +
+        `relations and votes. ${rest}`,
+    );
+  } else {
+    say(
+      `\n${commit ? "Wrote" : "Would write"}: ${counts.link} links, ` +
+        `${counts.birthDate} birth dates, ` +
+        `${counts.pages} new pages, ${counts.remove} removals, ` +
+        `${counts.move} moves, ${counts.content} descriptions, ` +
+        `${counts.parties} party lists, ${counts.mentions} mentions, ` +
+        `${counts.runs} candidacies, ${counts.results} results, ` +
+        `${counts.copies} copies folded, ${counts.merges} pages merged, ` +
+        `${counts.raised} drafts put up, ${counts.hidden} pages hidden. ` +
+        rest +
+        (leftOut === undefined ? "" : ` Left out by --tiers: ${leftOut}.`),
+    );
+  }
+  say(pinnedLists(counts, undo));
+  if (commit) return;
+  if (undo) {
+    reportRemaining({ back: counts.back });
+  } else {
     reportRemaining({
       links: counts.link,
       birthDates: counts.birthDate,
@@ -1006,15 +1178,13 @@ export async function main(): Promise<void> {
       parties: counts.parties,
       mentions: counts.mentions,
       candidacies: counts.runs,
+      results: counts.results,
+      copies: counts.copies,
+      merges: counts.merges,
       hidden: counts.hidden,
     });
-    say("\nDry run. Re-run with --commit to apply.");
   }
+  say("\nDry run. Re-run with --commit to apply.");
 }
 
-if (process.argv[1]?.endsWith("remove-namesake-jobs.ts")) {
-  main().catch((error) => {
-    console.error(error);
-    process.exit(1);
-  });
-}
+if (process.argv[1]?.endsWith("remove-namesake-jobs.ts")) runScript(main);

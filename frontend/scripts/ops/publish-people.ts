@@ -1,6 +1,5 @@
 import { readFileSync, renameSync, writeFileSync } from "node:fs";
-import { resolve } from "node:path";
-import { fileURLToPath } from "node:url";
+import { resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { initializeApp } from "firebase-admin/app";
 import {
@@ -552,7 +551,7 @@ export function openFile({ input, undo }: { input?: string; undo?: string }): {
     throw new UsageError("Name --input <list> or --undo <receipt>");
   }
   const path = resolve(file);
-  if (path.startsWith(fileURLToPath(new URL("../../../", import.meta.url)))) {
+  if (path.startsWith(resolve(import.meta.dirname, "../../..") + sep)) {
     throw new UsageError("Keep the list out of the repository, it is public");
   }
   return { path, text: readFileSync(path, "utf8") };
