@@ -1305,7 +1305,7 @@ export async function publishPage(
   const reviewed = new Map<string, PublicationEdgeHold>();
   for (const edge of waitingCandidacies) {
     const own = edgeRevisions.get(edge.id) ?? [];
-    if (own.some((each) => each.status === "rejected")) {
+    if (own.some(turnedDown)) {
       reviewed.set(edge.id, "rejected");
     } else if (proposalWaits(own)) {
       reviewed.set(edge.id, "by_hand");
@@ -1546,7 +1546,8 @@ async function pageCheck(
 }
 
 /** Whether a person rejected the revision. A migration's rejection closes a
- * snapshot a newer one replaced, which says nothing against the page. */
+ * snapshot a newer one replaced, and the import's a proposal of its own it no
+ * longer makes: neither says anything against the page or the candidacy. */
 function turnedDown(revision: Revision): boolean {
   return (
     revision.status === "rejected" && !isAutomatedUid(revision.review_user)
@@ -1938,9 +1939,7 @@ function consideredCandidacies(
   return elections.filter(
     (edge) =>
       chosenIds.has(edge.id) ||
-      !(edgeRevisions.get(edge.id) ?? []).some(
-        (each) => each.status === "rejected",
-      ),
+      !(edgeRevisions.get(edge.id) ?? []).some(turnedDown),
   );
 }
 
