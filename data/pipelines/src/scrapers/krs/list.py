@@ -665,6 +665,10 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         ]
 
     def add_relation(self, parent: str, child: str):
+        if parent == child:
+            # rejestr.io repeats an odpis that names a company as its own
+            # owner; see `owner_krs`.
+            return
         if parent in self.companies and child in self.companies:
             self.companies[parent].children.append(child)
             self.companies[child].parents.append(Owner(krs=parent, teryt=None))
@@ -1541,11 +1545,10 @@ def company_from_api_krs(  # noqa: PLR0915
                 is_public = True
                 continue
 
-            if "krs" in w and "krs" in w["krs"]:
-                parent_krs = w["krs"]["krs"]
-                if parent_krs and parent_krs != "0000000000":
-                    owners.append(Owner(krs=parent_krs, teryt=None))
-                    continue
+            parent_krs = owner_krs(w, krs)
+            if parent_krs:
+                owners.append(Owner(krs=parent_krs, teryt=None))
+                continue
 
             if public_body(w["nazwa"]):
                 # A union of gminas, the metropolis, or a state agency, fund or
@@ -1599,6 +1602,19 @@ def company_from_api_krs(  # noqa: PLR0915
         raise ValueError(f"Wrong data: {data}") from e
 
 
+def owner_krs(wspolnik: dict, company: str) -> str | None:
+    """The KRS number an odpis of `company` gives an owner, or None.
+
+    None for the register's blank, ten zeros, and for the company's own number,
+    which is no owner's. It stands beside the company's own shares, as the ones
+    BEST LEASING (0000091137) bought back to redeem, or by mistake beside
+    somebody else, as KOWR, the owner of all of VITRA TRADE (0000465110), who
+    is then read by name and REGON like any owner without a number.
+    """
+    krs = (wspolnik.get("krs") or {}).get("krs")
+    return krs if krs and krs not in ("0000000000", company) else None
+
+
 def owner_regon(wspolnik: dict) -> str | None:
     """The 9-digit REGON an odpis gives an owner, or None."""
     return regon_stem((wspolnik.get("identyfikator") or {}).get("regon"))
@@ -1634,14 +1650,15 @@ def krs_by_regon(
 
 def unplaced_owners(data: dict) -> list[str]:
     """The REGON of each owner an odpis names without a KRS number."""
-    dzial1 = (data.get("odpis") or {}).get("dane", {}).get("dzial1", {})
+    odpis = data.get("odpis") or {}
+    company = odpis.get("naglowekA", {}).get("numerKRS")
+    dzial1 = odpis.get("dane", {}).get("dzial1", {})
     regons = []
     for w in dzial1.get("wspolnicySpzoo", []) + dzial1.get("jedynyAkcjonariusz", []):
         if "nazwa" not in w:
             continue
-        krs = (w.get("krs") or {}).get("krs")
         regon = owner_regon(w)
-        if (not krs or krs == "0000000000") and regon:
+        if not owner_krs(w, company) and regon:
             regons.append(regon)
     return regons
 
@@ -1665,7 +1682,9 @@ def names_an_owner(data: dict, jst: "JstIndex | None" = None) -> bool:
     records it as owned by local government and a correction proposed on the
     site said the same.
     """
-    dzial1 = (data.get("odpis") or {}).get("dane", {}).get("dzial1", {})
+    odpis = data.get("odpis") or {}
+    company = odpis.get("naglowekA", {}).get("numerKRS")
+    dzial1 = odpis.get("dane", {}).get("dzial1", {})
     siedziba = (dzial1.get("siedzibaIAdres") or {}).get("siedziba") or {}
     seat_wojewodztwo = (
         jst.wojewodztwo_code(siedziba.get("wojewodztwo")) if jst else None
@@ -1676,8 +1695,7 @@ def names_an_owner(data: dict, jst: "JstIndex | None" = None) -> bool:
             return True
         if "nazwa" not in w:
             continue
-        krs = (w.get("krs") or {}).get("krs")
-        if krs and krs != "0000000000":
+        if owner_krs(w, company):
             return True
         if jst is not None and jst.resolve(w["nazwa"], seat_wojewodztwo):
             return True
