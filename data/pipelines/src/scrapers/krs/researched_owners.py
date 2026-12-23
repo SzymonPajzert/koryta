@@ -30,9 +30,9 @@ being a public owner (decision on 2026-11-24). Checked 2026-10-09, the three
 defence companies 2026-10-20, Energa Elektrownie Ostrołęka 2026-10-30, the 31
 the likely-public read found 2026-11-19, the KRUS fund's two mutuals and the
 companies Szymon asked about 2026-11-29, the state groups' S.A.s 2026-12-08,
-the last of PGZ's and two found on Każdy Musi Gdzieś Pracować 2026-12-23; a sale
-changes it, so a source older than a year or two is worth reading again before a
-page quotes it.
+the last of PGZ's, two found on Każdy Musi Gdzieś Pracować and eight research
+institutes 2026-12-23; a sale changes it, so a source older than a year or two
+is worth reading again before a page quotes it.
 """
 
 import dataclasses
@@ -81,6 +81,8 @@ GPW = ResearchedOwner("GIEŁDA PAPIERÓW WARTOŚCIOWYCH W WARSZAWIE S.A.", "0000
 ENEA = ResearchedOwner("ENEA S.A.", "0000012483")
 SKARB_PANSTWA = ResearchedOwner("SKARB PAŃSTWA")
 KRUS_FUND = ResearchedOwner("FUNDUSZ SKŁADKOWY UBEZPIECZENIA SPOŁECZNEGO ROLNIKÓW")
+#: A state legal person outside KRS, so it draws no edge.
+LUKASIEWICZ = ResearchedOwner("CENTRUM ŁUKASIEWICZ")
 
 RESEARCHED_OWNERS: dict[str, Researched] = {
     # POSTDATA S.A. (Bydgoszcz), Poczta Polska's IT company.
@@ -759,6 +761,51 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
     "0000120006": Researched(
         (SKARB_PANSTWA,),
         "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000120006?rejestr=P&format=json",
+    ),
+    # Research institutes merged or turned into others, read on 2026-12-23: the
+    # seven RAD-on lists as public with no odpis on file, and Instytut Lotnictwa.
+    # Instytut Techniki i Aparatury Medycznej: a minister, then PREZES CENTRUM
+    # ŁUKASIEWICZ.
+    "0000862298": Researched(
+        (LUKASIEWICZ,),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000862298?rejestr=P&format=json",
+    ),
+    # Instytut Technologii Elektronowej: PREZES CENTRUM ŁUKASIEWICZ.
+    "0000848006": Researched(
+        (LUKASIEWICZ,),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000848006?rejestr=P&format=json",
+    ),
+    # Instytut Technologii Materiałów Elektronicznych: PREZES CENTRUM ŁUKASIEWICZ.
+    "0000851133": Researched(
+        (LUKASIEWICZ,),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000851133?rejestr=P&format=json",
+    ),
+    # Instytut Napędów i Maszyn Elektrycznych KOMEL: PREZES CENTRUM ŁUKASIEWICZ.
+    "0000858338": Researched(
+        (LUKASIEWICZ,),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000858338?rejestr=P&format=json",
+    ),
+    # Instytut Mechaniki Precyzyjnej: MINISTER GOSPODARKI, last MINISTER
+    # PRZEDSIĘBIORCZOŚCI I TECHNOLOGII.
+    "0000021795": Researched(
+        (SKARB_PANSTWA,),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000021795?rejestr=P&format=json",
+    ),
+    # Instytut Lotnictwa, its entry until 2020: the same ministers.
+    "0000034960": Researched(
+        (SKARB_PANSTWA,),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000034960?rejestr=P&format=json",
+    ),
+    # Instytut Gospodarki Przestrzennej i Mieszkalnictwa: MINISTER INFRASTRUKTURY.
+    "0000143027": Researched(
+        (SKARB_PANSTWA,),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000143027?rejestr=P&format=json",
+    ),
+    # Instytut Maszyn Matematycznych, merged into NASK: MINISTER GOSPODARKI, then
+    # MINISTER WŁAŚCIWY DO SPRAW INFORMATYZACJI.
+    "0000077898": Researched(
+        (SKARB_PANSTWA,),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000077898?rejestr=P&format=json",
     ),
     # The state groups' S.A.s that name no shareholder in the register, read on
     # 2026-12-08 for the count of people on several state supervisory boards.
