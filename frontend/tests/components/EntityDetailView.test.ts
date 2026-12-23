@@ -79,12 +79,12 @@ async function mountFor(
   status = "success",
   node = "n1",
   route?: string,
-  published = false,
+  fields: Record<string, unknown> = {},
 ) {
   vi.mocked(authFetch).mockReturnValue({
     data: ref(
       status === "success"
-        ? { node: { id: node, type, name: "Jan Kowalski", published } }
+        ? { node: { id: node, type, name: "Jan Kowalski", ...fields } }
         : null,
     ),
     status: ref(status),
@@ -326,6 +326,43 @@ describe("EntityDetailView, previewing a proposed change", () => {
   });
 });
 
+describe("EntityDetailView, on a removed page", () => {
+  const REMOVED = "Strona usunięta - widzą ją tylko administratorzy.";
+
+  afterEach(() => {
+    vi.mocked(authRequest).mockReset();
+  });
+
+  it("says that the page was removed", async () => {
+    const removed = await mountFor("person", "success", "d1", undefined, {
+      deleted: true,
+    });
+    expect(removed.text()).toContain(REMOVED);
+
+    const live = await mountFor("person", "success", "d2");
+    expect(live.text()).not.toContain(REMOVED);
+  });
+
+  it("does not say it of a page somebody proposes to remove", async () => {
+    vi.mocked(authRequest).mockResolvedValue({
+      node_id: "d3",
+      data: { name: "Jan Kowalski", deleted: true },
+    });
+
+    const view = await mountFor(
+      "person",
+      "success",
+      "d3",
+      "/?revisionId=rev-d3",
+    );
+
+    expect(view.findComponent(EntityDetailsCard).props("entity")).toMatchObject(
+      { deleted: true },
+    );
+    expect(view.text()).not.toContain(REMOVED);
+  });
+});
+
 /** An admin's edit of the person is its own review, so the page lets it go
  * live on saving - see `apply` on /api/revisions/create. */
 describe("EntityDetailView, an admin's edit of the person", () => {
@@ -380,7 +417,7 @@ describe("EntityDetailView, adding a relation", () => {
         "success",
         `dodaj-${published}`,
         undefined,
-        published,
+        { published },
       );
       expect(view.findComponent(AddRelationDialog).props("nodePublished")).toBe(
         published,
