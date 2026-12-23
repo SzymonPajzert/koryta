@@ -435,12 +435,15 @@ const user = useCurrentUser();
  * an `onRequest` that returns early on the server - so the SSR request goes
  * out anonymous and `useFetch`, already holding that answer, never repeats it
  * in the browser. It watches a reactive query, so this one repeats once auth
- * resolves there. */
+ * resolves there.
+ *
+ * Any new query repeats it, an equal one included. So nothing here reads the
+ * route, which a link within the page renews, and who is reading is a
+ * boolean, which stays put when auth resolves to nobody. */
+const signedIn = computed(() => !!user.value);
 const query = computed(() => ({
   companyId: props.companyId,
-  ...(user.value || route.query.latest !== undefined
-    ? { latest: route.query.latest ?? true }
-    : {}),
+  ...(signedIn.value ? { latest: true } : {}),
 }));
 
 // Not awaited. Nuxt settles `useAsyncData` before it serialises the page, so

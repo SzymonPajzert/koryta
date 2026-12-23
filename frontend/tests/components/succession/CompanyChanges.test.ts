@@ -1,8 +1,8 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
+import { afterEach, describe, it, expect, vi, beforeEach } from "vitest";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
-import { ref } from "vue";
-import { clearNuxtData } from "#app";
+import { ref, type Ref } from "vue";
+import { clearNuxtData, useRouter } from "#app";
 import CompanyChanges from "../../../app/components/succession/CompanyChanges.vue";
 import { trackGoal } from "~/composables/analytics";
 import { noteSearchPick } from "~/composables/teaserJourney";
@@ -13,10 +13,14 @@ import type {
   SuccessionSide,
 } from "../../../server/api/edges/successions.get";
 
+type Reader = { uid: string; getIdToken: () => Promise<string> };
+
 /** Who is signed in, if anybody: `useCurrentUser` for the query and the
- * banner, `getCurrentUser` for whether the teaser counts as shown. */
+ * banner, `getCurrentUser` for whether the teaser counts as shown. A test in
+ * which auth resolves on the page puts a ref of its own in `settling`. */
 const auth = vi.hoisted(() => ({
-  user: null as { uid: string; getIdToken: () => Promise<string> } | null,
+  user: null as Reader | null,
+  settling: null as Ref<Reader | null | undefined> | null,
 }));
 
 // `ref` is only called once a component asks for the user, by which time the
@@ -27,7 +31,7 @@ vi.mock("vuefire", async (importOriginal) => {
     useFirestore: vi.fn(() => ({})),
     useCollection: vi.fn(() => ref([])),
     useFirebaseAuth: vi.fn(() => ({ currentUser: null })),
-    useCurrentUser: vi.fn(() => ref(auth.user)),
+    useCurrentUser: vi.fn(() => auth.settling ?? ref(auth.user)),
     useIsCurrentUserLoaded: vi.fn(() => ref(true)),
     getCurrentUser: async () => auth.user,
   };
@@ -37,7 +41,13 @@ vi.mock("~/composables/analytics", () => ({ trackGoal: vi.fn() }));
 /** What the endpoint will answer with, set by each test before it mounts. */
 let response: CompanySuccessions = { successions: [], current: [], hidden: 0 };
 
-registerEndpoint("/api/edges/successions", () => response);
+/** How many times it has been asked. */
+let asked = 0;
+
+registerEndpoint("/api/edges/successions", () => {
+  asked += 1;
+  return response;
+});
 
 function side(
   name: string,
@@ -531,5 +541,42 @@ describe("SuccessionCompanyChanges, unpublished holders", () => {
       kind: "partia",
       mode: "login",
     });
+  });
+});
+
+describe("SuccessionCompanyChanges: asking once", () => {
+  beforeEach(() => {
+    asked = 0;
+    // As on a page load: nobody known yet.
+    auth.settling = ref(undefined);
+    response = { successions: [], current: [post("Anna Nowak")], hidden: 0 };
+    clearNuxtData();
+  });
+
+  afterEach(() => {
+    auth.settling = null;
+  });
+
+  /** Long enough for a request the watcher put off to its next tick. */
+  const settled = () => new Promise((resolve) => setTimeout(resolve, 50));
+
+  it("asks nothing again for a link within the page, or for a reader who is not signed in", async () => {
+    await mountChanges();
+    expect(asked).toBe(1);
+
+    auth.settling!.value = null;
+    await settled();
+    expect(asked).toBe(1);
+
+    await useRouter().push({ hash: "#dyskusja" });
+    await settled();
+    expect(asked).toBe(1);
+  });
+
+  it("asks again once the reader turns out to be signed in", async () => {
+    await mountChanges();
+
+    auth.settling!.value = { uid: "reader", getIdToken: async () => "token" };
+    await vi.waitFor(() => expect(asked).toBe(2));
   });
 });

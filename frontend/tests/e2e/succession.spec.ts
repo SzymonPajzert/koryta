@@ -57,6 +57,27 @@ test.describe("Kto kogo zastąpił", () => {
     );
   });
 
+  test("a company page does not ask for them again", async ({ page }) => {
+    // The server's render brings them, and a visitor is told nothing more by
+    // asking twice: neither once auth settles nor on a link within the page.
+    const asked: string[] = [];
+    page.on("request", (request) => {
+      const { pathname, search } = new URL(request.url());
+      if (pathname === "/api/edges/successions") asked.push(search);
+    });
+    await page.goto(COMPANY, { waitUntil: "domcontentloaded" });
+    // The last of the page to load, so anything it asks for by itself has
+    // been asked.
+    await expect(page.getByTestId("graph-panel")).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.evaluate(() => {
+      location.hash = "dyskusja";
+    });
+    await page.waitForTimeout(500);
+    expect(asked).toEqual([]);
+  });
+
   test("a person page says whose seat they took, once asked", async ({
     page,
   }) => {
