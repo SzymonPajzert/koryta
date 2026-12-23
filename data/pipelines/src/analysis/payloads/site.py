@@ -324,6 +324,12 @@ def day_of(value: typing.Any) -> str | None:
     return text or None
 
 
+def is_live(page: typing.Mapping[str, typing.Any]) -> bool:
+    """Whether a visitor can see the page: `pageIsPublic` in
+    `frontend/shared/model.ts`. A frame holds both flags as 1.0, 0.0 or NaN."""
+    return page.get("published") == 1 and page.get("deleted") != 1
+
+
 #: Stored yes-or-no fields whose `false` is an answer rather than the unset
 #: `field` reads it as: `paidSeats` false says nobody is paid for a seat.
 ANSWER_FIELDS = frozenset({"paidSeats"})
@@ -1108,10 +1114,10 @@ class SiteSnapshot:
             return [NEW_COMPANY]
 
         reasons: list[str] = []
-        # Approving is also what points the node at a revision, so one with
-        # nothing to point at is written whatever it says. See
-        # `revisionChangesNothing`.
-        if not stored.get("revision_id"):
+        # An update to a live page is approved, and approving is also what
+        # points the node at a revision, so one with nothing to point at is
+        # written whatever it says. See `revisionChangesNothing`.
+        if is_live(stored) and not stored.get("revision_id"):
             reasons.append(COMPANY_UNAPPROVED)
         if self._company_learns(stored, payload):
             reasons.append(COMPANY_FIELDS)

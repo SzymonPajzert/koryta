@@ -18,6 +18,7 @@ import pytest
 from analysis.payloads.company import CompaniesPayloads
 from analysis.payloads.site import (
     COMPANY_FIELDS,
+    COMPANY_UNAPPROVED,
     EDGE_SEMANTICS,
     ENDED_EMPLOYMENT,
     ENRICHED_CANDIDACY,
@@ -338,3 +339,19 @@ def test_the_marker_of_a_persons_answer_on_pay_is_exported(tmp_path, marker, exp
     sent = {"paid_seats": "unpaid", "paid_seats_reason": "Statut"}
 
     assert company_changes(company, sent, tmp_path) == expected
+
+
+@pytest.mark.parametrize(
+    ("page", "expected"),
+    [
+        # Live: the update is approved, which is what gives the page a revision.
+        ({"published": True}, [COMPANY_UNAPPROVED]),
+        # A draft's is not, so the ingest writes only what differs.
+        ({"published": False}, []),
+        ({}, []),
+        # Removed, which outranks `published`.
+        ({"published": True, "deleted": True}, []),
+    ],
+)
+def test_no_approved_revision_is_news_only_on_a_live_page(tmp_path, page, expected):
+    assert company_changes(dict(COMPANY, **page), {}, tmp_path) == expected

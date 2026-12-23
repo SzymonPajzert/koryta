@@ -260,11 +260,10 @@ class TestTheNode:
         assert changes(payload(), node_rows=nodes(company={"wikipedia": link})) == []
 
     def test_a_node_with_no_approved_revision_is_always_written(self):
-        # Approving is what points the node at a revision, so one with nothing
-        # to point at is written whatever it says.
-        assert changes(payload(), node_rows=nodes(company={"revision_id": None})) == [
-            COMPANY_UNAPPROVED
-        ]
+        # Approving is what points the node at a revision, so a live one with
+        # nothing to point at is written whatever it says.
+        live = nodes(company={"revision_id": None, "published": True})
+        assert changes(payload(), node_rows=live) == [COMPANY_UNAPPROVED]
 
 
 def snapshot_of(node_rows=None) -> SiteSnapshot:
