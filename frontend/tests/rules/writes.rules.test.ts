@@ -333,8 +333,9 @@ describe("votes", () => {
     ).rejects.toMatchObject(denied);
   });
 
-  it("lets the datascience group write a model's scores, on any scale", async () => {
-    // What `koryta_uploader --type score` writes, under the model's uid.
+  it("takes no model's score, from the datascience group either", async () => {
+    // Scores go through /api/ingest/scores onto the page. An uploader from
+    // before that is refused here rather than left to fill the collection.
     const scientist = firestoreAs({
       uid: "scientist",
       claims: { datascience: true },
@@ -342,14 +343,18 @@ describe("votes", () => {
     const score = {
       nodeId: "person",
       userUid: "pipeline-pagerank",
-      categoryVotes: { interesting: 37 },
+      categoryVotes: { interesting: 3 },
     };
+    await seed("votes/person_pipeline-pagerank", score);
 
-    await vote(scientist, "person_pipeline-pagerank", score);
-    await deleteDoc(doc(scientist, "votes/person_pipeline-pagerank"));
-    await expect(
-      vote(reader, "person_pipeline-pagerank", score),
-    ).rejects.toMatchObject(denied);
+    for (const db of [scientist, reader]) {
+      await expect(
+        vote(db, "person_pipeline-pagerank", score),
+      ).rejects.toMatchObject(denied);
+      await expect(
+        deleteDoc(doc(db, "votes/person_pipeline-pagerank")),
+      ).rejects.toMatchObject(denied);
+    }
   });
 
   it("does not let anybody signed out vote", async () => {

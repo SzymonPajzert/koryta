@@ -235,18 +235,6 @@ service cloud.firestore {
       allow write: if false;
     }
 
-    // A score written by a scoring model rather than cast by a person: stored
-    // under the model's own uid, which is what `isPipelineUid` on both the
-    // frontend and the scrapers reads as non-human. Requiring the document id
-    // to spell out the same nodeId and uid is what stops this branch from being
-    // used to vote in somebody else's name.
-    function isPipelineVote(voteId, data) {
-      return data.nodeId is string
-          && data.userUid is string
-          && data.userUid.matches('.*pipeline.*')
-          && voteId == data.nodeId + '_' + data.userUid;
-    }
-
     // Feedback is written by anyone, including signed-out visitors, and read
     // only by admins - neither of which is expressible here. Everything goes
     // through /api/feedback/* with the admin SDK, so the client SDK is shut
@@ -318,19 +306,18 @@ service cloud.firestore {
     }
 
     // A reader reads their own votes and nobody else's. What everybody's come
-    // to is on the page (`stats.votes`), which /api answers with. The
-    // datascience group reads the scoring models', to replace them.
+    // to is on the page (`stats.votes`), which /api answers with. The scoring
+    // models have no votes here: their scores are on the page too, written
+    // through /api/ingest/scores.
     match /votes/{voteId} {
       // `useVotes` asks for the reader's vote on a page whether there is one or
       // not. One that is not there says whose it would be by its id alone.
       allow get: if request.auth != null
-          && (request.auth.token.datascience == true
-              || (resource == null
-                  ? voteId.matches('.*_' + request.auth.uid)
-                  : resource.data.userUid == request.auth.uid));
+          && (resource == null
+              ? voteId.matches('.*_' + request.auth.uid)
+              : resource.data.userUid == request.auth.uid);
       allow list: if request.auth != null
-          && (request.auth.token.datascience == true
-              || resource.data.userUid == request.auth.uid);
+          && resource.data.userUid == request.auth.uid;
 
       allow create, update: if request.auth != null
           && isOwnVote(voteId, request.resource.data, request.auth.uid)
@@ -344,21 +331,6 @@ service cloud.firestore {
       // is the way to repair it.
       allow delete: if request.auth != null
           && isOwnVote(voteId, resource.data, request.auth.uid);
-
-      // Nobody signs in as a scoring model, so the check above can never cover
-      // the pipeline's own scores - they are uploaded by whoever runs
-      // `koryta_uploader --type score`, writing under the model's uid. Limited
-      // to the datascience group, the same gate the extractions they are
-      // computed from sit behind.
-      allow create, update: if request.auth != null
-          && request.auth.token.datascience == true
-          && isPipelineVote(voteId, request.resource.data);
-      // A model that no longer rates somebody retracts the score, so the
-      // reconciliation is a delete rather than a zero; `resource` is the
-      // document as stored, since a delete carries no payload.
-      allow delete: if request.auth != null
-          && request.auth.token.datascience == true
-          && isPipelineVote(voteId, resource.data);
     }
   }
 }

@@ -239,13 +239,11 @@ describe("votes", () => {
     ).rejects.toMatchObject(denied);
   });
 
-  it("lets the datascience group list a model's, which its upload replaces", async () => {
-    // `RestVotes.scores` in data/pipelines/src/util/firestore.py.
+  it("hands the scoring models' to nobody: their scores are on the pages", async () => {
     const scientist = firestoreAs({
       uid: "scientist",
       claims: { datascience: true },
     });
-    const scores = await votesOf(scientist, "pipeline");
-    expect(scores.docs.map((vote) => vote.id)).toEqual(["draft_pipeline"]);
+    await expect(votesOf(scientist, "pipeline")).rejects.toMatchObject(denied);
   });
 });
