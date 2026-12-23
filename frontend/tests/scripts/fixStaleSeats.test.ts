@@ -1,5 +1,7 @@
 import { describe, it, expect } from "vitest";
 import {
+  isWider,
+  parseArguments,
   parseRows,
   resolveRegionId,
   seatPlan,
@@ -66,6 +68,33 @@ describe("parseRows", () => {
       "",
     ].join("\n");
     expect(parseRows(dump)).toEqual([]);
+  });
+});
+
+describe("parseArguments", () => {
+  it("reads the dump with no company left out", () => {
+    expect(parseArguments(["c.jsonl", "--prod", "--commit"])).toEqual({
+      file: "c.jsonl",
+      skip: new Set(),
+    });
+  });
+
+  it.each([
+    [["c.jsonl", "--skip", "0000445779,205643", "--commit"]],
+    [["--skip", "445779, 0000205643", "--prod", "c.jsonl"]],
+  ])("pads the numbers to skip and takes none for the dump: %j", (args) => {
+    expect(parseArguments(args)).toEqual({
+      file: "c.jsonl",
+      skip: new Set(["0000445779", "0000205643"]),
+    });
+  });
+
+  it.each([
+    [["c.jsonl", "--skip"]],
+    [["c.jsonl", "--skip", "--commit"]],
+    [["--skip", "c.jsonl"]],
+  ])("refuses a --skip with no number after it: %j", (args) => {
+    expect(() => parseArguments(args)).toThrow("--skip takes KRS numbers");
   });
 });
 
@@ -142,6 +171,19 @@ describe("seatPlan", () => {
       action: "update",
       to: "teryt2469",
     });
+  });
+});
+
+describe("isWider", () => {
+  it("is a województwo against a powiat, whichever it is", () => {
+    expect(isWider("24", "2417")).toBe(true);
+    expect(isWider("24", "1263")).toBe(true);
+  });
+
+  it("is not a region of the same size, or a smaller one", () => {
+    expect(isWider("2469", "1263")).toBe(false);
+    expect(isWider("2469", "24")).toBe(false);
+    expect(isWider("2469011", "2469")).toBe(false);
   });
 });
 

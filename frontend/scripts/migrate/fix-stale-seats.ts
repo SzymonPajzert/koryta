@@ -5,13 +5,18 @@ import { getFirestore } from "firebase-admin/firestore";
 /**
  * Move the seats the register disagrees with to the region it names.
  *
- * 13 companies on the site are seated in the wrong place. ELZAT of Mikołów is
- * filed under Tarnów, Centrum Medyczne Żelazna of Warsaw under Olsztyn: their
- * stored seat predates the current register and is simply wrong. The company
- * ingest resolves them correctly now but deliberately will not act - a second
- * seat from a different region is a disagreement, not a second fact, so it logs
- * the conflict and leaves the stored edge alone (see `findSeatFromAnotherRegion`
- * in `server/api/ingest/company.post.ts`). This is the hand that resolves it.
+ * Some companies on the site are seated in the wrong place. ELZAT of Mikołów
+ * is filed under Tarnów: its stored seat predates the current register and is
+ * simply wrong. The company ingest resolves it correctly now but deliberately
+ * will not act - a second seat from a different region is a disagreement, not a
+ * second fact, so it logs the conflict and leaves the stored edge alone (see
+ * `findSeatFromAnotherRegion` in `server/api/ingest/company.post.ts`). This is
+ * the hand that resolves it.
+ *
+ * READ THE DRY RUN FIRST: the register can be the one that is wrong, and
+ * `--skip` leaves such a company where it is. Centrum Medyczne Żelazna's row
+ * (KRS 0000445779) says Warszawa and carries the TERYT of Olsztyn; the site
+ * seats it in Warsaw, where it is.
  *
  * IT MOVES THE EDGE, it does not delete and recreate. The edge is the same
  * fact - this company sits somewhere - stated about the wrong region, so what
@@ -46,6 +51,9 @@ import { getFirestore } from "firebase-admin/firestore";
  * new id, which has revisions.
  *
  * WHAT IT WILL NOT DO:
+ *   - move a seat to a wider region than the one it has. Where the payload
+ *     carries only a województwo, that is all it knows, and the powiat the
+ *     seat names would be lost.
  *   - touch a company with more than one seat. 65 arrive with a duplicate pair
  *     from before ids were derived; that is a different repair and collapsing
  *     them here would hide it.
@@ -66,6 +74,7 @@ import { getFirestore } from "firebase-admin/firestore";
  *   npx tsx scripts/migrate/fix-stale-seats.ts <file>            # dry run
  *   npx tsx scripts/migrate/fix-stale-seats.ts <file> --commit
  *   npx tsx scripts/migrate/fix-stale-seats.ts <file> --prod --commit
+ *   ... --skip <krs>[,<krs>...]    leaves those companies' seats as they are
  *
  * Afterwards: POST /api/stats/computeNodes, so `seatNodeIds` and every
  * employee's `targetNodeIds` pick up the region that actually holds them.
@@ -165,6 +174,12 @@ export function seatPlan(
   };
 }
 
+/** Whether the register's region is wider than the seat's: a TERYT is longer
+ * the smaller the place it names, two digits for a województwo. */
+export function isWider(registerTeryt: string, seatTeryt: string): boolean {
+  return registerTeryt.length < seatTeryt.length;
+}
+
 /** The ids a move would land on that a document already holds.
  *
  * A move is `batch.set` at the new id, and `set` overwrites whatever is there
@@ -183,14 +198,35 @@ export async function takenMoveTargets(
   return taken;
 }
 
+/** The dump to read and the KRS numbers to leave alone. A `--skip` with no
+ * number after it is refused: read as none, it would move the seat it was
+ * meant to keep. */
+export function parseArguments(args: string[]): {
+  file: string | undefined;
+  skip: Set<string>;
+} {
+  const flag = args.indexOf("--skip");
+  const listed = flag < 0 ? [] : (args[flag + 1] ?? "").split(",");
+  if (!listed.every((krs) => /^\d{1,10}$/.test(krs.trim()))) {
+    throw new Error("--skip takes KRS numbers: --skip <krs>[,<krs>...]");
+  }
+  return {
+    file: args.find(
+      (arg, i) => !arg.startsWith("--") && (flag < 0 || i !== flag + 1),
+    ),
+    skip: new Set(listed.map((krs) => krs.trim().padStart(10, "0"))),
+  };
+}
+
 async function main() {
   const isProd = process.argv.includes("--prod");
   const commit = process.argv.includes("--commit");
-  const file = process.argv.slice(2).find((a) => !a.startsWith("--"));
+  const { file, skip } = parseArguments(process.argv.slice(2));
 
   if (!file) {
     console.error(
-      "Usage: npx tsx scripts/migrate/fix-stale-seats.ts <companies.jsonl> [--commit] [--prod]",
+      "Usage: npx tsx scripts/migrate/fix-stale-seats.ts <companies.jsonl> " +
+        "[--skip <krs>[,<krs>...]] [--commit] [--prod]",
     );
     process.exit(1);
   }
@@ -248,12 +284,22 @@ async function main() {
 
   const stale: {
     doc: FirebaseFirestore.QueryDocumentSnapshot;
+    krs: string;
     placeId: string;
     from: string;
     to: string;
     plan: SeatPlan;
   }[] = [];
-  const counts = { agree: 0, notOnSite: 0, noSeat: 0, noRegion: 0, multi: 0 };
+  const counts = {
+    agree: 0,
+    notOnSite: 0,
+    noSeat: 0,
+    noRegion: 0,
+    multi: 0,
+    wider: 0,
+  };
+  const skipped: string[] = [];
+  const terytOf = (id: string) => String(nodeById.get(id)?.teryt ?? "");
 
   for (const row of rows) {
     const placeId = placeByKrs.get(row.krs);
@@ -284,11 +330,26 @@ async function main() {
       counts.agree += 1;
       continue;
     }
+    if (isWider(terytOf(regionNodeId), terytOf(from))) {
+      counts.wider += 1;
+      continue;
+    }
+    if (skip.has(row.krs)) {
+      skipped.push(row.krs);
+      continue;
+    }
     const plan = seatPlan(
       { id: seat.id, source: from, target: placeId },
       regionNodeId,
     );
-    stale.push({ doc: seat, placeId, from, to: regionNodeId, plan });
+    stale.push({
+      doc: seat,
+      krs: row.krs,
+      placeId,
+      from,
+      to: regionNodeId,
+      plan,
+    });
   }
 
   console.info(`\n  ${counts.agree} seats agree with the register`);
@@ -296,12 +357,18 @@ async function main() {
   console.info(`  ${counts.noSeat} have no seat edge yet`);
   console.info(`  ${counts.multi} have more than one seat  (left alone)`);
   console.info(`  ${counts.noRegion} name a region with no node  (left alone)`);
+  console.info(`  ${counts.wider} name only a wider region  (left alone)`);
+  if (skipped.length > 0) {
+    console.info(
+      `  ${skipped.length} left alone with --skip: ${skipped.join(", ")}`,
+    );
+  }
   console.info(`\n${stale.length} seats to move:`);
 
   const nameOf = (id: string) => nodeById.get(id)?.name ?? id;
   for (const item of stale) {
     console.info(
-      `  ${String(nameOf(item.placeId)).slice(0, 44).padEnd(46)}` +
+      `  ${item.krs}  ${String(nameOf(item.placeId)).slice(0, 44).padEnd(46)}` +
         `${nameOf(item.from)} -> ${nameOf(item.to)}`,
     );
   }
