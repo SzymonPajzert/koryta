@@ -5,7 +5,7 @@ date: 2026-12-26
 authors: [Zespół Koryta.pl]
 tags: [podsumowanie roku, liczby]
 image: /blog/koryta-2026-w-liczbach/karta.png
-draft: true
+draft: false
 ---
 
 Na koryta.pl jest już 4717 stron osób oraz 14 859 firm i instytucji. Dwie trzecie stron osób opublikowaliśmy w listopadzie.
