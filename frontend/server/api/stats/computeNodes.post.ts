@@ -9,6 +9,7 @@ import type {
   Company,
   Region,
   Node,
+  NodeStats,
   Revision,
   StoredSearchLines,
 } from "~~/shared/model";
@@ -35,6 +36,7 @@ import {
   writeSearchEntryCounts,
 } from "~~/server/utils/searchEntryStats";
 import { dropCachedResponses } from "~~/server/utils/cachedResponses";
+import { peoplesVotes } from "~~/server/utils/peoplesVotes";
 import { writtenByImportOrReviewed } from "~~/server/utils/provenance";
 import {
   storedSearchLines,
@@ -71,6 +73,8 @@ const FIELDS = {
     "connectedParties",
     // getNodeGroups leaves a hidden node out of a group.
     "hide",
+    // People: the models' scores, which nothing else holds (computeVoteStats).
+    "stats.votes.models",
   ],
   edges: [
     "type",
@@ -157,6 +161,8 @@ function buildNodeUpdateData(
     nodeEdges,
     nodeNotes,
     nodeVotes,
+    // A page nobody has counted yet has no `votes` in its stats.
+    (node.data.stats as Partial<NodeStats> | undefined)?.votes?.models,
     publicPlaceIds,
     transitiveTargets,
     unpaidSeats,
@@ -242,8 +248,7 @@ export default defineEventHandler(async (event) => {
   }
   const notes: Note[] = [];
   for await (const doc of read("notes")) notes.push(doc.data() as Note);
-  const votes: VoteDocument[] = [];
-  for await (const doc of read("votes")) votes.push(doc.data() as VoteDocument);
+  const votes = await peoplesVotes(db, FIELDS.votes);
 
   const nodesRecord: Record<string, Node> = {};
   for (const n of nodes) {
@@ -259,7 +264,7 @@ export default defineEventHandler(async (event) => {
     note.nodeId,
   ]);
   const votesByNode = extractByNode<VoteDocument>(
-    votes as VoteDocument[],
+    votes,
     // Extraction votes carry extractionId instead and don't belong to a node.
     (vote) => (vote.nodeId ? [vote.nodeId] : []),
   );

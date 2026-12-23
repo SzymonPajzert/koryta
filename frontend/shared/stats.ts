@@ -109,7 +109,7 @@ export function calculateLatestEmploymentStart(edges: Edge[]): string | null {
 
 /** Whether a vote was cast by a scoring model rather than by a person.
  *
- * The pipeline runs several models and each votes under its own uid -
+ * The pipeline runs several models and each scores under its own uid -
  * `pipeline`, `pipeline-pagerank`, `pipeline-turnover` and so on. Matching on
  * the substring rather than on the exact name is safe because a Firebase uid is
  * 28 random alphanumerics and cannot contain a word. Mirrored in Python by
@@ -191,12 +191,19 @@ export function pipelineContribution(
  * or one person insisting, and a reader deciding where to spend the next click
  * wants to know which. `VoteBreakdown` is what renders them.
  *
+ * The page is the only place that holds the models' scores: they are no votes
+ * in the collection (decision on 2026-12-23), and /api/ingest/scores writes
+ * them. So whoever counts a page again hands in the `stats.votes.models` it
+ * has. Without them the count takes the scores off the page, and the person
+ * out of the queue.
+ *
  * `lastVotedAt` deliberately ignores the pipeline: it reads as "when did
  * somebody last look at this", and a nightly re-scoring is not somebody
  * looking.
  */
 export function computeVoteStats(
   nodeVotes: VoteDocument[],
+  models: Record<string, number> | undefined,
 ): Record<string, unknown> {
   const aggregatedVotes: Record<string, unknown> = {
     interesting: 0,
@@ -205,57 +212,34 @@ export function computeVoteStats(
   };
 
   let latestDate: Date | null = null;
-  const pipelineBest: Record<string, number> = {};
-  const models: Record<string, number> = {};
   // By uid rather than by document, because the two are not the same thing:
   // one person voting in two categories on the same node is one voter, and the
   // count is meant to answer "how many people looked at this".
   const humans = new Set<string>();
 
   for (const v of nodeVotes) {
-    const fromPipeline = isPipelineUid(v.userUid);
-    if (!fromPipeline) {
-      aggregatedVotes.humanVoted = true;
-      if (v.userUid) humans.add(v.userUid);
-      if (v.updatedAt) {
-        const d = new Date(v.updatedAt);
-        if (!latestDate || d > latestDate) {
-          latestDate = d;
-        }
+    // A model's document, left from when the scores were stored as votes too.
+    if (isPipelineUid(v.userUid)) continue;
+
+    aggregatedVotes.humanVoted = true;
+    if (v.userUid) humans.add(v.userUid);
+    if (v.updatedAt) {
+      const d = new Date(v.updatedAt);
+      if (!latestDate || d > latestDate) {
+        latestDate = d;
       }
     }
 
     for (const [category, value] of Object.entries(v.categoryVotes)) {
-      if (fromPipeline) {
-        const best = pipelineBest[category];
-        pipelineBest[category] =
-          best === undefined
-            ? (value as number)
-            : Math.max(best, value as number);
-      } else {
-        aggregatedVotes[category] =
-          ((aggregatedVotes[category] as number) || 0) + (value as number);
-      }
-    }
-
-    const interesting = v.categoryVotes.interesting;
-    if (fromPipeline && typeof interesting === "number") {
-      models[v.userUid] = interesting;
+      aggregatedVotes[category] =
+        ((aggregatedVotes[category] as number) || 0) + (value as number);
     }
   }
 
-  for (const [category, best] of Object.entries(pipelineBest)) {
-    // `models` holds the `interesting` scores, which is the category the
-    // publication chance answers for.
-    const contribution =
-      category === "interesting"
-        ? (pipelineContribution(models) ?? best)
-        : best;
-    aggregatedVotes[category] =
-      ((aggregatedVotes[category] as number) || 0) + contribution;
-  }
-
-  if (Object.keys(models).length > 0) {
+  const contribution = pipelineContribution(models);
+  if (contribution !== undefined) {
+    aggregatedVotes.interesting =
+      (aggregatedVotes.interesting as number) + contribution;
     aggregatedVotes.models = models;
   }
 
@@ -486,6 +470,8 @@ export function computeNodeStats(
   nodeEdges: Edge[],
   nodeNotes: Note[],
   nodeVotes: VoteDocument[],
+  /** The `stats.votes.models` the node has, see `computeVoteStats`. */
+  models: Record<string, number> | undefined,
   publicPlaceIds: ReadonlySet<string>,
   transitiveTargets: Record<string, string[]> = {},
   unpaidSeats: ReadonlyMap<string, UnpaidSeats> = new Map(),
@@ -506,7 +492,7 @@ export function computeNodeStats(
       .map((n) => n.sources?.length || 0)
       .reduce((a, b) => a + b, 0),
     factsCount: nodeFactsCount,
-    votes: computeVoteStats(nodeVotes),
+    votes: computeVoteStats(nodeVotes, models),
     edges: computeEdgeStats(
       nodeEdges,
       publicPlaceIds,

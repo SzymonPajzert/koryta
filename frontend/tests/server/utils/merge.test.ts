@@ -1295,11 +1295,8 @@ describe("votesToMove", () => {
     ).toEqual([{ from_id: "dup_alice", to_id: "keep_alice", user: "alice" }]);
   });
 
-  it("leaves a model's vote for the next scoring run to recreate", () => {
-    // Six models account for 535 of the 565 votes on the 171 duplicate pages,
-    // and every one of them is rewritten on the next run. Carrying them would
-    // put a stale score on the survivor and briefly make `stats.votes.models`
-    // read as two models' worth of one.
+  it("leaves a document a scoring model wrote where it is", () => {
+    // The scores are on the pages, and the next scoring run rates the survivor.
     expect(
       votesToMove(
         [

@@ -2,7 +2,7 @@ import { onDocumentWritten } from "firebase-functions/v2/firestore";
 import * as logger from "firebase-functions/logger";
 import { getFirestore } from "firebase-admin/firestore";
 import { initializeApp, getApps } from "firebase-admin/app";
-import { computeVoteStats } from "./stats";
+import { computeVoteStats, isPipelineUid } from "./stats";
 import type { VoteDocument } from "./model";
 
 // Ensure the Firebase Admin SDK is initialized
@@ -24,6 +24,12 @@ export const onVoteWritten = onDocumentWritten(
         : null;
 
     if (!data) return;
+
+    // A scoring model's document, from when the scores were stored as votes
+    // too. The page alone holds them now, so neither a write of one nor its
+    // deletion changes the page.
+    if (isPipelineUid(data.userUid)) return;
+
     const target = data.extractionId
       ? {
           collection: "extractions",
@@ -42,22 +48,22 @@ export const onVoteWritten = onDocumentWritten(
     }
 
     const db = getFirestore("koryta-pl");
+    const page = db.collection(target.collection).doc(target.id);
+    const cast = db.collection("votes").where(target.field, "==", target.id);
 
     try {
-      const votesSnapshot = await db
-        .collection("votes")
-        .where(target.field, "==", target.id)
-        .get();
-      const allVotes = votesSnapshot.docs.map(
-        (doc) => doc.data() as VoteDocument,
-      );
-
-      const voteStats = computeVoteStats(allVotes);
-
-      await db
-        .collection(target.collection)
-        .doc(target.id)
-        .update({ "stats.votes": voteStats });
+      // One transaction, because the models' scores are read off the page and
+      // written back with the count: a score the night's import writes in
+      // between would be lost.
+      await db.runTransaction(async (tx) => {
+        const [stored, votes] = await Promise.all([tx.get(page), tx.get(cast)]);
+        tx.update(page, {
+          "stats.votes": computeVoteStats(
+            votes.docs.map((doc) => doc.data() as VoteDocument),
+            stored.get("stats.votes.models"),
+          ),
+        });
+      });
 
       logger.info(
         `Recalculated stats.votes for ${target.collection}/${target.id}`,

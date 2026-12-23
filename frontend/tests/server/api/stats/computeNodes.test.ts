@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import handler from "../../../../server/api/stats/computeNodes.post";
 import type { NodeRevisions, NodeStats } from "../../../../shared/model";
+import { inRange } from "../../range";
 
 /** Every collection the handler reads, empty unless a test says otherwise. */
 const collections: Record<string, unknown[]> = {
@@ -37,6 +38,14 @@ const mockDb = {
         (async function* () {
           yield* collections[name] ?? [];
         })(),
+      where: (field: string, op: string, bound: string) => ({
+        get: async () => ({
+          docs: (collections[name] ?? []).filter((doc) => {
+            const { data } = doc as { data: () => Record<string, unknown> };
+            return inRange(data()[field], op, bound);
+          }),
+        }),
+      }),
       doc: (id: string) => ({ id, set: statsDocSet }),
     };
     return query;
@@ -239,6 +248,87 @@ describe("POST /api/stats/computeNodes", () => {
       "person-1": 2,
       "person-2": 0,
     });
+  });
+
+  /** The page is the only place that holds the models' scores, and `stats`
+   * is written whole: a pass that did not hand them back would empty the
+   * queue. The people's votes are counted again from their documents, one
+   * without a date included. */
+  it("keeps the models' scores each page has, and counts the people's votes", async () => {
+    const stats = (votes: Partial<NodeStats["votes"]>) => ({ votes });
+    collections.nodes = [
+      {
+        id: "scored",
+        data: () => ({
+          type: "person",
+          name: "A",
+          stats: stats({
+            interesting: 4,
+            models: { "pipeline-publishable": 4, "pipeline-pagerank": 5 },
+          }),
+        }),
+      },
+      {
+        id: "voted",
+        data: () => ({
+          type: "person",
+          name: "B",
+          // Behind its votes, as after a trigger that failed.
+          stats: stats({ interesting: 2, models: { pipeline: 2 } }),
+        }),
+      },
+      { id: "neither", data: () => ({ type: "person", name: "C" }) },
+      // As a page an import has just created: stats, and no votes in them.
+      {
+        id: "new",
+        data: () => ({ type: "person", name: "D", stats: { factsCount: 0 } }),
+      },
+    ];
+    collections.votes = [
+      {
+        data: () => ({
+          nodeId: "voted",
+          userUid: "aB3xYz",
+          categoryVotes: { interesting: 3 },
+        }),
+      },
+      // From when the scores were stored as votes too, and out of date.
+      {
+        data: () => ({
+          nodeId: "scored",
+          userUid: "pipeline-pagerank",
+          categoryVotes: { interesting: 1 },
+        }),
+      },
+      {
+        data: () => ({
+          nodeId: "neither",
+          userUid: "pipeline-pagerank",
+          categoryVotes: { interesting: 1 },
+        }),
+      },
+    ];
+
+    await handler({} as never);
+
+    expect(writtenBy((data) => data.stats.votes)).toEqual({
+      scored: {
+        interesting: 4,
+        quality: 0,
+        humanVoted: false,
+        models: { "pipeline-publishable": 4, "pipeline-pagerank": 5 },
+      },
+      voted: {
+        interesting: 3 + 2,
+        quality: 0,
+        humanVoted: true,
+        humanCount: 1,
+        models: { pipeline: 2 },
+      },
+      neither: { interesting: 0, quality: 0, humanVoted: false },
+      new: { interesting: 0, quality: 0, humanVoted: false },
+    });
+    expect(selected.get("nodes")).toContain("stats.votes.models");
   });
 
   /** A merged-away page keeps its wikipedia and rejestr.io links, which is

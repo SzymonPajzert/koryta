@@ -118,44 +118,39 @@ describe("shared/stats.ts", () => {
         } as unknown as VoteDocument,
       ];
 
-      const stats = computeVoteStats(votes);
+      const stats = computeVoteStats(votes, undefined);
       expect(stats.interesting).toBe(0);
       expect(stats.quality).toBe(1);
       expect(stats.other).toBe(7);
     });
 
     it("should handle empty votes with default keys", () => {
-      const stats = computeVoteStats([]);
-      expect(stats).toEqual({ interesting: 0, quality: 0, humanVoted: false });
+      const nothing = { interesting: 0, quality: 0, humanVoted: false };
+      expect(computeVoteStats([], undefined)).toEqual(nothing);
+      expect(computeVoteStats([], {})).toEqual(nothing);
     });
-
-    const pipelineVote = (uid: string, interesting: number) =>
-      ({
-        userUid: uid,
-        nodeId: "n1",
-        categoryVotes: { interesting },
-      }) as unknown as VoteDocument;
 
     it("takes the best model rather than summing them", () => {
       // Five models agreeing that somebody is a 4 is one dataset seen five
       // ways, not five voters — summing would put them at 20 on a 1-5 scale.
-      const stats = computeVoteStats([
-        pipelineVote("pipeline", 2),
-        pipelineVote("pipeline-pagerank", 4),
-        pipelineVote("pipeline-turnover", 1),
-      ]);
+      const stats = computeVoteStats([], {
+        pipeline: 2,
+        "pipeline-pagerank": 4,
+        "pipeline-turnover": 1,
+      });
 
       expect(stats.interesting).toBe(4);
       expect(stats.humanVoted).toBe(false);
     });
 
     it("adds the best model's score on top of the human votes", () => {
-      const stats = computeVoteStats([
-        { userUid: "aB3xYz", categoryVotes: { interesting: 3 } },
-        { userUid: "cD4wVu", categoryVotes: { interesting: 2 } },
-        pipelineVote("pipeline-together", 5),
-        pipelineVote("pipeline-capture", 1),
-      ] as unknown as VoteDocument[]);
+      const stats = computeVoteStats(
+        [
+          { userUid: "aB3xYz", categoryVotes: { interesting: 3 } },
+          { userUid: "cD4wVu", categoryVotes: { interesting: 2 } },
+        ] as unknown as VoteDocument[],
+        { "pipeline-together": 5, "pipeline-capture": 1 },
+      );
 
       expect(stats.interesting).toBe(3 + 2 + 5);
       expect(stats.humanVoted).toBe(true);
@@ -164,17 +159,16 @@ describe("shared/stats.ts", () => {
     it("counts the publication chance instead of the best model", () => {
       // Decision on 2026-11-20: the chance a person gets published is the
       // pipeline's number; a 5 from another model is one of its reasons.
-      const stats = computeVoteStats([
-        pipelineVote("pipeline-pagerank", 5),
-        pipelineVote(PUBLISH_CHANCE_MODEL, 2),
-        { userUid: "aB3xYz", categoryVotes: { interesting: 1 } },
-      ] as unknown as VoteDocument[]);
+      const models = { "pipeline-pagerank": 5, [PUBLISH_CHANCE_MODEL]: 2 };
+      const stats = computeVoteStats(
+        [
+          { userUid: "aB3xYz", categoryVotes: { interesting: 1 } },
+        ] as unknown as VoteDocument[],
+        models,
+      );
 
       expect(stats.interesting).toBe(1 + 2);
-      expect(stats.models).toEqual({
-        "pipeline-pagerank": 5,
-        [PUBLISH_CHANCE_MODEL]: 2,
-      });
+      expect(stats.models).toEqual(models);
     });
 
     it("falls back to the best model where the chance is not scored yet", () => {
@@ -185,26 +179,40 @@ describe("shared/stats.ts", () => {
       expect(pipelineContribution(undefined)).toBeUndefined();
     });
 
-    it("records what each model said so a reader can tell them apart", () => {
-      const stats = computeVoteStats([
-        pipelineVote("pipeline-pagerank", 5),
-        pipelineVote("pipeline-capture", 2),
-      ]);
+    it("reads nothing off a document a model wrote", () => {
+      // The scores were stored as votes too until December 2026, and the page
+      // is what says them now: an old document is neither a person's vote nor
+      // a newer score.
+      const stats = computeVoteStats(
+        [
+          {
+            userUid: "pipeline-pagerank",
+            nodeId: "n1",
+            categoryVotes: { interesting: 5, quality: 5 },
+            updatedAt: "2026-08-01T00:00:00.000Z",
+          },
+        ],
+        { "pipeline-pagerank": 2 },
+      );
 
-      expect(stats.models).toEqual({
-        "pipeline-pagerank": 5,
-        "pipeline-capture": 2,
+      expect(stats).toEqual({
+        interesting: 2,
+        quality: 0,
+        humanVoted: false,
+        models: { "pipeline-pagerank": 2 },
       });
     });
 
     it("counts the people who voted, not the votes they cast", () => {
       // The total cannot say whether a 4 is four models agreeing or one reader
       // insisting; this is the number that tells them apart.
-      const stats = computeVoteStats([
-        { userUid: "aB3xYz", categoryVotes: { interesting: 3 } },
-        { userUid: "cD4wVu", categoryVotes: { interesting: 1 } },
-        pipelineVote("pipeline-capture", 5),
-      ] as unknown as VoteDocument[]);
+      const stats = computeVoteStats(
+        [
+          { userUid: "aB3xYz", categoryVotes: { interesting: 3 } },
+          { userUid: "cD4wVu", categoryVotes: { interesting: 1 } },
+        ] as unknown as VoteDocument[],
+        { "pipeline-capture": 5 },
+      );
 
       expect(stats.humanCount).toBe(2);
     });
@@ -212,10 +220,13 @@ describe("shared/stats.ts", () => {
     it("counts one person voting twice as one voter", () => {
       // One reader casting a verdict in two categories is one person who
       // looked, which is what the count is meant to answer.
-      const stats = computeVoteStats([
-        { userUid: "aB3xYz", categoryVotes: { interesting: 3 } },
-        { userUid: "aB3xYz", categoryVotes: { quality: -1 } },
-      ] as unknown as VoteDocument[]);
+      const stats = computeVoteStats(
+        [
+          { userUid: "aB3xYz", categoryVotes: { interesting: 3 } },
+          { userUid: "aB3xYz", categoryVotes: { quality: -1 } },
+        ] as unknown as VoteDocument[],
+        undefined,
+      );
 
       expect(stats.humanCount).toBe(1);
     });
@@ -224,28 +235,29 @@ describe("shared/stats.ts", () => {
       // Absent rather than 0: firestore cannot query for a field that is not
       // there, and writing a 0 onto every node to say nothing happened is a
       // migration with no reader.
-      const stats = computeVoteStats([pipelineVote("pipeline-capture", 5)]);
+      const stats = computeVoteStats([], { "pipeline-capture": 5 });
 
       expect(stats.humanCount).toBeUndefined();
     });
 
-    it("leaves a re-scoring run out of lastVotedAt", () => {
-      // The field reads as "when did somebody last look at this", and a
-      // nightly re-run is not somebody looking.
-      const stats = computeVoteStats([
-        {
-          userUid: "aB3xYz",
-          categoryVotes: { interesting: 1 },
-          updatedAt: "2026-01-01T00:00:00.000Z",
-        },
-        {
-          userUid: "pipeline-pagerank",
-          categoryVotes: { interesting: 5 },
-          updatedAt: "2026-08-01T00:00:00.000Z",
-        },
-      ] as unknown as VoteDocument[]);
+    it("dates the page by the last vote a person cast", () => {
+      const stats = computeVoteStats(
+        [
+          {
+            userUid: "aB3xYz",
+            categoryVotes: { interesting: 1 },
+            updatedAt: "2026-02-01T00:00:00.000Z",
+          },
+          {
+            userUid: "cD4wVu",
+            categoryVotes: { interesting: 1 },
+            updatedAt: "2026-01-01T00:00:00.000Z",
+          },
+        ] as unknown as VoteDocument[],
+        { "pipeline-pagerank": 5 },
+      );
 
-      expect(stats.lastVotedAt).toBe("2026-01-01T00:00:00.000Z");
+      expect(stats.lastVotedAt).toBe("2026-02-01T00:00:00.000Z");
     });
   });
 
@@ -697,13 +709,18 @@ describe("shared/stats.ts", () => {
         edges,
         notes,
         votes,
+        { "pipeline-pagerank": 3 },
         new Set(),
         transitiveTargets,
       );
 
       expect(stats.isApproved).toBe(true);
       expect(stats.notesCount).toBe(3);
-      expect(stats.votes.quality).toBe(5);
+      expect(stats.votes).toMatchObject({
+        quality: 5,
+        interesting: 3,
+        models: { "pipeline-pagerank": 3 },
+      });
       expect(stats.edges.all.targetNodeIds).toEqual(["t1", "region-XYZ"]);
     });
 
@@ -715,7 +732,7 @@ describe("shared/stats.ts", () => {
           sources: Array.from({ length: entries }, () => ({ note: "x" })),
         }) as Note;
       const counted = (...notes: Note[]) =>
-        computeNodeStats(false, [], notes, [], new Set()).notesCount;
+        computeNodeStats(false, [], notes, [], undefined, new Set()).notesCount;
 
       expect(counted(note("pipeline-declarations", 3))).toBe(0);
       expect(counted(note("pipeline-declarations", 3), note("reader", 2))).toBe(
@@ -727,7 +744,7 @@ describe("shared/stats.ts", () => {
      * Firestore drops a document that does not carry it instead of sorting it
      * last - so a person with no facts has to say so to stay in the table. */
     it("carries the facts count, zero included", () => {
-      const empty = computeNodeStats(true, [], [], [], new Set());
+      const empty = computeNodeStats(true, [], [], [], undefined, new Set());
       expect(empty.factsCount).toBe(0);
 
       const counted = computeNodeStats(
@@ -735,6 +752,7 @@ describe("shared/stats.ts", () => {
         [],
         [],
         [],
+        undefined,
         new Set(),
         {},
         new Set(),

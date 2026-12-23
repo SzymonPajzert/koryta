@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import handler from "../../../server/api/stats/database.get";
 import type { DatabaseStats } from "../../../server/api/stats/database.get";
+import { inRange } from "../range";
 
 const { scans, statsDocs } = vi.hoisted(() => {
   const globals = globalThis as Record<string, unknown>;
@@ -19,6 +20,19 @@ const people = [
   { stats: { isApproved: false } },
 ];
 
+const votes = [
+  { userUid: "aB3xYz", nodeId: "n1", categoryVotes: { interesting: 3 } },
+  { userUid: "pipeline", nodeId: "n2", categoryVotes: { interesting: 5 } },
+  // The format from before 2025, about nothing on the site.
+  { scores: { aB3xYz: { general: -3 } }, reference: { external_id: "x" } },
+];
+
+/** Documents each collection holds. */
+const stored: Record<string, Record<string, unknown>[]> = {
+  nodes: people,
+  votes,
+};
+
 /** A field off a document, the way `DocumentSnapshot.get` reads a dotted path. */
 function field(data: Record<string, unknown>, path: string): unknown {
   return path
@@ -30,13 +44,20 @@ function field(data: Record<string, unknown>, path: string): unknown {
 }
 
 vi.mock("firebase-admin/firestore", () => {
-  const query = (collection: string) => {
+  const query = (
+    collection: string,
+    keep: (data: Record<string, unknown>) => boolean = () => true,
+  ) => {
     const q = {
-      where: () => q,
+      // An `==` is not what these tests are about.
+      where: (path: string, op: string, value: string): unknown =>
+        op === "=="
+          ? q
+          : query(collection, (data) => inRange(data[path], op, value)),
       select: () => q,
       get: async () => {
         scans.push(collection);
-        const rows = collection === "nodes" ? people : [];
+        const rows = (stored[collection] ?? []).filter(keep);
         return {
           docs: rows.map((data, i) => ({
             id: `${collection}${i}`,
@@ -93,6 +114,15 @@ afterEach(() => {
 });
 
 describe("/api/stats/database", () => {
+  it("counts the votes people cast, and nothing else in the collection", async () => {
+    expect((await call()).votes).toMatchObject({
+      total: 1,
+      onNodes: 1,
+      voters: 1,
+      distribution: { interesting: { "3": 1, "5": 0 } },
+    });
+  });
+
   it("counts on every call off Cloud Run and stores nothing", async () => {
     vi.stubEnv("K_SERVICE", "");
     vi.stubEnv("K_REVISION", "");

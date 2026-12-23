@@ -172,12 +172,9 @@ export async function nodeVotes(
 
 /** The votes worth re-filing onto the survivor, and only those.
  *
- * Human votes only. A model's vote is regenerated every scoring run and there
- * are six models; on the 171 pairs stored on 2026-08-31 they account for 535 of
- * the 565 votes, and carrying them would put a stale score on the survivor that
- * the next run overwrites anyway - while briefly making `stats.votes.models`
- * read as two models' worth of one. The 30 human votes are the ones nothing
- * regenerates.
+ * Human votes only, as nothing regenerates those. The models' scores are on
+ * the pages, not here, and the next scoring run rates the survivor; what is
+ * left of them among the votes is from before (decision on 2026-12-23).
  *
  * A vote already cast by that person on the survivor stops the move. The
  * document id is `${nodeId}_${userUid}`, so the two would collide, and the

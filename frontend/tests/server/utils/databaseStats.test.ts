@@ -7,8 +7,6 @@ import {
   bucketVotes,
 } from "../../../server/utils/databaseStats";
 
-const notPipeline = () => false;
-
 describe("bucketPeople", () => {
   it("puts every person in exactly one of the three states", () => {
     const result = bucketPeople([
@@ -150,18 +148,15 @@ describe("bucketNotes", () => {
 
 describe("bucketVotes", () => {
   it("tells a vote on a person apart from one on an extraction", () => {
-    const result = bucketVotes(
-      [
-        { userUid: "u1", nodeId: "n1", categoryVotes: { interesting: 3 } },
-        {
-          userUid: "u1",
-          extractionId: "e1",
-          categoryVotes: { correct: 1 },
-        },
-        { userUid: "u2", nodeId: "n2", categoryVotes: {}, comment: "hm" },
-      ],
-      notPipeline,
-    );
+    const result = bucketVotes([
+      { userUid: "u1", nodeId: "n1", categoryVotes: { interesting: 3 } },
+      {
+        userUid: "u1",
+        extractionId: "e1",
+        categoryVotes: { correct: 1 },
+      },
+      { userUid: "u2", nodeId: "n2", categoryVotes: {}, comment: "hm" },
+    ]);
 
     expect(result.total).toBe(3);
     expect(result.onNodes).toBe(2);
@@ -171,16 +166,13 @@ describe("bucketVotes", () => {
   });
 
   it("bins the -5..5 scale and leaves zero out of it", () => {
-    const result = bucketVotes(
-      [
-        { userUid: "u1", nodeId: "a", categoryVotes: { interesting: 5 } },
-        { userUid: "u2", nodeId: "b", categoryVotes: { interesting: 5 } },
-        { userUid: "u3", nodeId: "c", categoryVotes: { interesting: -2 } },
-        { userUid: "u4", nodeId: "d", categoryVotes: { interesting: 0 } },
-        { userUid: "u5", nodeId: "e", categoryVotes: { quality: -1 } },
-      ],
-      notPipeline,
-    );
+    const result = bucketVotes([
+      { userUid: "u1", nodeId: "a", categoryVotes: { interesting: 5 } },
+      { userUid: "u2", nodeId: "b", categoryVotes: { interesting: 5 } },
+      { userUid: "u3", nodeId: "c", categoryVotes: { interesting: -2 } },
+      { userUid: "u4", nodeId: "d", categoryVotes: { interesting: 0 } },
+      { userUid: "u5", nodeId: "e", categoryVotes: { quality: -1 } },
+    ]);
 
     expect(result.distribution.interesting!["5"]).toBe(2);
     expect(result.distribution.interesting!["-2"]).toBe(1);
@@ -190,29 +182,12 @@ describe("bucketVotes", () => {
   });
 
   it("pulls an out-of-range verdict to the nearest end of the scale", () => {
-    const result = bucketVotes(
-      [
-        { userUid: "u1", nodeId: "a", categoryVotes: { interesting: 42 } },
-        { userUid: "u2", nodeId: "b", categoryVotes: { interesting: -42 } },
-      ],
-      notPipeline,
-    );
+    const result = bucketVotes([
+      { userUid: "u1", nodeId: "a", categoryVotes: { interesting: 42 } },
+      { userUid: "u2", nodeId: "b", categoryVotes: { interesting: -42 } },
+    ]);
 
     expect(result.distribution.interesting!["5"]).toBe(1);
     expect(result.distribution.interesting!["-5"]).toBe(1);
-  });
-
-  it("leaves the pipeline out of the counts entirely", () => {
-    const result = bucketVotes(
-      [
-        { userUid: "pipeline", nodeId: "a", categoryVotes: { interesting: 4 } },
-        { userUid: "u1", nodeId: "b", categoryVotes: { interesting: 4 } },
-      ],
-      (uid) => uid === "pipeline",
-    );
-
-    expect(result.total).toBe(1);
-    expect(result.voters).toBe(1);
-    expect(result.distribution.interesting!["4"]).toBe(1);
   });
 });

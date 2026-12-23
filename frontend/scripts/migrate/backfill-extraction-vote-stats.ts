@@ -77,7 +77,7 @@ async function backfill() {
     // with no votes are left alone.
     let voteStats: Record<string, unknown>;
     if (votes) {
-      voteStats = computeVoteStats(votes);
+      voteStats = computeVoteStats(votes, undefined);
     } else if (current?.humanVoted === undefined) {
       voteStats = { humanVoted: false };
     } else {

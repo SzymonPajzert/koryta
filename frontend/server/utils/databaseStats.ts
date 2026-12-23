@@ -206,7 +206,7 @@ export type VotesBreakdown = {
   total: number;
   onNodes: number;
   onExtractions: number;
-  /** Distinct people who have voted, pipeline excluded. */
+  /** Distinct people who have voted. */
   voters: number;
   /** With a free-text comment attached. */
   withComment: number;
@@ -231,10 +231,7 @@ export type VoteRow = Pick<VoteDocument, "userUid" | "comment"> & {
   extractionId?: string;
 };
 
-export function bucketVotes(
-  votes: VoteRow[],
-  isPipeline: (uid: string) => boolean,
-): VotesBreakdown {
+export function bucketVotes(votes: VoteRow[]): VotesBreakdown {
   const distribution: Record<string, Record<string, number>> = {};
   for (const category of CHARTED_CATEGORIES) {
     distribution[category] = Object.fromEntries(
@@ -253,8 +250,6 @@ export function bucketVotes(
   };
 
   for (const vote of votes) {
-    if (isPipeline(vote.userUid)) continue;
-
     breakdown.total++;
     if (vote.extractionId) breakdown.onExtractions++;
     else breakdown.onNodes++;

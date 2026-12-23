@@ -16,9 +16,9 @@ import {
   type PublicationBucket,
   type VotesBreakdown,
 } from "~~/server/utils/databaseStats";
-import { isPipelineUid } from "~~/server/utils/activityStats";
+import { peoplesVotes } from "~~/server/utils/peoplesVotes";
 import { warsawDate } from "~~/shared/dates";
-import type { NoteSource, VoteDocument } from "~~/shared/model";
+import type { NoteSource } from "~~/shared/model";
 
 export type DatabaseStats = {
   /** When the numbers were computed, so a cached page can say how fresh it is. */
@@ -81,8 +81,8 @@ export default defineCachedEventHandler(
   { name: "stats-database", maxAge: 21600, swr: true },
 );
 
-/** Every person, place, note and vote read: ~190,000 documents a run in
- * December 2026. */
+/** Every person, place and note read, and the votes people cast: ~51,000
+ * documents a run in December 2026. */
 async function countDatabase(db: Firestore): Promise<DatabaseStats> {
   const nodes = db.collection("nodes");
 
@@ -95,7 +95,7 @@ async function countDatabase(db: Firestore): Promise<DatabaseStats> {
     notesSnap,
     revisionCount,
     unapprovedCount,
-    votesSnap,
+    votesCast,
     extractionCount,
     reviewedExtractionCount,
     commentCount,
@@ -121,10 +121,13 @@ async function countDatabase(db: Firestore): Promise<DatabaseStats> {
     db.collection("notes").select("sources", "nodeId").get(),
     count(db.collection("revisions")),
     count(nodes.where("revisions.has_unapproved", "==", true)),
-    db
-      .collection("votes")
-      .select("categoryVotes", "userUid", "nodeId", "extractionId", "comment")
-      .get(),
+    peoplesVotes(db, [
+      "categoryVotes",
+      "userUid",
+      "nodeId",
+      "extractionId",
+      "comment",
+    ]),
     count(db.collection("extractions")),
     count(
       db.collection("extractions").where("stats.votes.humanVoted", "==", true),
@@ -156,11 +159,6 @@ async function countDatabase(db: Firestore): Promise<DatabaseStats> {
     })),
   );
 
-  const votes = bucketVotes(
-    votesSnap.docs.map((doc) => doc.data() as VoteDocument),
-    isPipelineUid,
-  );
-
   return {
     generatedAt: new Date().toISOString(),
     nodes: {
@@ -176,7 +174,7 @@ async function countDatabase(db: Firestore): Promise<DatabaseStats> {
     edges: edgeCount,
     notes,
     revisions: { total: revisionCount, unapprovedNodes: unapprovedCount },
-    votes,
+    votes: bucketVotes(votesCast),
     extractions: {
       total: extractionCount,
       reviewed: reviewedExtractionCount,

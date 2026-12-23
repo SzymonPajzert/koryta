@@ -174,6 +174,7 @@ export { default as notatki_ten_sam_kafel } from "./items/notatki-ten-sam-kafel"
 export { default as notatki_tylko_od_ludzi } from "./items/notatki-tylko-od-ludzi";
 export { default as numer_krs_ma_juz_inna_strona } from "./items/numer-krs-ma-juz-inna-strona";
 export { default as ocena_faktow_na_stronie_osoby } from "./items/ocena-faktow-na-stronie-osoby";
+export { default as oceny_bez_glosow_o_niczym } from "./items/oceny-bez-glosow-o-niczym";
 export { default as oceny_modeli_co_noc } from "./items/oceny-modeli-co-noc";
 export { default as ocr_zgodny_ze_strona_bez_czytelnikow } from "./items/ocr-zgodny-ze-strona-bez-czytelnikow";
 export { default as odczyty_oswiadczen_w_statystykach } from "./items/odczyty-oswiadczen-w-statystykach";

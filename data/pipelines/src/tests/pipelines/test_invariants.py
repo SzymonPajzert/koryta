@@ -137,8 +137,8 @@ EXTRACTION_FACT_TYPES = {
     "affair_involvement",
 }
 
-# `computeVoteStats` never counts the pipeline's own votes as human review, and
-# each scoring model votes under its own uid containing this word.
+# `computeVoteStats` never counts a scoring model as human review, and each
+# has a uid of its own containing this word.
 PIPELINE_USER = "pipeline"
 
 # Where this model has scored a node, its score is all the models add to the
@@ -254,65 +254,44 @@ def is_live(document: dict) -> bool:
     return not is_removed(document) and not is_merged_away(document)
 
 
-def compute_vote_stats(votes: list[dict]) -> dict:
+def compute_vote_stats(votes: list[dict], models: dict) -> dict:
     """Recompute a vote aggregate the way the site does.
 
     A port of `computeVoteStats` in `frontend/shared/stats.ts`, which the
     `onVoteWritten` trigger runs to maintain `stats.votes`. Only the counters,
     the `humanVoted` flag and the `humanCount` tally are reproduced;
-    `lastVotedAt` is a formatted timestamp and nothing queries it, and `models`
-    is a breakdown rather than a tally.
+    `lastVotedAt` is a formatted timestamp and nothing queries it.
 
     `humanCount` has to be mirrored rather than ignored: `stale_aggregates`
     walks the union of the stored and the expected keys, so a counter the site
     writes and this port does not know about reads as a difference on every
-    node anybody has voted on. Until the backfill in
-    `frontend/scripts/migrate/backfill-vote-human-count.ts` has run against a
-    snapshot - and the functions redeploy that keeps it current - those nodes
-    are genuinely stale, and this reports them.
+    node anybody has voted on.
 
     Human votes sum and the scoring models add one number, which is what keeps
-    a new model from rescaling a number the site sorts and buckets on. In
-    `interesting` that number is the publication chance where its model has
-    scored the node, and the best model score where it has not (decision on
-    2026-11-20, `pipelineContribution`); in any other category it is the best
-    score. See `computeVoteStats` for why.
+    a new model from rescaling a number the site sorts and buckets on: the
+    publication chance where its model has scored the node, and the best model
+    score where it has not (decision on 2026-11-20, `pipelineContribution`).
+
+    `models` is what the document itself says each model scored, as nothing
+    else does (decision on 2026-12-23). A document a model wrote while its
+    scores were votes too counts for nothing, as on the site.
     """
     aggregate: dict = {"interesting": 0, "quality": 0, "humanVoted": False}
-    pipeline_best: dict = {}
-    # Each model's `interesting` score, by uid, as `models` keeps it.
-    models: dict = {}
     # By uid, as the site counts it: one person voting in two categories on the
     # same node is one voter. A vote carrying no uid still sets `humanVoted` and
     # still cannot be counted, which is the site's behaviour too.
     humans: set = set()
     for vote in votes:
-        from_pipeline = PIPELINE_USER in str(vote.get("userUid") or "")
-        if not from_pipeline:
-            aggregate["humanVoted"] = True
-            if vote.get("userUid"):
-                humans.add(str(vote["userUid"]))
-        category_votes = vote.get("categoryVotes") or {}
-        for category, value in category_votes.items():
-            if from_pipeline:
-                current = pipeline_best.get(category)
-                pipeline_best[category] = (
-                    value if current is None else max(current, value)
-                )
-            else:
-                aggregate[category] = (aggregate.get(category) or 0) + value
-        interesting = category_votes.get("interesting")
-        if (
-            from_pipeline
-            and isinstance(interesting, (int, float))
-            and not isinstance(interesting, bool)
-        ):
-            models[str(vote.get("userUid"))] = interesting
-    for category, best in pipeline_best.items():
-        contribution = best
-        if category == "interesting" and models:
-            contribution = models.get(PUBLISH_CHANCE_MODEL, max(models.values()))
-        aggregate[category] = (aggregate.get(category) or 0) + contribution
+        if PIPELINE_USER in str(vote.get("userUid") or ""):
+            continue
+        aggregate["humanVoted"] = True
+        if vote.get("userUid"):
+            humans.add(str(vote["userUid"]))
+        for category, value in (vote.get("categoryVotes") or {}).items():
+            aggregate[category] = (aggregate.get(category) or 0) + value
+    if models:
+        best = max(models.values())
+        aggregate["interesting"] += models.get(PUBLISH_CHANCE_MODEL, best)
     if humans:
         aggregate["humanCount"] = len(humans)
     return aggregate
@@ -335,11 +314,10 @@ def stale_aggregates(
         if document is None:
             continue  # a dangling vote, which test_vote_targets_exist covers
         stored = stats_votes(document)
-        expected = compute_vote_stats(votes)
+        expected = compute_vote_stats(votes, stored.get("models") or {})
         differences = {}
-        # `lastVotedAt` is a formatted timestamp and `models` a per-model
-        # breakdown, rather than tallies; the recomputation deliberately
-        # reproduces neither.
+        # `lastVotedAt` is a formatted timestamp, which the recomputation leaves
+        # out, and `models` is what it starts from.
         for key in set(expected) | (set(stored) - {"lastVotedAt", "models"}):
             if key in predates and key not in stored:
                 continue
@@ -638,13 +616,16 @@ def test_node_vote_stats_match_the_votes_cast(nodes, votes_by_node):
 
     `stats.votes.interesting` backs the table's "minimum votes" filter and
     `humanVoted` backs the tagging-progress counts, so a stale aggregate shows
-    the wrong people as still needing review.
+    the wrong people as still needing review. A node only a model has scored
+    has no vote to be found by, so those are asked about by their aggregate.
     """
     by_id = {document["id"]: document for document in nodes}
-    stale = stale_aggregates(by_id, votes_by_node)
+    scored = [node for node, page in by_id.items() if stats_votes(page).get("models")]
+    asked = {node: votes_by_node.get(node, []) for node in {*votes_by_node, *scored}}
+    stale = stale_aggregates(by_id, asked)
 
     assert not stale, (
-        f"{len(stale)}/{len(votes_by_node)} voted-on nodes have a stats.votes "
+        f"{len(stale)}/{len(asked)} voted-on or scored nodes have a stats.votes "
         f"that disagrees with their votes, as "
         f"(id, {{field: (stored, recomputed)}}): {sample(stale, 5)}"
     )

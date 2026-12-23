@@ -162,9 +162,11 @@ export interface NodeStats {
      * with no reader. */
     humanCount?: number;
     lastVotedAt?: string;
-    /** What each scoring model made of this person, keyed by its `userUid`.
-     * Only the best of them is in `interesting`; this is what says which model
-     * put them there. Absent when no model has an opinion. */
+    /** What each scoring model made of this person, keyed by the model's uid,
+     * and stored nowhere else: whoever writes this aggregate again hands them
+     * back (`computeVoteStats` in shared/stats.ts). Only one number for all of
+     * them is in `interesting`; this is what says which model put the person
+     * there. Absent when no model has an opinion. */
     models?: Record<string, number>;
     [key: string]: unknown;
   };

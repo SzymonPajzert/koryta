@@ -99,7 +99,11 @@ async function backfill() {
       }
 
       const current = snap.data()?.stats?.votes;
-      const voteStats = computeVoteStats(votesByNode.get(snap.id) ?? []);
+      // The models' scores stand on the node alone, so they are handed back.
+      const voteStats = computeVoteStats(
+        votesByNode.get(snap.id) ?? [],
+        current?.models,
+      );
 
       // Rewriting an identical aggregate costs a write and changes nothing.
       // This doubles as a repair tool for nodes the trigger missed, so a second
