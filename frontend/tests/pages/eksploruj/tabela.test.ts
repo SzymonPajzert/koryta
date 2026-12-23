@@ -378,6 +378,29 @@ describe("/eksploruj/tabela's columns", () => {
     });
   });
 
+  /** The list counts 0 until it has asked, which read as „0 osób” for the
+   * whole of a first load. */
+  it("gives the bar no count until the first rows are in", async () => {
+    const status = ref("pending");
+    const totalItems = ref(0);
+    vi.mocked(useListWithStats).mockResolvedValueOnce({
+      tableItems: ref([]),
+      totalItems,
+      pending: ref(true),
+      status,
+    } as never);
+    const wrapper = await mountPage();
+    const count = () =>
+      wrapper
+        .findComponent({ name: "FormEksplorujTabelaFilters" })
+        .props("totalItems");
+    expect(count()).toBeNull();
+
+    status.value = "success";
+    await flushPromises();
+    expect(count()).toBe(0);
+  });
+
   /** Without `lazy` a client-side navigation stays on the page the reader
    * came from until the rows are back. */
   it("asks for its rows lazily, so a pick from the search box opens it at once", async () => {

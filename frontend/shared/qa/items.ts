@@ -334,6 +334,7 @@ export { default as tabela_filtr_wyborow } from "./items/tabela-filtr-wyborow";
 export { default as tabela_firmy_wszystkich_wierszy } from "./items/tabela-firmy-wszystkich-wierszy";
 export { default as tabela_kolory_partii_i_szkic } from "./items/tabela-kolory-partii-i-szkic";
 export { default as tabela_kontrast_i_kolory } from "./items/tabela-kontrast-i-kolory";
+export { default as tabela_liczba_osob_po_wczytaniu } from "./items/tabela-liczba-osob-po-wczytaniu";
 export { default as tabela_lista_instytucji_na_zadanie } from "./items/tabela-lista-instytucji-na-zadanie";
 export { default as tabela_na_calej_szerokosci } from "./items/tabela-na-calej-szerokosci";
 export { default as tabela_nazwisko_u_gory_wiersza } from "./items/tabela-nazwisko-u-gory-wiersza";

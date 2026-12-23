@@ -72,7 +72,7 @@
             :available-companies="availableCompanies"
             :companies-loading="companiesLoading"
             :show-visibility="showVisibility"
-            :total-items="totalItems"
+            :total-items="totalItems ?? undefined"
             show-header
             @close="menuOpen = false"
             @clear="clearAll"
@@ -132,7 +132,7 @@
               :available-companies="availableCompanies"
               :companies-loading="companiesLoading"
               :show-visibility="showVisibility"
-              :total-items="totalItems"
+              :total-items="totalItems ?? undefined"
               @close="dialogOpen = false"
               @clear="clearAll"
               @want-companies="emit('wantCompanies')"
@@ -203,12 +203,15 @@
       <!-- Shown at every width, including the 390px phone the mock hid it
            from: „ile tego jest” is the cheapest answer to „what am I looking
            at”, and the reader has just changed a filter without seeing the
-           table move. -->
+           table move. Empty until the first answer, and as wide as it will be
+           then, so the bar does not move when the number comes. -->
       <span
         v-if="totalItems !== undefined"
         class="text-body-2 text-ink-neutral flex-shrink-0 tabela-query-bar__count"
       >
-        {{ polishCountingGrouped(totalItems, "osoba", "osoby", "osób") }}
+        <template v-if="totalItems !== null">
+          {{ polishCountingGrouped(totalItems, "osoba", "osoby", "osób") }}
+        </template>
       </span>
 
       <v-divider vertical class="mx-1 my-2 d-none d-md-block" />
@@ -422,8 +425,9 @@ const props = withDefaults(
     /** The reader is signed in: the verification filters are theirs to use,
      * and their chips are worth drawing. */
     showVisibility?: boolean;
-    /** Rows the current query returns. Absent on a page with no table. */
-    totalItems?: number;
+    /** Rows the current query returns, null while the first answer is on its
+     * way. Absent on a page with no table. */
+    totalItems?: number | null;
     /** The table query, for the progress band. Also the switch for
      * ExploreProgressBar itself - the band's shortcuts are useful without it,
      * the bar is not. */
@@ -878,8 +882,8 @@ function clearAll() {
   padding-block: 8px;
 }
 
-/* Same width whatever the number is, so the count does not shove the sort
-   button sideways every time a filter changes. */
+/* Same width whatever the number is, and before there is one, so the count
+   does not shove the sort button sideways every time a filter changes. */
 .tabela-query-bar__count {
   font-variant-numeric: tabular-nums;
   min-width: 96px;
@@ -921,8 +925,10 @@ function clearAll() {
   .tabela-query-bar__sort {
     padding-inline: 8px 0;
   }
+  /* The width of „1112 osób” even while it is empty, or the number would push
+     the sort button onto a line of its own when it came. */
   .tabela-query-bar__count {
-    min-width: 0;
+    min-width: 9ch;
     margin-left: auto;
   }
 }

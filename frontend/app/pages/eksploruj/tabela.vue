@@ -50,7 +50,7 @@
         :available-companies="availableCompanies"
         :companies-loading="companiesLoading"
         :show-visibility="!!user"
-        :total-items="totalItems"
+        :total-items="waitingForRows ? null : totalItems"
         :page="page"
         :items-per-page="
           itemsPerPage === DEFAULT_ITEMS_PER_PAGE ? undefined : itemsPerPage

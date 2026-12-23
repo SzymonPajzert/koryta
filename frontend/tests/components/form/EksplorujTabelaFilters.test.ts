@@ -212,6 +212,18 @@ describe("the table's query bar", () => {
     expect(wrapper.text()).toContain("1284 osoby");
   });
 
+  /** „0 osób” while the first rows are on their way is not true, and a count
+   * that is not there would let the sort button move when it comes. */
+  it("holds the count's place, empty, until there is one", async () => {
+    const wrapper = await mount({ totalItems: null, sortBy: [] });
+    const count = wrapper.find(".tabela-query-bar__count");
+    expect(count.exists()).toBe(true);
+    expect(count.text()).toBe("");
+
+    await wrapper.setProps({ totalItems: 0 });
+    expect(count.text()).toBe("0 osób");
+  });
+
   /** /eksploruj/autograf/[type] mounts this bar over a chart, with no table
    * and no total to report. A count of nothing would be a lie about an empty
    * search. */
