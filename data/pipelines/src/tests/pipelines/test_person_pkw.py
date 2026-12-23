@@ -1,8 +1,10 @@
 import pytest
 from pytest_check.context_manager import check
 
+from analysis.people_pkw_merged import researched_ends
 from conductor import setup_context
 from pipelines import PeoplePKW
+from scrapers.kbw.researched_ends import ENDED_SEATS
 
 
 @pytest.fixture(scope="module")
@@ -92,6 +94,13 @@ def test_check_no_whitespaces(column, df):
         if not isinstance(value, str):
             value = str(value)
         assert value.strip() == value, f"whitespaces in {df.iloc[i].to_dict()}"
+
+
+def test_every_end_read_by_hand_is_of_one_seat_won(df, capsys):
+    ends = researched_ends(df)
+    assert not capsys.readouterr().out
+    assert len(ends) == sum(len(seats) for seats in ENDED_SEATS.values())
+    assert not ends.duplicated(["pkw_name", "election_type", "election_year"]).any()
 
 
 #: The województwo of each European district's seat - see `european_districts`.

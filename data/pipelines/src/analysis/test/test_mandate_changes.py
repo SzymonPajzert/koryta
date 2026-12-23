@@ -2,8 +2,9 @@ import pandas as pd
 import pytest
 
 from analysis.payloads.person import _extract_elections
-from analysis.people_pkw_merged import with_mandate_changes
+from analysis.people_pkw_merged import researched_ends, with_mandate_changes
 from entities.kbw import UNKNOWN_END_REASON
+from scrapers.kbw.researched_ends import Ended
 
 
 def pkw(**fields) -> pd.DataFrame:
@@ -80,6 +81,69 @@ def test_another_committees_candidacy_is_not_touched():
 def test_no_changes_at_all():
     [row] = with_mandate_changes(pkw(), None).to_dict("records")
     assert row["mandate_end"] is None and row["seat_from"] is None
+
+
+def run(name: str, kind: str, year: int, result: str = "TRUE", **fields) -> dict:
+    last, first = name.split()[:2]
+    return {
+        "pkw_name": name,
+        "first_name": first,
+        "last_name": last,
+        "election_type": kind,
+        "election_year": str(year),
+        "teryt_candidacy": None,
+        "office": None,
+        "party": "KOMITET WYBORCZY PRAWO I SPRAWIEDLIWOŚĆ",
+        "candidacy_success": result,
+        **fields,
+    }
+
+
+def ends_after(runs: list[dict], seats, *kbw: dict) -> list[tuple]:
+    """What each run is told of its end, the hand-kept ends before KBW's."""
+    pkw = pd.DataFrame(runs)
+    changes = pd.concat([researched_ends(pkw, seats), pd.DataFrame(kbw)])
+    rows = with_mandate_changes(pkw, changes).to_dict("records")
+    return [(row["mandate_end"], row["end_reason"]) for row in rows]
+
+
+def test_an_end_read_by_hand_goes_to_the_one_seat_won_for_its_office():
+    euro = "wybór na posła do Parlamentu Europejskiego"
+    seats = {("Sejm", 2019): (Ended("Jan Modrzew", "2019-11-27", euro, "M.P."),)}
+    # Not to the European run of that year, another term's or somebody else's.
+    runs = [
+        run("MODRZEW Jan Grzegorz", "sejmu", 2019),
+        run("MODRZEW Jan Grzegorz", "europarlamentu", 2019),
+        run("MODRZEW Jan Grzegorz", "sejmu", 2015),
+        run("MODRZEW Anna", "sejmu", 2019),
+    ]
+    assert ends_after(runs, seats) == [("2019-11-27", euro), *[(None, None)] * 3]
+
+
+def test_an_end_read_by_hand_covers_both_rounds_and_comes_before_kbws():
+    town = {"teryt_candidacy": 60101, "office": "Wójt", "party": "KWW NASZA GMINA"}
+    kind = "samorządu"
+    rounds = [
+        run("MODRZEW Jan", kind, 2018, result, **town) for result in ("FALSE", "TRUE")
+    ]
+    seats = {
+        ("Wójt", 2018): (Ended("Jan Modrzew", "2020-06-06", "śmierć", "x", "060101"),)
+    }
+    kbw = change("ended", None, pkw_name="MODRZEW Jan", **town, election_year=2018)
+    assert ends_after(rounds, seats, kbw) == [("2020-06-06", "śmierć")] * 2
+
+
+def test_an_end_read_by_hand_that_fits_no_one_seat_is_left_out(capsys):
+    seats = {("Senat", 2023): (Ended("Jan Modrzew", "2024-04-22", "śmierć", "M.P."),)}
+    namesakes = [
+        run("MODRZEW Jan Adam", "senatu", 2023),
+        run("MODRZEW Jan Grzegorz", "senatu", 2023),
+    ]
+    assert ends_after(namesakes, seats) == [(None, None)] * 2
+    assert "Jan Modrzew, Senat 2023: 2" in capsys.readouterr().out
+    assert ends_after([run("MODRZEW Jan", "senatu", 2023, "FALSE")], seats) == [
+        (None, None)
+    ]
 
 
 def elections(**candidacy):

@@ -12,7 +12,8 @@ What is missing: six delegatury (Kraków, Poznań, Ciechanów, Częstochowa,
 Ostrołęka, Zamość) publish no changes for 2024-2029, Kraków and Poznań none
 for 2018-2024 either; the changes of a council the voivodeship's Dziennik
 Urzędowy alone prints are not read yet, nor are town heads' own ends, which
-the delegatury publish apart from the councils' changes.
+the delegatury publish apart from the councils' changes. The few of these that
+somebody read by hand are in `scrapers.kbw.researched_ends`.
 """
 
 import pandas as pd
