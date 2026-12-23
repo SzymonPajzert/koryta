@@ -5,6 +5,9 @@
       Przegląd podstron administracyjnych i zadań wymagających uwagi.
     </p>
 
+    <!-- People first: whose work has waited longest for an answer. -->
+    <AdminWaitingCard class="mb-8" />
+
     <!-- Subpages -->
     <h2 class="text-h6 mb-3">Podstrony</h2>
     <v-row class="mb-6">

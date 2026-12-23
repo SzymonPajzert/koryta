@@ -15,6 +15,7 @@ vi.mock("~/composables/auth", () => ({
   useAuthState: () => ({
     user: { value: { uid: "me", getIdTokenResult } },
     isAdmin: { value: true },
+    isOwner: { value: false },
   }),
 }));
 
@@ -77,6 +78,18 @@ describe("/admin", () => {
     expect(getIdTokenResult).toHaveBeenCalledTimes(2);
     expect(newAdminsLink(wrapper)).toBeUndefined();
     expect(reportError).not.toHaveBeenCalled();
+  });
+
+  it("opens with who waits for an answer, above everything else", async () => {
+    const wrapper = await mountSuspended(AdminPage);
+    await flushPromises();
+
+    expect(wrapper.findAll("h2").map((title) => title.text())).toEqual([
+      "Czekają na odpowiedź",
+      "Podstrony",
+      "Wymagające działania",
+      "Aktywni w tym tygodniu",
+    ]);
   });
 
   it("has a tile for the readings of the asset declarations", async () => {

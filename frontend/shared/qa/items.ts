@@ -36,6 +36,7 @@ export { default as brak_polaczenia_w_panelu_admina } from "./items/brak-polacze
 export { default as brak_powiazan_bez_naglowka } from "./items/brak-powiazan-bez-naglowka";
 export { default as brakujaca_strona_zwraca_404 } from "./items/brakujaca-strona-zwraca-404";
 export { default as cite_existing_relation } from "./items/cite-existing-relation";
+export { default as czekaja_na_odpowiedz } from "./items/czekaja-na-odpowiedz";
 export { default as drawer_admin_revisions_link } from "./items/drawer-admin-revisions-link";
 export { default as drawer_bottom_on_phone } from "./items/drawer-bottom-on-phone";
 export { default as drugie_imie_z_rejestru } from "./items/drugie-imie-z-rejestru";
