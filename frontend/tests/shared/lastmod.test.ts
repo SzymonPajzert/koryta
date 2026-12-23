@@ -156,9 +156,15 @@ describe("inSitemap", () => {
     expect(
       inSitemap({ type: "article", name: "Artykuł", published: true }),
     ).toBe(true);
-    expect(inSitemap({ type: "region", name: "Łódź", published: true })).toBe(
+    expect(inSitemap({ type: "topic", name: "Temat", published: true })).toBe(
       false,
     );
+  });
+
+  it("takes a region once it has a person or a company to show", () => {
+    const region = { type: "region", name: "Łódź", published: true };
+    expect(inSitemap({ ...region, stats: { people: 1 } })).toBe(true);
+    expect(inSitemap(region)).toBe(false);
   });
 
   it("leaves out a blog post written on the site, which the blog's own sitemap lists", () => {

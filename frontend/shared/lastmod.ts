@@ -5,6 +5,7 @@ import {
   type NodeRevisions,
   type NodeType,
 } from "./model";
+import { regionHasContent } from "./regionPage";
 import { normalizeUpdateTime } from "./revisions";
 
 /** When a page last said something different, and how the sitemap says so.
@@ -30,15 +31,9 @@ import { normalizeUpdateTime } from "./revisions";
 
 /** Node types whose entity page renders a page of its own.
  *
- * `region` is deliberately absent. A region has no page of its own:
- * shared/slugs.ts `generateNodeUrl` sends every one to
- * `/eksploruj/tabela?teryt=...`, and app/pages/[seoType]/[slug].vue then
- * redirects there on the server - so listing them advertised URLs that exist
- * only to bounce a crawler into the heaviest response on the site, and one
- * robots.txt blocks besides. None of them could ever rank, because the page
- * they land on renders no markup. The one region with a real page, teryt1261,
- * is reachable from the homepage and from the explore table, so dropping the
- * type here does not hide it.
+ * `region` was absent until December 2026, while every one but Kraków was the
+ * table filtered to it. Of the 2,894 there are, `inSitemap` lists those with
+ * something to show.
  *
  * `place` was absent for the same reason until 2026-08-26, when companies got
  * their page back, and then stayed absent because putting the URLs in was a
@@ -53,13 +48,15 @@ export const SITEMAP_NODE_TYPES: readonly NodeType[] = [
   "person",
   "article",
   "place",
+  "region",
 ];
 
 /** Whether a node's page is in the sitemap: a live page of one of those types,
  * with a name to make its url from, and not an article whose source is a
- * social network (`isListedSource`, which also marks such a page noindex). The
- * pages a change to the whole site is dated on
- * (scripts/migrate/stamp-site-changes.ts) are these too.
+ * social network (`isListedSource`, which also marks such a page noindex) nor
+ * a region with nothing on it (`regionHasContent`, likewise). The pages a
+ * change to the whole site is dated on (scripts/migrate/stamp-site-changes.ts)
+ * are these too.
  *
  * Not a blog post written on the site: its /artykul/ url only redirects, and
  * the blog's own sitemap lists it at /blog/<slug>. */
@@ -70,6 +67,7 @@ export function inSitemap(node: {
   deleted?: unknown;
   sourceURL?: unknown;
   blog?: unknown;
+  stats?: unknown;
 }): node is { type: NodeType; name: string } {
   return (
     pageIsPublic(node) &&
@@ -77,7 +75,8 @@ export function inSitemap(node: {
     node.name.length > 0 &&
     (SITEMAP_NODE_TYPES as readonly unknown[]).includes(node.type) &&
     isListedSource(node) &&
-    !isBlogPostNode(node)
+    !isBlogPostNode(node) &&
+    (node.type !== "region" || regionHasContent(node))
   );
 }
 

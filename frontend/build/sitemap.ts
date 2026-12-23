@@ -23,6 +23,8 @@ export type SitemapSource = NodeType | "blog";
  * - `sitemap-instytucje`: /instytucja/... - published companies and
  *   institutions, node type `place` (10,628).
  * - `sitemap-artykuly`: /artykul/... - published articles (902).
+ * - `sitemap-regiony`: /region/... - regions with a published person or a
+ *   company (1,384 of 2,894 on 2026-12-23).
  * - `sitemap-strony`: everything else - the static pages the module finds
  *   among app/pages, and the blog's published posts (16 together).
  *
@@ -34,6 +36,7 @@ export const SITEMAP_FILES = {
   "sitemap-osoby": "person",
   "sitemap-instytucje": "place",
   "sitemap-artykuly": "article",
+  "sitemap-regiony": "region",
   "sitemap-strony": "blog",
 } as const satisfies Record<string, SitemapSource>;
 

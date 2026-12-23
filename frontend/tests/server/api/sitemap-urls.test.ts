@@ -259,16 +259,23 @@ describe("/api/_sitemap-urls/[source]", () => {
       p2: { type: "person", name: "Anna Nowak", published: true },
       c1: { type: "place", name: "Orlen", published: true },
       a1: { type: "article", name: "Artykuł", published: true },
-      // In no sitemap: a region has no page of its own.
-      r1: { type: "region", name: "Łódź", published: true },
+      r1: {
+        type: "region",
+        name: "Łódź",
+        published: true,
+        stats: { people: 138 },
+      },
+      // In no sitemap: nobody and no company on it yet.
+      r2: { type: "region", name: "Gmina Choczewo", published: true },
     });
 
     const lists = await Promise.all(SITEMAP_NODE_TYPES.map(call));
     const locs = lists.flat().map(({ loc }) => loc);
 
-    expect(locs).toHaveLength(4);
-    expect(new Set(locs).size).toBe(4);
-    expect(locs.some((loc) => loc.includes("lodz"))).toBe(false);
+    expect(locs).toHaveLength(5);
+    expect(new Set(locs).size).toBe(5);
+    expect(locs).toContain("/region/lodz-r1");
+    expect(locs.some((loc) => loc.includes("choczewo"))).toBe(false);
   });
 
   it("lists the blog's published posts, dated, and never a draft", async () => {
@@ -335,7 +342,7 @@ describe("/api/_sitemap-urls/[source]", () => {
   });
 
   it("answers 404 for a source that is not a page type", async () => {
-    for (const source of ["region", "edges", ""]) {
+    for (const source of ["topic", "edges", ""]) {
       await expect(call(source)).rejects.toMatchObject({ statusCode: 404 });
     }
     expect(mockFetchNodes).not.toHaveBeenCalled();
@@ -393,6 +400,7 @@ describe("/api/_sitemap-urls/[source]", () => {
         "sitemapUrls_article_prod",
         "sitemapUrls_person_prod",
         "sitemapUrls_place_prod",
+        "sitemapUrls_region_prod",
       ]);
     });
 

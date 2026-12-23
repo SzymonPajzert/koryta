@@ -17,6 +17,7 @@ const pathOfType: Record<string, string> = {
   person: "/osoba/",
   place: "/instytucja/",
   article: "/artykul/",
+  region: "/region/",
 };
 
 /** The internal fetch Nitro hangs on every event, which is how the handler
@@ -78,6 +79,7 @@ describe("GET /api/nodes/[id]/url", () => {
       "/api/_sitemap-urls/article",
       "/api/_sitemap-urls/person",
       "/api/_sitemap-urls/place",
+      "/api/_sitemap-urls/region",
     ]);
   });
 
