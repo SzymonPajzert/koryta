@@ -60,10 +60,19 @@ const GDANSK = {
   type: "region" as const,
 };
 
-async function mountWith(sources: EdgeNode[]) {
+async function mountWith(
+  sources: EdgeNode[],
+  fields: Record<string, unknown> = {},
+) {
   vi.mocked(authFetch).mockReturnValue({
     data: ref({
-      node: { id: COMPANY, type: "place", name: "PKP SKM", published: true },
+      node: {
+        id: COMPANY,
+        type: "place",
+        name: "PKP SKM",
+        published: true,
+        ...fields,
+      },
     }),
     status: ref("success"),
     refresh: vi.fn(),
@@ -129,6 +138,12 @@ describe("place/DetailView", () => {
     expect(page.findComponent(CompanySummary).props("location")).toBe(
       undefined,
     );
+  });
+
+  it("says that a removed page was removed", async () => {
+    const REMOVED = "Strona usunięta - widzą ją tylko administratorzy.";
+    expect((await mountWith([], { deleted: true })).text()).toContain(REMOVED);
+    expect((await mountWith([])).text()).not.toContain(REMOVED);
   });
 });
 
