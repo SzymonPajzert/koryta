@@ -270,6 +270,18 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
         (PGZ, SKARB_PANSTWA),
         "https://nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,kgp~p_21_015_202102181033501613640830~id0~01,typ,kj.pdf",
     ),
+    # Nr 1 and nr 2: public already, by a hardcoded list, with no owner but the
+    # Treasury their articles still name. The shares are of 2021; the Treasury
+    # put its last 0.34% and 0.41% into PGZ in 2024
+    # (gov.pl/web/aktywa-panstwowe/zbycie-pakietow-akcji-skarbu-panstwa).
+    "0000295398": Researched(
+        (dataclasses.replace(PGZ, share="94.06%"),),
+        "https://nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,kgp~p_21_015_202102181033501613640830~id0~01,typ,kj.pdf",
+    ),
+    "0000295719": Researched(
+        (dataclasses.replace(PGZ, share="86.86%"),),
+        "https://nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,kgp~p_21_015_202102181033501613640830~id0~01,typ,kj.pdf",
+    ),
     # ZAKŁADY METALOWE "DEZAMET" S.A., artillery ammunition.
     "0000044261": Researched(
         (
