@@ -44,6 +44,16 @@ describe("CardEmploymentHistory", () => {
     ).toBe(true);
   });
 
+  it("lets a narrow row break a period between its days only", async () => {
+    const wrapper = await render([
+      edge({ start_date: "2014-11-06", end_date: "2017-08-25" }),
+    ]);
+
+    expect(
+      wrapper.findAll(".text-no-wrap").map((piece) => piece.text()),
+    ).toEqual(["2014-11-06 -", "2017-08-25"]);
+  });
+
   it("marks a candidacy the person won", async () => {
     // `elected` is set on 2 of the 14,518 stored candidacies and nothing
     // rendered it, so no page could say anybody won anything.

@@ -18,3 +18,12 @@ export function relationPeriodLabel(
   if (start && end && start === end) return start;
   return `${start ?? "?"} - ${end || "obecnie"}`;
 }
+
+/** A period's label in the pieces a narrow row may put on lines of their own:
+ * „2024-04-07 -” and „2024-10-31”. A browser may break a line after any hyphen,
+ * the ones inside a date too, so each piece is drawn unbroken. */
+export function periodDays(label: string): string[] {
+  if (!label) return [];
+  const days = label.split(" - ");
+  return days.map((day, n) => (n < days.length - 1 ? `${day} -` : day));
+}
