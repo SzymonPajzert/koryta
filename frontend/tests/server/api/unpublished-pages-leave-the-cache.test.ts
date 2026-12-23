@@ -30,6 +30,9 @@ const caches = vi.hoisted(() => {
   return caches;
 });
 
+// The blog's routes load it, and part of it resolves only inside Nitro.
+vi.mock("@nuxt/content/server", () => ({ queryCollection: vi.fn() }));
+
 /** The routes whose answer can turn into a 404, and how to load each. */
 const MAY_GO: Record<string, () => Promise<unknown>> = {
   "api/nodes/[id].get.ts": () => import("../../../server/api/nodes/[id].get"),
