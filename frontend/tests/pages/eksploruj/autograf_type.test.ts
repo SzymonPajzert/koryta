@@ -190,7 +190,7 @@ describe("AutografPage", () => {
     );
   });
 
-  /** The bar draws „Typ podmiotu”, „Zatrudnieni od” and „Min. głosy łącznie”
+  /** The bar draws „Typ podmiotu”, „Zatrudnieni od” and „Min. wynik”
    * whatever this page binds. Left unbound they wrote into the component's own
    * `defineModel` state, so picking „Szpitale” here made the button read
    * „Filtry (1)” while the chart under it was still drawn from an unfiltered
