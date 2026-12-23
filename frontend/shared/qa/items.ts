@@ -86,6 +86,7 @@ export { default as graf_legenda_kolorow_partii } from "./items/graf-legenda-kol
 export { default as graf_legenda_rodzajow_linii } from "./items/graf-legenda-rodzajow-linii";
 export { default as graf_opisy_powiazan } from "./items/graf-opisy-powiazan";
 export { default as graf_osoby_dwa_kroki } from "./items/graf-osoby-dwa-kroki";
+export { default as graf_ze_szkicami_po_odswiezeniu } from "./items/graf-ze-szkicami-po-odswiezeniu";
 export { default as home_compact_on_phone } from "./items/home-compact-on-phone";
 export { default as home_explorer_tab_highlight } from "./items/home-explorer-tab-highlight";
 export { default as home_intro_and_no_cta_on_phone } from "./items/home-intro-and-no-cta-on-phone";

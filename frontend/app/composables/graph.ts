@@ -1,5 +1,6 @@
 import type { MaybeRefOrGetter, Ref } from "vue";
 import { toValue } from "vue";
+import { getCurrentUser } from "vuefire";
 import type { GraphLayout } from "~~/shared/graph/util";
 import type { Node as GraphNode, NodeStats, Edge } from "~~/shared/graph/model";
 import { authFetch } from "@/composables/auth";
@@ -38,9 +39,23 @@ export function useGraph(opts: GraphOptions) {
     return u;
   });
 
-  const { data: graph, status } = authFetch<GraphLayout>(url, {
+  const {
+    data: graph,
+    status,
+    refresh,
+  } = authFetch<GraphLayout>(url, {
     lazy: true,
   });
+
+  // A full load of /graf arrives with the answer to the server's anonymous
+  // request, and hydration keeps it, so a signed in reader asks again for
+  // their drafts. Not before the page has hydrated, which it does against that
+  // answer. A `source` says `latest` in its own url.
+  if (!opts.source && useNuxtApp().isHydrating && graph.value) {
+    onNuxtReady(async () => {
+      if (await getCurrentUser()) await refresh();
+    });
+  }
 
   const nodeGroupsMap = computed(() => {
     const groups = graph.value?.nodeGroups;

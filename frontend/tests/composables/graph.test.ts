@@ -1,8 +1,28 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { defineComponent, h, ref, watchEffect } from "vue";
-import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
+import { defineComponent, h, nextTick, ref, watchEffect } from "vue";
+import {
+  mockNuxtImport,
+  mountSuspended,
+  registerEndpoint,
+} from "@nuxt/test-utils/runtime";
 import { useGraph } from "~/composables/graph";
-import { clearNuxtData } from "#imports";
+import { clearNuxtData, useNuxtApp } from "#imports";
+
+const { reader, readyCallbacks } = vi.hoisted(() => ({
+  reader: { user: null as { uid: string } | null },
+  readyCallbacks: [] as (() => unknown)[],
+}));
+vi.mock("vuefire", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("vuefire")>()),
+  useFirebaseAuth: vi.fn(() => ({ currentUser: null })),
+  useCurrentUser: vi.fn(() => ref(null)),
+  useIsCurrentUserLoaded: vi.fn(() => ref(true)),
+  getCurrentUser: async () => reader.user,
+}));
+// Held rather than run, so a test decides when the page has hydrated.
+mockNuxtImport("onNuxtReady", () => (callback: () => unknown) => {
+  readyCallbacks.push(callback);
+});
 
 const mockEdges = ref([
   { source: "A", target: "C" }, // A-C
@@ -53,6 +73,69 @@ describe("useGraph node expansion", () => {
     } as any);
 
     expect(url.value).toBe("/api/graph/local/A?distance=1&expand=C,D");
+  });
+});
+
+describe("useGraph on a full load", () => {
+  let asked = 0;
+  const answer = () => {
+    asked += 1;
+    return { nodes: mockNodes.value, edges: [], nodeGroups: [] };
+  };
+  registerEndpoint("/api/graph/local/full", answer);
+  registerEndpoint("/api/graph/article/full", answer);
+
+  /** Mounts the graph as a browser does over a page the server drew: with the
+   * server's answer in the payload. Returns how often it was asked for after
+   * the page had hydrated. */
+  async function askedAgain(opts: Parameters<typeof useGraph>[0]) {
+    const nuxtApp = useNuxtApp();
+    const mount = () =>
+      mountSuspended(
+        defineComponent({
+          setup() {
+            useGraph(opts);
+            return () => h("div");
+          },
+        }),
+      );
+    clearNuxtData();
+    const server = await mount();
+    await vi.waitFor(() =>
+      expect(Object.values(nuxtApp.payload.data).some(Boolean)).toBe(true),
+    );
+    const served = { ...nuxtApp.payload.data };
+    server.unmount();
+    await nextTick();
+    Object.assign(nuxtApp.payload.data, served);
+
+    readyCallbacks.length = 0;
+    asked = 0;
+    nuxtApp.isHydrating = true;
+    try {
+      await mount();
+    } finally {
+      nuxtApp.isHydrating = false;
+    }
+    expect(asked).toBe(0);
+    for (const callback of readyCallbacks) await callback();
+    return asked;
+  }
+
+  it("asks again for a signed in reader, once the page has hydrated", async () => {
+    reader.user = { uid: "editor" };
+    expect(await askedAgain({ focusNodeId: "full" })).toBe(1);
+  });
+
+  it("keeps the server's answer for everybody else", async () => {
+    reader.user = null;
+    expect(await askedAgain({ focusNodeId: "full" })).toBe(0);
+  });
+
+  it("leaves a graph from a source to its url, which says who is asking", async () => {
+    reader.user = { uid: "editor" };
+    const source = "/api/graph/article/full";
+    expect(await askedAgain({ focusNodeId: "", source })).toBe(0);
   });
 });
 

@@ -1,4 +1,15 @@
 import { test, expect } from "@playwright/test";
+import { initializeApp, getApps, getApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
+import { logIn, USERS } from "./helpers/auth";
+
+process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+
+const app =
+  getApps().length === 0
+    ? initializeApp({ projectId: "demo-koryta-pl" })
+    : getApp();
+const db = getFirestore(app, "koryta-pl");
 
 /** v-network-graph draws the labels as SVG text, which `getByText` will not
  * find - it reads innerText, and SVG elements have none. */
@@ -49,5 +60,49 @@ test.describe("Local graph", () => {
     await expect(label(page, "Firma Pusta").first()).toBeVisible({
       timeout: 30_000,
     });
+  });
+
+  /** The server renders /graf for nobody in particular, so a full load opens on
+   * the public graph. Signing in through /login reaches the page inside the
+   * app, with the token there from the start, so the page is loaded again. */
+  test("/graf shows a signed in reader the drafts on a full load", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    const stamp = `${Date.now()}-${Math.floor(Math.random() * 1e6)}`;
+    const company = `e2e-graf-spolka-${stamp}`;
+    const person = `e2e-graf-osoba-${stamp}`;
+    const post = `e2e-graf-etat-${stamp}`;
+    await db.collection("nodes").doc(company).set({
+      type: "place",
+      name: "Zakład Szkicowy",
+      published: true,
+    });
+    await db.collection("nodes").doc(person).set({
+      type: "person",
+      name: "Halina Szkicowa",
+      published: false,
+    });
+    await db.collection("edges").doc(post).set({
+      type: "employed",
+      source: person,
+      target: company,
+      name: "Zarząd",
+      published: false,
+    });
+
+    try {
+      const target = `/graf?miejsce=${company}`;
+      await logIn(page, USERS.normal, target);
+      await page.goto(target, { waitUntil: "domcontentloaded" });
+
+      await expect(label(page, "Halina Szkicowa").first()).toBeVisible({
+        timeout: 30_000,
+      });
+    } finally {
+      await db.collection("edges").doc(post).delete();
+      await db.collection("nodes").doc(person).delete();
+      await db.collection("nodes").doc(company).delete();
+    }
   });
 });
