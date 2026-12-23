@@ -231,7 +231,7 @@ const filterElectionResult = choiceFilter<"all" | "won" | "lost">(
 );
 const filterTeryt = stringFilter("teryt");
 const filterCompanyTeryt = stringFilter("companyTeryt");
-/** The panel draws „Typ podmiotu”, „Zatrudnieni od” and „Min. głosy łącznie”
+/** The panel draws „Typ podmiotu”, „Zatrudnieni od” and „Min. wynik”
  * whatever this page binds, and `/api/nodes` honours all three here exactly as
  * it does on the table. Unbound they fell back to the bar's own `defineModel`
  * state, so picking „Szpitale” made the button read „Filtry (1)” while the

@@ -35,7 +35,7 @@
       <v-text-field
         :model-value="minVotes"
         type="number"
-        label="Min. głosy łącznie"
+        label="Min. wynik"
         variant="outlined"
         density="comfortable"
         hide-details
