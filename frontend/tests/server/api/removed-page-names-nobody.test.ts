@@ -28,8 +28,8 @@ import { resetFeedTargetCache } from "../../../server/utils/feedTargets";
 import { resetNoteNodeNames } from "../../../server/utils/notes";
 import { generateChunksLower } from "../../../shared/search";
 
-/** Who is named to whom, over every route that names a person: one removed
- * page and one draft, asked for by each kind of reader.
+/** Who is named to whom, over the routes that name a person: one removed page
+ * and one draft, asked for by each kind of reader.
  *
  * The routes run whole, token check included, against a Firestore held in
  * memory. A new route that names people belongs in `ROUTES`.
@@ -540,17 +540,20 @@ describe("a page merged into another", () => {
     }
   });
 
-  it("keeps its name on the notes left on it", async () => {
+  it("keeps its history for a signed in reader", async () => {
+    const history = await ask(revisionsByNode, "signed in", {
+      query: { nodeId: "mergedIntoAnna" },
+    });
+    expect(JSON.stringify(history)).toContain("A. Nowak");
+  });
+
+  it("keeps the notes left on it, under its name, and those on a removed page go to nobody", async () => {
     const { notes } = (await ask(articleNotes, "signed in", {
       params: { id: "article" },
     })) as { notes: Doc[] };
     expect(
       Object.fromEntries(notes.map((note) => [note.nodeId, note.nodeName])),
-    ).toEqual({
-      removed: null,
-      mergedIntoRemoved: null,
-      mergedIntoAnna: "A. Nowak",
-    });
+    ).toEqual({ mergedIntoAnna: "A. Nowak" });
   });
 });
 

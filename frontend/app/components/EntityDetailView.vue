@@ -487,6 +487,8 @@ import {
   SOCIAL_CARD,
 } from "~/composables/entitySeo";
 import { useAuthState, authFetch, authRequest } from "@/composables/auth";
+import { nodeUrlLocation } from "~/composables/slugRedirect";
+import { generateNodeUrl } from "~~/shared/slugs";
 import type {
   Person,
   Company,
@@ -560,6 +562,21 @@ watch(
     if (newUser && status.value === "error") {
       refreshNode();
     }
+  },
+  { immediate: true },
+);
+
+// A merged page answers with the page it went into, and the server sends the
+// reader on to that one's address. Where that is a draft, only a signed in
+// reader's own copy says so, and it loads in the browser: on from here, then.
+// Not from /eksploruj/nowe, which draws this page under its queue.
+watch(
+  () => response.value?.node,
+  (loaded) => {
+    if (import.meta.server || !route.params.slug) return;
+    if (!loaded?.id || loaded.id === node) return;
+    const url = generateNodeUrl(loaded);
+    if (url) void navigateTo(nodeUrlLocation(url, route), { replace: true });
   },
   { immediate: true },
 );
