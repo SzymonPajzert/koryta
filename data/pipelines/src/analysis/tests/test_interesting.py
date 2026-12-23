@@ -4,34 +4,51 @@ import pandas as pd
 import pytest
 
 from analysis.interesting import Companies
+from entities.company import KRS, Owner, Wikipedia, WikiShareholder
 from entities.company import Company as KrsCompany
-from entities.company import Owner, Wikipedia, WikiShareholder
 from scrapers.map.jst import SKARB_PANSTWA, JstIndex, Unit
 
 ENERGA = "0000271591"
 ORLEN = "0000028860"
 PKM = "0000371625"
+COIG = "0000092497"
+WASKO = "0000026949"
+SA = "SPÓŁKA AKCYJNA"
+STATE_ENTERPRISE = "PRZEDSIĘBIORSTWO PAŃSTWOWE"
 
 
 class _Fake:
     """A dependency of `Companies` that answers with what it was given."""
 
-    def __init__(self, rows=(), **attributes):
+    def __init__(self, rows=(), frame=None, **attributes):
         self.rows = list(rows)
+        self.frame = frame
         self.__dict__.update(attributes)
 
     def read_or_process_list(self, ctx):
         return self.rows
 
     def read_or_process(self, ctx):
-        return None
+        return self.frame
 
 
-def merge(*companies, articles=(), jst=None) -> pd.DataFrame:
+def merge(
+    *companies, articles=(), jst=None, struck_off=(), hardcoded=()
+) -> pd.DataFrame:
     """`Companies.process` over these register entries and Wikipedia articles."""
     pipeline = Companies()
-    pipeline.scraped_companies = _Fake(companies)  # type: ignore[assignment]
-    pipeline.hardcoded_companies = _Fake()  # type: ignore[assignment]
+    pipeline.scraped_companies = _Fake(  # type: ignore[assignment]
+        companies,
+        pd.DataFrame(
+            {
+                "krs": [c.krs for c in companies],
+                "struck_off": [c.krs in struck_off for c in companies],
+            }
+        ),
+    )
+    pipeline.hardcoded_companies = _Fake(  # type: ignore[assignment]
+        [KRS(krs) for krs in hardcoded]
+    )
     pipeline.teryt_pipeline = _Fake(cities_to_teryt={})  # type: ignore[assignment]
     pipeline.jst = _Fake(index=jst)  # type: ignore[assignment]
     pipeline.wiki_companies = lambda ctx: list(articles)  # type: ignore[method-assign]
@@ -182,8 +199,7 @@ def test_the_owners_come_from_the_first_of_its_articles_to_list_any():
             article(
                 "Centralny Ośrodek Informatyki Górnictwa",
                 "0000092497",
-                WikiShareholder("WASKO SA", None, 85.0),
-                WikiShareholder("Skarb Państwa", None, 15.0, skarb_panstwa=True),
+                WikiShareholder("WASKO SA", None, 85.0, krs=WASKO),
                 name="COIG S.A.",
             ),
             article("COIG", "0000092497", name="COIG S.A."),
@@ -192,9 +208,7 @@ def test_the_owners_come_from_the_first_of_its_articles_to_list_any():
 
     coig = row(df, "0000092497")
     assert coig["wikipedia"].endswith("/COIG")
-    assert list(coig["parents"]) == [
-        {"krs": None, "teryt": SKARB_PANSTWA, "source": "wiki"}
-    ]
+    assert list(coig["parents"]) == [{"krs": WASKO, "teryt": None, "source": "wiki"}]
 
 
 def test_a_name_inside_the_longer_one_agrees():
@@ -337,13 +351,14 @@ def test_a_company_only_wikipedia_knows_is_not_added():
 def test_a_public_owner_only_the_article_names_makes_the_company_public():
     """Any stake will do: Szymon's call on 2026-10-07, and the register's rule.
 
-    PKP Cargo's article gives PKP S.A. 33%; COIG's gives the Treasury 15%.
+    PKP Cargo's article gives PKP S.A. 33%; that of Katowicki Holding Węglowy,
+    struck off since, names the Treasury.
     """
     pkp = KrsCompany(krs="0000019193", name="POLSKIE KOLEJE PAŃSTWOWE", is_public=True)
     df = merge(
         pkp,
         KrsCompany(krs="0000027702", name="PKP CARGO"),
-        KrsCompany(krs="0000092497", name="COIG"),
+        KrsCompany(krs="0000046994", name="KATOWICKI HOLDING WĘGLOWY"),
         KrsCompany(krs="0000047612", name="ŚLĄSKIE CENTRUM LOGISTYKI"),
         articles=[
             article(
@@ -355,10 +370,9 @@ def test_a_public_owner_only_the_article_names_makes_the_company_public():
                 WikiShareholder("podmioty prywatne", None, 67.0),
             ),
             article(
-                "COIG",
-                "0000092497",
-                WikiShareholder("WASKO SA", None, 85.0),
-                WikiShareholder("Skarb Państwa", None, 15.0, skarb_panstwa=True),
+                "Katowicki Holding Węglowy",
+                "0000046994",
+                WikiShareholder("Skarb Państwa", skarb_panstwa=True),
             ),
             article(
                 "Śląskie Centrum Logistyki",
@@ -366,11 +380,75 @@ def test_a_public_owner_only_the_article_names_makes_the_company_public():
                 WikiShareholder("Miasto Gliwice", "Gliwice", teryt="2466011"),
             ),
         ],
+        struck_off=["0000046994"],
     )
 
     assert row(df, "0000027702")["is_public"]
-    assert row(df, "0000092497")["is_public"]
+    assert row(df, "0000046994")["is_public"]
     assert row(df, "0000047612")["is_public"]
+
+
+def test_the_treasury_an_article_names_is_left_out_where_the_list_has_no_share():
+    """COIG's article gives the Treasury 15%, and Prokuratoria's list of the
+    spółki the Treasury holds a share in does not name COIG. Novum is COIG's."""
+    df = merge(
+        KrsCompany(krs=COIG, name="COIG", form=SA),
+        KrsCompany(
+            krs="0000368094", name="NOVUM", form=SA, parents=[Owner(COIG, None)]
+        ),
+        articles=[
+            article(
+                "COIG",
+                COIG,
+                WikiShareholder("WASKO SA", None, 85.0, krs=WASKO),
+                WikiShareholder("Skarb Państwa", None, 15.0, skarb_panstwa=True),
+            )
+        ],
+    )
+
+    assert [p["krs"] for p in row(df, COIG)["parents"]] == [WASKO]
+    assert not row(df, COIG)["is_public"]
+    assert not row(df, "0000368094")["is_public"]
+
+
+@pytest.mark.parametrize(
+    "krs, name, form, share, struck",
+    [
+        ("0000489456", "POLSKA GRUPA ZBROJENIOWA", SA, "71.37", False),
+        ("0000057506", "KOMPANIA WĘGLOWA", SA, None, True),
+        ("0000111050", "POLSKA ŻEGLUGA MORSKA", STATE_ENTERPRISE, None, False),
+        # No odpis says what it is.
+        ("0000002000", "FIRMA", None, None, False),
+    ],
+)
+def test_the_treasury_an_article_names_stays_where_the_list_has_it_or_cannot_say(
+    krs, name, form, share, struck
+):
+    df = merge(
+        KrsCompany(krs=krs, name=name, form=form, treasury_share=share),
+        articles=[
+            article(name, krs, WikiShareholder("Skarb Państwa", skarb_panstwa=True))
+        ],
+        struck_off=[krs] if struck else [],
+    )
+
+    assert [p["teryt"] for p in row(df, krs)["parents"]] == [SKARB_PANSTWA]
+    assert row(df, krs)["is_public"]
+
+
+def test_the_treasury_an_article_names_stays_on_a_company_the_register_left_out():
+    """Radwar is on our own list of companies, with no register entry read."""
+    radwar = "0000058864"
+    df = merge(
+        articles=[
+            article(
+                "Radwar", radwar, WikiShareholder("Skarb Państwa", skarb_panstwa=True)
+            )
+        ],
+        hardcoded=[radwar],
+    )
+
+    assert [p["teryt"] for p in row(df, radwar)["parents"]] == [SKARB_PANSTWA]
 
 
 def test_an_article_naming_only_private_owners_changes_nothing():

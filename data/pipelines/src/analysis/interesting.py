@@ -14,11 +14,13 @@ from entities.company import (
     Source,
     Wikipedia,
     WikiShareholder,
+    on_the_treasury_list,
     short_name,
 )
 from scrapers.krs.data import CompaniesHardcoded
 from scrapers.krs.graph import CompanyGraph
 from scrapers.krs.list import CompaniesKRS
+from scrapers.krs.public_owners import struck_off_krss
 from scrapers.map.jst import AMBIGUOUS, SKARB_PANSTWA, JstIndex, normalise
 from scrapers.map.teryt import Jst, Teryt
 from scrapers.stores import Context, Pipeline, iterate_pipeline
@@ -82,6 +84,7 @@ class Companies(Pipeline[Company]):
         krs_companies = {
             c.krs: c for c in self.scraped_companies.read_or_process_list(ctx)
         }
+        struck_off = struck_off_krss(self.scraped_companies.read_or_process(ctx))
 
         # Not the Wikipedia companies: an article lends what it knows to a
         # company the register has, and never adds one. A company known only
@@ -133,6 +136,8 @@ class Companies(Pipeline[Company]):
                         jst_index,
                         teryt_code[:2] if isinstance(teryt_code, str) else None,
                     )
+                    if off_the_treasury_list(krs, struck_off):
+                        parents = [o for o in parents if o.teryt != SKARB_PANSTWA]
                     if parents:
                         wiki_report["owners from the article"] += 1
 
@@ -467,6 +472,26 @@ def wiki_owners(
         if owner is not None and owner not in owners:
             owners.append(owner)
     return owners
+
+
+def off_the_treasury_list(
+    company: Company | None, struck_off: typing.Collection[str]
+) -> bool:
+    """Whether `company` is of the kind Prokuratoria's list names, and not on it.
+
+    The list is of the live spółki the Treasury holds a share in. It misses a
+    few whose odpis still names the Treasury, so only an article's word gives
+    way to it, never the register's: FLT Kraśnik's gives the Treasury 2.37%,
+    COIG's 15%. It says nothing of a company struck off (Kompania Węglowa), of
+    a state enterprise (Polska Żegluga Morska), or of one whose odpis nobody
+    read, which has no `form`.
+    """
+    return (
+        company is not None
+        and company.krs not in struck_off
+        and "SPÓŁKA" in (company.form or "")
+        and not on_the_treasury_list(company.treasury_share)
+    )
 
 
 def public_through_wiki_owners(
