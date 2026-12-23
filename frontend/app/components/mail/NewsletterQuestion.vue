@@ -1,13 +1,11 @@
 <template>
-  <!-- The newsletter question, wherever it is put: in the /login card and in
-       the sign-in dialog right after somebody signs in or creates an account,
-       and in the layout's card for a reader nobody has asked yet. One wording
-       everywhere, so the answer means the same thing wherever it was given.
-       It saves the answer itself and says what happened in `answered`; the
-       host decides where to go next. -->
+  <!-- The newsletter question, in the /login card and in the sign-in dialog
+       right after somebody signs in or creates an account. One wording in
+       both, so the answer means the same thing wherever it was given. It
+       saves the answer itself and says what happened in `answered`; the host
+       decides where to go next. -->
   <section
     class="newsletter-question"
-    :class="{ 'newsletter-question--compact': compact }"
     :aria-labelledby="titleId"
     data-newsletter-question
     :data-where="where"
@@ -41,7 +39,7 @@
       <v-btn
         color="ink-sage"
         variant="flat"
-        :size="compact ? 'default' : 'large'"
+        size="large"
         :loading="saving === 'yes'"
         :disabled="saving !== null"
         data-newsletter-yes
@@ -51,7 +49,7 @@
       </v-btn>
       <v-btn
         variant="outlined"
-        :size="compact ? 'default' : 'large'"
+        size="large"
         :loading="saving === 'no'"
         :disabled="saving !== null"
         data-newsletter-no
@@ -87,10 +85,7 @@
 import { mdiCheckCircle } from "@mdi/js";
 import { useAuthState } from "@/composables/auth";
 import { trackGoal } from "~/composables/analytics";
-import {
-  useNewsletterAskedOnSignIn,
-  useNewsletterQuestion,
-} from "~/composables/newsletter";
+import { useNewsletterQuestion } from "~/composables/newsletter";
 import {
   newsletterAnswerNote,
   type NewsletterAskPlace,
@@ -104,8 +99,6 @@ const props = withDefaults(
     status?: string;
     /** The heading level the host's outline needs. */
     titleTag?: "h1" | "h2" | "h3";
-    /** The layout's corner card: smaller type and buttons. */
-    compact?: boolean;
     /** A new account was sent its confirmation link a moment ago, so a yes
      * does not send another. */
     verificationSent?: boolean;
@@ -116,23 +109,17 @@ const props = withDefaults(
   {
     status: undefined,
     titleTag: "h2",
-    compact: false,
     verificationSent: false,
     autofocus: false,
   },
 );
 
 const emit = defineEmits<{
-  /** A button was pressed. The answer reaches the user document before the
-   * save returns, so a host that shows this only while it is due has to hold
-   * on to it from here, or it goes before `answered` can arrive. */
-  choosing: [];
   answered: [result: { yes: boolean; note: string }];
 }>();
 
 const { user } = useAuthState();
 const { answer } = useNewsletterQuestion();
-const askedOnSignIn = useNewsletterAskedOnSignIn();
 
 /** A yes would send the confirmation link too - say so before, not after. */
 const needsConfirmation = computed(
@@ -146,14 +133,12 @@ const error = ref("");
 
 onMounted(() => {
   trackGoal("mail-prompt:shown", { where: props.where });
-  if (props.where !== "prompt") askedOnSignIn.value = true;
   if (props.autofocus) title.value?.focus();
 });
 
 async function choose(yes: boolean) {
   saving.value = yes ? "yes" : "no";
   error.value = "";
-  emit("choosing");
   try {
     const { awaitingConfirmation } = await answer(yes, props.where, {
       verificationSent: props.verificationSent,
@@ -234,25 +219,5 @@ async function choose(yes: boolean) {
   line-height: 1.45;
   color: rgb(var(--v-theme-ink-neutral));
   text-wrap: pretty;
-}
-
-.newsletter-question--compact .newsletter-question__title {
-  font-size: 1.125rem;
-  font-weight: 600;
-  margin-bottom: 6px;
-}
-
-.newsletter-question--compact .newsletter-question__lead {
-  font-size: 0.875rem;
-  margin-bottom: 14px;
-}
-
-.newsletter-question--compact .newsletter-question__actions {
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-}
-
-.newsletter-question--compact .newsletter-question__fine {
-  margin-top: 12px;
-  font-size: 0.75rem;
 }
 </style>

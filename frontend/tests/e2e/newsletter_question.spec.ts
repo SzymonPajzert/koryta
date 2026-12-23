@@ -10,7 +10,7 @@ process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
 
 /** The newsletter question put to a reader right after signing in or creating
  * an account (components/mail/NewsletterQuestion.vue), and the /profil card
- * that manages the answer. The corner card is in mail_campaign.spec.ts. */
+ * that manages the answer. */
 
 /** The emulator's admin app, made on first use: a spec cannot count on
  * another one in the same worker having made it. */
@@ -155,6 +155,37 @@ test.describe("Newsletter question", () => {
     await signInThroughTheHeader();
     await expect(page.locator(".v-dialog")).toBeHidden({ timeout: 30_000 });
     await expect(page.locator("[data-newsletter-question]")).toHaveCount(0);
+  });
+
+  test("a reader who walks away from the question is asked again only when they sign in again", async ({
+    page,
+  }) => {
+    test.setTimeout(240_000);
+    const reader = await account("walks-away");
+    const question = page.locator("[data-newsletter-question]");
+
+    const signIn = async () => {
+      await page.goto("/login", { waitUntil: "domcontentloaded" });
+      await waitForLoginFormHydrated(page);
+      await page.locator("input#email").fill(reader.email);
+      await page.locator("input#password").fill(reader.password);
+      await page.locator('button[type="submit"]').click({ force: true });
+      await expect(question).toBeVisible({ timeout: 30_000 });
+    };
+
+    await signIn();
+    await page.goto("/o-nas", { waitUntil: "domcontentloaded" });
+    const signOut = page.locator(".v-app-bar button", { hasText: "Wyloguj" });
+    await expect(signOut).toBeVisible({ timeout: 30_000 });
+    // Time for the account's claims and user document to load.
+    await page.waitForTimeout(3_000);
+    await expect(question).toHaveCount(0);
+
+    await signOut.click();
+    await page.waitForURL((url) => url.pathname.startsWith("/login"), {
+      timeout: 30_000,
+    });
+    await signIn();
   });
 
   test("a switch on /profil changes one topic and records it", async ({

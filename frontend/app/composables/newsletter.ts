@@ -10,15 +10,6 @@ import {
   type NewsletterChangeVia,
 } from "~~/shared/campaigns";
 
-/** Set once a sign-in in this tab has put the newsletter question to the
- * reader - on /login or in the sign-in dialog - so that the layout's card
- * (components/mail/OptInPrompt.vue) does not ask it a second time in the same
- * visit: not while the dialog is asking, and not right after somebody closed
- * the dialog rather than answer. */
-export function useNewsletterAskedOnSignIn() {
-  return useState("newsletter-asked-on-sign-in", () => false);
-}
-
 /** Saves newsletter topics on the reader's own `users/{uid}`, with when and
  * where they changed. The same document /profil's switches show and the
  * server reads before it sends a campaign. */
@@ -78,7 +69,7 @@ export function useNewsletterQuestion() {
 
   /** `due` once it is known, for a caller that has just signed somebody in
    * and has to choose between asking and moving on. After `timeoutMs` it moves
-   * on: a reader not asked now is asked by the layout's card later. */
+   * on: a reader not asked now is asked at their next sign-in. */
   function whenKnown(timeoutMs = 5000): Promise<boolean> {
     if (due.value !== undefined) return Promise.resolve(due.value);
     return new Promise((resolve) => {
