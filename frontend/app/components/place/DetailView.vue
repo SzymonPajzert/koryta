@@ -43,6 +43,15 @@
 
     <v-card v-else width="100%" style="overflow: visible">
       <div class="pa-4">
+        <!-- As on a person's page (`EntityDetailView`). -->
+        <v-alert
+          v-if="response?.node.deleted"
+          type="warning"
+          variant="tonal"
+          class="mb-4"
+        >
+          Strona usunięta - widzą ją tylko administratorzy.
+        </v-alert>
         <v-alert v-if="revisionId" type="info" variant="tonal" class="mb-4">
           Wyświetlasz podgląd zaproponowanej zmiany na tej stronie.
           <br />
