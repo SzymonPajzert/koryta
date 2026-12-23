@@ -1008,6 +1008,75 @@ describe("where a report came from", () => {
   });
 });
 
+// „Czekają na odpowiedź” on /admin leads here with one writer picked.
+describe("one writer's reports", () => {
+  const written = (): Feedback[] => [
+    ...board(),
+    feedback("hers-new", "new", { userUid: "her-uid" }),
+    feedback("hers-queued", "new", { userUid: "her-uid", queueRank: 512 }),
+    feedback("hers-done", "resolved", { userUid: "her-uid" }),
+    feedback("his", "new", { userUid: "his-uid" }),
+    feedback("request", "new", { kind: "gdpr", dueAt: "2026-09-24" }),
+  ];
+  const currentRoute = () => useRouter().currentRoute.value;
+  const all = (wrapper: Wrapper) =>
+    wrapper.get('[data-filter="wszystkie"]').text();
+
+  it("shows only theirs, counted, until the filter is taken off", async () => {
+    serve(written());
+    const wrapper = await mount("", { author: "her-uid" });
+
+    expect(listIds(wrapper)).toEqual(["hers-new", "hers-queued"]);
+    expect(all(wrapper)).toBe("Wszystkie 2");
+    expect(wrapper.get("[data-toggle-closed]").text()).toBe(
+      "Pokaż zamknięte (1)",
+    );
+    // Her report stands first in the team's queue, whoever else is shown.
+    expect(
+      row(wrapper, "hers-queued").get("[data-queue-position]").text(),
+    ).toBe("#1");
+
+    const filter = wrapper.get("[data-author-filter]");
+    expect(filter.text()).toContain("Tylko:");
+    expect(filter.get("user-chip-stub").attributes("uid")).toBe("her-uid");
+
+    await click(filter.get("button"));
+    await vi.waitUntil(() => currentRoute().query.author === undefined, {
+      timeout: 2000,
+    });
+    await flushPromises();
+    expect(wrapper.find("[data-author-filter]").exists()).toBe(false);
+    expect(all(wrapper)).toBe("Wszystkie 9");
+  });
+
+  it("shows the ones sent without signing in, the requests from /rodo too", async () => {
+    serve(written());
+    const wrapper = await mount("", { author: "anonim" });
+
+    expect(listIds(wrapper)).toEqual([
+      "request",
+      "in-new",
+      "in-old",
+      "q1",
+      "q2",
+      "q3",
+    ]);
+    expect(wrapper.get("[data-author-filter]").text()).toBe("Tylko:anonimowe");
+  });
+
+  it("drops the filter when it hides the report a link points at", async () => {
+    serve(written());
+    const wrapper = await mount("#fb-his", { author: "her-uid" });
+    await vi.waitUntil(() => currentRoute().query.author === undefined, {
+      timeout: 2000,
+    });
+    await flushPromises();
+
+    expect(currentRoute().hash).toBe("#fb-his");
+    expect(isOpen(wrapper, "his")).toBe(true);
+  });
+});
+
 describe("fixes claimed on the QA list", () => {
   const verdict = (
     itemId: string,
