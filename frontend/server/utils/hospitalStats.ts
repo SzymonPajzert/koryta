@@ -172,10 +172,8 @@ export type RegionRow = {
   byParty: PartySeats[];
 };
 
-export type SupervisoryGroup = {
-  /** The organ kinds counted here, so the page can name what it shows without
-   * hardcoding the split a second time. */
-  kinds: SupervisoryOrgan[];
+/** The seats of one kind at a set of hospitals. */
+export type SeatGroup = {
   hospitals: number;
   /** Hospitals in this group with at least one seat on record. The rest are the
    * denominator that stops a party looking clean when it is only unobserved. */
@@ -203,6 +201,12 @@ export type SupervisoryGroup = {
   rows: HospitalRow[];
   /** The same group split by województwo, most seats known first. */
   byRegion: RegionRow[];
+};
+
+export type SupervisoryGroup = SeatGroup & {
+  /** The organ kinds counted here, so the page can name what it shows without
+   * hardcoding the split a second time. */
+  kinds: SupervisoryOrgan[];
 };
 
 export type HospitalStats = {
@@ -344,10 +348,69 @@ function regionName(
   return name ? wojewodztwoLabel(name) : `Województwo ${teryt}`;
 }
 
-function emptyGroup(kinds: SupervisoryOrgan[]): SupervisoryGroup {
-  return {
-    kinds,
-    hospitals: 0,
+/** Seats by party while they are being counted. Sets rather than counters
+ * because a person can hold three seats and the same party can reach one
+ * hospital through several of them. */
+type Tally = Map<
+  string,
+  { seats: number; people: Set<string>; hospitals: Set<string> }
+>;
+
+function addSeat(tally: Tally, party: string, seat: Seat) {
+  const entry = tally.get(party) ?? {
+    seats: 0,
+    people: new Set<string>(),
+    hospitals: new Set<string>(),
+  };
+  entry.seats++;
+  entry.people.add(seat.personId);
+  entry.hospitals.add(seat.placeId);
+  tally.set(party, entry);
+}
+
+/** A tally as the response carries it.
+ *
+ * The sentinel sorts last whatever its size, so that a chart drawn straight
+ * off this list opens with parties rather than with the bucket for everyone we
+ * could not place - and „Inne” just before it. */
+function partySeats(tally: Tally): PartySeats[] {
+  return [...tally.entries()]
+    .map(([party, entry]) => ({
+      party,
+      seats: entry.seats,
+      people: entry.people.size,
+      hospitals: entry.hospitals.size,
+    }))
+    .sort(
+      (a, b) =>
+        partyTail(a.party) - partyTail(b.party) ||
+        b.seats - a.seats ||
+        a.party.localeCompare(b.party),
+    );
+}
+
+/** The województwo a hospital is seated in, or `NO_REGION`. */
+const wojOf = (place: HospitalPlaceRow): string =>
+  wojewodztwoOf(place.regionTeryt ?? "") ?? NO_REGION;
+
+/** One group of seats, counted by party, by województwo and by hospital - all
+ * from the same loops, so no row can drift from the total it belongs to.
+ *
+ * `places` are the hospitals the group covers; a seat anywhere else is left
+ * out. */
+function countGroup(
+  places: HospitalPlaceRow[],
+  seats: ReturnType<typeof boardSeats>,
+  known: {
+    /** Each published person's parties, by person id. */
+    parties: Map<string, string[]>;
+    /** Public hospitals per województwo, whatever supervises them. */
+    hospitalsPerWoj: Map<string, number>;
+    wojewodztwoNames?: Record<string, string>;
+  },
+): SeatGroup {
+  const group: SeatGroup = {
+    hospitals: places.length,
     hospitalsWithSeats: 0,
     seats: 0,
     endedSeats: 0,
@@ -357,12 +420,107 @@ function emptyGroup(kinds: SupervisoryOrgan[]): SupervisoryGroup {
     rows: [],
     byRegion: [],
   };
-}
+  const groupTally: Tally = new Map();
+  const regions = new Map<string, { row: RegionRow; tally: Tally }>();
+  const boards = new Map<
+    string,
+    { row: HospitalRow; tally: Tally; region: { row: RegionRow; tally: Tally } }
+  >();
 
-/** A party tally while it is being built. Sets rather than counters because a
- * person can hold three seats and the same party can reach one hospital through
- * several of them. */
-type Tally = { seats: number; people: Set<string>; hospitals: Set<string> };
+  for (const place of places) {
+    const teryt = wojOf(place);
+    const region = regions.get(teryt) ?? {
+      row: {
+        teryt,
+        name: regionName(teryt, known.wojewodztwoNames),
+        hospitals: known.hospitalsPerWoj.get(teryt) ?? 0,
+        groupHospitals: 0,
+        hospitalsWithSeats: 0,
+        seats: 0,
+        unreviewed: 0,
+        seatsWithParty: 0,
+        byParty: [],
+      },
+      tally: new Map(),
+    };
+    region.row.groupHospitals++;
+    regions.set(teryt, region);
+    boards.set(place.id, {
+      row: {
+        id: place.id,
+        name: place.name ?? place.id,
+        supervisoryOrgan: supervisoryOrganOf(place),
+        legalForm: place.legalForm ?? null,
+        seats: 0,
+        unreviewed: 0,
+        parties: [],
+        byParty: [],
+      },
+      tally: new Map(),
+      region,
+    });
+  }
+
+  for (const seat of seats.current) {
+    const board = boards.get(seat.placeId);
+    if (!board) continue;
+    const { row, region } = board;
+    if (row.seats === 0) {
+      group.hospitalsWithSeats++;
+      region.row.hospitalsWithSeats++;
+    }
+    group.seats++;
+    region.row.seats++;
+    row.seats++;
+
+    const held = known.parties.get(seat.personId) ?? [];
+    if (held.length > 0) {
+      group.seatsWithParty++;
+      region.row.seatsWithParty++;
+    }
+    // A person with no party still holds the seat, so it is counted under the
+    // sentinel rather than dropped: a breakdown showing only the seats it could
+    // attribute would overstate every party's share of the board.
+    for (const party of held.length > 0 ? held : [NO_PARTY]) {
+      addSeat(groupTally, party, seat);
+      addSeat(region.tally, party, seat);
+      addSeat(board.tally, party, seat);
+    }
+  }
+
+  for (const seat of seats.ended) {
+    if (boards.has(seat.placeId)) group.endedSeats++;
+  }
+  // Counted, never attributed. `known.parties` is not consulted here and must
+  // not be: the person behind an unreviewed seat is a draft, and their stored
+  // party is an unapproved match.
+  for (const seat of seats.unreviewed) {
+    const board = boards.get(seat.placeId);
+    if (!board) continue;
+    group.unreviewed++;
+    board.region.row.unreviewed++;
+    board.row.unreviewed++;
+  }
+
+  group.byParty = partySeats(groupTally);
+  group.rows = [...boards.values()]
+    .map(({ row, tally }) => {
+      const byParty = partySeats(tally);
+      return { ...row, parties: byParty.map(({ party }) => party), byParty };
+    })
+    .sort((a, b) => b.seats - a.seats || a.name.localeCompare(b.name));
+  group.byRegion = [...regions.values()]
+    .map(({ row, tally }) => ({ ...row, byParty: partySeats(tally) }))
+    // Everything known first, biggest backlog at the top of it - the page
+    // sorts for itself, but an unsorted list would make the default arbitrary.
+    .sort(
+      (a, b) =>
+        Number(a.teryt === NO_REGION) - Number(b.teryt === NO_REGION) ||
+        b.seats + b.unreviewed - (a.seats + a.unreviewed) ||
+        a.name.localeCompare(b.name, "pl"),
+    );
+  return group;
+}
 
 /** The whole response, from the three collections it takes to build it.
  *
@@ -381,7 +539,11 @@ export function buildHospitalStats(input: {
   wojewodztwoNames?: Record<string, string>;
 }): HospitalStats {
   const hospitals = input.places.filter(isPublicHospital);
-  const byId = new Map(hospitals.map((place) => [place.id, place]));
+  const hospitalsPerWoj = new Map<string, number>();
+  for (const place of hospitals) {
+    const woj = wojOf(place);
+    hospitalsPerWoj.set(woj, (hospitalsPerWoj.get(woj) ?? 0) + 1);
+  }
 
   // Only people who have a page of their own are attributed. An unpublished
   // person node is a draft nobody has checked; the seat still counts, it just
@@ -401,240 +563,34 @@ export function buildHospitalStats(input: {
     ]);
   }
 
-  const groups = {
-    paid: emptyGroup(PAID_KINDS),
-    unpaid: emptyGroup(UNPAID_KINDS),
-    other: emptyGroup(OTHER_KINDS),
+  const known = {
+    parties,
+    hospitalsPerWoj,
+    wojewodztwoNames: input.wojewodztwoNames,
   };
-  const groupOf = (placeId: string): SupervisoryGroup | undefined => {
-    const place = byId.get(placeId);
-    if (!place) return undefined;
-    const kind = supervisoryOrganOf(place);
-    if (kind && PAID_KINDS.includes(kind)) return groups.paid;
-    if (kind && UNPAID_KINDS.includes(kind)) return groups.unpaid;
-    return groups.other;
-  };
+  const councils = boardSeats(input.edges, input.today);
+  const supervisedBy = (kinds: SupervisoryOrgan[]): SupervisoryGroup => ({
+    kinds,
+    ...countGroup(
+      hospitals.filter((place) => {
+        const organ = supervisoryOrganOf(place);
+        return organ !== null && kinds.includes(organ);
+      }),
+      councils,
+      known,
+    ),
+  });
+  const paid = supervisedBy(PAID_KINDS);
+  const unpaid = supervisedBy(UNPAID_KINDS);
 
-  const tallies = new Map<SupervisoryGroup, Map<string, Tally>>([
-    [groups.paid, new Map()],
-    [groups.unpaid, new Map()],
-    [groups.other, new Map()],
-  ]);
-  const rows = new Map<string, HospitalRow>();
-  const rowParties = new Map<string, Map<string, number>>();
-
-  // --- by województwo ------------------------------------------------------
-  // Filled from the same loops as the group counters below rather than derived
-  // afterwards, so a region row cannot drift from the total it belongs to.
-  type RegionAcc = {
-    teryt: string;
-    groupHospitals: number;
-    hospitalsWithSeats: number;
-    seats: number;
-    unreviewed: number;
-    seatsWithParty: number;
-    parties: Map<string, Tally>;
-  };
-  const regionAcc = new Map<SupervisoryGroup, Map<string, RegionAcc>>([
-    [groups.paid, new Map()],
-    [groups.unpaid, new Map()],
-    [groups.other, new Map()],
-  ]);
-  /** Public hospitals per województwo, whatever supervises them - the same for
-   * all three groups, so counted once. */
-  const hospitalsPerWoj = new Map<string, number>();
-  const wojOf = (placeId: string): string =>
-    wojewodztwoOf(byId.get(placeId)?.regionTeryt ?? "") ?? NO_REGION;
-  const regionOf = (group: SupervisoryGroup, placeId: string): RegionAcc => {
-    const woj = wojOf(placeId);
-    const perGroup = regionAcc.get(group)!;
-    let acc = perGroup.get(woj);
-    if (!acc) {
-      acc = {
-        teryt: woj,
-        groupHospitals: 0,
-        hospitalsWithSeats: 0,
-        seats: 0,
-        unreviewed: 0,
-        seatsWithParty: 0,
-        parties: new Map(),
-      };
-      perGroup.set(woj, acc);
-    }
-    return acc;
-  };
-
-  for (const place of hospitals) {
-    const group = groupOf(place.id)!;
-    group.hospitals++;
-    const woj = wojOf(place.id);
-    hospitalsPerWoj.set(woj, (hospitalsPerWoj.get(woj) ?? 0) + 1);
-    regionOf(group, place.id).groupHospitals++;
-    rows.set(place.id, {
-      id: place.id,
-      name: place.name ?? place.id,
-      supervisoryOrgan: supervisoryOrganOf(place),
-      legalForm: place.legalForm ?? null,
-      seats: 0,
-      unreviewed: 0,
-      parties: [],
-      byParty: [],
-    });
-    rowParties.set(place.id, new Map());
-  }
-
-  const { current, ended, unreviewed } = boardSeats(
-    input.edges.filter((edge) => !!edge.target && byId.has(edge.target)),
-    input.today,
-  );
-
-  for (const seat of current) {
-    const group = groupOf(seat.placeId)!;
-    const row = rows.get(seat.placeId)!;
-    const tally = tallies.get(group)!;
-
-    group.seats++;
-    row.seats++;
-
-    // A person with no party still holds the seat, so it is counted under the
-    // sentinel rather than dropped: a breakdown showing only the seats it could
-    // attribute would overstate every party's share of the board.
-    const region = regionOf(group, seat.placeId);
-    region.seats++;
-
-    const held = parties.get(seat.personId) ?? [];
-    if (held.length > 0) {
-      group.seatsWithParty++;
-      region.seatsWithParty++;
-    }
-    for (const party of held.length > 0 ? held : [NO_PARTY]) {
-      const entry = tally.get(party) ?? {
-        seats: 0,
-        people: new Set<string>(),
-        hospitals: new Set<string>(),
-      };
-      entry.seats++;
-      entry.people.add(seat.personId);
-      entry.hospitals.add(seat.placeId);
-      tally.set(party, entry);
-
-      const perRegion = region.parties.get(party) ?? {
-        seats: 0,
-        people: new Set<string>(),
-        hospitals: new Set<string>(),
-      };
-      perRegion.seats++;
-      perRegion.people.add(seat.personId);
-      perRegion.hospitals.add(seat.placeId);
-      region.parties.set(party, perRegion);
-
-      const perRow = rowParties.get(seat.placeId)!;
-      perRow.set(party, (perRow.get(party) ?? 0) + 1);
-    }
-  }
-
-  for (const seat of ended) groupOf(seat.placeId)!.endedSeats++;
-  // Counted, never attributed. `parties` is not consulted here and must not be:
-  // the person behind an unreviewed seat is a draft, and their stored party is
-  // an unapproved match.
-  for (const seat of unreviewed) {
-    const group = groupOf(seat.placeId)!;
-    group.unreviewed++;
-    regionOf(group, seat.placeId).unreviewed++;
-    rows.get(seat.placeId)!.unreviewed++;
-  }
-
-  for (const [group, tally] of tallies) {
-    group.byParty = [...tally.entries()]
-      .map(([party, entry]) => ({
-        party,
-        seats: entry.seats,
-        people: entry.people.size,
-        hospitals: entry.hospitals.size,
-      }))
-      // The sentinel sorts last whatever its size, so that a chart drawn
-      // straight off this list opens with parties rather than with the bucket
-      // for everyone we could not place - and „Inne” just before it.
-      .sort(
-        (a, b) =>
-          partyTail(a.party) - partyTail(b.party) ||
-          b.seats - a.seats ||
-          a.party.localeCompare(b.party),
-      );
-  }
-
-  for (const place of hospitals) {
-    const group = groupOf(place.id)!;
-    const row = rows.get(place.id)!;
-    if (row.seats > 0) {
-      group.hospitalsWithSeats++;
-      regionOf(group, place.id).hospitalsWithSeats++;
-    }
-    const ordered = [...rowParties.get(place.id)!.entries()].sort(
-      (a, b) =>
-        partyTail(a[0]) - partyTail(b[0]) ||
-        b[1] - a[1] ||
-        a[0].localeCompare(b[0]),
-    );
-    row.parties = ordered.map(([party]) => party);
-    // `people` and `hospitals` are 1 by construction here: this is one board, so
-    // a party's seats on it are held by that many people at this one hospital.
-    row.byParty = ordered.map(([party, seats]) => ({
-      party,
-      seats,
-      people: seats,
-      hospitals: 1,
-    }));
-    group.rows.push(row);
-  }
-
-  for (const group of Object.values(groups)) {
-    group.rows.sort(
-      (a, b) => b.seats - a.seats || a.name.localeCompare(b.name),
-    );
-  }
-
-  for (const [group, perGroup] of regionAcc) {
-    group.byRegion = [...perGroup.values()]
-      .map((acc) => ({
-        teryt: acc.teryt,
-        name: regionName(acc.teryt, input.wojewodztwoNames),
-        hospitals: hospitalsPerWoj.get(acc.teryt) ?? 0,
-        groupHospitals: acc.groupHospitals,
-        hospitalsWithSeats: acc.hospitalsWithSeats,
-        seats: acc.seats,
-        unreviewed: acc.unreviewed,
-        seatsWithParty: acc.seatsWithParty,
-        byParty: [...acc.parties.entries()]
-          .map(([party, entry]) => ({
-            party,
-            seats: entry.seats,
-            people: entry.people.size,
-            hospitals: entry.hospitals.size,
-          }))
-          .sort(
-            (a, b) =>
-              partyTail(a.party) - partyTail(b.party) ||
-              b.seats - a.seats ||
-              a.party.localeCompare(b.party),
-          ),
-      }))
-      // Everything known first, biggest backlog at the top of it - the page
-      // sorts for itself, but an unsorted list would make the default arbitrary.
-      .sort(
-        (a, b) =>
-          Number(a.teryt === NO_REGION) - Number(b.teryt === NO_REGION) ||
-          b.seats + b.unreviewed - (a.seats + a.unreviewed) ||
-          a.name.localeCompare(b.name, "pl"),
-      );
-  }
-
-  const { paid, unpaid, other } = groups;
   return {
     generatedAt: input.generatedAt,
     hospitals: hospitals.length,
     paid,
     unpaid,
-    other: { kinds: other.kinds, hospitals: other.hospitals },
+    other: {
+      kinds: OTHER_KINDS,
+      hospitals: hospitals.length - paid.hospitals - unpaid.hospitals,
+    },
   };
 }
