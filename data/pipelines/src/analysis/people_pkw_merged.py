@@ -1,8 +1,12 @@
+from collections.abc import Iterable, Mapping
+
 import pandas as pd
 
 from analysis.utils.tables import create_people_table
 from entities.kbw import UNKNOWN_END_REASON
 from scrapers.kbw.changes import KbwMandateChanges
+from scrapers.kbw.researched_ends import ENDED_SEATS, Ended
+from scrapers.kbw.text import fold
 from scrapers.pkw.process import PeoplePKW
 from scrapers.stores import Context, Pipeline
 
@@ -13,35 +17,82 @@ class PeoplePKWMerged(Pipeline):
     mandates: KbwMandateChanges
 
     def process(self, ctx: Context):
-        return people_pkw_merged(
-            ctx,
-            self.pkw_pipeline.read_or_process(ctx),
-            self.mandates.read_or_process(ctx),
-        )
+        pkw = self.pkw_pipeline.read_or_process(ctx)
+        # What was looked up first: a candidacy keeps the first end it is given.
+        changes = [researched_ends(pkw), self.mandates.read_or_process(ctx)]
+        return people_pkw_merged(ctx, pkw, pd.concat(changes, ignore_index=True))
 
 
 #: What KBW says of a candidacy's seat, as the merge carries it.
 MANDATE_COLUMNS = ("mandate_end", "end_reason", "seat_from")
-_CANDIDACY = ["pkw_name", "_year", "_teryt", "office", "_party"]
+_CANDIDACY = ["pkw_name", "_type", "_year", "_teryt", "office", "_party"]
+#: The columns of PeoplePKW those are read off.
+_RUN = [
+    "pkw_name",
+    "election_type",
+    "election_year",
+    "teryt_candidacy",
+    "office",
+    "party",
+]
+#: PKW's word for the elections whose candidacies it writes no office of.
+_NATIONAL = {"Sejm": "sejmu", "Senat": "senatu"}
 
 
 def _keyed(frame: pd.DataFrame) -> pd.DataFrame:
     """The frame with the columns a PeoplePKW candidacy is told apart by, in
-    one spelling: a jsonl round trip makes a TERYT code an int, a year a str."""
+    one spelling: a jsonl round trip makes a TERYT code an int, a year a str.
+    KBW's changes, which say no kind of election, are all of local seats."""
+    kinds = frame.get("election_type", pd.Series(None, frame.index, dtype=object))
+    teryt = frame["teryt_candidacy"].astype("string").fillna("")
     return frame.assign(
+        _type=kinds.fillna("samorządu"),
         _year=frame["election_year"].astype(str),
-        _teryt=frame["teryt_candidacy"].astype(str).str.split(".").str[0].str.zfill(6),
+        _teryt=teryt.str.split(".").str[0].str.zfill(6),
         _party=frame["party"].fillna("").astype(str),
     )
+
+
+def researched_ends(
+    pkw: pd.DataFrame, seats: Mapping[tuple[str, int], Iterable[Ended]] = ENDED_SEATS
+) -> pd.DataFrame:
+    """The ends looked up by hand (`scrapers.kbw.researched_ends`), told as KBW's
+    are: each of the one candidacy won under its name for its office at its vote.
+    One that fits none, or two people's, is left out."""
+    won = _keyed(pkw[pkw["candidacy_success"].astype(str).str.upper() == "TRUE"])
+    rows, unplaced = [], []
+    for (office, year), ends in seats.items():
+        kind = _NATIONAL.get(office)
+        for_office = won["_type"] == kind if kind else won["office"] == office
+        runs = won[for_office & (won["_year"] == str(year))]
+        names = [
+            " ".join([*fold(first).split()[:1], fold(last)])
+            for first, last in zip(runs["first_name"], runs["last_name"])
+        ]
+        for end in ends:
+            fits = runs[[name == fold(end.name) for name in names]]
+            if end.teryt:
+                fits = fits[fits["_teryt"] == end.teryt]
+            fits = fits.drop_duplicates(_CANDIDACY)
+            if len(fits) == 1:
+                [run] = fits[_RUN].to_dict("records")
+                rows.append(
+                    {**run, "role": "ended", "day": end.day, "reason": end.reason}
+                )
+            else:
+                unplaced.append(f"{end.name}, {office} {year}: {len(fits)}")
+    if unplaced:
+        print("Researched ends that fit no one candidacy:", "; ".join(unplaced))
+    return pd.DataFrame(rows, columns=[*_RUN, "role", "day", "reason"])
 
 
 def with_mandate_changes(
     pkw: pd.DataFrame, changes: pd.DataFrame | None
 ) -> pd.DataFrame:
     """Each candidacy with the day its seat ended and why, or the day its
-    candidate took a seat over (`scrapers.kbw`). An end nothing dates has its
-    reason alone, `UNKNOWN_END_REASON` where there is none either; a seat taken
-    over on a day nobody gives has nothing."""
+    candidate took a seat over (`scrapers.kbw`), by the first change that says
+    it. An end nothing dates has its reason alone, `UNKNOWN_END_REASON` where
+    there is none either; a seat taken over on a day nobody gives has nothing."""
     if changes is None or changes.empty:
         return pkw.assign(**{column: None for column in MANDATE_COLUMNS})
     keyed = _keyed(changes)
@@ -64,7 +115,7 @@ def with_mandate_changes(
         merged[column] = (
             merged[column].astype(object).where(merged[column].notna(), None)
         )
-    return merged.drop(columns=["_year", "_teryt", "_party"])
+    return merged.drop(columns=["_type", "_year", "_teryt", "_party"])
 
 
 def people_pkw_merged(ctx: Context, pkw_data, changes: pd.DataFrame | None = None):  # noqa: F841
