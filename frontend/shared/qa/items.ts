@@ -323,6 +323,7 @@ export { default as tabela_z_wyszukiwarki_od_razu } from "./items/tabela-z-wyszu
 export { default as tagi_partii } from "./items/tagi-partii";
 export { default as tansze_liczniki_postepu } from "./items/tansze-liczniki-postepu";
 export { default as telefon_bez_przewijania_w_bok } from "./items/telefon-bez-przewijania-w-bok";
+export { default as trzecia_partia_na_liscie_osob } from "./items/trzecia-partia-na-liscie-osob";
 export { default as typ_wyborow_przy_kandydaturze } from "./items/typ-wyborow-przy-kandydaturze";
 export { default as urzad_kandydatury_nie_czeka_na_komitet } from "./items/urzad-kandydatury-nie-czeka-na-komitet";
 export { default as usunieta_partia_zostaje_usunieta } from "./items/usunieta-partia-zostaje-usunieta";

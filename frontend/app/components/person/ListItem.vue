@@ -57,14 +57,14 @@ const chips = computed(() => listedChips(props.person));
 <style scoped>
 /* Where the chips start wrapping: "PSL Polska 2050" (148px) is the widest pair
  * that still shares a line, and a third chip goes under them - two lines of
- * 24px inside the 64px row, and the name keeps the rest. Narrower is worse,
+ * 27px inside the 64px row, and the name keeps the rest. Narrower is worse,
  * not better: at 7rem the same three chips took three lines, and the row does
  * not clip its append slot, so "SLD" was drawn on top of the next row. The
  * height cap is for that case - a fourth chip is cut off rather than bleeding
  * into the row below. */
 .party-chips {
   max-width: 9.5rem;
-  max-height: 3.25rem;
+  max-height: 3.75rem;
   overflow: hidden;
 }
 
