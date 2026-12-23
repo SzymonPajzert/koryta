@@ -331,6 +331,30 @@ describe("resolveFeedTargets", () => {
     });
   });
 
+  it("leaves out a fact about a removed person, or one it cannot read", async () => {
+    const seed = {
+      nodes: NODES,
+      extractions: {
+        f1: { personNodeId: "p1", personNodeName: "Jan Kowalski" },
+        f2: { personNodeId: "gone", personNodeName: "Usunięta Osoba" },
+      },
+    };
+    const refs: FeedTargetRef[] = [
+      { collection: "extractions", id: "f1" },
+      { collection: "extractions", id: "f2" },
+    ];
+
+    const facts = await resolveFeedTargets(fakeDb(seed).db, refs);
+    expect(facts.map((fact) => fact?.name)).toEqual([
+      "Jan Kowalski",
+      undefined,
+    ]);
+
+    resetFeedTargetCache();
+    const { db } = fakeDb(seed, (collection) => collection === "nodes");
+    expect(await resolveFeedTargets(db, refs)).toEqual([null, null]);
+  });
+
   it("encodes a fact id into its link", async () => {
     const { db } = fakeDb({ extractions: { "a&b": { person: "X" } } });
 

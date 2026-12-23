@@ -2,6 +2,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { readerAwareCachedEventHandler } from "~~/server/utils/handlers";
 import { toExtractionFact } from "~~/server/utils/extractions";
+import { removedPageIds } from "~~/server/utils/removedPages";
 
 /** One fact by id, whatever its review state.
  *
@@ -30,15 +31,18 @@ export default readerAwareCachedEventHandler(
 
     const db = getFirestore(getApp(), "koryta-pl");
     const doc = await db.collection("extractions").doc(id).get();
+    const fact = toExtractionFact(doc);
+    // A fact about a removed person goes with their page.
+    const removed = await removedPageIds(db, [fact.personNodeId]);
 
-    if (!doc.exists) {
+    if (!doc.exists || removed.size > 0) {
       throw createError({
         statusCode: 404,
         message: `Extraction not found for id=${id}`,
       });
     }
 
-    return { fact: toExtractionFact(doc) };
+    return { fact };
   },
   { maxAge: 60 },
 );
