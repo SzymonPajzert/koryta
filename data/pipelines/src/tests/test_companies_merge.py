@@ -5,6 +5,8 @@ api-krs parser populates activity/is_public/owners, so merging must keep those
 fields regardless of which source is added first.
 """
 
+import pandas as pd
+
 from analysis.interesting import Companies
 from entities.company import Company as KrsCompany
 from entities.company import Owner
@@ -112,6 +114,9 @@ def test_the_merge_output_keeps_the_owners_krs_found():
         def read_or_process_list(self, ctx):
             return [krs]
 
+        def read_or_process(self, ctx):
+            return pd.DataFrame({"krs": [krs.krs], "struck_off": [False]})
+
     class FakeEmpty:
         def read_or_process_list(self, ctx):
             return []
@@ -145,6 +150,9 @@ def test_the_merge_output_keeps_the_legal_form():
     class FakeKrs:
         def read_or_process_list(self, ctx):
             return [krs]
+
+        def read_or_process(self, ctx):
+            return pd.DataFrame({"krs": [krs.krs], "struck_off": [False]})
 
     class FakeEmpty:
         def read_or_process_list(self, ctx):
