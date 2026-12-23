@@ -186,9 +186,9 @@ const ways = computed<Way[]>(() => {
       key: "szpitale",
       to: "/eksploruj/szpitale",
       icon: mdiHospitalBuilding,
-      title: "Rady szpitali",
+      title: "Zarządy i rady szpitali",
       description:
-        "Kto zasiada w radach społecznych i nadzorczych szpitali w całym kraju - i skąd tam trafił.",
+        "Kto kieruje szpitalami w całym kraju, kto je nadzoruje, a kto tylko zasiada w radzie społecznej - i skąd tam trafił.",
     },
     {
       key: "statystyki",

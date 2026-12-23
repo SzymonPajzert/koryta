@@ -1,10 +1,7 @@
 import { beforeEach, describe, it, expect, vi } from "vitest";
 import { mockNuxtImport } from "@nuxt/test-utils/runtime";
 import { computed, nextTick, ref, type Ref } from "vue";
-import type {
-  HospitalStats,
-  SupervisoryGroup,
-} from "../../../server/api/stats/hospitals.get";
+import type { SupervisoryGroup } from "../../../server/api/stats/hospitals.get";
 import {
   NO_PARTY,
   NO_REGION,
@@ -15,6 +12,7 @@ import {
   regionQueueLink,
   supervisionSegments,
   useHospitalBoards,
+  type CachedStats,
 } from "../../../app/composables/stats/useHospitalBoards";
 import { partyColors } from "../../../shared/misc";
 
@@ -119,15 +117,17 @@ describe("partySeatRows", () => {
   });
 });
 
-describe("supervisionSegments", () => {
-  const stats: HospitalStats = {
-    generatedAt: "2026-08-22T00:00:00.000Z",
-    hospitals: 12,
-    paid: group({ hospitals: 5 }),
-    unpaid: group({ kinds: ["rada_spoleczna"], hospitals: 4 }),
-    other: group({ kinds: ["brak"], hospitals: 3 }),
-  };
+/** A response. The two councils and the rest; `management` where a test needs
+ * it, since a response cached before it was counted has none. */
+const stats: CachedStats = {
+  generatedAt: "2026-08-22T00:00:00.000Z",
+  hospitals: 12,
+  paid: group({ hospitals: 5 }),
+  unpaid: group({ kinds: ["rada_spoleczna"], hospitals: 4 }),
+  other: { kinds: ["brak"], hospitals: 3 },
+};
 
+describe("supervisionSegments", () => {
   it("draws the exclusion instead of performing it silently", () => {
     const segments = supervisionSegments(stats);
     expect(segments.map((segment) => [segment.key, segment.value])).toEqual([
@@ -242,6 +242,63 @@ describe("useHospitalBoards", () => {
     await nextTick();
 
     expect(query.value).toEqual({ latest: "true" });
+  });
+});
+
+describe("the groups the switch offers", () => {
+  async function boards(response: CachedStats | null) {
+    userHolder.user = ref(null);
+    mockUseFetch.mockReturnValue({
+      data: ref(response),
+      pending: ref(false),
+      error: ref(null),
+      refresh: vi.fn(),
+    });
+    return useHospitalBoards();
+  }
+
+  it("puts who runs the hospital before who sits on its councils", async () => {
+    const page = await boards({ ...stats, management: group() });
+    expect(page.groups.value).toEqual(["management", "paid", "unpaid"]);
+    expect(page.group.value).toBe("paid");
+  });
+
+  it("shows the management once it is picked", async () => {
+    const page = await boards({
+      ...stats,
+      management: group({
+        seats: 1,
+        rows: [
+          {
+            id: "h",
+            name: "Szpital Powiatowy",
+            supervisoryOrgan: "rada_spoleczna",
+            legalForm: "SAMODZIELNY PUBLICZNY ZAKŁAD OPIEKI ZDROWOTNEJ",
+            seats: 1,
+            unreviewed: 0,
+            parties: ["PO"],
+            byParty: [{ party: "PO", seats: 1, people: 1, hospitals: 1 }],
+          },
+        ],
+      }),
+    });
+    page.group.value = "management";
+    page.breakdown.value = "hospital";
+    expect(page.breakdownRows.value).toMatchObject([
+      { label: "Szpital Powiatowy", meta: "Dyrektor", seats: 1 },
+    ]);
+  });
+
+  it("offers no group a response cached before it was counted lacks", async () => {
+    const { groups } = await boards(stats);
+    expect(groups.value).toEqual(["paid", "unpaid"]);
+  });
+
+  it("is empty only with nobody in any of them", async () => {
+    expect((await boards(stats)).empty.value).toBe(true);
+    const run = { ...stats, management: group({ seats: 1 }) };
+    expect((await boards(run)).empty.value).toBe(false);
+    expect((await boards(null)).empty.value).toBe(false);
   });
 });
 
@@ -375,6 +432,7 @@ describe("breakdownRows", () => {
         byParty: [{ party: "PO", seats: 13, people: 13, hospitals: 9 }],
       }),
       "party",
+      "paid",
     );
     expect(row!.unreviewed).toBeNull();
     expect(row!.total).toBe(13);
@@ -382,7 +440,11 @@ describe("breakdownRows", () => {
   });
 
   it("splits a województwo by party and counts the rest", () => {
-    const [row] = breakdownRows(group({ byRegion: [region] }), "region");
+    const [row] = breakdownRows(
+      group({ byRegion: [region] }),
+      "region",
+      "paid",
+    );
     expect(row).toMatchObject({
       key: "14",
       label: "mazowieckie",
@@ -394,10 +456,15 @@ describe("breakdownRows", () => {
   });
 
   it("splits a hospital the same way, and links to its own page", () => {
-    const [row] = breakdownRows(group({ rows: [hospital] }), "hospital");
+    const [row] = breakdownRows(
+      group({ rows: [hospital] }),
+      "hospital",
+      "paid",
+    );
     expect(row).toMatchObject({
       key: "abc",
       label: "Szpital Miejski",
+      meta: "Rada nadzorcza",
       seats: 3,
       unreviewed: 7,
       total: 10,
@@ -415,6 +482,7 @@ describe("breakdownRows", () => {
         ],
       }),
       "hospital",
+      "paid",
     );
     expect(rows).toHaveLength(1);
     expect(rows[0]!.seats).toBe(0);
@@ -428,15 +496,44 @@ describe("breakdownRows", () => {
         ],
       }),
       "hospital",
+      "paid",
     );
     expect(rows).toEqual([]);
+  });
+
+  it("says whether a board or a director runs the hospital", () => {
+    const rows = breakdownRows(
+      group({
+        rows: [
+          { ...hospital, id: "a", name: "A", legalForm: "SPÓŁKA AKCYJNA" },
+          {
+            ...hospital,
+            id: "b",
+            name: "B",
+            legalForm: "SAMODZIELNY PUBLICZNY ZAKŁAD OPIEKI ZDROWOTNEJ",
+          },
+          { ...hospital, id: "c", name: "C" },
+        ],
+      }),
+      "hospital",
+      "management",
+    );
+    expect(rows.map((row) => row.meta)).toEqual([
+      "Zarząd",
+      "Dyrektor",
+      "Zarząd",
+    ]);
   });
 
   it("survives a hospital row from before the backlog counter existed", () => {
     const stale = { ...hospital } as Record<string, unknown>;
     delete stale.unreviewed;
     delete stale.byParty;
-    const [row] = breakdownRows(group({ rows: [stale] as never }), "hospital");
+    const [row] = breakdownRows(
+      group({ rows: [stale] as never }),
+      "hospital",
+      "paid",
+    );
     expect(row!.unreviewed).toBe(0);
     expect(row!.segments).toEqual([]);
   });

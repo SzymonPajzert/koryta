@@ -316,7 +316,7 @@ const tiles = [
   {
     to: "/eksploruj/szpitale",
     icon: mdiHospitalBuilding,
-    title: "Rady nadzorcze szpitali",
+    title: "Zarządy i rady szpitali",
     say: "Kto w nich zasiada, z jakich partii",
   },
   {

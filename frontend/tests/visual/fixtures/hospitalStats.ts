@@ -1,6 +1,7 @@
 import type {
   HospitalStats,
   PartySeats,
+  SeatGroup,
   SupervisoryGroup,
 } from "../../../server/utils/hospitalStats";
 
@@ -111,6 +112,40 @@ function paidGroup(): SupervisoryGroup {
   };
 }
 
+/** Who runs them: one or two people to a hospital, and most hospitals with
+ * nobody reviewed yet. */
+function managementGroup(): SeatGroup {
+  const { byRegion } = paidGroup();
+  return {
+    hospitals: 612,
+    hospitalsWithSeats: 130,
+    seats: 140,
+    endedSeats: 21,
+    seatsWithParty: 140,
+    unreviewed: 482,
+    byParty: byParty(1),
+    rows: HOSPITALS.map(([id, name], i) => {
+      const parties = PARTIES.slice(i % 3, (i % 3) + (i < 2 ? 2 : 1)).map(
+        (party) => ({ party, seats: 1, people: 1, hospitals: 1 }),
+      );
+      return {
+        id: `${id}-zarzad`,
+        name,
+        supervisoryOrgan: null,
+        legalForm:
+          i % 2
+            ? "Samodzielny publiczny zakład opieki zdrowotnej"
+            : "Spółka z ograniczoną odpowiedzialnością",
+        seats: parties.length,
+        unreviewed: i === 0 ? 1 : 0,
+        parties: parties.map((p) => p.party),
+        byParty: parties,
+      };
+    }),
+    byRegion,
+  };
+}
+
 function unpaidGroup(): SupervisoryGroup {
   return {
     kinds: ["rada_spoleczna"],
@@ -165,6 +200,7 @@ export function hospitalStatsFixture(): HospitalStats {
   return {
     generatedAt: new Date().toISOString(),
     hospitals: 612,
+    management: managementGroup(),
     paid: paidGroup(),
     unpaid: unpaidGroup(),
     other: OTHER,

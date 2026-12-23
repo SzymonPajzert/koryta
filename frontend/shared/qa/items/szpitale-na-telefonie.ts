@@ -39,7 +39,7 @@ export default {
   steps: [
     "Otwórz /eksploruj/szpitale na telefonie (albo w oknie 375 px szerokości).",
     "Strona nie ma się przewijać na boki i nie ma wymagać oddalenia - żaden element nie wystaje poza ekran.",
-    "Pod nagłówkiem „Rady nadzorcze szpitali publicznych” nie ma akapitu wstępu ani przycisku „Statystyki bazy” - od razu jest przełącznik rady nadzorcze / rady społeczne i wykres. Kafelki „W skrócie” są dopiero pod nim.",
+    "Pod nagłówkiem „Zarządy i rady nadzorcze szpitali publicznych” nie ma akapitu wstępu ani przycisku „Statystyki bazy” - od razu jest przełącznik zarządy / rady nadzorcze / rady społeczne i wykres. Kafelki „W skrócie” są dopiero pod nim.",
     "Nie ma nagłówka „Podział na partie”. Kartę tytułuje sam wykres, zgodnie z wybranym podziałem.",
     "Wiersz wykresu ma nazwę, słupek i jedną liczbę. Nie ma kolumny „do sprawdzenia” ani przycisku „Zobacz osoby” / „Zaloguj się”.",
     "Słupek jest w całości kolorowy - nie ma za nim szarego ogona, a w legendzie nie ma pozycji „osoby z rejestru, jeszcze niesprawdzone”.",

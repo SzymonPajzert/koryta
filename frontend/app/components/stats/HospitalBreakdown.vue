@@ -435,7 +435,7 @@ const narrowScaleNote = computed(
 const backlogNote = computed(() =>
   hasBacklog.value
     ? "Szary ogon wiersza jest tylko liczbą osób z rejestru — nie ma w nim partii, nazwisk ani żadnego podziału."
-    : "Podział na partie nie ma szarego ogona: nie wiemy, do jakiej partii należą niesprawdzone osoby, i nie zgadujemy. Zaległość widać w podziale na województwo albo szpital.",
+    : "Podział na partie nie ma szarego ogona: nie wiemy, do jakiej partii należą niesprawdzone osoby, i nie zgadujemy. Zaległość widać w podziale na województwo.",
 );
 
 const narrowBacklogNote = computed(() =>

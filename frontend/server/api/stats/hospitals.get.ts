@@ -28,6 +28,7 @@ export type {
   HospitalRow,
   PartySeats,
   RegionRow,
+  SeatGroup,
   SupervisoryGroup,
 } from "~~/server/utils/hospitalStats";
 
@@ -45,7 +46,8 @@ function chunked<T>(values: T[], size: number): T[][] {
   return out;
 }
 
-/** Supervisory boards of publicly owned hospitals, broken down by party.
+/** Who runs publicly owned hospitals and who sits on their supervisory boards,
+ * broken down by party.
  *
  * Three reads, narrowing at each step, and every one of them projected: the
  * page needs a handful of fields and this collection holds the whole site's

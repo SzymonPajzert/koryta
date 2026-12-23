@@ -172,16 +172,19 @@ describe("/api/stats/hospitals", () => {
         }),
       },
     );
-    edgeDocs.push({
-      id: "e1",
-      data: () => ({
-        type: "employed",
-        source: "p1",
-        target: "h1",
-        name: "Rada Nadzorcza",
-        published: true,
-      }),
-    });
+    // On its board and in its management: one read of the relations gives both.
+    for (const name of ["Rada Nadzorcza", "Zarząd"]) {
+      edgeDocs.push({
+        id: name,
+        data: () => ({
+          type: "employed",
+          source: "p1",
+          target: "h1",
+          name,
+          published: true,
+        }),
+      });
+    }
     personDocs.push({
       id: "p1",
       name: "Jan Kowalski",
@@ -219,6 +222,11 @@ describe("/api/stats/hospitals", () => {
 
     expect(stats).toMatchObject({
       hospitals: 1,
+      management: {
+        hospitals: 1,
+        seats: 1,
+        byParty: [{ party: "PiS", seats: 1, people: 1, hospitals: 1 }],
+      },
       paid: {
         hospitals: 1,
         seats: 1,

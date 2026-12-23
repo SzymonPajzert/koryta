@@ -6,7 +6,7 @@ export default {
   description:
     "Tytuł karty kończy się jednym „| Koryta.pl”. Link do /o-nas, /pomoc czy /eksploruj/szpitale ma w podglądzie obrazek serwisu.",
   steps: [
-    "Otwórz /o-nas i /eksploruj/szpitale: karta to „O nas | Koryta.pl” i „Rady nadzorcze szpitali publicznych | Koryta.pl”.",
+    "Otwórz /o-nas i /eksploruj/szpitale: karta to „O nas | Koryta.pl” i „Zarządy i rady nadzorcze szpitali publicznych | Koryta.pl”.",
     "Wklej https://koryta.pl/pomoc na Facebooku lub Slacku: podgląd ma obrazek serwisu.",
   ],
   link: "/o-nas",

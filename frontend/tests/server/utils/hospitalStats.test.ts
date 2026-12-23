@@ -2,6 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   boardSeats,
   buildHospitalStats,
+  isManagementRole,
   isPublicHospital,
   isSupervisoryRole,
   NO_PARTY,
@@ -101,6 +102,38 @@ describe("isSupervisoryRole", () => {
     expect(isSupervisoryRole("Prokurent")).toBe(false);
     expect(isSupervisoryRole(undefined)).toBe(false);
     expect(isSupervisoryRole("")).toBe(false);
+  });
+});
+
+describe("isManagementRole", () => {
+  it("recognises the register's word and the ones a person types for it", () => {
+    for (const role of [
+      "Zarząd",
+      "zarząd ",
+      "Zarząd (prezes)",
+      "Członek  Zarządu",
+      "Prezes Zarządu",
+      "prezes",
+      "Wiceprezes Zarządu",
+      "dyrektor",
+    ]) {
+      expect(isManagementRole(role), role).toBe(true);
+    }
+  });
+
+  it("leaves out whoever runs a part of the hospital, and the councils", () => {
+    for (const role of [
+      "dyrektor ds. administracyjnych",
+      "Wicedyrektor",
+      "Prokurent",
+      "Zarządca nieruchomości",
+      "Rada Nadzorcza",
+      "Rada Społeczna",
+      "",
+      undefined,
+    ]) {
+      expect(isManagementRole(role), role).toBe(false);
+    }
   });
 });
 
@@ -399,6 +432,100 @@ describe("boardSeats: the unreviewed bucket", () => {
       "2026-08-22",
     );
     expect(unreviewed).toHaveLength(0);
+  });
+});
+
+describe("buildHospitalStats: who runs the hospital", () => {
+  const manager = (
+    personId: string,
+    placeId: string,
+    overrides: Partial<BoardEdgeRow> = {},
+  ) => seat(personId, placeId, { name: "Zarząd", ...overrides });
+
+  it("counts the management at every public hospital, whatever supervises it", () => {
+    const stats = build({
+      places: [
+        place("spolka", { supervisoryOrgan: "rada_nadzorcza" }),
+        place("spzoz", { supervisoryOrgan: "rada_spoleczna" }),
+        place("silent", { supervisoryOrgan: "brak" }),
+        place("private", { isPublic: false }),
+      ],
+      edges: [
+        manager("p1", "spolka"),
+        manager("p2", "spzoz"),
+        manager("p3", "silent"),
+        manager("p4", "private"),
+        seat("p5", "spolka"),
+      ],
+      people: [
+        person("p1", ["PiS"]),
+        person("p2", ["PO"]),
+        person("p3", ["PO"]),
+        person("p4", ["PSL"]),
+        person("p5", ["PSL"]),
+      ],
+    });
+
+    expect(stats.management).toMatchObject({
+      hospitals: 3,
+      hospitalsWithSeats: 3,
+      seats: 3,
+      byParty: [
+        { party: "PO", seats: 2, people: 2, hospitals: 2 },
+        { party: "PiS", seats: 1, people: 1, hospitals: 1 },
+      ],
+    });
+    // ...and leaves the councils as they were.
+    expect(stats.paid.byParty).toEqual([
+      { party: "PSL", seats: 1, people: 1, hospitals: 1 },
+    ]);
+    expect(stats.unpaid.seats).toBe(0);
+  });
+
+  it("counts a person who both runs a hospital and sits on its council in each", () => {
+    const stats = build({
+      places: [place("h", { supervisoryOrgan: "rada_nadzorcza" })],
+      edges: [manager("p", "h"), seat("p", "h")],
+      people: [person("p", ["PO"])],
+    });
+    expect(stats.management.seats).toBe(1);
+    expect(stats.paid.seats).toBe(1);
+  });
+
+  it("lists the hospitals with somebody published and counts the rest", () => {
+    const stats = build({
+      places: [
+        place("known", { regionTeryt: "14" }),
+        place("waiting", { regionTeryt: "14" }),
+        place("nobody", { regionTeryt: "14" }),
+      ],
+      edges: [
+        manager("p1", "known"),
+        manager("draft", "waiting", { published: false }),
+        manager("gone", "nobody", { end_date: "2020-01-01" }),
+      ],
+      people: [
+        person("p1", ["PO"]),
+        person("draft", ["PSL"], { published: false }),
+      ],
+    });
+
+    expect(stats.management.rows.map((row) => row.id)).toEqual(["known"]);
+    expect(stats.management).toMatchObject({
+      hospitals: 3,
+      hospitalsWithSeats: 1,
+      seats: 1,
+      endedSeats: 1,
+      unreviewed: 1,
+    });
+    expect(stats.management.byRegion).toHaveLength(1);
+    expect(stats.management.byRegion[0]).toMatchObject({
+      groupHospitals: 3,
+      seats: 1,
+      unreviewed: 1,
+    });
+    // A draft's party stays on the server here as it does for the councils.
+    expect(JSON.stringify(stats)).not.toContain("PSL");
   });
 });
 

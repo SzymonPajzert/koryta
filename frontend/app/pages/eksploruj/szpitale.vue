@@ -9,14 +9,16 @@
          front of the numbers they qualify. The button beside it went to
          /eksploruj/statystyki, which is the editors' page and not where a
          reader of this one is going next. -->
-    <h1 class="text-h5 text-sm-h4 mb-4">Rady nadzorcze szpitali publicznych</h1>
+    <h1 class="text-h5 text-sm-h4 mb-4">
+      Zarządy i rady nadzorcze szpitali publicznych
+    </h1>
 
     <v-alert
       v-if="error"
       type="error"
       variant="tonal"
       class="mb-4"
-      text="Nie udało się pobrać danych o radach nadzorczych szpitali."
+      text="Nie udało się pobrać danych o zarządach i radach szpitali."
     />
 
     <v-alert
@@ -25,7 +27,7 @@
       variant="tonal"
       density="compact"
       class="mb-4"
-      text="Nie mamy jeszcze w bazie ani jednego miejsca w organie nadzoru szpitala publicznego. Liczby szpitali są prawdziwe, podziału na partie jeszcze nie ma."
+      text="Nie mamy jeszcze w bazie nikogo z zarządu ani z rady szpitala publicznego. Liczby szpitali są prawdziwe, podziału na partie jeszcze nie ma."
     />
 
     <!-- ------------------------------------------------------------------ -->
@@ -39,25 +41,28 @@
          titles itself with whichever one is showing - so the h2 was a line of
          vertical space spent restating the card underneath it. The toggle it
          used to share a row with stays: it is the one control above everything
-         it scopes, and the chart and the hospitals below change together. -->
-    <div class="d-flex align-center flex-wrap ga-3 mb-1">
-      <v-btn-toggle
-        v-model="group"
-        density="compact"
-        variant="outlined"
-        divided
-        mandatory
+         it scopes, and the chart and the hospitals below change together.
+         Two lines to a button: what the body is called, and what it does. -->
+    <v-btn-toggle
+      v-model="group"
+      class="group-toggle mb-2"
+      data-testid="hospitals-group"
+      variant="outlined"
+      divided
+      mandatory
+    >
+      <v-btn
+        v-for="value in groups"
+        :key="value"
+        :value="value"
+        class="text-none"
       >
-        <v-btn
-          v-for="value in boardGroups"
-          :key="value"
-          :value="value"
-          size="small"
-        >
+        <span>
           {{ boardGroupShortLabels[value] }}
-        </v-btn>
-      </v-btn-toggle>
-    </div>
+          <span class="group-toggle__role">{{ boardGroupRoles[value] }}</span>
+        </span>
+      </v-btn>
+    </v-btn-toggle>
     <p class="text-body-2 text-medium-emphasis mb-3">
       {{ boardGroupLabels[group] }}
     </p>
@@ -180,8 +185,8 @@
       <v-card-text>
         <v-skeleton-loader v-if="!stats" type="heading, text" />
         <!-- A grid rather than a wrapping flex row: laid out by content the
-             five tiles put four on a line and orphan the fifth, and the widest
-             hint decided how much room every other tile got. -->
+             last tiles end up alone on a line, and the widest hint decides how
+             much room every other tile gets. -->
         <div v-else class="stat-tiles">
           <StatsStatTile
             v-for="tile in headlineTiles"
@@ -220,15 +225,18 @@
         <p class="mb-3">
           Bierzemy pod uwagę wyłącznie szpitale, o których KRS mówi, że należą
           do sektora publicznego, i wyłącznie osoby, które nasza baza wiąże z
-          organem nadzoru takiego szpitala. Do zestawienia płatnych miejsc
-          wchodzi tylko rada nadzorcza — organ spółki prawa handlowego, któremu
-          zgromadzenie wspólników może uchwałą przyznać wynagrodzenie (art.
-          222<sup>1</sup> § 1 Kodeksu spółek handlowych), w granicach limitu z
-          ustawy z 9 czerwca 2016 r. o zasadach kształtowania wynagrodzeń osób
-          kierujących niektórymi spółkami.
+          zarządem albo organem nadzoru takiego szpitala. Spółką kieruje zarząd,
+          a samodzielnym publicznym zakładem opieki zdrowotnej dyrektor -
+          rejestr wpisuje ich w to samo miejsce, więc liczymy ich razem. Z rad
+          do zestawienia płatnych miejsc wchodzi tylko rada nadzorcza - organ
+          spółki prawa handlowego, któremu zgromadzenie wspólników może uchwałą
+          przyznać wynagrodzenie (art. 222<sup>1</sup> § 1 Kodeksu spółek
+          handlowych), w granicach limitu z ustawy z 9 czerwca 2016 r. o
+          zasadach kształtowania wynagrodzeń osób kierujących niektórymi
+          spółkami.
         </p>
 
-        <p class="mb-1">Nie uwzględniamy:</p>
+        <p class="mb-1">Licząc rady, nie uwzględniamy:</p>
         <ul class="mb-3 ms-6">
           <li>
             rad społecznych samodzielnych publicznych zakładów opieki zdrowotnej
@@ -293,9 +301,9 @@ import {
 } from "@mdi/js";
 import {
   boardGroupLabels,
+  boardGroupRoles,
   boardGroupShortLabels,
   useHospitalBoards,
-  type BoardGroup,
   type CachedGroup,
 } from "~/composables/stats/useHospitalBoards";
 import { polishCounting } from "~/composables/polish";
@@ -307,18 +315,17 @@ import {
 } from "~/utils/chartTheme";
 
 useSeoMeta({
-  title: "Rady nadzorcze szpitali publicznych",
+  title: "Zarządy i rady nadzorcze szpitali publicznych",
   description:
-    "Kto zajmuje płatne miejsca w radach nadzorczych szpitali publicznych, w podziale na partie. Rady społeczne, w których zasiada się bez wynagrodzenia, są policzone osobno.",
+    "Kto kieruje szpitalami publicznymi i kto zajmuje płatne miejsca w ich radach nadzorczych, w podziale na partie. Rady społeczne, bez wynagrodzenia, liczymy osobno.",
 });
-
-const boardGroups: BoardGroup[] = ["paid", "unpaid"];
 
 const {
   stats,
   pending,
   error,
   group,
+  groups,
   selected,
   breakdown,
   breakdownRows,
@@ -339,6 +346,15 @@ const headlineTiles = computed(() => {
       value: data.hospitals,
       hint: "niezależnie od organu nadzoru",
     },
+    ...(data.management
+      ? [
+          {
+            label: "Miejsca w zarządach",
+            value: data.management.seats,
+            hint: `w ${polishCounting(data.management.hospitalsWithSeats, "szpitalu", "szpitalach", "szpitalach")}`,
+          },
+        ]
+      : []),
     {
       label: "Z radą nadzorczą",
       value: data.paid.hospitals,
@@ -379,14 +395,17 @@ const exclusionSummary = computed(() => {
 });
 
 const chartTitle = computed(() => {
-  const what =
-    group.value === "paid" ? "radach nadzorczych" : "radach społecznych";
+  const what = {
+    management: "zarządach",
+    paid: "radach nadzorczych",
+    unpaid: "radach społecznych",
+  }[group.value];
   const by = {
     party: "według partii",
     region: "według województwa",
     hospital: "według szpitala",
   }[breakdown.value];
-  const excluded = group.value === "paid" ? "" : " (nieuwzględnione)";
+  const excluded = group.value === "unpaid" ? " (nieuwzględnione)" : "";
   return `Miejsca w ${what} ${by}${excluded}`;
 });
 
@@ -400,13 +419,24 @@ const chartSubtitle = computed(() => {
   const data = selected.value;
   if (!data) return "";
   const { unreviewed } = data as CachedGroup;
-  const base =
-    group.value === "paid"
-      ? "Miejsca, za które spółka może płacić."
-      : "Miejsca bez wynagrodzenia — pokazane, żeby było widać, co wyłączyliśmy.";
+  const base = {
+    management: "Osoby, które kierują szpitalami.",
+    paid: "Miejsca, za które spółka może płacić.",
+    unpaid:
+      "Miejsca bez wynagrodzenia - pokazane, żeby było widać, co wyłączyliśmy.",
+  }[group.value];
 
   if (breakdown.value === "party") {
-    return `${base} Liczymy wyłącznie ${formatCount(data.seats)} miejsc sprawdzonych i opublikowanych przez redakcję. Osoba z dwiema partiami liczy się w każdej z nich, dlatego słupki sumują się do więcej niż ${formatCount(data.seats)}.`;
+    const counted =
+      unreviewed === undefined
+        ? "miejsc sprawdzonych i opublikowanych przez redakcję"
+        : `z ${formatCount(data.seats + unreviewed)} miejsc znanych z KRS - te sprawdzone i opublikowane przez redakcję`;
+    return `${base} Liczymy wyłącznie ${formatCount(data.seats)} ${counted}. Osoba z dwiema partiami liczy się w każdej z nich, dlatego słupki sumują się do więcej niż ${formatCount(data.seats)}.`;
+  }
+  // The one split whose list is cut: the response names only the hospitals
+  // with somebody published.
+  if (group.value === "management" && breakdown.value === "hospital") {
+    return `${base} Na liście są tylko szpitale, w których kogoś z zarządu opublikowaliśmy: ${formatCount(data.hospitalsWithSeats)} z ${formatCount(data.hospitals)}.`;
   }
   // Cached-response caveat, as in `regionDisplayRows`: a response from the
   // previous build carries no `unreviewed`, and this must say nothing rather
@@ -434,14 +464,59 @@ const joinSubtitle = computed(() => {
   return `${polishCounting(unreviewed, "osoba", "osoby", "osób")} z rejestru czeka, aż ktoś sprawdzi, co je łączy z polityką. Do tego czasu wchodzą tylko w szary ogon słupka.`;
 });
 
-const emptyText = computed(() =>
-  group.value === "paid"
-    ? "Nie mamy jeszcze w bazie żadnego miejsca w radzie nadzorczej szpitala publicznego."
-    : "Nie mamy jeszcze w bazie żadnego miejsca w radzie społecznej.",
+const emptyText = computed(
+  () =>
+    ({
+      management:
+        "Nie mamy jeszcze w bazie nikogo z zarządu szpitala publicznego.",
+      paid: "Nie mamy jeszcze w bazie żadnego miejsca w radzie nadzorczej szpitala publicznego.",
+      unpaid: "Nie mamy jeszcze w bazie żadnego miejsca w radzie społecznej.",
+    })[group.value],
 );
 </script>
 
 <style scoped>
+/* Vuetify sizes a button for one line of text, and these have two. On a phone
+   the three share the row evenly: at their own widths the last would run past
+   the screen. */
+.group-toggle.v-btn-group {
+  height: auto;
+}
+
+/* With a reader's larger text a name takes two lines rather than run over the
+   next one. */
+.group-toggle :deep(.v-btn__content) {
+  white-space: normal;
+}
+
+.group-toggle .v-btn {
+  height: auto;
+  letter-spacing: normal;
+  line-height: 1.3;
+  padding-block: 8px;
+}
+
+.group-toggle__role {
+  color: rgb(var(--v-theme-ink-neutral));
+  display: block;
+  font-size: 0.75rem;
+  font-weight: 400;
+}
+
+@media (max-width: 599.98px) {
+  .group-toggle {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    width: 100%;
+  }
+
+  .group-toggle .v-btn {
+    font-size: 0.8125rem;
+    min-width: 0;
+    padding-inline: 4px;
+  }
+}
+
 /* The way into the queue. An info wash rather than a plain outlined card: it is
    the one thing on this page that asks the reader to do something, and it sits
    between two cards that only report. */
@@ -449,11 +524,13 @@ const emptyText = computed(() =>
   background: rgba(var(--v-theme-info), 0.06);
 }
 
-/* Five headline numbers. `auto-fit` over a 150px floor gives two columns on a
-   phone and one row on a desktop, without a breakpoint deciding it. */
+/* Six headline numbers. `auto-fit` over a 260px floor gives one column on a
+   phone and two rows of three on a desktop, without a breakpoint deciding it.
+   All six in one row wrap the longer labels, and their numbers then stand
+   lower than the rest. */
 .stat-tiles {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
   gap: 16px 32px;
 }
 </style>

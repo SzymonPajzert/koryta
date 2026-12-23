@@ -1,4 +1,5 @@
-/** Who sits on the supervisory boards of publicly owned hospitals, by party.
+/** Who runs publicly owned hospitals and who sits on their supervisory boards,
+ * by party.
  *
  * The pure half of /api/stats/hospitals: everything here takes rows and returns
  * rows, so the rules can be tested without a Firestore. The handler does the
@@ -33,6 +34,9 @@
  * except a rada społeczna" would quietly readmit hundreds of unpaid boards.
  * Only `supervisoryOrgan === "rada_nadzorcza"` counts as paid; everything else,
  * absent included, is reported separately and left out of the breakdown.
+ *
+ * WHO RUNS IT is a group of its own, at every one of these hospitals: somebody
+ * is paid to run it whatever supervises it. See `isManagementRole`.
  *
  * Seats, not money. Nothing in the database holds a remuneration: the 2016 act
  * sets a ceiling and the actual figure lives in each spółka's uchwała. What can
@@ -214,6 +218,10 @@ export type HospitalStats = {
   generatedAt: string;
   /** Every publicly owned hospital in the database, whatever supervises it. */
   hospitals: number;
+  /** Who runs them: the zarząd of a spółka, the director of an SPZOZ. `rows` is
+   * only the hospitals with a published one. Nearly every other has a single
+   * person nobody has reviewed, and `byRegion` counts those. */
+  management: SeatGroup;
   /** Boards whose seats are, as a rule, paid. This is the breakdown the page is
    * about. */
   paid: SupervisoryGroup;
@@ -269,6 +277,19 @@ export function isSupervisoryRole(role: string | undefined): boolean {
   );
 }
 
+/** Whether an employment role is a post running the hospital.
+ *
+ * "Zarząd" is what the KRS pipeline writes for whoever represents an entry: the
+ * board of a spółka and the director of an SPZOZ alike. The other words are the
+ * same posts typed by a person. A bare "dyrektor" is the head of the hospital;
+ * a "dyrektor ds. administracyjnych" or a "wicedyrektor" runs a part of it and
+ * does not count.
+ */
+export function isManagementRole(role: string | undefined): boolean {
+  const folded = (role ?? "").toUpperCase().replace(/\s+/g, " ").trim();
+  return /^((CZŁONEK )?ZARZ[ĄA]DU?|(WICE)?PREZES)( |$)|^DYREKTOR$/.test(folded);
+}
+
 function supervisoryOrganOf(place: HospitalPlaceRow): SupervisoryOrgan | null {
   const value = place.supervisoryOrgan as SupervisoryOrgan | undefined;
   return value && supervisoryOrgans.includes(value) ? value : null;
@@ -276,7 +297,8 @@ function supervisoryOrganOf(place: HospitalPlaceRow): SupervisoryOrgan | null {
 
 type Seat = { placeId: string; personId: string };
 
-/** The board seats an edge set describes, deduplicated.
+/** The seats an edge set describes, deduplicated: those on a supervisory board,
+ * or those whose role `counts` picks.
  *
  * One person on one board is one seat: the database can hold two `employed`
  * edges for the same person and hospital - a spell recorded twice, or a
@@ -296,6 +318,7 @@ type Seat = { placeId: string; personId: string };
 export function boardSeats(
   edges: BoardEdgeRow[],
   today: string,
+  counts: (role: string | undefined) => boolean = isSupervisoryRole,
 ): { current: Seat[]; ended: Seat[]; unreviewed: Seat[] } {
   const current = new Map<string, Seat>();
   const ended = new Map<string, Seat>();
@@ -303,7 +326,7 @@ export function boardSeats(
 
   for (const edge of edges) {
     if (!edge.source || !edge.target) continue;
-    if (!isSupervisoryRole(edge.name)) continue;
+    if (!counts(edge.name)) continue;
     // An approved removal is not backlog - there is nothing left to review.
     if (edge.deleted === true) continue;
 
@@ -582,10 +605,19 @@ export function buildHospitalStats(input: {
   });
   const paid = supervisedBy(PAID_KINDS);
   const unpaid = supervisedBy(UNPAID_KINDS);
+  const management = countGroup(
+    hospitals,
+    boardSeats(input.edges, input.today, isManagementRole),
+    known,
+  );
 
   return {
     generatedAt: input.generatedAt,
     hospitals: hospitals.length,
+    management: {
+      ...management,
+      rows: management.rows.filter((row) => row.seats > 0),
+    },
     paid,
     unpaid,
     other: {

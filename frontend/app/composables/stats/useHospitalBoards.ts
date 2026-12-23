@@ -5,7 +5,7 @@ import type {
   HospitalStats,
   HospitalRow,
   RegionRow,
-  SupervisoryGroup,
+  SeatGroup,
 } from "~~/server/api/stats/hospitals.get";
 import { supervisoryOrganLabel } from "~~/shared/companyOrgans";
 import { partyAliasesOf, partyColors, partyMergedLabels } from "~~/shared/misc";
@@ -13,17 +13,17 @@ import { categorical, ink } from "~/utils/chartTheme";
 import { generateEntityUrl } from "~~/shared/slugs";
 import { polishCounting } from "~/composables/polish";
 
-/** Who sits on the supervisory boards of publicly owned hospitals, shaped for
- * /eksploruj/szpitale.
+/** Who runs publicly owned hospitals and who sits on their supervisory boards,
+ * shaped for /eksploruj/szpitale.
  *
  * The endpoint already did the counting; everything here is presentation. What
- * it does add is the one rule the page is about: the seats it shows by party
- * are the ones on a **rada nadzorcza**, which KSH art. 222(1) § 1 allows a
- * spółka to pay, and never the ones on a **rada społeczna**, which the ustawa o
- * działalności leczniczej pays nothing for. The response keeps the two groups
- * apart so the exclusion can be shown rather than performed quietly - hence
- * `group`, a switch between them, rather than a filter that drops the unpaid
- * half on the way in.
+ * it does add is the one rule the page is about: a seat on a **rada
+ * nadzorcza**, which KSH art. 222(1) § 1 allows a spółka to pay, is never mixed
+ * with one on a **rada społeczna**, which the ustawa o działalności leczniczej
+ * pays nothing for. The response keeps the two groups apart so the exclusion
+ * can be shown rather than performed quietly - hence `group`, a switch between
+ * them, rather than a filter that drops the unpaid half on the way in. Who
+ * *runs* the hospital, which is a job, is the switch's third group.
  *
  * Party colours come from `partyColors`, which is the site's canonical set and
  * deliberately small: anything else is stored on a person and has no chip. A
@@ -47,7 +47,11 @@ export const NO_REGION = "__NOREGION__";
 /** Which of the response's groups the page is showing. `other` is deliberately
  * not offered: it is the hospitals KRS names no organ for, where there is no
  * evidence either way and so nothing to break down. */
-export type BoardGroup = "paid" | "unpaid";
+export type BoardGroup = "management" | "paid" | "unpaid";
+
+/** The groups in the order the switch offers them, which is also how much each
+ * has to say at the hospital. */
+const boardGroupOrder: BoardGroup[] = ["management", "paid", "unpaid"];
 
 export type PartyDisplay = {
   /** As stored on the person node, or `NO_PARTY`. */
@@ -87,15 +91,34 @@ export type CompositionSpec = {
  * (art. 48 ust. 10), so it is "bez wynagrodzenia", never "nic nie dostają".
  */
 export const boardGroupLabels: Record<BoardGroup, string> = {
-  paid: "Rada nadzorcza — funkcja co do zasady odpłatna",
-  unpaid: "Rada społeczna — funkcja pełniona bez wynagrodzenia",
+  management: "Zarząd spółki albo dyrektor szpitala - praca płatna",
+  paid: "Rada nadzorcza - funkcja co do zasady odpłatna",
+  unpaid: "Rada społeczna - funkcja pełniona bez wynagrodzenia",
 };
 
 /** Short forms, for a toggle that has to fit on a phone. */
 export const boardGroupShortLabels: Record<BoardGroup, string> = {
+  management: "Zarządy",
   paid: "Rady nadzorcze",
   unpaid: "Rady społeczne",
 };
+
+/** What each does at the hospital: the second line of its button, so the switch
+ * says who runs a hospital and who only sits there before anything is
+ * clicked. */
+export const boardGroupRoles: Record<BoardGroup, string> = {
+  management: "kierują",
+  paid: "nadzorują",
+  unpaid: "tylko opiniują",
+};
+
+/** Who runs one hospital: an SPZOZ and a research institute have a director
+ * where a spółka has a board. */
+function managementLabel(legalForm: string | null): string {
+  return /^(samodzielny publiczny|instytut)/i.test(legalForm ?? "")
+    ? "Dyrektor"
+    : "Zarząd";
+}
 
 /** How a party is drawn: its own colour if the site has one for it, a grey and
  * an explicit label otherwise.
@@ -159,7 +182,7 @@ function partyTableLink(party: string): string {
  * `seatsWithParty`, the seats that carry any party at all, which is the only
  * denominator that cannot exceed 100%.
  */
-export function partySeatRows(group: SupervisoryGroup | undefined): PartyRow[] {
+export function partySeatRows(group: SeatGroup | undefined): PartyRow[] {
   if (!group) return [];
   return group.byParty.map((entry) => ({
     ...partyDisplay(entry.party),
@@ -184,7 +207,7 @@ export function partySeatRows(group: SupervisoryGroup | undefined): PartyRow[] {
  * paid board.
  */
 export function supervisionSegments(
-  stats: HospitalStats | null | undefined,
+  stats: CachedStats | null | undefined,
 ): CompositionSpec[] {
   if (!stats) return [];
   return [
@@ -256,7 +279,7 @@ export type BreakdownRow = {
  * /api/stats/hospitals holds its answer for six hours in two caches - nitro's
  * and Cloud CDN's, and only the first is ours to clear - so for six hours after
  * a deploy that adds a field, readers are served objects built by the previous
- * build. `SupervisoryGroup` describes what the server writes today; these types
+ * build. `SeatGroup` describes what the server writes today; these types
  * describe what the browser may be handed, and the difference is exactly the
  * fields this change introduced. Widening here rather than silencing the lint,
  * because the lint is right: at the boundary the value really is optional. */
@@ -270,13 +293,18 @@ type CachedHospitalRow = Omit<HospitalRow, "unreviewed" | "byParty"> &
   Partial<Pick<HospitalRow, "unreviewed" | "byParty">>;
 
 export type CachedGroup = Omit<
-  SupervisoryGroup,
+  SeatGroup,
   "unreviewed" | "byRegion" | "rows"
 > & {
   unreviewed?: number;
   byRegion?: CachedRegionRow[];
   rows?: CachedHospitalRow[];
 };
+
+/** The whole response, likewise: one from before the management was counted has
+ * the two councils alone. */
+export type CachedStats = Omit<HospitalStats, "management"> &
+  Partial<Pick<HospitalStats, "management">>;
 
 export type RegionDisplay = {
   teryt: string;
@@ -389,11 +417,12 @@ export function hospitalQueueLink(id: string): string {
 export function breakdownRows(
   group: CachedGroup | undefined,
   dimension: Breakdown,
+  which: BoardGroup,
 ): BreakdownRow[] {
   if (!group) return [];
 
   if (dimension === "party") {
-    return partySeatRows(group as SupervisoryGroup).map((row) => ({
+    return partySeatRows(group as SeatGroup).map((row) => ({
       key: row.party,
       label: row.label,
       meta: `${row.people} os. w ${polishCounting(row.hospitals, "szpitalu", "szpitalach", "szpitalach")}`,
@@ -424,7 +453,10 @@ export function breakdownRows(
           return {
             key: row.id,
             label: row.name,
-            meta: supervisoryOrganLabel(row.supervisoryOrgan),
+            meta:
+              which === "management"
+                ? managementLabel(row.legalForm)
+                : supervisoryOrganLabel(row.supervisoryOrgan),
             seats: row.seats,
             unreviewed,
             total,
@@ -456,7 +488,8 @@ export function breakdownRows(
   }));
 }
 
-/** Supervisory boards of publicly owned hospitals, by party.
+/** The management and the supervisory boards of publicly owned hospitals, by
+ * party.
  *
  * Awaited by the page the way /eksploruj/statystyki awaits its own fetch: the
  * numbers do not depend on who is asking, the endpoint holds them for six
@@ -494,13 +527,13 @@ export async function useHospitalBoards() {
   // member, so they ask for `latest`, which the endpoint answers `no-store`.
   // Reactive rather than read once: `useFetch` refetches when the query
   // changes, which for a signed-in reader is right after hydration.
-  const { data, pending, error, refresh } = await useFetch<HospitalStats>(
+  const { data, pending, error, refresh } = await useFetch<CachedStats>(
     "/api/stats/hospitals",
     { query: computed(() => (user.value ? { latest: "true" } : {})) },
   );
 
-  /** Which group the breakdown below is showing. Paid by default: it is the
-   * question the page asks. */
+  /** Which group the breakdown below is showing. The rady nadzorcze by default:
+   * they are what readers search for and land here with. */
   const group: Ref<BoardGroup> = ref("paid");
 
   /** What the one chart is split by. Party by default, because "which party
@@ -508,8 +541,8 @@ export async function useHospitalBoards() {
    * are how a reader checks that answer against a place. */
   const breakdown: Ref<Breakdown> = ref("party");
 
-  const selected = computed<SupervisoryGroup | undefined>(() =>
-    data.value ? data.value[group.value] : undefined,
+  const selected = computed<SeatGroup | undefined>(
+    () => data.value?.[group.value],
   );
 
   return {
@@ -528,11 +561,16 @@ export async function useHospitalBoards() {
     error,
     refresh,
     group,
+    /** The groups there are numbers for, which is all of them but in a response
+     * cached from the previous build. */
+    groups: computed(() =>
+      boardGroupOrder.filter((key) => !data.value || data.value[key]),
+    ),
     selected,
     partyRows: computed(() => partySeatRows(selected.value)),
     breakdown,
     breakdownRows: computed(() =>
-      breakdownRows(selected.value, breakdown.value),
+      breakdownRows(selected.value, breakdown.value, group.value),
     ),
     segments: computed(() => supervisionSegments(data.value)),
     /** True once the response is in and there is not a single seat to show -
@@ -541,8 +579,7 @@ export async function useHospitalBoards() {
     empty: computed(
       () =>
         !!data.value &&
-        data.value.paid.seats === 0 &&
-        data.value.unpaid.seats === 0,
+        boardGroupOrder.every((key) => !data.value?.[key]?.seats),
     ),
   };
 }
