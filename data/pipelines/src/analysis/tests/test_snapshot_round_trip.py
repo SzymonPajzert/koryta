@@ -23,6 +23,7 @@ from analysis.payloads.site import (
     ENDED_EMPLOYMENT,
     ENRICHED_CANDIDACY,
     NEW_SEAT,
+    OWNER_STAKE,
     SiteSnapshot,
     describing,
 )
@@ -231,6 +232,29 @@ def test_a_stored_seat_is_read_as_the_ingest_reads_it(tmp_path, stored, expected
     assert snapshot.company_changes(seated) == expected
 
 
+@pytest.mark.parametrize(
+    ("sent", "expected"),
+    [(1.48105e-05, []), (29.4335, [OWNER_STAKE]), (None, [])],
+)
+def test_a_stored_stake_is_read_as_the_ingest_reads_it(tmp_path, sent, expected):
+    """RAFAKO's six digits included. On the edges without one it is a NaN."""
+    owned = {"type": "owns", "source": "teryt1465", "target": "place-1"}
+    edges = through_the_export(
+        [
+            dict(owned, id="edge-1", share=1.48105e-05 if sent != 29.4335 else 33.0),
+            OTHER_EDGE,
+        ],
+        KorytaEdges,
+        tmp_path,
+    )
+    company = dict(COMPANY, revision_id="rev-1")
+    nodes = through_the_export([company, REGION], KorytaNodes, tmp_path)
+
+    owner = {"krs": "0000073772", "name": "KARR", "owner_teryts": ["1465"]}
+    stakes = {} if sent is None else {"owner_shares": {"1465": sent}}
+    assert SiteSnapshot(nodes, edges).company_changes(owner | stakes) == expected
+
+
 STORED_JOB = {
     "id": "edge-employed-1",
     "type": "employed",
@@ -313,6 +337,8 @@ NOT_COMPANY_FACTS = {
     "owners",
     "owner_teryts",
     "owner_skarb_panstwa",
+    "owner_bodies",
+    "owner_shares",
     "founders",
     "founder_teryts",
     "founder_skarb_panstwa",
@@ -357,6 +383,7 @@ def test_every_fact_a_company_payload_states_is_listed_here(monkeypatch):
             "supervisory_organ": "rada nadzorcza",
             "wikipedia": "https://pl.wikipedia.org/wiki/KARR",
             "teryt_code": "1261",
+            "parents": [{"krs": None, "teryt": "KOWR", "share": 40.0}],
         }
     )
 

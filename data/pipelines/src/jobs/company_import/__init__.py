@@ -51,7 +51,8 @@ frontend/scripts/migrate/title-case-names.ts has put the stored names in case.
 
 The companies that turn public go first: that is what most of the hand uploads
 were for, and a cap (`--max-uploads`) or a deadline that cuts the run short
-cuts the rest.
+cuts the rest. Those that would only learn an owner's stake of over 10% go
+last, as no page shows it.
 
 It compares with the export as the people import does, and refuses an export
 that is not today's, or not the one the night's export step took (`--export`);
@@ -93,7 +94,7 @@ from dataclasses import asdict, dataclass, field
 from uuid_extensions import uuid7str  # type: ignore
 
 from analysis.payloads.company import CompaniesPayloads
-from analysis.payloads.site import NEW_COMPANY, SiteSnapshot
+from analysis.payloads.site import NEW_COMPANY, OWNER_STAKE, SiteSnapshot
 from conductor import setup_context
 from jobs.nightly import export_refusal, latest_export
 from jobs.people_import import (
@@ -207,11 +208,10 @@ def plan_uploads(
     snapshot: SiteSnapshot,
     max_renames: int = 0,
 ) -> Plan:
-    """What of `payloads` the run sends, in sending order, and what it holds
-    back (the module's docstring): the companies that turn public first, the
-    rest as they came. Of the renames, the first `max_renames` go as the
-    register spells them; the rest go with the site's name, or not at all when
-    the name was all they would change."""
+    """What of `payloads` the run sends, in sending order (`turn`), and what it
+    holds back (the module's docstring). Of the renames, the first `max_renames`
+    go as the register spells them; the rest go with the site's name, or not at
+    all when the name was all they would change."""
     plan = Plan()
     renames = 0
     for given in payloads:
@@ -243,9 +243,17 @@ def plan_uploads(
                 if not reasons:
                     continue
         plan.send.append(Planned(payload, tuple(reasons), turns is True))
-    # Stable: the order the payloads came in, within each half.
-    plan.send.sort(key=lambda planned: not planned.turns_public)
+    # Stable: the order the payloads came in, within each turn.
+    plan.send.sort(key=turn)
     return plan
+
+
+def turn(planned: Planned) -> int:
+    """When a payload is sent: the companies that turn public first, the ones
+    that only learn a stake no page shows last."""
+    if planned.turns_public:
+        return 0
+    return 2 if set(planned.reasons) == {OWNER_STAKE} else 1
 
 
 def held_line(held: Mapping[str, typing.Any]) -> str:

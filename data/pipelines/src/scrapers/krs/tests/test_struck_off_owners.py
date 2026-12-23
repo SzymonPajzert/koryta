@@ -22,6 +22,7 @@ from scrapers.krs.list import (
     struck_off_on_file,
 )
 from scrapers.krs.odpis_history import PeselKeyMissing
+from scrapers.krs.public_bodies import KOWR
 from scrapers.map.jst import SKARB_PANSTWA, JstIndex
 
 NO_POSTAL_CODES = DataFrame({"city": [], "postal_code": [], "teryt": []})
@@ -312,13 +313,23 @@ def test_the_minister_of_the_treasury_is_the_treasury():
     assert pipeline.companies[zsr].parents == [Owner(krs=None, teryt=SKARB_PANSTWA)]
 
 
-def test_a_state_agency_makes_it_public_with_nothing_to_draw_an_edge_to():
+def test_kowr_is_recorded_as_the_owner():
     # TDM "ARRTRANS": KOWR's from 2023 to its strike-off in 2025.
     pipeline = run(
         struck_off(TDM_ARRTRANS, "2025-02-10"),
         owner_seat(
             TDM_ARRTRANS, "KRAJOWY OŚRODEK WSPARCIA ROLNICTWA", "65", "2025-04-29"
         ),
+    )
+
+    assert public_of(pipeline) == {TDM_ARRTRANS}
+    assert pipeline.companies[TDM_ARRTRANS].parents == [Owner(None, KOWR)]
+
+
+def test_a_state_agency_makes_it_public_with_nothing_to_draw_an_edge_to():
+    pipeline = run(
+        struck_off(TDM_ARRTRANS, "2025-02-10"),
+        owner_seat(TDM_ARRTRANS, "AGENCJA MIENIA WOJSKOWEGO", "65", "2025-04-29"),
     )
 
     assert public_of(pipeline) == {TDM_ARRTRANS}

@@ -330,6 +330,30 @@ def test_an_owner_link_goes_up_with_the_company(world):
     assert world.summary()["companies"][0]["reasons"] == [NEW_OWNER]
 
 
+def test_a_stake_no_page_shows_goes_up_last(world):
+    """Thousands of owners over 10% learn theirs at once, and nobody reads it."""
+    owned = [
+        {
+            "id": f"edge-{target}",
+            "type": "owns",
+            "source": "place-3",
+            "target": target,
+        }
+        for target in ("place-1", "place-2")
+    ]
+    world.site = site(*SITE, edges=tuple(owned))
+    world.payloads = [
+        payload(PUBLIC_KRS, owners=[OWNER_KRS], owner_shares={OWNER_KRS: 60.0}),
+        payload(PRIVATE_KRS, owners=[OWNER_KRS], owner_shares={OWNER_KRS: 6.0}),
+        payload(OWNER_KRS, categories=["koleje", "energetyka"]),
+    ]
+    world.answers = [answer(), answer(), answer()]
+
+    assert job.main([]) == 0
+
+    assert world.sent() == [PRIVATE_KRS, OWNER_KRS, PUBLIC_KRS]
+
+
 def test_a_day_with_nothing_to_change_says_so_and_sends_nothing(world):
     world.payloads = [payload(PUBLIC_KRS), payload(PRIVATE_KRS)]
 

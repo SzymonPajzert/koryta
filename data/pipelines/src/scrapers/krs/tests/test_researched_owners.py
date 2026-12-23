@@ -10,6 +10,7 @@ from entities.company import Company as KrsCompany
 from entities.company import Owner, Source
 from scrapers.krs.data import PUBLIC_FOUNDER, PUBLIC_MEMBER
 from scrapers.krs.list import CompaniesKRS
+from scrapers.krs.public_bodies import KOWR
 from scrapers.krs.researched_owners import (
     PUBLIC_FOUNDERS,
     PUBLIC_MEMBERS,
@@ -42,6 +43,17 @@ def bielsko_biala() -> JstIndex:
         ("24", None, None, None, "ŚLĄSKIE"),
         ("24", "61", None, None, "Bielsko-Biała"),
         ("24", "61", "01", "1", "Bielsko-Biała"),
+    ]
+    return JstIndex.from_terc(
+        pd.DataFrame(rows, columns=["WOJ", "POW", "GMI", "RODZ", "NAZWA"])
+    )
+
+
+def slaskie() -> JstIndex:
+    rows = [
+        ("24", None, None, None, "ŚLĄSKIE"),
+        ("24", "78", None, None, "Zabrze"),
+        ("24", "78", "01", "1", "Zabrze"),
     ]
     return JstIndex.from_terc(
         pd.DataFrame(rows, columns=["WOJ", "POW", "GMI", "RODZ", "NAZWA"])
@@ -154,6 +166,28 @@ def test_running_it_twice_joins_nothing_twice():
 
     assert p.companies[POSTDATA].parents.count(Owner(krs=POCZTA, teryt=None)) == 1
     assert len(p.companies[PODBESKIDZIE].parents) == 1
+
+
+def test_an_owner_takes_the_table_s_stake_where_the_register_gives_none():
+    """The city's one share of Górnik Zabrze, and KOWR's farm at Osięciny."""
+    zabrze, farm = "0000106227", "0000041394"
+    p = pipeline(zabrze, farm, jst=slaskie())
+    p.add_researched_owners()
+
+    [city] = p.companies[zabrze].parents
+    [body] = p.companies[farm].parents
+    assert (city.teryt, city.share) == ("2478011", 7.90963e-05)
+    assert (body.teryt, body.share) == (KOWR, 100.0)
+
+
+def test_the_register_s_stake_outlasts_the_table_s():
+    p = pipeline(ZOO_KRAKOW)
+    p.companies["0000041394"] = KrsCompany(
+        krs="0000041394", parents=[Owner(None, KOWR, share=99.0)]
+    )
+    p.add_researched_owners()
+
+    assert [o.share for o in p.companies["0000041394"].parents] == [99.0]
 
 
 def test_the_flag_carries_down_to_what_the_company_owns():

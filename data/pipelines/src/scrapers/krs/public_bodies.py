@@ -102,6 +102,33 @@ PUBLIC_BODY_DESIGNATIONS = (
 )
 
 
+#: The two bodies with a page of their own on koryta.pl, by the start of the
+#: name they own companies under: a company they hold names the body and not the
+#: Treasury (decision on 2026-12-23). Like the Treasury (`SKARB_PANSTWA`) they
+#: have neither a KRS number nor a territory, and ride in `Owner.teryt` under
+#: these names.
+KOWR = "KOWR"
+KZN = "KZN"
+BODIES_WITH_A_PAGE = {
+    "KRAJOWY OSRODEK WSPARCIA ROLNICTWA": KOWR,
+    "KRAJOWY ZASOB NIERUCHOMOSCI": KZN,
+}
+
+
+def body_with_a_page(name: str) -> str | None:
+    """`KOWR` or `KZN` where `name` is that body's, else None.
+
+    Not where the register names the Treasury first, "SKARB PAŃSTWA, KTÓREGO
+    PRAWA WYKONUJE KRAJOWY ZASÓB NIERUCHOMOŚCI": that owner is the Treasury,
+    which those pages have shown since its relation was drawn.
+    """
+    text = normalise(name).strip(' "')
+    for prefix, body in BODIES_WITH_A_PAGE.items():
+        if text.startswith(prefix):
+            return body
+    return None
+
+
 def public_body(name: str) -> bool:
     """Whether an owner's name is a public body's: a known prefix, or a designation."""
     text = normalise(name).strip(' "')

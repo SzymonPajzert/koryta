@@ -71,6 +71,14 @@ def row(df: pd.DataFrame, krs: str) -> dict:
     return df[df["krs"] == krs].iloc[0].to_dict()
 
 
+def owners(company: dict) -> list[tuple]:
+    """Whom an output row names an owner, off which source, with what stake."""
+    return [
+        (owner["krs"] or owner["teryt"], owner["source"], owner["share"])
+        for owner in company["parents"]
+    ]
+
+
 def test_the_merge_writes_the_companies_in_the_same_order_every_run():
     """Two runs on the same data write the same file, so a diff shows a change.
 
@@ -208,7 +216,7 @@ def test_the_owners_come_from_the_first_of_its_articles_to_list_any():
 
     coig = row(df, "0000092497")
     assert coig["wikipedia"].endswith("/COIG")
-    assert list(coig["parents"]) == [{"krs": WASKO, "teryt": None, "source": "wiki"}]
+    assert owners(coig) == [(WASKO, "wiki", 85.0)]
 
 
 def test_a_name_inside_the_longer_one_agrees():
@@ -250,10 +258,8 @@ def test_the_article_owners_stand_in_only_where_the_register_names_none():
         ENERGA,
     )
 
-    assert list(silent["parents"]) == [{"krs": ORLEN, "teryt": None, "source": "wiki"}]
-    assert list(speaking["parents"]) == [
-        {"krs": "0000059307", "teryt": None, "source": None}
-    ]
+    assert owners(silent) == [(ORLEN, "wiki", 90.92)]
+    assert owners(speaking) == [("0000059307", None, None)]
 
 
 def test_the_article_owners_become_the_register_s_kinds_of_owner():
@@ -287,9 +293,12 @@ def test_the_article_owners_become_the_register_s_kinds_of_owner():
         jst=jst,
     )
 
-    owners = [(p["krs"], p["teryt"]) for p in row(df, PKM)["parents"]]
     # Gdansk once: the article lists it twice, in words and as a link.
-    assert owners == [(None, "22"), (None, "2261011"), (None, SKARB_PANSTWA)]
+    assert owners(row(df, PKM)) == [
+        ("22", "wiki", 94.17),
+        ("2261011", "wiki", 5.83),
+        (SKARB_PANSTWA, "wiki", None),
+    ]
 
 
 def test_nobody_the_site_has_a_node_for_is_no_owner():

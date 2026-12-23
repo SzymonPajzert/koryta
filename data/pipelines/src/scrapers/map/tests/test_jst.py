@@ -17,6 +17,7 @@ from scrapers.map.jst import (
     classify,
     clean,
     normalise,
+    rounded_up,
     stem_key,
 )
 
@@ -205,6 +206,12 @@ class TestResolve(unittest.TestCase):
         # A miejska and a wiejska called Kolobrzeg, both in powiat kolobrzeski.
         # Naming the powiat says less than the register did but nothing false.
         self.assertEqual(self.index.resolve("GMINA KOŁOBRZEG"), "3208")
+
+    def test_a_powiat_code_given_for_a_gmina_is_not_the_owner_s_own(self):
+        self.assertTrue(rounded_up("GMINA KOŁOBRZEG", "3208"))
+        self.assertFalse(rounded_up("GMINA MIEJSKA KOŁOBRZEG", "3208011"))
+        self.assertFalse(rounded_up("POWIAT KOŁOBRZESKI", "3208"))
+        self.assertFalse(rounded_up("WOJEWÓDZTWO POMORSKIE", "22"))
 
     def test_a_bare_gmina_name_shared_across_powiaty_is_ambiguous(self):
         self.assertEqual(self.index.resolve("GMINA SIEDLCE"), AMBIGUOUS)

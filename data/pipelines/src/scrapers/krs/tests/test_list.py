@@ -20,7 +20,8 @@ from scrapers.krs.list import (
     normalize_city,
     parse_activity_from_api_krs,
 )
-from scrapers.map.jst import JstIndex
+from scrapers.krs.public_bodies import KOWR, KZN
+from scrapers.map.jst import SKARB_PANSTWA, JstIndex
 
 
 class StubTeryt:
@@ -689,6 +690,95 @@ def bielsko_biala() -> JstIndex:
     )
 
 
+def shares(owner: dict, text: str) -> dict:
+    return {**owner, "posiadaneUdzialy": text, "czyPosiadaCaloscUdzialow": False}
+
+
+def stakes_of(company: KrsCompany | None) -> dict[str | None, float | None]:
+    assert company is not None
+    return {owner.krs or owner.teryt: owner.share for owner in company.parents}
+
+
+def test_an_owner_comes_with_the_stake_its_odpis_gives():
+    odpis = owned(
+        "0000044393",
+        SPZOO,
+        wspolnicy=[
+            shares(BIELSKO, "570 UDZIAŁÓW O ŁĄCZNEJ WARTOŚCI 285.000,00 ZŁ"),
+            shares(GPW, "380 UDZIAŁÓW O ŁĄCZNEJ WARTOŚCI 190.000,00 ZŁ"),
+            shares(
+                {"nazwa": "KRAJOWY ZASÓB NIERUCHOMOŚCI Z SIEDZIBĄ W WARSZAWIE"},
+                "50 UDZIAŁÓW O ŁĄCZNEJ WARTOŚCI 25.000,00 ZŁ",
+            ),
+        ],
+    )
+    capital = {"wysokoscKapitaluZakladowego": {"wartosc": "500000,00"}}
+    odpis["odpis"]["dane"]["dzial1"]["kapital"] = capital
+
+    company = company_from_api_krs(NO_POSTAL_CODES, NO_TERYT, odpis, bielsko_biala())
+
+    assert stakes_of(company) == {"2461011": 57.0, "0000247533": 38.0, KZN: 5.0}
+
+
+def test_an_owner_whose_shares_the_odpis_does_not_give_has_no_stake():
+    company = company_from_api_krs(
+        NO_POSTAL_CODES,
+        NO_TERYT,
+        owned("0000044393", SPZOO, wspolnicy=[BIELSKO]),
+        bielsko_biala(),
+    )
+
+    assert stakes_of(company) == {"2461011": None}
+
+
+def test_a_gmina_s_stake_is_not_put_on_its_powiat():
+    """Two gminy called Kołobrzeg, in one powiat: the name says it is one of
+    them, and the powiat stands for either."""
+    rows = [
+        ("32", "08", None, None, "kołobrzeski"),
+        ("32", "08", "01", "1", "Kołobrzeg"),
+        ("32", "08", "02", "2", "Kołobrzeg"),
+    ]
+    jst = JstIndex.from_terc(
+        pd.DataFrame(rows, columns=["WOJ", "POW", "GMI", "RODZ", "NAZWA"])
+    )
+    odpis = owned("0000044393", SPZOO, wspolnicy=[{"nazwa": "GMINA KOŁOBRZEG"}])
+    odpis["odpis"]["dane"]["dzial1"]["wspolnicySpzoo"][0][
+        "czyPosiadaCaloscUdzialow"
+    ] = True
+
+    company = company_from_api_krs(NO_POSTAL_CODES, NO_TERYT, odpis, jst)
+
+    assert stakes_of(company) == {"3208": None}
+
+
+def test_a_feed_read_first_does_not_hide_the_stake():
+    """rejestr.io lists the subsidiary with no figure; the odpis has one."""
+    pipeline = CompaniesKRS()
+    for krs in ("0000247533", "0000044393"):
+        pipeline.add_company(KrsCompany(krs=krs))
+    pipeline.add_relation("0000247533", "0000044393")
+    pipeline.add_company(
+        KrsCompany(krs="0000044393", parents=[Owner("0000247533", None, share=38.0)])
+    )
+
+    [owner] = pipeline.companies["0000044393"].parents
+    assert (owner.krs, owner.share) == ("0000247533", 38.0)
+
+
+def test_the_treasury_named_first_is_the_owner_and_not_the_body_acting_for_it():
+    name = "SKARB PAŃSTWA, KTÓREGO PRAWA WYKONUJE KRAJOWY ZASÓB NIERUCHOMOŚCI"
+    company = company_from_api_krs(
+        NO_POSTAL_CODES,
+        NO_TERYT,
+        owned("0000918262", SPZOO, wspolnicy=[{"nazwa": name}]),
+        bielsko_biala(),
+    )
+
+    assert company is not None
+    assert company.parents == [Owner(krs=None, teryt=SKARB_PANSTWA)]
+
+
 def test_an_sa_with_several_shareholders_names_no_owner():
     # Karkonoska Agencja Rozwoju Regionalnego: no shareholder section at all
     assert not names_an_owner(owned("0000073772", SA))
@@ -1144,7 +1234,7 @@ def test_an_owner_entered_under_the_company_s_number_is_read_by_its_name():
     )
 
     assert company is not None
-    assert company.parents == []
+    assert company.parents == [Owner(krs=None, teryt=KOWR)]
     assert company.is_public
 
 
@@ -1205,8 +1295,8 @@ def test_a_company_on_the_treasury_list_carries_the_treasury_s_share():
 
     pipeline.compute_public_krss({})
 
-    shares = {krs: c.treasury_share for krs, c in pipeline.companies.items()}
-    assert shares == {"0000185947": "9.09", "0000000001": None, "0000000002": None}
+    listed = {krs: c.treasury_share for krs, c in pipeline.companies.items()}
+    assert listed == {"0000185947": "9.09", "0000000001": None, "0000000002": None}
 
 
 def test_a_companys_sources_are_listed_in_the_same_order_every_run():

@@ -727,15 +727,19 @@ EDGE_FIELDS = [
     # says when), and the day a seat was taken over from the list.
     "end_reason",
     "seat_from",
+    # An owner's stake, in per cent, which the company step sends when it
+    # differs.
+    "share",
     # Read only by the seat check: a seat somebody has removed is not a
     # competing claim, so the ingest writes the correct one over it. Every
     # other lookup counts a removed edge as present, the way `findEdge` does.
     "deleted",
 ]
 
-#: The edge columns that are booleans rather than strings, and the ones that
-#: are lists.
+#: The edge columns that are booleans rather than strings, the ones that are
+#: numbers and the ones that are lists.
 EDGE_BOOLEAN_FIELDS = frozenset({"deleted", "elected"})
+EDGE_NUMBER_FIELDS = frozenset({"share"})
 EDGE_LIST_FIELDS = frozenset({"member_parties", "backing_parties"})
 
 
@@ -798,7 +802,7 @@ class KorytaEdges(KorytaExport):
     dtype = {
         name: str
         for name in EDGE_FIELDS
-        if name not in EDGE_BOOLEAN_FIELDS | EDGE_LIST_FIELDS
+        if name not in EDGE_BOOLEAN_FIELDS | EDGE_NUMBER_FIELDS | EDGE_LIST_FIELDS
     }
     fields = EDGE_FIELDS
 

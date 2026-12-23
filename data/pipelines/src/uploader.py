@@ -12,7 +12,7 @@ import requests
 from tqdm import tqdm
 
 from analysis.interesting import Companies
-from analysis.payloads.company import add_seat_pay, split_owners
+from analysis.payloads.company import add_owners, add_seat_pay, split_owners
 from conductor import setup_context
 from entities.company import display_name, on_the_treasury_list
 from entities.company_bodies import supervisory_body
@@ -20,7 +20,6 @@ from entities.company_categories import categories_for
 from entities.composite import PersonScore
 from entities.person import is_pipeline_uid
 from scrapers.koryta.download import KorytaPeople, scores_on_pages
-from scrapers.map.jst import SKARB_PANSTWA
 from scrapers.stores import ProcessPolicy, iterate_pipeline_dict
 from stores.job_runs import ERRORS_KEPT, FinalState, JobRun
 from stores.koryta_login import TokenSource, token_source
@@ -787,22 +786,7 @@ class CompanyUploader(Uploader):
         # there has `parents` and nothing else, and one that comes through
         # `CompaniesPayloads` is the other way round.
         if "owners" not in payload and "owner_teryts" not in payload:
-            owners, owner_teryts = [], []
-            skarb_panstwa = False
-            for parent in payload.get("parents", []):
-                if not isinstance(parent, dict):
-                    continue
-                if parent.get("krs"):
-                    owners.append(parent["krs"])
-                elif parent.get("teryt") == SKARB_PANSTWA:
-                    # Not a territory, and the ingest must not look it up as
-                    # one. Same split `CompaniesPayloads` does.
-                    skarb_panstwa = True
-                elif parent.get("teryt"):
-                    owner_teryts.append(parent["teryt"])
-            payload["owners"] = owners
-            payload["owner_teryts"] = owner_teryts
-            payload["owner_skarb_panstwa"] = skarb_panstwa
+            add_owners(payload, payload.get("parents"))
         # Who set it up, where a public body did, on the same terms: a company
         # straight from `Companies` carries `founded_by` and no `founders`.
         if "founders" not in payload:

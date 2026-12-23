@@ -20,8 +20,9 @@ Owners are written the way an odpis writes them, so that `CompaniesKRS` treats
 them like one: a company by its KRS number becomes an ownership edge, which
 also carries the flag down to whatever it owns in turn (Grupa CZH's terminals,
 PZU Zdrowie's clinics, the KOWR breeding farms' Green Lab), and a gmina,
-powiat, województwo or the Treasury is resolved by name with `JstIndex`.
-A public body with neither (KOWR, KZN, PARP) is named for the record only.
+powiat, województwo or the Treasury is resolved by name with `JstIndex`, KOWR
+and KZN with `body_with_a_page`. A public body with none of them (PARP) is named
+for the record only.
 
 Every company here is public by the site's rule - any public stake, minority
 included - so `CompaniesKRS` marks it public whatever the owners resolve to.
@@ -45,6 +46,8 @@ class ResearchedOwner:
     #: by, and the record of who a company is.
     name: str
     krs: str | None = None
+    #: As the source gives it. One in per cent goes with the owner
+    #: (`stakes.percent`), any other ("200 shares", ">90%") is for the record.
     share: str | None = None
 
 
@@ -567,9 +570,9 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
         "https://sokolowpodlaski.biuletyn.net/fls/bip_pliki/2024_05/BIPF61907B9381704Z/Informacja-dodatkowa__korekta_2022.pdf",
     ),
     # GÓRNIK ZABRZE: the city sold the club to LP Holding in 2026 and kept one
-    # share, with a seat on the supervisory board.
+    # share of 1,264,282, with a seat on the supervisory board.
     "0000106227": Researched(
-        (ResearchedOwner("MIASTO ZABRZE", share="1 share"),),
+        (ResearchedOwner("MIASTO ZABRZE", share="0.0000790963%"),),
         "https://cms.law/en/pol/news-information/cms-advises-city-of-zabrze-on-gornik-zabrze-privatisation",
     ),
     # WIELKOPOLSKA SIEĆ SZEROKOPASMOWA: the voivodeship's after INEA took up new
@@ -1015,9 +1018,9 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
         "https://eurobuildcee.com/news/19658-mars-polubil-deweloperke",
     ),
     # VEOLIA ENERGIA WARSZAWA, the city's SPEC until 2011: the city kept one
-    # share. Veolia Mała Kogeneracja Warszawa 1 follows it.
+    # share of 7,213,991. Veolia Mała Kogeneracja Warszawa 1 follows it.
     "0000146143": Researched(
-        (ResearchedOwner("MIASTO STOŁECZNE WARSZAWA", share="1 share"),),
+        (ResearchedOwner("MIASTO STOŁECZNE WARSZAWA", share="0.000013862%"),),
         "https://energiadlawarszawy.pl/kim-jestesmy/dla-akcjonariuszy/",
     ),
     # BESKIDZKI HURT TOWAROWY: the city's report on 2025, p. 76; the Treasury's

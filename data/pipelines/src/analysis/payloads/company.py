@@ -1,4 +1,5 @@
 import argparse
+import dataclasses
 from collections import Counter
 from functools import cached_property
 
@@ -13,7 +14,9 @@ from entities.company_categories import categories_for
 from scrapers.koryta.download import KorytaCompanies
 from scrapers.krs.list import CompaniesKRS
 from scrapers.krs.odpis_history import KrsOdpisEntries
+from scrapers.krs.public_bodies import KOWR, KZN
 from scrapers.krs.researched_owners import seat_pay
+from scrapers.krs.stakes import percent
 from scrapers.map.jst import SKARB_PANSTWA
 from scrapers.stores import Context, Pipeline
 
@@ -95,6 +98,30 @@ def add_seat_pay(payload: dict, krs: object) -> None:
         payload["paid_seats_reason"] = pay.reason
 
 
+#: The bodies that own companies outside KRS and TERYT, under the names
+#: `Owner.teryt` holds. The ingest knows each one's page (`OWNER_BODIES` in
+#: company.post.ts).
+OWNER_BODIES = (SKARB_PANSTWA, KOWR, KZN)
+
+
+def owner_rows(entries: object) -> list[dict]:
+    """The owners an output lists that name anybody, each as a dict."""
+    if hasattr(entries, "tolist"):  # a numpy array, off a frame
+        entries = entries.tolist()
+    if not isinstance(entries, list):
+        return []
+    rows = [dataclasses.asdict(e) if isinstance(e, Owner) else e for e in entries]
+    return [r for r in rows if isinstance(r, dict) and (r.get("krs") or r.get("teryt"))]
+
+
+def owner_key(entry: dict) -> str:
+    """What a payload names an owner by: its KRS number, its TERYT code, or its
+    name among `OWNER_BODIES`."""
+    if entry.get("krs"):
+        return str(entry["krs"]).zfill(10)
+    return str(entry["teryt"])
+
+
 def split_owners(entries: object) -> tuple[list[str], list[str], bool]:
     """Owners as the ingest takes them: KRS numbers, TERYT codes, the Treasury.
 
@@ -112,22 +139,37 @@ def split_owners(entries: object) -> tuple[list[str], list[str], bool]:
     krss: list[str] = []
     teryts: list[str] = []
     skarb_panstwa = False
-    if hasattr(entries, "tolist"):  # a numpy array, off a frame
-        entries = entries.tolist()
-    if not isinstance(entries, list):
-        return krss, teryts, skarb_panstwa
-    for entry in entries:
-        if isinstance(entry, Owner):
-            entry = {"krs": entry.krs, "teryt": entry.teryt}
-        if not isinstance(entry, dict):
-            continue
+    for entry in owner_rows(entries):
+        key = owner_key(entry)
         if entry.get("krs"):
-            krss.append(str(entry["krs"]).zfill(10))
-        elif entry.get("teryt") == SKARB_PANSTWA:
+            krss.append(key)
+        elif key == SKARB_PANSTWA:
             skarb_panstwa = True
-        elif entry.get("teryt"):
-            teryts.append(str(entry["teryt"]))
+        elif key not in OWNER_BODIES:
+            teryts.append(key)
     return krss, teryts, skarb_panstwa
+
+
+def add_owners(payload: dict, parents: object) -> None:
+    """Who owns the company, and with what stake.
+
+    The stakes go beside the owners, by the same names, and only the stated
+    ones: an owner without one the site lists as it did before it knew any.
+    """
+    payload["owners"], payload["owner_teryts"], payload["owner_skarb_panstwa"] = (
+        split_owners(parents)
+    )
+    rows = owner_rows(parents)
+    bodies = [owner_key(row) for row in rows if owner_key(row) in (KOWR, KZN)]
+    if bodies:
+        payload["owner_bodies"] = bodies
+    shares: dict[str, float] = {}
+    for row in rows:
+        share = percent(row.get("share"))
+        if share is not None:
+            shares.setdefault(owner_key(row), share)
+    if shares:
+        payload["owner_shares"] = shares
 
 
 def wiki_categories(row: dict) -> list[str]:
@@ -243,7 +285,8 @@ def company_payload(row: dict, krs: str) -> dict:
     # not a territory and the ingest must not look it up as one - see
     # `company_from_api_krs`. Split out into a flag the ingest resolves
     # to the site's own "Skarb Panstwa" node.
-    owners, owner_teryts, skarb_panstwa = split_owners(row.get("parents"))
+    owners: dict = {}
+    add_owners(owners, row.get("parents"))
     founders, founder_teryts, founder_skarb_panstwa = split_owners(
         row.get("founded_by")
     )
@@ -261,9 +304,7 @@ def company_payload(row: dict, krs: str) -> dict:
             name=register_name,
         ),
         "supervisory_body": supervisory_body(form),
-        "owners": owners,
-        "owner_teryts": owner_teryts,
-        "owner_skarb_panstwa": skarb_panstwa,
+        **owners,
         # Who set it up, where a public body did, split the same way.
         # The ingest draws these as ownership edges marked `founder`,
         # which the site lists under „Właściciele” as the founder.
@@ -326,6 +367,9 @@ class CompaniesPayloads(Pipeline):
     be left out too, because the endpoint allocated a random id per edge and
     re-running duplicated them; it now derives the id from the link itself and
     skips edges that already exist, so this is safe to re-run.
+
+    Beside the owners go `owner_shares`, the stake each holds where somebody
+    states it (`add_owners`).
 
     Where `Companies` matched the company's own Polish Wikipedia article, the
     payload carries its address as `wikipedia`, which the site links from the
@@ -431,6 +475,7 @@ class CompaniesPayloads(Pipeline):
         with_owners = sum(1 for p in payloads if p["owners"])
         with_jst = sum(1 for p in payloads if p["owner_teryts"])
         with_skarb = sum(1 for p in payloads if p["owner_skarb_panstwa"])
+        with_shares = sum(1 for p in payloads if p.get("owner_shares"))
         with_wikipedia = sum(1 for p in payloads if p.get("wikipedia"))
         with_founder = sum(
             1
@@ -441,8 +486,8 @@ class CompaniesPayloads(Pipeline):
             f"Emitting {len(payloads)} company payloads "
             f"({with_teryt} with a TERYT code, {with_owners} with a company "
             f"owner, {with_jst} with a JST owner, {with_skarb} owned by the "
-            f"Treasury, {with_founder} with a public founder, {with_wikipedia} "
-            f"with a Wikipedia article)"
+            f"Treasury, {with_shares} with an owner's stake, {with_founder} "
+            f"with a public founder, {with_wikipedia} with a Wikipedia article)"
         )
         if not payloads:
             return pd.DataFrame(
@@ -458,6 +503,8 @@ class CompaniesPayloads(Pipeline):
                     "owners",
                     "owner_teryts",
                     "owner_skarb_panstwa",
+                    "owner_bodies",
+                    "owner_shares",
                     "founders",
                     "founder_teryts",
                     "founder_skarb_panstwa",

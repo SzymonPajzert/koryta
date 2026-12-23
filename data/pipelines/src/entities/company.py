@@ -1,7 +1,7 @@
 """Data classes for representing companies and KRS entities."""
 
 import re
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from functools import cache
 from pathlib import Path
 from typing import Literal, Optional
@@ -30,6 +30,22 @@ class Owner:
     #: the `udziałowcy` of the company's Wikipedia article, which `Companies`
     #: falls back to only where the register names no owner at all.
     source: Literal["wiki"] | None = None
+    #: The stake in per cent, None where nobody states it
+    #: (`scrapers.krs.stakes`). It takes no part in whether two owners are one:
+    #: the site keeps one relation per pair.
+    share: float | None = field(default=None, compare=False)
+
+
+def add_owner(owners: list[Owner], owner: Owner) -> bool:
+    """Lists `owner`, unless it is there already, in which case it lends the
+    one there a stake it lacks. Returns whether it was new."""
+    for i, known in enumerate(owners):
+        if known == owner:
+            if known.share is None and owner.share is not None:
+                owners[i] = replace(known, share=owner.share)
+            return False
+    owners.append(owner)
+    return True
 
 
 #: The commercial company forms, spelled out, as a name in the register ends

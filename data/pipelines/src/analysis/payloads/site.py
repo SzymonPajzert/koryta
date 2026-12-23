@@ -32,6 +32,9 @@ import regex
 from entities.company_categories import REGISTER_FACTS
 from entities.kbw import UNKNOWN_END_REASON
 from scrapers.koryta.download import KorytaEdges, KorytaNodes
+from scrapers.krs.public_bodies import KOWR, KZN
+from scrapers.krs.stakes import UDZIAL_LIMIT, percent
+from scrapers.map.jst import SKARB_PANSTWA
 from scrapers.pkw.elections import OTHER_PARTY, party_key, party_sort_key
 from scrapers.stores import Context
 from util.polish import (
@@ -249,6 +252,8 @@ NEW_COMPANY = "company not on koryta.pl"
 COMPANY_FIELDS = "company node learns a field"
 COMPANY_UNAPPROVED = "company node has no approved revision"
 NEW_OWNER = "owner link not stored"
+SMALL_STAKE = "owner link moves to or from 10%"
+OWNER_STAKE = "owner link learns the stake"
 NEW_FOUNDER = "founder link not stored"
 NEW_SEAT = "seat not stored"
 
@@ -257,6 +262,14 @@ NEW_SEAT = "seat not stored"
 #: in `frontend/server/api/ingest/company.post.ts`, where the comment explains
 #: why a document id cannot travel in a payload.
 SKARB_PANSTWA_NODE_ID = "qMsAXmM5nDGNdUqmQpWR"
+
+#: The site's own nodes for the owners outside both registers, by the name a
+#: payload gives them. Mirrors `OWNER_BODIES` in the same file.
+OWNER_BODY_NODES = {
+    SKARB_PANSTWA: SKARB_PANSTWA_NODE_ID,
+    KOWR: "etKUYxK5UkYlmPrysKX6",
+    KZN: "ndXpZ7SVpZkqr79yiyhO",
+}
 
 Edge = dict[str, typing.Any]
 
@@ -482,6 +495,27 @@ def mandate_end(
         if end <= start or end <= day:
             return None
     return end
+
+
+def _shares(stakes: typing.Any) -> dict[str, float]:
+    """A payload's `owner_shares`, less what a frame filled in."""
+    if not isinstance(stakes, dict):
+        return {}
+    read = {str(key): percent(share) for key, share in stakes.items()}
+    return {key: share for key, share in read.items() if share is not None}
+
+
+def _stake_change(stored: list[dict], share: float | None) -> str | None:
+    """Why the ingest would write a stake onto the ownership edges of a pair:
+    it differs from the stored one, or there is none. None where it would not:
+    the payload gives none, or the edge was removed."""
+    live = [percent(e.get("share")) for e in stored if e.get("deleted") != 1]
+    if share is None or not live or share in live:
+        return None
+    before = live[0]
+    small = share <= UDZIAL_LIMIT
+    was_small = before is not None and before <= UDZIAL_LIMIT
+    return SMALL_STAKE if small != was_small else OWNER_STAKE
 
 
 def field(edge: typing.Mapping[str, typing.Any], name: str) -> typing.Any:
@@ -1542,19 +1576,29 @@ class SiteSnapshot:
     def _owner_changes(
         self, company_id: str, payload: typing.Mapping[str, typing.Any]
     ) -> list[str]:
-        """The ownership edges the upload would draw and the site has not.
+        """The ownership edges the upload would draw and the site has not, and
+        the ones whose stake it would write.
 
         An owner the site does not hold a node for is skipped by the ingest
         rather than created, so it is not a change: the register names 238
         companies as shareholders that koryta.pl does not track, and a TERYT
         the region ingest has not reached yet resolves to nothing.
         """
-        sources = self._owner_nodes(
+        shares = _shares(payload.get("owner_shares"))
+        owners = self._owner_nodes(
             payload.get("owners"),
             payload.get("owner_teryts"),
             payload.get("owner_skarb_panstwa"),
+            payload.get("owner_bodies"),
         )
-        return [NEW_OWNER for source in sources if not self._owns(source, company_id)]
+        reasons = []
+        for source, key in owners.items():
+            stored = self.edges.get((source, company_id, "owns"))
+            if not stored:
+                reasons.append(NEW_OWNER)
+            elif key and (reason := _stake_change(stored, shares.get(key))):
+                reasons.append(reason)
+        return reasons
 
     def _founder_changes(
         self, company_id: str, payload: typing.Mapping[str, typing.Any]
@@ -1573,26 +1617,39 @@ class SiteSnapshot:
         return [NEW_FOUNDER for source in sources if not self._owns(source, company_id)]
 
     def _owner_nodes(
-        self, krss: typing.Any, teryts: typing.Any, skarb_panstwa: typing.Any
-    ) -> list[str]:
-        """The site's nodes behind a payload's owners, each once, in order.
+        self,
+        krss: typing.Any,
+        teryts: typing.Any,
+        skarb_panstwa: typing.Any,
+        bodies: typing.Any = None,
+    ) -> dict[str, str | None]:
+        """The site's nodes behind a payload's owners, each once, in order,
+        with the name the payload gives the owner - or None on a powiat that
+        only stands in for its gmina, onto which the ingest writes nothing of
+        the gmina's.
 
-        `createEdge` keeps its own set of the ids a request has already added,
+        `drawOwner` keeps its own set of the ids a request has already added,
         because nothing is committed until the end and a payload naming one
         owner twice would otherwise write the link twice over.
         """
-        sources: list[str] = []
+        sources: dict[str, str | None] = {}
         for owner_krs in _as_list(krss):
             owner_id = self.companies.get(str(owner_krs))
             if owner_id:
-                sources.append(owner_id)
-        if skarb_panstwa and SKARB_PANSTWA_NODE_ID in self.node_ids:
-            sources.append(SKARB_PANSTWA_NODE_ID)
-        for owner_teryt in _as_list(teryts):
-            region_id = self._region_by_teryt(str(owner_teryt))
-            if region_id:
-                sources.append(region_id)
-        return list(dict.fromkeys(sources))
+                sources.setdefault(owner_id, str(owner_krs))
+        for body in [*([SKARB_PANSTWA] if skarb_panstwa else []), *_as_list(bodies)]:
+            body_id = OWNER_BODY_NODES.get(str(body))
+            if body_id in self.node_ids:
+                sources.setdefault(str(body_id), str(body))
+        stand_ins = []
+        for owner_teryt in map(str, _as_list(teryts)):
+            if region_id := self._region(owner_teryt):
+                sources.setdefault(region_id, owner_teryt)
+            elif region_id := self._region_by_teryt(owner_teryt):
+                stand_ins.append(region_id)
+        for region_id in stand_ins:
+            sources.setdefault(region_id, None)
+        return sources
 
     def _owns(self, source: str, company_id: str) -> bool:
         return self._edge_exists(source, company_id, "owns")
@@ -1652,15 +1709,11 @@ class SiteSnapshot:
         is what the ingest does - the region pipeline mints `teryt<code>`, but
         a region node written before it carries the code as a field only.
         """
-        candidates = [teryt, teryt[:4]] if len(teryt) > 4 else [teryt]
-        for code in candidates:
-            node_id = f"teryt{code}"
-            if node_id in self.node_ids:
-                return node_id
-            found = self.regions.get(code)
-            if found:
-                return found
-        return None
+        return self._region(teryt) or self._region(teryt[:4])
+
+    def _region(self, code: str) -> str | None:
+        node_id = f"teryt{code}"
+        return node_id if node_id in self.node_ids else self.regions.get(code)
 
     def _employment_changes(
         self,

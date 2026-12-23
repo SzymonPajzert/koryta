@@ -259,6 +259,12 @@ def classify(name: str) -> tuple[Level | None, str | None, str]:
     return None, None, text
 
 
+def rounded_up(name: str, teryt: str) -> bool:
+    """Whether `teryt`, which `JstIndex.resolve` gave for `name`, is only the
+    powiat of two gminy that share the name, and not the owner's own code."""
+    return classify(name)[0] == "gmina" and len(teryt) == 4
+
+
 def _key(name: str) -> str:
     """A normalised name without its hyphens, which the register leaves out or
     spaces apart: "KRYNICA ZDRÓJ", "STRZELECKO - DREZDENECKI"."""

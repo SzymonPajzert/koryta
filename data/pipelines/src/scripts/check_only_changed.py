@@ -42,7 +42,7 @@ import sys
 import typing
 
 from analysis.payloads.site import (
-    SKARB_PANSTWA_NODE_ID,
+    OWNER_BODY_NODES,
     SiteSnapshot,
     _as_list,
     edge_identity,
@@ -51,6 +51,7 @@ from analysis.payloads.site import (
 from analysis.payloads.site import field as stored_value
 from conductor import setup_context
 from scrapers.koryta.download import KorytaEdges, KorytaNodes
+from scrapers.map.jst import SKARB_PANSTWA
 
 #: How many names to show per reason. Enough to look one up, short enough to
 #: read - a reason that is a real drift will be thousands of rows, and three of
@@ -76,6 +77,7 @@ class Implied:
         self.krs_of = {node: krs for krs, node in snapshot.companies.items()}
         self.teryt_of = {node: teryt for teryt, node in snapshot.regions.items()}
         self.url_of = {node: url for url, node in snapshot.articles.items()}
+        self.body_of = {node: name for name, node in OWNER_BODY_NODES.items()}
 
     @staticmethod
     def _year(stored: typing.Mapping) -> str | None:
@@ -140,14 +142,18 @@ class Implied:
     def company(self, node: dict) -> dict:
         node_id = str(node["id"])
 
-        owners, owner_teryts, skarb = [], [], False
-        for source, _ in self.into[(node_id, "owns")]:
-            if source == SKARB_PANSTWA_NODE_ID:
-                skarb = True
-            elif source in self.krs_of:
-                owners.append(self.krs_of[source])
-            elif source in self.teryt_of:
-                owner_teryts.append(self.teryt_of[source])
+        named: dict[str, list[str]] = {"krs": [], "teryt": [], "body": []}
+        shares = {}
+        for source, stored in self.into[(node_id, "owns")]:
+            for kind, names in (
+                ("body", self.body_of),
+                ("krs", self.krs_of),
+                ("teryt", self.teryt_of),
+            ):
+                if source in names:
+                    named[kind].append(names[source])
+                    shares[names[source]] = stored_value(stored, "share")
+                    break
 
         seat = None
         for source, stored in self.into[(node_id, "seat")]:
@@ -166,9 +172,11 @@ class Implied:
             "supervisory_body": node.get("supervisoryBody") or "",
             # The same for whether a seat is paid: "" clears the pair.
             **_paid_seats(node),
-            "owners": owners,
-            "owner_teryts": owner_teryts,
-            "owner_skarb_panstwa": skarb,
+            "owners": named["krs"],
+            "owner_teryts": named["teryt"],
+            "owner_skarb_panstwa": SKARB_PANSTWA in named["body"],
+            "owner_bodies": [b for b in named["body"] if b != SKARB_PANSTWA],
+            "owner_shares": shares,
         }
         for stored_key, payload_key in (
             ("legalForm", "legal_form"),

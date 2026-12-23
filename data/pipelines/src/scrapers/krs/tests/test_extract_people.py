@@ -492,6 +492,11 @@ def odpis(krs: str, date: str, layout: str) -> str:
     return f"hostname=api-krs.ms.gov.pl/api/krs/OdpisAktualny/{krs}/date={date}"
 
 
+def of_register(register: str, **fields) -> dict:
+    """An odpis aktualny, with no more than says which register it is of."""
+    return {"odpis": {"naglowekA": {"rejestr": register}}, **fields}
+
+
 @pytest.mark.parametrize("reverse", [False, True], ids=["listing", "reversed"])
 def test_crawls_come_out_in_the_order_a_listing_gives_them(context, reverse):
     """A query crawled under both layouts sorts under each in a different place.
@@ -501,13 +506,13 @@ def test_crawls_come_out_in_the_order_a_listing_gives_them(context, reverse):
     same crawls chosen, 20,999 of them, in a different order.
     """
     crawls: dict[str, dict | str] = {
-        odpis("0000028428", "2025-09-01", "date-last"): {"a": 1},
-        odpis("0000028428", "2025-10-27", "date-first"): {"a": 2},
-        odpis("0000033577", "2025-10-27", "date-first"): {"a": 3},
-        odpis("0000005790", "2025-10-27", "date-first"): {"a": 4},
+        odpis("0000028428", "2025-09-01", "date-last"): of_register("RejP", a=1),
+        odpis("0000028428", "2025-10-27", "date-first"): of_register("RejP", a=2),
+        odpis("0000033577", "2025-10-27", "date-first"): of_register("RejP", a=3),
+        odpis("0000005790", "2025-10-27", "date-first"): of_register("RejS", a=4),
         # A failed crawl is not where a listing meets its query.
         odpis("0000046134", "2026-02-01", "date-last"): "",
-        odpis("0000046134", "2025-10-27", "date-first"): {"a": 5},
+        odpis("0000046134", "2025-10-27", "date-first"): of_register("RejP", a=5),
     }
     arrival = sorted(crawls, reverse=reverse)
     ctx, _ = context({name: crawls[name] for name in arrival})
@@ -516,6 +521,58 @@ def test_crawls_come_out_in_the_order_a_listing_gives_them(context, reverse):
     seen = [name for name, _ in CompaniesKRS().iterate_blobs(ctx, "api-krs.ms.gov.pl")]
 
     assert seen == [f"{BUCKET}/{n}" for n in latest_crawls(listing, lambda n: n)]
+
+
+#: What the register a company is not in answers.
+NOT_FOUND = {"title": "Not Found", "status": 404}
+
+
+@pytest.mark.parametrize("reverse", [False, True], ids=["listing", "reversed"])
+@pytest.mark.parametrize(
+    ("crawls", "expected"),
+    [
+        # SANDECJA: the club's owner until November, asked for with no register,
+        # stood beside the one it was sold to.
+        (
+            {
+                "date=2026-05-27": of_register("RejP"),
+                "?rejestr=P/date=2026-12-05": of_register("RejP"),
+                "?rejestr=S/date=2026-12-05": NOT_FOUND,
+            },
+            ["?rejestr=P/date=2026-12-05"],
+        ),
+        # A foundation that runs a business: each register has a part of it.
+        (
+            {
+                "date=2026-05-27": of_register("RejS"),
+                "?rejestr=P/date=2026-08-20": of_register("RejP"),
+                "?rejestr=S/date=2026-08-20": of_register("RejS"),
+            },
+            ["?rejestr=P/date=2026-08-20", "?rejestr=S/date=2026-08-20"],
+        ),
+        # Struck off since: its last odpis stands.
+        (
+            {
+                "date=2026-02-13": of_register("RejP"),
+                "?rejestr=P/date=2026-08-20": of_register("RejP"),
+                "?rejestr=P/date=2026-10-03": NOT_FOUND,
+            },
+            ["?rejestr=P/date=2026-08-20"],
+        ),
+    ],
+    ids=["two addresses", "two registers", "struck off"],
+)
+def test_the_newest_odpis_wins_whatever_address_it_was_asked_at(
+    context, crawls, expected, reverse
+):
+    company = "hostname=api-krs.ms.gov.pl/api/krs/OdpisAktualny/0000681221"
+    ctx, _ = context(
+        {f"{company}/{at}": crawls[at] for at in sorted(crawls, reverse=reverse)}
+    )
+
+    seen = [name for name, _ in CompaniesKRS().iterate_blobs(ctx, "api-krs.ms.gov.pl")]
+
+    assert seen == [f"{BUCKET}/{company}/{at}" for at in expected]
 
 
 # ─── who owns whom ─────────────────────────────────────────

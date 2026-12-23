@@ -65,8 +65,8 @@ from scrapers.krs.register import (
     STATUS_OK,
     STATUS_STRUCK_OFF,
     KRSRegisterEntries,
-    owner_share,
 )
+from scrapers.krs.stakes import owner_share
 from scrapers.map.jst import SKARB_PANSTWA, JstIndex
 from scrapers.map.teryt import Jst
 from scrapers.stores import Context, Pipeline

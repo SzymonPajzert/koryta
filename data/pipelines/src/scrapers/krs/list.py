@@ -9,7 +9,7 @@ from typing import Type
 import pandas as pd
 from pandas import DataFrame
 
-from entities.company import KRS, Owner, Source, short_name
+from entities.company import KRS, Owner, Source, add_owner, short_name
 from entities.company import Company as KrsCompany
 from entities.person import KRS as KrsPerson
 from entities.person import PERSON_FEED
@@ -35,7 +35,7 @@ from scrapers.krs.odpis_history import (
     PeselKeyMissing,
 )
 from scrapers.krs.organs import supervision_kind
-from scrapers.krs.public_bodies import public_body
+from scrapers.krs.public_bodies import body_with_a_page, public_body
 from scrapers.krs.researched_owners import (
     FUND_HOLDERS,
     PUBLIC_FOUNDERS,
@@ -43,7 +43,8 @@ from scrapers.krs.researched_owners import (
     RESEARCHED_OWNERS,
     ResearchedOwner,
 )
-from scrapers.map.jst import AMBIGUOUS, SKARB_PANSTWA, JstIndex
+from scrapers.krs.stakes import amount, percent, register_stakes
+from scrapers.map.jst import AMBIGUOUS, SKARB_PANSTWA, JstIndex, rounded_up
 from scrapers.map.postal_codes import PostalCodes
 from scrapers.map.teryt import Jst, Teryt, normalize_unit_name
 from scrapers.stores import CloudStorage, Context, Pipeline, ProcessPolicy
@@ -406,6 +407,25 @@ def posts_from_person_feeds(
     return rows
 
 
+#: Which of KRS's two registers an odpis aktualny is of.
+_REGISTER = re.compile(r'"rejestr"\s*:\s*"(Rej[PS])"')
+
+
+def crawled(subject: str, content: str) -> str | None:
+    """What a crawl is one of, for telling the newest: its query, and for an
+    odpis aktualny the company and the register it is of.
+
+    The same odpis was asked for at two addresses, without the register until
+    June 2026 and with it since, and a foundation that runs a business has one
+    in each register. None for "Not Found", the answer for a register the
+    company is not in, or no longer is: the odpis before it stands.
+    """
+    if "/OdpisAktualny/" not in subject:
+        return subject
+    register = _REGISTER.search(content)
+    return f"{subject.split('/?', maxsplit=1)[0]}/{register[1]}" if register else None
+
+
 def is_owned_by_queried(item: dict, unknown: typing.Counter[str] | None = None) -> bool:
     """Whether this rejestr.io entry is a company the queried one owns.
 
@@ -639,8 +659,7 @@ class CompaniesKRS(Pipeline[KrsCompany]):
                 existing.supervisory_organ or company.supervisory_organ
             )
             for owner in company.parents:
-                if owner not in existing.parents:
-                    existing.parents.append(owner)
+                add_owner(existing.parents, owner)
             self.companies[krs_id] = existing
         else:
             self.companies[company.krs] = company
@@ -674,7 +693,7 @@ class CompaniesKRS(Pipeline[KrsCompany]):
             return
         if parent in self.companies and child in self.companies:
             self.companies[parent].children.append(child)
-            self.companies[child].parents.append(Owner(krs=parent, teryt=None))
+            add_owner(self.companies[child].parents, Owner(krs=parent, teryt=None))
         elif child not in self.companies:
             self.add_awaiting(child, (parent, child))
         elif parent not in self.companies:
@@ -696,7 +715,7 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         and the choice has to be complete before anything is yielded - unlike
         `extract_people`, `add_company` merges, so a crawl yielded cannot be
         taken back when a newer one turns up. What is held until then is the
-        newest crawl of each query, ~180 MB for rejestr.io.
+        newest crawl of each query (`crawled`), ~180 MB for rejestr.io.
         """
         newest: dict[str, tuple[str, str, str]] = {}
         # Where a listing first meets each query: the smallest name among its
@@ -710,21 +729,19 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         # under each in a different place.
         listed_at: dict[str, str] = {}
         for url, blob in ctx.io.read_many(CloudStorage(prefix=f"hostname={hostname}")):
-            subject, date = split_crawl_date(url)
-            seen = newest.get(subject)
-            # Same day under both layouts: the one a listing meets first wins.
-            if seen is not None and (date, seen[1]) <= (seen[0], url):
-                if url < listed_at[subject] and blob.read_string() != "":
-                    listed_at[subject] = url
-                continue
+            query, date = split_crawl_date(url)
             content = blob.read_string()
-            if content == "":
+            subject = crawled(query, content)
+            if content == "" or subject is None:
                 # A crawl that failed is stored as a zero-byte object. Nothing
                 # is recorded for it, so the crawl before it stands: the newest
                 # crawl of a company may be the failed one, and taking it and
                 # then skipping it loses the company altogether.
                 continue
-            newest[subject] = (date, url, content)
+            seen = newest.get(subject)
+            # Same day under both layouts: the one a listing meets first wins.
+            if seen is None or (date, seen[1]) > (seen[0], url):
+                newest[subject] = (date, url, content)
             listed_at[subject] = min(listed_at.get(subject, url), url)
         for subject in sorted(newest, key=listed_at.__getitem__):
             _, url, content = newest[subject]
@@ -924,21 +941,27 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         """Make `company` public if `name` is a public owner; whether it was one.
 
         The reading `company_from_api_krs` gives an owner without a KRS number,
-        and the edge it draws: a government's TERYT code, or the Treasury's
-        sentinel. The company's own województwo settles a name two units
-        share, as `add_researched_owners` does.
+        and the edge it draws (`owner_outside_krs`).
         """
-        seat = (company.teryt_code or "")[:2] or None
-        index = self.jst_index
-        resolved = index.resolve(name, seat) if index is not None else None
+        resolved = self.owner_outside_krs(name, company)
         if resolved and resolved != AMBIGUOUS:
-            owner = Owner(krs=None, teryt=resolved)
-            if owner not in company.parents:
-                company.parents.append(owner)
+            add_owner(company.parents, Owner(krs=None, teryt=resolved))
         elif not resolved and not public_body(name):
             return False
         company.is_public = True
         return True
+
+    def owner_outside_krs(self, name: str, company: KrsCompany) -> str | None:
+        """What `Owner.teryt` holds for an owner of `company` named `name`.
+
+        A government's TERYT code, the Treasury's sentinel, or KOWR's or KZN's;
+        `AMBIGUOUS` for a name two units share, where the company's own
+        województwo does not settle it; None for anybody else.
+        """
+        seat = (company.teryt_code or "")[:2] or None
+        index = self.jst_index
+        resolved = index.resolve(name, seat) if index is not None else None
+        return resolved or body_with_a_page(name)
 
     def add_owners_by_regon(self) -> int:
         """Join a company to an owner the register names by REGON, not KRS.
@@ -978,9 +1001,10 @@ class CompaniesKRS(Pipeline[KrsCompany]):
 
         A company by its KRS number is joined like an owner the register names,
         so it carries the flag down to whatever the company owns; a gmina,
-        powiat, województwo or the Treasury becomes a `teryt` owner, as
-        `company_from_api_krs` makes one. A company the crawl does not describe
-        is left out rather than waited on. Returns how many it marked.
+        powiat, województwo, the Treasury, KOWR or KZN becomes a `teryt` owner,
+        as `company_from_api_krs` makes one. The stake is the table's where the
+        register gives none. A company the crawl does not describe is left out
+        rather than waited on. Returns how many it marked.
         """
         marked = 0
         for krs, researched in RESEARCHED_OWNERS.items():
@@ -990,21 +1014,22 @@ class CompaniesKRS(Pipeline[KrsCompany]):
             company.is_public = True
             marked += 1
             for owner in researched.owners:
+                share = percent(owner.share)
                 if owner.krs is not None:
-                    known = owner.krs in self.companies
-                    if known and Owner(owner.krs, None) not in company.parents:
+                    if owner.krs not in self.companies:
+                        continue
+                    if Owner(owner.krs, None) not in company.parents:
                         self.add_relation(owner.krs, krs)
-                    continue
-                if self.jst_index is None:
+                    add_owner(company.parents, Owner(owner.krs, None, share=share))
                     continue
                 # The company's own województwo settles a name two units share,
                 # as it does for an odpis: Powiat Świdnicki is in two of them.
-                seat = (company.teryt_code or "")[:2] or None
-                resolved = self.jst_index.resolve(owner.name, seat)
+                resolved = self.owner_outside_krs(owner.name, company)
                 if resolved is None or resolved == AMBIGUOUS:
                     continue
-                if Owner(krs=None, teryt=resolved) not in company.parents:
-                    company.parents.append(Owner(krs=None, teryt=resolved))
+                if rounded_up(owner.name, resolved):
+                    share = None
+                add_owner(company.parents, Owner(None, resolved, share=share))
         return marked
 
     def add_public_founders(self) -> int:
@@ -1532,7 +1557,9 @@ def company_from_api_krs(  # noqa: PLR0915
         wspolnicy = dzial1.get("wspolnicySpzoo", []) + dzial1.get(
             "jedynyAkcjonariusz", []
         )
-        for w in wspolnicy:
+        kapital = (dzial1.get("kapital") or {}).get("wysokoscKapitaluZakladowego")
+        stakes = register_stakes(wspolnicy, amount((kapital or {}).get("wartosc")))
+        for w, share in zip(wspolnicy, stakes):
             if "nazwa" not in w:
                 continue
 
@@ -1550,7 +1577,7 @@ def company_from_api_krs(  # noqa: PLR0915
                 # resolves that to the node. It deliberately does not travel as
                 # a KRS number: `findCompanyByKRS` 404s on a sentinel, and one
                 # 404 used to abort the whole upload.
-                owners.append(Owner(krs=None, teryt=SKARB_PANSTWA))
+                add_owner(owners, Owner(None, SKARB_PANSTWA, share=share))
                 is_public = True
                 continue
             if resolved == AMBIGUOUS:
@@ -1559,21 +1586,25 @@ def company_from_api_krs(  # noqa: PLR0915
                 # certainly *a* gmina - but no edge can be drawn to one.
                 is_public = True
                 continue
+            resolved = resolved or body_with_a_page(w["nazwa"])
             if resolved:
-                owners.append(Owner(krs=None, teryt=resolved))
+                if rounded_up(w["nazwa"], resolved):
+                    # A gmina's stake is not its powiat's.
+                    share = None
+                add_owner(owners, Owner(None, resolved, share=share))
                 is_public = True
                 continue
 
             parent_krs = owner_krs(w, krs)
             if parent_krs:
-                owners.append(Owner(krs=parent_krs, teryt=None))
+                add_owner(owners, Owner(parent_krs, None, share=share))
                 continue
 
             if public_body(w["nazwa"]):
                 # A union of gminas, the metropolis, or a state agency, fund or
-                # bank: public, with neither a region nor a KRS number to draw
-                # an edge to. Wodociągi Kieleckie (a union of gminas) and the
-                # KOWR stud farms read as private without it.
+                # bank: public, with neither a region, a KRS number nor a page
+                # to draw an edge to. Wodociągi Kieleckie (a union of gminas)
+                # reads as private without it.
                 is_public = True
             elif owner_regon(w) in public_owner_regons:
                 # Any other owner with no KRS number, which the register names
@@ -1690,9 +1721,9 @@ def names_an_owner(data: dict, jst: "JstIndex | None" = None) -> bool:
     when it lists nobody: the register publishes the shareholders of a spolka
     akcyjna only when there is exactly one, so that is every SA with several,
     and every association and foundation too. Also False when all it lists are
-    names nothing here can place: a public university, KOWR, a zwiazek gmin, a
-    city's holding company written without its KRS number - or a foreign
-    company. REGON then answers for all of them alike. Going by the owners'
+    names nothing here can place: a public university, a state agency, a
+    zwiazek gmin, a city's holding company written without its KRS number - or
+    a foreign company. REGON then answers for all of them alike. Going by the owners'
     names that is right for 74 of the 76 such companies it calls public; the
     other two belong to a GmbH and to an economists' society.
 

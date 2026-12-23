@@ -35,7 +35,6 @@ into the crawl like any other starter's.
 
 import gzip
 import json
-import re
 import typing
 from dataclasses import asdict, dataclass, field
 from datetime import datetime
@@ -44,8 +43,8 @@ import pandas as pd
 
 from scrapers.krs.columns import iso_dates, normalise, padded_krs
 from scrapers.krs.list import owner_krs
+from scrapers.krs.stakes import amount
 from scrapers.krs.updates import KRSUpdates
-from scrapers.map.jst import normalise as normalise_name
 from scrapers.stores import CloudStorage, Context, Pipeline
 
 #: What asking about a company came to.
@@ -92,8 +91,8 @@ class RegisterEntry:
     #: Every owner that is not a person: `{"name", "krs", "regon", "shares",
     #: "whole"}`, `krs` None where the register writes no owner's number
     #: (`owner_krs`), which is how it writes a gmina, a województwo or the
-    #: Treasury. `shares` is the register's own text; `owner_share` reads a
-    #: fraction out of it.
+    #: Treasury. `shares` is the register's own text; `stakes.owner_share`
+    #: reads a fraction out of it.
     owners: list[dict] = field(default_factory=list)
     #: People are masked in api-krs and say nothing about public ownership, so
     #: they are counted rather than kept.
@@ -172,49 +171,6 @@ def summarise_odpis(krs: str, rejestr: str, data: dict, swept: str) -> RegisterE
             ).get("wartosc")
         ),
     )
-
-
-def amount(text: str | None) -> float | None:
-    """A register amount - "23.247.602,00" or "25673465,00" - in PLN."""
-    if not text:
-        return None
-    digits = text.replace(" ", "").replace(".", "").replace(",", ".")
-    try:
-        return float(digits)
-    except ValueError:
-        return None
-
-
-#: The value an owner's shares are worth, as the register words it:
-#: "23.086 UDZIAŁÓW O ŁĄCZNEJ WARTOŚCI 23.247.602,00 ZŁ." The total comes after
-#: "ŁĄCZNEJ", and the noun after that varies: of 5,215 owners in odpisy read
-#: 2026-09-28, 345 wrote "O ŁĄCZNEJ WYSOKOŚCI" and a few "ŁĄCZNA WYSOKOŚĆ",
-#: "NA ŁĄCZNĄ KWOTĘ" or "W ŁĄCZNEJ KWOCIE". A bare "WARTOŚCI" can be the value
-#: of one share, so it is read only when no total is given.
-_TOTAL_VALUE = re.compile(
-    r"LACZN\w*\s*(?:WARTOSC|WYSOKOSC|KWOT|KWOC)\w*\s*(?:NOMINALN\w*\s*)?"
-    r"(\d[\d .]*(?:,\d+)?)"
-)
-_ANY_VALUE = re.compile(r"WARTOSCI\s*(?:NOMINALNEJ\s*)?(\d[\d .]*(?:,\d+)?)")
-
-
-def owner_share(owner: dict, capital: float | None) -> float | None:
-    """The fraction of the company one owner holds, where the register says.
-
-    Pomorski Fundusz Pożyczkowy: 23,247,602 of 25,673,465 PLN, 0.906. A
-    minority is worth knowing before a company is called public - Gdańskie
-    Przedsiębiorstwo Energetyki Cieplnej is 0.171 Gmina Miasto Gdańsk and
-    0.829 Stadtwerke Leipzig.
-    """
-    if owner.get("whole"):
-        return 1.0
-    text = normalise_name(owner.get("shares") or "")
-    match = _TOTAL_VALUE.search(text) or _ANY_VALUE.search(text)
-    value = amount(match.group(1).strip()) if match else None
-    if value is None or not capital:
-        return None
-    share = value / capital
-    return round(share, 4) if 0 < share <= 1.0001 else None
 
 
 @dataclass

@@ -21,7 +21,10 @@ from analysis.payloads.site import (
     NEW_FOUNDER,
     NEW_OWNER,
     NEW_SEAT,
+    OWNER_BODY_NODES,
+    OWNER_STAKE,
     SKARB_PANSTWA_NODE_ID,
+    SMALL_STAKE,
     SiteSnapshot,
 )
 from scrapers.stores import Context, Pipeline, ProcessPolicy
@@ -370,6 +373,96 @@ class TestTheOwners:
         # A local stack seeded by `seed-emulator.ts` has none, and the ingest
         # checks before pointing an edge at it.
         assert changes(payload(owner_skarb_panstwa=True)) == []
+
+    def test_kowr_is_linked_by_node_id(self):
+        kowr = {"id": OWNER_BODY_NODES["KOWR"], "type": "place", "name": "KOWR"}
+        sent = payload(owner_bodies=["KOWR"])
+        assert changes(sent, node_rows=nodes(kowr)) == [NEW_OWNER]
+        assert changes(sent) == []
+
+
+def owns(**fields):
+    return {
+        "id": "edge-1",
+        "type": "owns",
+        "source": OWNER_ID,
+        "target": COMPANY_ID,
+        **fields,
+    }
+
+
+class TestTheStakes:
+    @pytest.mark.parametrize(
+        ("stored", "sent", "expected"),
+        [
+            # Nothing said of a stake, there or here.
+            (None, None, []),
+            (12.5, 12.5, []),
+            # A payload that does not know it keeps the stored one.
+            (12.5, None, []),
+            # Known now: 10% and less moves the owner to „Udział”.
+            (None, 12.5, [OWNER_STAKE]),
+            (None, 10.0, [SMALL_STAKE]),
+            # Another figure, on the same side of the line and across it.
+            (12.5, 40.0, [OWNER_STAKE]),
+            (1.0, 2.0, [OWNER_STAKE]),
+            (12.5, 9.99, [SMALL_STAKE]),
+            (9.99, 12.5, [SMALL_STAKE]),
+        ],
+    )
+    def test_a_stake_the_site_stores_otherwise_is_a_change(
+        self, stored, sent, expected
+    ):
+        edge = owns() if stored is None else owns(share=stored)
+        stakes = {} if sent is None else {"owner_shares": {OWNER_KRS: sent}}
+        assert (
+            changes(payload(owners=[OWNER_KRS], **stakes), edge_rows=[edge]) == expected
+        )
+
+    def test_a_new_owner_with_a_stake_is_one_change(self):
+        assert changes(payload(owners=[OWNER_KRS], owner_shares={OWNER_KRS: 5.0})) == [
+            NEW_OWNER
+        ]
+
+    def test_an_owner_a_person_removed_stays_removed(self):
+        assert (
+            changes(
+                payload(owners=[OWNER_KRS], owner_shares={OWNER_KRS: 5.0}),
+                edge_rows=[owns(deleted=True)],
+            )
+            == []
+        )
+
+    def test_a_stake_goes_by_the_owner_s_teryt_or_name_too(self):
+        treasury = {"id": SKARB_PANSTWA_NODE_ID, "type": "place", "name": "Skarb"}
+        stored = [
+            owns(id="edge-1", source="teryt2262", share=40.0),
+            owns(id="edge-2", source=SKARB_PANSTWA_NODE_ID, share=60.0),
+        ]
+        sent = payload(
+            owner_teryts=["2262"],
+            owner_skarb_panstwa=True,
+            owner_shares={"2262": 9.0, "SKARB PANSTWA": 91.0},
+        )
+        assert changes(sent, node_rows=nodes(treasury), edge_rows=stored) == [
+            OWNER_STAKE,
+            SMALL_STAKE,
+        ]
+
+    def test_a_gmina_s_stake_does_not_go_onto_the_powiat_drawn_for_it(self):
+        """Gmina 2262011 has no page, so the owner is drawn on Gdynia's 2262."""
+        sent = payload(owner_teryts=["2262011"], owner_shares={"2262011": 9.0})
+        drawn = owns(source="teryt2262")
+        assert changes(sent) == [NEW_OWNER]
+        assert changes(sent, edge_rows=[drawn]) == []
+
+    def test_a_powiat_beside_its_gmina_gets_its_own_stake(self):
+        sent = payload(
+            owner_teryts=["2262011", "2262"],
+            owner_shares={"2262011": 9.0, "2262": 40.0},
+        )
+        drawn = owns(source="teryt2262")
+        assert changes(sent, edge_rows=[drawn]) == [OWNER_STAKE]
 
 
 class TestTheFounders:

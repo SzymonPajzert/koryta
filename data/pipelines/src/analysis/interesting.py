@@ -14,6 +14,7 @@ from entities.company import (
     Source,
     Wikipedia,
     WikiShareholder,
+    add_owner,
     on_the_treasury_list,
     short_name,
     town_case,
@@ -22,7 +23,14 @@ from scrapers.krs.data import CompaniesHardcoded
 from scrapers.krs.graph import CompanyGraph
 from scrapers.krs.list import CompaniesKRS
 from scrapers.krs.public_owners import struck_off_krss
-from scrapers.map.jst import AMBIGUOUS, SKARB_PANSTWA, JstIndex, normalise
+from scrapers.krs.stakes import percent
+from scrapers.map.jst import (
+    AMBIGUOUS,
+    SKARB_PANSTWA,
+    JstIndex,
+    normalise,
+    rounded_up,
+)
 from scrapers.map.teryt import Jst, Teryt
 from scrapers.stores import Context, Pipeline, iterate_pipeline
 from scrapers.wiki.process_articles import read_company_articles
@@ -450,21 +458,23 @@ def wiki_owners(
     owners: list[Owner] = []
     for shareholder in shareholders:
         owner = None
+        share = percent(shareholder.share)
         if shareholder.skarb_panstwa:
-            owner = Owner(krs=None, teryt=SKARB_PANSTWA, source="wiki")
+            owner = Owner(None, SKARB_PANSTWA, source="wiki", share=share)
         elif shareholder.krs:
             if shareholder.krs != krs:
-                owner = Owner(krs=shareholder.krs, teryt=None, source="wiki")
+                owner = Owner(shareholder.krs, None, source="wiki", share=share)
         elif shareholder.teryt:
-            owner = Owner(krs=None, teryt=shareholder.teryt, source="wiki")
+            owner = Owner(None, shareholder.teryt, source="wiki", share=share)
         elif jst is not None:
-            resolved = jst.resolve(
-                _register_spelling(shareholder.name), seat_wojewodztwo
-            )
+            name = _register_spelling(shareholder.name)
+            resolved = jst.resolve(name, seat_wojewodztwo)
             if resolved and resolved not in (AMBIGUOUS, SKARB_PANSTWA):
-                owner = Owner(krs=None, teryt=resolved, source="wiki")
-        if owner is not None and owner not in owners:
-            owners.append(owner)
+                if rounded_up(name, resolved):
+                    share = None
+                owner = Owner(None, resolved, source="wiki", share=share)
+        if owner is not None:
+            add_owner(owners, owner)
     return owners
 
 
@@ -500,8 +510,8 @@ def public_through_wiki_owners(
     register's own owners already follow - `CompaniesKRS.propagate_is_public`
     marks every child of a public company public whatever the stake - so PKP
     Cargo (33% PKP) is public on the same terms as a spolka with a gmina among
-    its wspolnicy. Which public owners hold only a minority is not recorded
-    yet; that is task track-minority-public-ownership.
+    its wspolnicy. How much each holds is `Owner.share`, where somebody
+    states it.
 
     Then carried down every ownership edge, the register's and the articles'
     alike, from the companies this marks and from no other: CompaniesKRS has

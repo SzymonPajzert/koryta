@@ -6,7 +6,7 @@ import pandas as pd
 import pytest
 
 from analysis.payloads import CompaniesPayloads, PeoplePayloads, RegionPayloads
-from analysis.payloads.company import split_owners
+from analysis.payloads.company import add_owners, split_owners
 from analysis.payloads.person import _extract_elections
 from entities.company import Owner
 from scrapers.krs.researched_owners import seat_pay
@@ -595,6 +595,34 @@ def test_split_owners_reads_every_shape_an_output_gives_back():
     assert split_owners(np.array(entries, dtype=object)) == expected
     assert split_owners(None) == ([], [], False)
     assert split_owners(float("nan")) == ([], [], False)
+
+
+def test_each_owner_s_stake_goes_beside_it_under_the_same_name():
+    payload: dict = {}
+    add_owners(
+        payload,
+        [
+            Owner("0000028860", None, share=51.0),
+            Owner(None, "1261011", source="wiki", share=9.09),
+            Owner(None, SKARB_PANSTWA, share=1.48105e-05),
+            Owner(None, "KOWR", share=0.5),
+            # Nobody says how much.
+            Owner(None, "22"),
+        ],
+    )
+
+    assert payload == {
+        "owners": ["0000028860"],
+        "owner_teryts": ["1261011", "22"],
+        "owner_skarb_panstwa": True,
+        "owner_bodies": ["KOWR"],
+        "owner_shares": {
+            "0000028860": 51.0,
+            "1261011": 9.09,
+            SKARB_PANSTWA: 1.48105e-05,
+            "KOWR": 0.5,
+        },
+    }
 
 
 def test_a_public_founder_travels_in_the_owners_three_shapes(mock_ctx, monkeypatch):
