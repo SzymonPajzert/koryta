@@ -480,6 +480,42 @@ the VM for half an hour, it is switched off. What needs it:
 - the hours from 01:45 to 06:30, when the night itself switches the VM off;
 - `/etc/koryta/stay-up`.
 
+## When the disk fills up
+
+The night says how much is free on its disk in its log's first lines, in the
+summary (`disk`) and on /admin/procesy ("wolnych GB na dysku"). Below 10 GB it
+warns, in the log, on the run and in the night's line on that page. Below 5 GB, and still below once `tidy` has
+taken the old copies away, it starts no step and its run is failed: "za mało
+miejsca na dysku: 2,1 GB wolne". One night writes up to 3.5 GB, and one that
+runs out of room half way leaves outputs cut short for the next.
+
+The disk is 60 GB, 24 of them used on 2026-12-20. What grows, by 0.1 to 0.2 GB
+a night in all:
+
+- `data/pipelines/versioned/`, the outputs: 7.5 GB, 1.6 times October's;
+- `data/pipelines/downloaded/`: a week of export copies, 0.55 GB each against
+  0.18 on 2026-10-20, and every odpis and register answer a night has read,
+  some 20 MB a night that nothing takes away.
+
+To make room, boot the VM by day and log in. A night reads no export copy but
+its own:
+
+```bash
+sudo find /home/koryta/koryta/data/pipelines/downloaded -maxdepth 1 \
+  -name 'hostname=koryta.pl.date=*' -mtime +1 -delete
+sudo -u koryta -H /home/koryta/.local/bin/uv cache prune
+sudo journalctl --vacuum-size=200M
+df -h /
+```
+
+Or make it bigger, for $0.13 a GB a month; the file system follows at the next
+boot, and a disk never shrinks back:
+
+```bash
+gcloud compute disks resize koryta-nightly --size=80GB \
+  --zone=europe-central2-b --project=koryta-pl
+```
+
 ## Setting it up
 
 Once, as the project owner. `dev-workflow` cannot: it gets 403 on IAM, Compute

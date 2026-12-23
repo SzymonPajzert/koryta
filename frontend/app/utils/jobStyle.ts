@@ -322,6 +322,8 @@ const COUNTER_LABELS: Record<string, string> = {
   // night's cap, and the regions whose urzędy it updated (`updated`).
   renamed: "przemianowanych",
   waiting: "czekających",
+  // nightly: room on the disk of the machine it runs on.
+  wolne_gb: "wolnych GB na dysku",
 };
 
 /** The counter keys the jobs in this repository write, so a test can check

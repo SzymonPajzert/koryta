@@ -161,6 +161,8 @@ describe("counters", () => {
       ...["articles", "facts"],
       // koryta_region_import.
       ...["created", "renamed", "waiting", "updated", "unchanged", "planned"],
+      // koryta_nightly.
+      "wolne_gb",
       "facts",
     ];
     for (const key of written) {

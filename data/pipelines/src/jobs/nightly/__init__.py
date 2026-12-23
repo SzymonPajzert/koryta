@@ -220,10 +220,15 @@ The night starts at 02:15 Warsaw, after the export and after midnight UTC, so
 the compressor - which archives up to yesterday in UTC - takes the whole
 previous day even as the first step (`data/compressor`).
 
+Before its first step the night looks at its disk (`jobs.nightly.start`). With
+too little free, and still too little once `tidy` has been over it, no step
+starts and the night is failed; with little it runs and warns.
+
 The night writes its summary to gs://koryta-pl-sharedcache/jobs/nightly/runs/,
 its log to .../jobs/nightly/logs/, and reports on koryta.pl/admin/procesy as
 `nightly`; the jobs it runs report as themselves. Exit codes: 0 every step that
-ran succeeded, 75 something was held or stopped short, 1 a step failed.
+ran succeeded, 75 something was held or stopped short, 1 a step failed or there
+was no room on the disk to start one.
 """
 
 import argparse
@@ -238,12 +243,14 @@ import threading
 import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Sequence
+from contextlib import suppress
 from dataclasses import asdict, dataclass, field
 from datetime import UTC, datetime, timedelta
 
 from uuid_extensions import uuid7str  # type: ignore
 
 from entities.priority_groups import parse_group, repeated
+from jobs.nightly.start import MAKE_ROOM, disk_gb, little_room, no_room
 from stores.config import (
     DOWNLOADED_DIR,
     HAND_EXPORT_PREFIX,
@@ -543,6 +550,16 @@ class Slack:
 
 
 @dataclass
+class Disk:
+    """Room on the disk the night writes to, in GB (`disk_gb`)."""
+
+    total: float = 0.0
+    #: When the night started, and when it was over.
+    free: float = 0.0
+    free_after: float = 0.0
+
+
+@dataclass
 class NightSummary:
     """What one night did, kept in the shared cache."""
 
@@ -554,6 +571,9 @@ class NightSummary:
     #: What it ran on (`cpu_model`): an e2 VM may get another CPU at each boot,
     #: which is how to tell whether the slow nights share one.
     cpu: str = ""
+    disk: Disk = field(default_factory=Disk)
+    #: Why the night started no step (`Night.why_refuse`), or "".
+    refused: str = ""
     #: The export the night compared against, and whether it was tonight's.
     export: str = ""
     export_fresh: bool = False
@@ -1136,12 +1156,14 @@ class Night:
     def __init__(self, args: argparse.Namespace):
         self.args = args
         self.started_at = utc_now()
+        free, total = disk_gb()
         self.summary = NightSummary(
             run=uuid7str(),
             started=warsaw_now().isoformat(timespec="seconds"),
             host=os.uname().nodename,
             version=os.environ.get("KORYTA_VERSION", ""),
             cpu=cpu_model(),
+            disk=Disk(total=total, free=free),
         )
         self.status = JobRun(JOB, run_id=self.summary.run, unit=UNIT)
         self.results: dict[str, StepResult] = {}
@@ -1163,8 +1185,11 @@ class Night:
     def log(self, line: str, step: str = "nightly") -> None:
         stamped = f"{warsaw_now():%H:%M:%S} [{step}] {line}"
         print(stamped, flush=True)
-        self._log.write(stamped + "\n")
-        self._log.flush()
+        # On a full disk the journal alone has the line. Raised, the error
+        # would keep the night from reporting how it ended.
+        with suppress(OSError):
+            self._log.write(stamped + "\n")
+            self._log.flush()
 
     def client(self) -> Client:
         if self._client is None:
@@ -1186,20 +1211,42 @@ class Night:
         self.selected_names = {step.name for step in steps}
         if self.args.dry_run:
             return self.dry_run(steps)
+        disk = self.summary.disk
         self.log(f"CPU: {self.summary.cpu or 'unknown'}, {os.cpu_count()} vCPUs")
+        self.log(f"Disk: {disk.free} GB free of {disk.total}")
         self.status.start(phase=steps[0].phase if steps else None)
         previous = signal.signal(signal.SIGTERM, self.on_sigterm)
         try:
+            self.summary.refused = self.why_refuse(steps)
+            if self.summary.refused:
+                self.log(f"starting no step: {self.summary.refused}")
+                steps = []
             for done, step in enumerate(steps):
                 self.status.progress(
-                    done, total=len(steps), phase=step.phase, force=True
+                    done,
+                    total=len(steps),
+                    phase=step.phase,
+                    # Said at every step, so that a night gone quiet has it.
+                    counters={"wolne_gb": disk_gb()[0]},
+                    force=True,
                 )
                 self.results[step.name] = self.run_step(step)
         finally:
             signal.signal(signal.SIGTERM, previous)
             code = self.end()
-            self._log.close()
+            with suppress(OSError):
+                self._log.close()
         return code
+
+    def why_refuse(self, steps: Sequence[Step]) -> str:
+        """Why no step may start for want of room on the disk, or "". What
+        `tidy` would take away at the end goes first: a disk a little short
+        would otherwise stay so until somebody logged in."""
+        if no_room(disk_gb()[0]):
+            for step in steps:
+                if step.name == "tidy":
+                    self.run_step(step)
+        return no_room(disk_gb()[0])
 
     def on_sigterm(self, signum, frame):
         self.signalled = True
@@ -1857,6 +1904,7 @@ class Night:
         summary = self.summary
         summary.steps = results
         summary.finished = warsaw_now().isoformat(timespec="seconds")
+        summary.disk.free_after, _ = disk_gb()
         if (
             self.results.get("tests")
             or self.results.get("outputs")
@@ -1866,7 +1914,7 @@ class Night:
         states = {result.state for result in results}
         # A partial step - the scrape's backlog, the upload's cap - is how the
         # jobs carry on the next night, not something wrong with this one.
-        if FAILED in states:
+        if FAILED in states or summary.refused:
             state: FinalState = "failed"
             code = EXIT_FAILED
         elif HELD_BACK in states or self.signalled:
@@ -1887,21 +1935,31 @@ class Night:
             for result in results
             if result.state in (FAILED, PARTIAL, HELD_BACK)
         ]
+        if summary.refused:
+            problems.append(MAKE_ROOM)
         # The reason given is what decided the state, as above. The partial
         # steps any night may have - the scrape's backlog, the checks' known
         # failures - come earlier in step order, and named first they read
-        # as the cause of an upload they held.
+        # as the cause of an upload they held. A disk filling up comes before
+        # them: the reason is what the job's line on /admin/procesy says.
+        little = "" if summary.refused else little_room(summary.disk.free_after)
         decisive = (
-            [said(result) for result in results if result.state == FAILED]
+            ([summary.refused] if summary.refused else [])
+            or [said(result) for result in results if result.state == FAILED]
             or [said(result) for result in results if result.state == HELD_BACK]
             or (["SIGTERM"] if self.signalled else [])
+            or ([little] if little else [])
             or problems
         )
-        # The tests eating into their budgets' buffers, apart from the
-        # problems: a warning holds nothing back and decides nothing.
+        # The disk filling up, and the tests eating into their budgets' buffers,
+        # apart from the problems: a warning holds nothing back and decides
+        # nothing.
         warnings = [
             over.said() for overs in summary.warnings.values() for over in overs
         ]
+        if little:
+            # First, as a run keeps no more than 20.
+            warnings.insert(0, little)
         noted = problems + [f"warning - {warning}" for warning in warnings]
         # The budgets the tests came in under, apart from both: a line for
         # whoever lowers them, and nothing on the run.
@@ -1924,6 +1982,7 @@ class Night:
                 "nieudane": sum(r.state == FAILED for r in results),
                 "nowe_bledy_testow": len(summary.new_failures),
                 "przebudowane": len(summary.rebuilt),
+                "wolne_gb": summary.disk.free_after,
             },
             done=len(results),
             summary_path=path or None,
@@ -1931,7 +1990,6 @@ class Night:
         return code
 
     def write_log(self) -> str:
-        self._log.flush()
         name = f"{LOGS_PREFIX}date={self.summary.started[:10]}/{self.summary.run}.log"
         try:
             with open(self.log_path, "rb") as f:

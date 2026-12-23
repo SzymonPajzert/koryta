@@ -13,6 +13,7 @@ from types import SimpleNamespace
 import pytest
 
 import jobs.nightly as night
+from jobs.nightly import start
 from stores.storage import SHARED_BUCKET, warsaw_tz
 
 #: The real one: the `world` fixture stands in for it with `World.last`, and a
@@ -142,6 +143,13 @@ class World:
         #: Minutes each rebuild takes on the night's clock, when it has one.
         self.rebuild_minutes = 0.0
         self.clock: datetime | None = None
+        #: GB free on a disk of 59, and what tidy frees of it.
+        self.free = 33.1
+        self.tidied = 0.0
+
+    def tidy(self, keep_days: int, today: str) -> tuple[int, int]:
+        self.free = round(self.free + self.tidied, 1)
+        return 0, 0
 
     def of_check(self, found: dict, report: str) -> list:
         """What a check's junit report would say, from `found` by check."""
@@ -284,7 +292,8 @@ def world(monkeypatch, tmp_path) -> World:
         "utc_now",
         lambda: datetime.fromisoformat(FRESH[:19] + "+00:00") + timedelta(minutes=30),
     )
-    monkeypatch.setattr(night, "tidy", lambda keep_days, today: (0, 0))
+    monkeypatch.setattr(night, "tidy", w.tidy)
+    monkeypatch.setattr(night, "disk_gb", lambda: (w.free, 59.0))
     monkeypatch.setenv("KORYTA_NIGHTLY_LOGS", str(tmp_path / "logs"))
     monkeypatch.setenv("KORYTA_COMPRESSOR", "/var/lib/koryta-nightly/bin/compressor")
     monkeypatch.delenv("REJESTR_KEY", raising=False)
@@ -971,6 +980,110 @@ def test_the_summary_and_the_log_say_which_cpu_the_night_ran_on(
     [log] = [n for n in world.objects if n.startswith(night.LOGS_PREFIX)]
     first = world.objects[log].splitlines()[0]
     assert b"[nightly] CPU: " + said + b", " in first
+
+
+# ---------------------------------------------------------------------------
+# Room on the disk
+
+
+def test_the_night_says_how_much_room_its_disk_has(world, monkeypatch):
+    stream = night.stream
+
+    def writing(argv, env, timeout, log, on_start=lambda proc: None):
+        world.free = 32.4
+        return stream(argv, env, timeout, log, on_start)
+
+    monkeypatch.setattr(night, "stream", writing)
+
+    assert night.main([]) == 0
+
+    assert world.summary()["disk"] == {"total": 59.0, "free": 33.1, "free_after": 32.4}
+    [log] = [n for n in world.objects if n.startswith(night.LOGS_PREFIX)]
+    second = world.objects[log].decode().splitlines()[1]
+    assert second.endswith("[nightly] Disk: 33.1 GB free of 59.0")
+    # From the first step on, so that a night gone quiet has said it too.
+    [first, *_] = [args for call, args in world.runs[0].calls if call == "progress"]
+    assert first["counters"] == {"wolne_gb": 33.1}
+    ending = world.runs[0].ending()
+    assert ending["counters"]["wolne_gb"] == 32.4
+    assert ending["warnings"] == []
+
+
+def test_with_too_little_room_no_step_starts_and_the_night_is_failed(world):
+    world.free, world.tidied = 2.1, 0.7
+
+    assert night.main([]) == night.EXIT_FAILED
+
+    assert world.ran() == []
+    ending = world.runs[0].ending()
+    assert ending["state"] == "failed"
+    assert ending["stop_reason"] == "za mało miejsca na dysku: 2,8 GB wolne"
+    assert ending["errors"] == [
+        "noc potrzebuje 5 GB; jak zwolnić miejsce: data/nightly/README.md"
+    ]
+    assert ending["counters"]["wolne_gb"] == 2.8
+    assert ending["warnings"] == []
+    summary = world.summary()
+    assert summary["refused"] == ending["stop_reason"]
+    assert (summary["steps"], summary["exit_code"]) == ([], night.EXIT_FAILED)
+
+
+def test_what_tidy_frees_can_let_the_night_start(world):
+    world.free, world.tidied = 4.4, 0.7
+
+    assert night.main([]) == 0
+
+    assert "koryta" in world.ran()
+    assert world.summary()["refused"] == ""
+
+
+def test_a_run_by_hand_without_tidy_takes_nothing_away(world):
+    world.free, world.tidied = 4.4, 0.7
+
+    assert night.main(["--only", "scores"]) == night.EXIT_FAILED
+
+    assert world.ran() == []
+    assert world.free == 4.4
+
+
+def test_a_disk_getting_full_warns_before_the_floor(world):
+    grew = "src.tests.pipelines.test_invariants::test_grew"
+    world.warnings["invariants"] = [night.OverBudget(grew, 25, 24, 34)]
+    world.free = 9.9
+    world.codes["koryta_scrape_krs_free"] = night.EXIT_TRY_LATER
+
+    assert night.main([]) == 0
+
+    ending = world.runs[0].ending()
+    assert ending["state"] == "succeeded"
+    # The job's line on the page says the reason: this one, not the backlog.
+    assert ending["stop_reason"] == ending["warnings"][0]
+    assert ending["warnings"] == [
+        "dysk: 9,9 GB wolne, poniżej 5 GB noc nie ruszy",
+        "test_invariants::test_grew: 25 przy znanych 24, nie przejdzie powyżej 34",
+    ]
+
+
+def test_a_free_tenth_short_of_the_floor_is_not_rounded_up_to_it(monkeypatch):
+    usage = SimpleNamespace(free=int(4.96 * 2**30), total=59 * 2**30)
+    monkeypatch.setattr(start.shutil, "disk_usage", lambda path: usage)
+
+    free, _ = start.disk_gb()
+    assert start.no_room(free) == "za mało miejsca na dysku: 4,9 GB wolne"
+    assert start.no_room(5.0) == ""
+
+
+@pytest.mark.skipif(not os.path.exists("/dev/full"), reason="no disk to fake full")
+def test_a_disk_that_fills_up_does_not_keep_the_night_from_reporting(world):
+    run = night.Night(night.parser().parse_args([]))
+    run._log = open("/dev/full", "a", encoding="utf-8")
+    world.codes["koryta"] = 1
+
+    assert run.run() == night.EXIT_FAILED
+
+    assert world.runs[0].ending()["stop_reason"] == (
+        "reprocess: failed - kod wyjścia 1"
+    )
 
 
 # ---------------------------------------------------------------------------
