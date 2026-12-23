@@ -1,5 +1,6 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
+import { flushPromises } from "@vue/test-utils";
 import NoteEditor from "../../app/components/note/Editor.vue";
 import { ref } from "vue";
 import { useAuthState } from "~/composables/auth";
@@ -345,5 +346,50 @@ describe("NoteEditor", () => {
       "note-entries--columns",
     );
     expect(wrapper.findAll(".note-entry")).toHaveLength(2);
+  });
+
+  it("keeps an entry filed elsewhere on the page while it is open", async () => {
+    const own = { note: "pierwsza", kind: "source" as const };
+    const filed = { note: "fakt z artykułu", kind: "source" as const };
+    const userNote = ref({ sources: [own] });
+    const saved = vi.fn(async (note: { sources: (typeof own)[] }) => {
+      userNote.value = { sources: note.sources.map((entry) => ({ ...entry })) };
+    });
+    (useAuthState as any).mockReturnValue({ user: ref({ uid: "test-user" }) });
+    (useNotes as any).mockReturnValue({
+      userNote,
+      otherNotes: ref([]),
+      saveNote: saved,
+      attachArticleIds: vi.fn(),
+    });
+    const wrapper = await mountSuspended(NoteEditor, {
+      props: { nodeId: "node-123" },
+    });
+    const press = async (label: string) => {
+      const button = wrapper
+        .findAll("button")
+        .find((b) => b.text().includes(label));
+      await button!.trigger("click");
+      await flushPromises();
+    };
+
+    await press("Edytuj");
+    await wrapper.get("textarea").setValue("pierwsza, poprawiona");
+    userNote.value = { sources: [own, filed] };
+    await flushPromises();
+    // An admin's word on an entry adds none.
+    userNote.value = {
+      sources: [{ ...own, adminStatus: "resolved" } as typeof own, filed],
+    };
+    await flushPromises();
+    await press("Zapisz");
+
+    expect(saved).toHaveBeenCalledWith({
+      sources: [{ ...own, note: "pierwsza, poprawiona" }, filed],
+    });
+    expect(wrapper.findAll(".note-entry__text").map((p) => p.text())).toEqual([
+      "pierwsza, poprawiona",
+      "fakt z artykułu",
+    ]);
   });
 });

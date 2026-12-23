@@ -264,7 +264,11 @@ const formData = ref<NodeEditable>({
   sources: [],
 });
 
+/** The stored entries the open editor started from, or has taken in since. */
+let known: NoteSource[] = [];
+
 const startEditing = () => {
+  known = userNote.value?.sources ?? [];
   if (userNote.value) {
     // Clone to prevent mutating store/firestore proxy directly before saving
     formData.value = {
@@ -285,12 +289,25 @@ watch(userNote, (note) => {
   // few seconds after the save, and this watcher fired on that write and
   // replaced whatever the author had started typing since.
   if (isEditing.value) {
+    if (!saving.value) takeIn(note.sources ?? []);
     return;
   }
   formData.value = {
     sources: (note.sources || []).map((s) => ({ ...s })),
   };
 });
+
+/** Adds to the open editor what the note was given since it was opened, as a
+ * fact is from elsewhere on the page: the save writes the entries whole, and
+ * would drop it. */
+const takeIn = (stored: NoteSource[]) => {
+  const added = stored.filter(
+    ({ url, note }) =>
+      !known.some((entry) => entry.url === url && entry.note === note),
+  );
+  formData.value.sources.push(...added.map((entry) => ({ ...entry })));
+  known = stored;
+};
 
 const cancelEdit = () => {
   isEditing.value = false;
