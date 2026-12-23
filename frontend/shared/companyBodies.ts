@@ -20,7 +20,7 @@
  * arrives on the node as `supervisoryBody` through `/api/ingest/company` - the
  * same division of labour `companyCategories.ts` has, and for the same reason:
  * the answer comes from the register's `formaPrawna`, which the site never
- * sees.
+ * sees - or, for a hospital struck off, from the organ its full extract names.
  *
  * The *name* has a second source, which the pay rule deliberately does not
  * use: the organ the register lists, which reaches the node as

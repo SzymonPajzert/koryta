@@ -253,8 +253,9 @@ class Company:
     #: Distinct from `entities.company_bodies.supervisory_body`, which reads
     #: the *legal form* and answers whether a seat is paid. This reads the
     #: register's own `dzial2.organNadzoru`, which is finer but incomplete -
-    #: 719 of 1,192 SPZOZ file no organ at all - so it reports rather than
-    #: decides. See `scrapers.krs.organs`.
+    #: 719 of 1,192 SPZOZ file no organ at all - so it reports, and decides
+    #: only for a hospital struck off, whose form is gone. See
+    #: `scrapers.krs.organs`.
     supervisory_organ: str | None = None
     #: The company's own article on pl.wikipedia.org, when one gives its KRS
     #: number and agrees about its name - see `wiki_articles_for` in

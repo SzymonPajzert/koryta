@@ -26,6 +26,10 @@ anyway, for all 3,047 companies on the site that carry a supervisory seat: 238
 of them are SPZOZ and all 238 name a rada spoleczna, and not one of the other
 2,809 does.
 
+A hospital struck off the register has no current extract, so no form either.
+There the organ its full extract names stands in: all 480 bodies that name a
+rada spoleczna there and have a form are SPZOZ (2026-12-23).
+
 What the site does with the answer is decided in
 `frontend/shared/companyBodies.ts`, which owns the vocabulary and the display
 titles the same way `frontend/shared/companyCategories.ts` owns the sectors.
@@ -56,9 +60,17 @@ SUPERVISORY_BODY_BY_FORM: dict[str, str] = {
     SPZOZ: RADA_SPOLECZNA,
 }
 
+#: The same by the organ the register names (`scrapers.krs.organs`), for a body
+#: whose form nobody read.
+SUPERVISORY_BODY_BY_ORGAN: dict[str, str] = {
+    "rada_spoleczna": RADA_SPOLECZNA,
+}
 
-def supervisory_body(form: str | None) -> str:
+
+def supervisory_body(form: str | None, organ: object = None) -> str:
     """What this company's supervisory organ is called, for the ingest payload.
+
+    `organ` is `Company.supervisory_organ`, NaN or None where nobody read one.
 
     Returns the empty string where the form is one whose organ this module has
     nothing special to say about - which is every spolka, and the whole of the
@@ -68,12 +80,12 @@ def supervisory_body(form: str | None) -> str:
     a payload that never worked the field out omits it and leaves the node
     alone. See `frontend/server/api/ingest/company.post.ts`.
 
-    A missing `form` therefore also yields the empty string, which is safe in
-    the direction that matters: a company whose form nobody read keeps counting
-    its supervisory seats as employment, which is what the site did before this
-    module existed.
+    A missing `form` therefore also yields the empty string, unless the organ
+    settles it, which is safe in the direction that matters: a company of which
+    nobody read either keeps counting its supervisory seats as employment, which
+    is what the site did before this module existed.
     """
     for known, body in SUPERVISORY_BODY_BY_FORM.items():
         if matches_form(form, (known,)):
             return body
-    return ""
+    return SUPERVISORY_BODY_BY_ORGAN.get(organ, "") if isinstance(organ, str) else ""
