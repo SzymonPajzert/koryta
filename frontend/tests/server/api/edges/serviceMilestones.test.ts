@@ -246,6 +246,22 @@ describe("api/edges/serviceMilestones", () => {
     });
   });
 
+  it("reads the oldest posts too, however many are newer", async () => {
+    edges = { first: employment({ start_date: "2001-09-09" }) };
+    for (let i = 0; i < 20_600; i++) {
+      edges[`newer${i}`] = employment({
+        source: "draftPerson",
+        start_date: "2020-01-01",
+      });
+    }
+    request();
+
+    const { milestones } = await call();
+
+    expect(milestones).toMatchObject([{ years: 25, date: "2026-09-09" }]);
+    expect(logger.warn).not.toHaveBeenCalled();
+  });
+
   it("counts the whole career, not one post", async () => {
     // The difference from a post anniversary: neither of these two jobs is ten
     // years old, but together they are.
