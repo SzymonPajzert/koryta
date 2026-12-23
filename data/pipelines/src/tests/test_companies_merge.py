@@ -7,9 +7,9 @@ fields regardless of which source is added first.
 
 import pandas as pd
 
-from analysis.interesting import Companies
+from analysis.interesting import Companies, CompanyMerger
 from entities.company import Company as KrsCompany
-from entities.company import Owner
+from entities.company import Owner, Wikipedia
 from scrapers.krs.list import CompaniesKRS
 
 
@@ -174,3 +174,17 @@ def test_the_merge_output_keeps_the_legal_form():
     df = pipeline.process(None)  # type: ignore[arg-type]
 
     assert df.iloc[0]["form"] == "SAMODZIELNY PUBLICZNY ZAKLAD OPIEKI ZDROWOTNEJ"
+
+
+def test_the_merge_takes_the_register_s_name_as_it_is():
+    """`CompaniesKRS` shortened it knowing the legal form; this does not."""
+    union = KrsCompany(krs="0000054372", name="ZWIĄZEK ZAWODOWY PRACOWNIKÓW X S.A.")
+
+    assert CompanyMerger(union, None).name == union.name
+
+
+def test_a_name_only_an_article_gives_is_shortened():
+    article = Wikipedia(name="Orlen S.A.", content_score=1, krs="0000028860")
+
+    assert CompanyMerger(None, article).name == "Orlen"
+    assert CompanyMerger(KrsCompany(krs="0000028860"), article).name == "Orlen"

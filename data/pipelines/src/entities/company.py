@@ -119,7 +119,7 @@ def _unquoted(name: str) -> str:
     return name
 
 
-def short_name(name: str | None) -> str | None:
+def short_name(name: str | None, legal_form: str | None = None) -> str | None:
     """A company's registered name, without the commercial form it ends with.
 
     "ORLEN SPÓŁKA AKCYJNA" is ORLEN, and "PKP INTERCITY" SPÓŁKA AKCYJNA is PKP
@@ -138,12 +138,17 @@ def short_name(name: str | None) -> str | None:
     page that says so: POLSKIE RADIO - REGIONALNA ROZGŁOŚNIA W SZCZECINIE "PR
     SZCZECIN" SPÓŁKA AKCYJNA W LIKWIDACJI is "... "PR SZCZECIN" W LIKWIDACJI".
 
+    `legal_form` is the register's `formaPrawna`, where the caller has it. A
+    body that is no spółka keeps the form its name ends with, which is somebody
+    else's: ZWIĄZEK ZAWODOWY PRACOWNIKÓW ZAKŁADÓW AZOTOWYCH "PUŁAWY" S.A. is
+    the union of an S.A., not one.
+
     Whitespace is collapsed, since the register breaks long names over lines.
     A name that would be left empty is returned whole.
     """
     if not name:
         return name
-    base, statuses = _split_statuses(name)
+    base, statuses = _split_statuses(name, legal_form)
     return " ".join([base, *statuses])
 
 
@@ -160,8 +165,12 @@ def register_statuses(name: str | None) -> list[str]:
     return _split_statuses(name)[1]
 
 
-def _split_statuses(name: str) -> tuple[str, list[str]]:
+def _split_statuses(name: str, legal_form: str | None = None) -> tuple[str, list[str]]:
     """`short_name` without the statuses, and the statuses."""
+    # "NIE OKREŚLONA - RDN" is a debtor listed with no form of its own on record.
+    is_spolka = legal_form is None or bool(
+        re.search("SPÓŁKA|NIE OKREŚLONA", legal_form.upper())
+    )
     base = " ".join(name.split())
     statuses: list[str] = []
     while True:
@@ -174,8 +183,10 @@ def _split_statuses(name: str) -> tuple[str, list[str]]:
         # Not when what is left ends in a status of its own: in "TARASY
         # OSIEDLE SPÓŁKA Z OGRANICZONĄ ODPOWIEDZIALNOŚCIĄ W LIKWIDACJI SPÓŁKA
         # KOMANDYTOWA" it is the partner being wound up, not the company.
-        if (form := _TRAILING_FORM.search(base)) and (
-            rest := base[: form.start()].strip()
+        if (
+            is_spolka
+            and (form := _TRAILING_FORM.search(base))
+            and (rest := base[: form.start()].strip())
         ):
             if not _TRAILING_STATUS.search(rest):
                 base = rest

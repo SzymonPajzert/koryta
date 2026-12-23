@@ -423,6 +423,99 @@ def test_company_from_api_krs_shortens_the_name_the_same_way():
     assert company.name == "PKP INTERCITY"
 
 
+#: The company these are about, whose odpis `read` asks for.
+RENAMED = "0000057160"
+
+
+def named(krs, name, town, forma="SAMODZIELNY PUBLICZNY ZAKŁAD OPIEKI ZDROWOTNEJ"):
+    """The same company as a rejestr.io feed lists it and as its odpis does."""
+    feed = {
+        "typ": "organizacja",
+        "numery": {"krs": krs},
+        "nazwy": {"pelna": name},
+        "adres": {"miejscowosc": town},
+    }
+    extract = odpis(forma=forma)
+    extract["odpis"]["naglowekA"]["numerKRS"] = krs
+    dzial1 = extract["odpis"]["dane"]["dzial1"]
+    dzial1["danePodmiotu"]["nazwa"] = name
+    dzial1["siedzibaIAdres"] = {"adres": {"miejscowosc": town.upper()}}
+    return feed, extract
+
+
+def read(feeds=(), odpisy=(), old=()) -> dict[str, KrsCompany]:
+    """The companies `CompaniesKRS` makes of these blobs, read in this order.
+    `old` are the odpisy of the queries that did not name the register."""
+    pipeline = CompaniesKRS()
+    pipeline.teryt = NO_TERYT  # type: ignore[assignment]
+    pipeline.jst_index = None
+    for item in feeds:
+        pipeline.process_rejestrio_blob(
+            "gs://koryta-pl-crawled/hostname=rejestr.io/api/v2/osoby/1/"
+            "krs-powiazania/aktualnosc_aktualne/date=2026-07-31",
+            [item],
+            NO_POSTAL_CODES,
+        )
+    asked = [("?rejestr=S/date=2026-12-20", data) for data in odpisy]
+    for query, data in [*asked, *(("date=2026-05-22", data) for data in old)]:
+        pipeline.process_api_krs_blob(
+            "gs://koryta-pl-crawled/hostname=api-krs.ms.gov.pl/api/krs/"
+            f"OdpisAktualny/{RENAMED}/{query}",
+            data,
+            NO_POSTAL_CODES,
+        )
+    return pipeline.companies
+
+
+def test_the_odpis_spells_the_name_and_the_town():
+    """rejestr.io writes "Łoszczowa" for the town of ZOZ we Włoszczowie, and a
+    space where the extract it copied broke a line after a hyphen."""
+    copied, _ = named(RENAMED, "OŚRODEK LECZNICZO- OPIEKUŃCZY", "Łoszczowa")
+    _, extract = named(RENAMED, "OŚRODEK LECZNICZO-OPIEKUŃCZY", "Włoszczowa")
+
+    company = read([copied], [extract])[RENAMED]
+
+    assert company.name == "OŚRODEK LECZNICZO-OPIEKUŃCZY"
+    assert company.city == "włoszczowa"
+
+
+def test_a_company_renamed_since_the_feed_goes_by_its_odpis():
+    old, _ = named(RENAMED, "SZPITALE WOJEWÓDZTWA", "Poznań", forma=SPZOO)
+    _, new = named(RENAMED, "INWESTYCJE SAMORZĄDOWE", "Poznań", forma=SPZOO)
+
+    assert read([old], [new])[RENAMED].name == "INWESTYCJE SAMORZĄDOWE"
+    # Nobody asked since the queries name the register, so this is the newest.
+    assert read([old], old=[new])[RENAMED].name == "INWESTYCJE SAMORZĄDOWE"
+
+
+def test_an_older_odpis_does_not_take_the_name_back():
+    feed, newest = named(RENAMED, "NOWA NAZWA", "Gdańsk")
+    _, older = named(RENAMED, "STARA NAZWA", "Gdynia")
+
+    company = read([feed], [newest], old=[older])[RENAMED]
+    assert (company.name, company.city) == ("NOWA NAZWA", "gdańsk")
+
+    # Nor one of a company the register has struck off since.
+    company = read([feed], [{"title": "Not Found"}], old=[older])[RENAMED]
+    assert (company.name, company.city) == ("NOWA NAZWA", "Gdańsk")
+
+
+def test_a_company_with_no_odpis_keeps_what_the_feed_says():
+    feed, _ = named("0000093951", "STOWARZYSZENIE W BIELSKU", "Bielsko-Biała")
+    company = read([feed])["0000093951"]
+
+    assert (company.name, company.city) == ("STOWARZYSZENIE W BIELSKU", "Bielsko-Biała")
+
+
+def test_a_union_keeps_the_form_of_the_company_it_is_named_after():
+    name = 'ZWIĄZEK ZAWODOWY PRACOWNIKÓW ZAKŁADÓW AZOTOWYCH "PUŁAWY" S.A.'
+    feed, extract = named("0000054372", name, "Puławy", forma="ZWIĄZEK ZAWODOWY")
+    feed["stan"] = {"forma_prawna": "ZWIĄZEK ZAWODOWY"}
+
+    assert read([feed])["0000054372"].name == name
+    assert read(odpisy=[extract])["0000054372"].name == name
+
+
 # ─── what a hospital is told apart by ──────────────────────
 #
 # A publicly owned hospital is either an SPZOZ, whose rada społeczna sits for

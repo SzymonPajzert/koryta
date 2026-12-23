@@ -277,16 +277,11 @@ class CompanyMerger:
 
     @property
     def name(self) -> str | None:
-        name = None
         if self.krs is not None and self.krs.name is not None:
-            name = self.krs.name
-        if name is None and self.wiki is not None and self.wiki.name is not None:
-            name = self.wiki.name
-        if name is None:
-            return None
-        # The same shortening the register's names had in `CompaniesKRS`,
-        # where a name from an article - "Orlen S.A." - has not had it.
-        return short_name(name)
+            return self.krs.name
+        # The shortening the register's names had in `CompaniesKRS`, where a
+        # name from an article - "Orlen S.A." - has not had it.
+        return short_name(self.wiki.name) if self.wiki is not None else None
 
     @property
     def city(self) -> str | None:

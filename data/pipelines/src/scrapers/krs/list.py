@@ -592,6 +592,9 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         self.unknown_relations: typing.Counter[str] = collections.Counter()
         #: KRS numbers whose odpis says who owns them - see `names_an_owner`.
         self.owner_on_record: set[str] = set()
+        #: KRS numbers asked about in one register or the other, as every query
+        #: has been since June 2026 - see `take_odpis_name`.
+        self.asked_by_register: set[str] = set()
         #: Each struck-off company rejestr.io has described, with the day of its
         #: last entry before the strike-off - see `struck_off_after`.
         self.struck_off: dict[str, str] = {}
@@ -1087,6 +1090,7 @@ class CompaniesKRS(Pipeline[KrsCompany]):
             self.public_owner_regons,
             self.public_owner_names,
         )
+        self.take_odpis_name(blob_name, c)
         if c is None:
             return
         self.add_company(c)
@@ -1094,6 +1098,27 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         if names_an_owner(data, self.jst_index):
             self.owner_on_record.add(c.krs)
         self.owner_regons.extend((regon, c.krs) for regon in unplaced_owners(data))
+
+    def take_odpis_name(self, blob_name: str, c: KrsCompany | None) -> None:
+        """Give a company rejestr.io described the name and town of its odpis.
+
+        `add_company` keeps the first answer, and rejestr.io's feeds are read
+        first. Their copy of the register is as old as the feed, and misspells
+        some of it: "Łoszczowa" for Włoszczowa, "BIELSKU- BIAŁEJ".
+
+        No query named the register until June 2026. An answer to one of those,
+        `<krs>/date=`, is read after `<krs>/?rejestr=` and has no say where the
+        company was asked about since: it is the older of two, or about a
+        company the register no longer holds.
+        """
+        if "?rejestr=" in blob_name:
+            krs = blob_name.split("OdpisAktualny/", 1)[1].split("/", 1)[0]
+            self.asked_by_register.add(krs)
+        elif c is not None and c.krs in self.asked_by_register:
+            return
+        if c is not None and (known := self.companies.get(c.krs)) is not None:
+            known.name = c.name or known.name
+            known.city = c.city or known.city
 
     def compute_public_krss(self, hardcoded) -> set[str]:
         """Base case: companies explicitly public or hardcoded as public.
@@ -1310,7 +1335,8 @@ def company_from_rejestrio(data: dict, pcs: DataFrame | None = None) -> KrsCompa
     # shortens it: its `skrocona` drops whatever legal form the name ends with
     # and the status after it, so OPOLSKA IZBA GOSPODARCZA was "OPOLSKA".
     nazwy = data["nazwy"]
-    name = short_name(nazwy.get("pelna")) or nazwy.get("skrocona")
+    legal_form = (data.get("stan") or {}).get("forma_prawna")
+    name = short_name(nazwy.get("pelna"), legal_form) or nazwy.get("skrocona")
     city = data.get("adres", {}).get("miejscowosc", "")
     teryt_code = None
     if "adres" in data and "teryt" in data["adres"] and data["adres"]["teryt"]:
@@ -1575,7 +1601,7 @@ def company_from_api_krs(  # noqa: PLR0915
 
         return KrsCompany(
             krs=krs,
-            name=short_name(nazwa),
+            name=short_name(nazwa, form),
             city=miejscowosc,
             teryt_code=teryt_code,
             nip=nip,

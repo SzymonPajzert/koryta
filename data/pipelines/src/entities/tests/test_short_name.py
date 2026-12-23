@@ -158,6 +158,29 @@ def test_the_statuses_the_register_appends(registered, statuses):
 
 
 @pytest.mark.parametrize(
+    "registered, legal_form",
+    [
+        (
+            'ZWIĄZEK ZAWODOWY PRACOWNIKÓW ZAKŁADÓW AZOTOWYCH "PUŁAWY" S.A.',
+            "ZWIĄZEK ZAWODOWY",
+        ),
+        ("FUNDACJA LEGNICKIEJ SPECJALNEJ STREFY EKONOMICZNEJ S.A.", "FUNDACJA"),
+        ("STOWARZYSZENIE PRZY CIEPŁOWNI SP. Z O.O. W LIKWIDACJI", "STOWARZYSZENIE"),
+    ],
+)
+def test_a_body_that_is_no_company_keeps_another_s_form(registered, legal_form):
+    assert short_name(registered, legal_form) == registered
+
+
+@pytest.mark.parametrize(
+    "legal_form",
+    ["SPÓŁKA AKCYJNA", "PROSTA SPÓŁKA AKCYJNA", "NIE OKREŚLONA - RDN", None],
+)
+def test_a_company_s_own_form_comes_off(legal_form):
+    assert short_name("ORLEN S.A.", legal_form) == "ORLEN"
+
+
+@pytest.mark.parametrize(
     "registered, short",
     [
         ('"FUNDACJA DLA POLSKI"', "FUNDACJA DLA POLSKI"),
@@ -219,7 +242,6 @@ def test_no_name_stays_none(name):
     ],
 )
 def test_shortening_a_short_name_changes_nothing(registered):
-    """`CompaniesKRS` shortens the register's names and `Companies` shortens
-    whatever it is handed again, so the second pass must find nothing to do."""
+    """A shortened name is a name: a second pass must find nothing to do."""
     once = short_name(registered)
     assert short_name(once) == once
