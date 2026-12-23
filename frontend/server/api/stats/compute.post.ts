@@ -1,13 +1,14 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { getEdges } from "~~/shared/graph/util";
+import { requireAdmin } from "~~/server/utils/auth";
 import { fetchNodes, fetchEdges } from "~~/server/utils/fetch";
 import type { Article } from "~~/shared/model";
 import type { SourceStat } from "~~/server/api/nodes/articles/index.get";
 
-export default defineEventHandler(async () => {
-  // Only authenticated or authorized actors should trigger a recalculation.
-  // When setting up the Cloud Function later, ensure it passes a valid Identity Token.
-  // TODO await getUser(event);
+/** Counts again what each source's articles name, for /zrodla. For admins alone:
+ * it reads every article and every relation there is. */
+export default defineEventHandler(async (event) => {
+  await requireAdmin(event);
 
   const articles = await fetchNodes("article");
   const [edgesFromDB] = await Promise.all([fetchEdges()]);
