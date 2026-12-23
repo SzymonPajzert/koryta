@@ -187,12 +187,14 @@ async function endpointNodes(
  * Today's board is the one exception, and only for who sits on it: a company's
  * own register names them, with no claim about how they got there. See
  * `unpublishedHolders`.
+ *
+ * A removed page is named to nobody, signed in or not.
  */
 function canName(
   node: Person | Company | undefined,
   showUnapproved: boolean,
 ): node is Person | Company {
-  if (!node?.name) return false;
+  if (!node?.name || node.deleted === true) return false;
   return showUnapproved || pageIsPublic(node);
 }
 
@@ -347,10 +349,11 @@ async function companySuccessions(
     if (spell.end) continue;
     const person = nodes.get(spell.personId);
     if (!person?.name || person.type !== "person") continue;
+    if (person.deleted === true) continue;
     // `canName`, spelled out: a holder it would refuse is not dropped here
-    // but handed to `unpublishedHolders` - unless the page was removed.
+    // but handed to `unpublishedHolders`.
     if (!showUnapproved && !pageIsPublic(person)) {
-      if (person.deleted !== true) unpublished.push({ spell, person });
+      unpublished.push({ spell, person });
       continue;
     }
     current.push({
@@ -380,12 +383,20 @@ async function personSuccessions(
   personId: string,
   showUnapproved: boolean,
 ): Promise<PersonSuccessions> {
-  const ownSnap = await db
-    .collection("edges")
-    .where("source", "==", personId)
-    .where("type", "==", "employed")
-    .limit(SPELLS_PER_COMPANY)
-    .get();
+  const [ownSnap, self] = await Promise.all([
+    db
+      .collection("edges")
+      .where("source", "==", personId)
+      .where("type", "==", "employed")
+      .limit(SPELLS_PER_COMPANY)
+      .get(),
+    endpointNodes(db, [personId]),
+  ]);
+  // The person asked about, held to the same rule as whoever they took over
+  // from: the posts of a page this reader may not open are not theirs to read.
+  if (!canName(self.get(personId), showUnapproved)) {
+    return { posts: [], hidden: 0 };
+  }
   const own = ownSnap.docs
     .map((doc) => ({ id: doc.id, ...(doc.data() as Edge) }))
     .filter((edge) => edge.deleted !== true && edge.target);
@@ -394,7 +405,6 @@ async function personSuccessions(
   const companyIds = Array.from(new Set(own.map((edge) => edge.target)));
   const edges = await employmentEdges(db, companyIds);
   const nodes = await endpointNodes(db, [
-    personId,
     ...companyIds,
     ...edges.map((edge) => edge.source),
   ]);
