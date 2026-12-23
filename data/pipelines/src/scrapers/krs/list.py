@@ -1424,13 +1424,6 @@ def get_teryt(pcs: DataFrame, city: str, code: str | None, fallback: str = ""):
 _UNPLACED: set[tuple[str, str]] = set()
 
 
-#: How many companies the register names the Treasury as an owner of. Kept as a
-#: number because it is the size of what `owner_skarb_panstwa` carries: a run
-#: that reports far fewer has lost the sentinel somewhere between
-#: `company_from_api_krs` and the payload, and would do it silently.
-SKARB_PANSTWA_OWNERS = 110
-
-
 def company_from_api_krs(  # noqa: PLR0915
     pcs: DataFrame,
     teryt: Teryt,
