@@ -56,8 +56,27 @@ export type RegionPage = {
 /** What is read off a region's counters; one just created has none. */
 type RegionCounters = {
   people?: number;
+  nodeGroupSize?: number;
   edges?: { approved?: { targetNodeIds?: string[] } };
 };
+
+/** What a region picked in the search box opens: its people in the table, its
+ * page, or the page only where the table would be empty. The table is the
+ * decision of 2026-12-23, from before a region had a page. */
+const REGION_PICK = "page-for-an-empty-table" as
+  "table" | "page" | "page-for-an-empty-table";
+
+/** Whether a region picked in the search box opens the table (`REGION_PICK`).
+ * Off the region's own counters, which say of every one whether the table has
+ * anybody in it for this reader. */
+export function regionPickOpensTable(
+  region: { stats?: unknown },
+  showDrafts: boolean,
+): boolean {
+  if (REGION_PICK !== "page-for-an-empty-table") return REGION_PICK === "table";
+  const stats = region.stats as RegionCounters | undefined;
+  return ((showDrafts ? stats?.nodeGroupSize : stats?.people) ?? 0) > 0;
+}
 
 /** Whether a region has anything published to show: a person or a company. The
  * sitemap lists such a region and its page is offered to search engines; one

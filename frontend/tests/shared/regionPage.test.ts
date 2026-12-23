@@ -1,8 +1,28 @@
 import { describe, it, expect } from "vitest";
-import { regionHasContent } from "../../shared/regionPage";
+import {
+  regionHasContent,
+  regionPickOpensTable,
+} from "../../shared/regionPage";
 
 const targets = (...targetNodeIds: string[]) => ({
   stats: { edges: { approved: { targetNodeIds } } },
+});
+
+describe("regionPickOpensTable", () => {
+  it("opens the table on a region with somebody published in it", () => {
+    expect(regionPickOpensTable({ stats: { people: 3 } }, false)).toBe(true);
+  });
+
+  it("opens the page where the table would be empty", () => {
+    const drafts = { stats: { people: 0, nodeGroupSize: 5 } };
+    expect(regionPickOpensTable(drafts, false)).toBe(false);
+    expect(regionPickOpensTable({}, false)).toBe(false);
+    // A signed-in reader's table has the people waiting to be published.
+    expect(regionPickOpensTable(drafts, true)).toBe(true);
+    expect(regionPickOpensTable({ stats: { nodeGroupSize: 0 } }, true)).toBe(
+      false,
+    );
+  });
 });
 
 describe("regionHasContent", () => {

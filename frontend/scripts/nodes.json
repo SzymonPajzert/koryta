@@ -293,7 +293,8 @@
     "revision_id": "opole-powiat",
     "stats": {
       "isApproved": true,
-      "nodeGroupSize": 10
+      "nodeGroupSize": 10,
+      "people": 1
     }
   },
   "andrzej-grzyb": {

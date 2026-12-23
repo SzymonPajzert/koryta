@@ -257,6 +257,7 @@ export { default as rada_spoleczna_szpitali_nie_jest_zatrudnieniem } from "./ite
 export { default as rada_spoleczna_takze_na_stronie_szpitala } from "./items/rada-spoleczna-takze-na-stronie-szpitala";
 export { default as ranking_wspolautorow_na_gorze } from "./items/ranking-wspolautorow-na-gorze";
 export { default as razem_ma_kolor } from "./items/razem-ma-kolor";
+export { default as region_bez_osob_otwiera_strone } from "./items/region-bez-osob-otwiera-strone";
 export { default as regulamin_i_polityka_to_dwie_strony } from "./items/regulamin-i-polityka-to-dwie-strony";
 export { default as reviewer_queue } from "./items/reviewer-queue";
 export { default as reviewer_queue_one_button } from "./items/reviewer-queue-one-button";

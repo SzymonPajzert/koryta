@@ -584,6 +584,27 @@ describe("/api/search", () => {
       );
     });
 
+    it("opens the table where somebody is in it, and its page where nobody is", async () => {
+      const stats = (people: number, nodeGroupSize: number) => ({
+        type: "region",
+        teryt: "0402102",
+        stats: { people, nodeGroupSize },
+      });
+      const hit = async (region: Record<string, unknown>) => {
+        respondWith({ świedziebnia: [doc("g", "Gmina Świedziebnia", region)] });
+        return [
+          (await search("świedziebnia"))[0]!.query,
+          (await searchSignedIn("świedziebnia"))[0]!.query,
+        ];
+      };
+
+      const table = { teryt: "0402102" };
+      expect(await hit(stats(2, 5))).toEqual([table, table]);
+      // Only people nobody has published yet, whom a signed-in reader sees.
+      expect(await hit(stats(0, 5))).toEqual([undefined, table]);
+      expect(await hit(stats(0, 0))).toEqual([undefined, undefined]);
+    });
+
     it("comes with its powiat where another gmina has its name", async () => {
       const osieki = [
         gmina("0402082", "Gmina Osiek"),

@@ -101,6 +101,21 @@ test.describe("OmniSearch", () => {
     ).toBeVisible();
   });
 
+  test("opens a region's page where the table would be empty", async ({
+    page,
+  }) => {
+    const item = page
+      .locator(".v-list-item", { hasText: "Województwo Łódzkie" })
+      .first();
+    await omniSearchFor(page, "łódzkie", item);
+
+    await item.click();
+    await expect(page).toHaveURL(/\/region\/wojewodztwo-lodzkie-teryt10$/);
+    await expect(
+      page.getByRole("heading", { name: "Województwo łódzkie" }),
+    ).toBeVisible();
+  });
+
   test("should dedup companies", async ({ page }) => {
     // We expect "Orlen" to appear
     const orlenItem = page

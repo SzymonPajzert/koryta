@@ -17,6 +17,7 @@ import {
   townChunk,
 } from "~~/shared/search";
 import { hitLine, type SearchLineNode } from "~~/shared/searchLine";
+import { regionPickOpensTable } from "~~/shared/regionPage";
 import { nameInPowiat } from "~~/shared/teryt";
 import { powiatOfNamesakes } from "~~/server/utils/regionNames";
 
@@ -236,14 +237,15 @@ export default editorFreshCachedEventHandler(async (event) => {
     hits.filter((node) => node.type === "region"),
   );
   return hits.map((node) => {
-    // The query that opens the table on this hit, for the node kinds whose
-    // page *is* the table. A region is one. A place stopped being one when
-    // companies got their pages back: `generateEntityUrl` sends a search hit
-    // straight to /instytucja/..., which is where who works there and who they
-    // replaced actually live - the table filtered to one company only ever
+    // The query that opens the table on this hit, for a region with somebody
+    // in it. A hit without one opens its page: a place stopped having one when
+    // companies got their pages back, since who works there and who they
+    // replaced live there, and the table filtered to one company only ever
     // listed its people.
     const query: Record<string, string> = {};
-    if (node.teryt) query.teryt = node.teryt;
+    if (node.teryt && regionPickOpensTable(node, includeDrafts)) {
+      query.teryt = node.teryt;
+    }
     // So the box can tell two people of one name apart, from the document the
     // passes above have already read (`shared/searchLine.ts`).
     const line = hitLine(node, includeDrafts);
