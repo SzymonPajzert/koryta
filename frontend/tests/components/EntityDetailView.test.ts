@@ -1,5 +1,9 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
-import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
+import {
+  mockNuxtImport,
+  mountSuspended,
+  registerEndpoint,
+} from "@nuxt/test-utils/runtime";
 import { createError } from "h3";
 import { flushPromises } from "@vue/test-utils";
 import { ref } from "vue";
@@ -19,6 +23,9 @@ const reader = vi.hoisted(() => ({
   user: { uid: "test-user" } as { uid: string } | null | undefined,
   admin: false,
 }));
+
+const { navigateTo } = vi.hoisted(() => ({ navigateTo: vi.fn() }));
+mockNuxtImport("navigateTo", () => navigateTo);
 
 vi.mock("~/composables/auth", () => ({
   useAuthState: vi.fn(() => ({
@@ -423,5 +430,38 @@ describe("EntityDetailView, adding a relation", () => {
         published,
       );
     }
+  });
+});
+
+describe("the address of a page merged into another", () => {
+  const merged = { id: "ocalala", published: false };
+
+  beforeEach(() => navigateTo.mockClear());
+
+  it("becomes the other page's own, with what the link carried", async () => {
+    await mountFor(
+      "person",
+      "success",
+      "scalona",
+      "/osoba/jan-kowalski-scalona?revisionId=r1",
+      merged,
+    );
+
+    expect(navigateTo).toHaveBeenCalledExactlyOnceWith(
+      "/osoba/jan-kowalski-ocalala?revisionId=r1",
+      { replace: true },
+    );
+  });
+
+  it("stays the page's own", async () => {
+    await mountFor("person", "success", "m1", "/osoba/jan-kowalski-m1");
+
+    expect(navigateTo).not.toHaveBeenCalled();
+  });
+
+  it("is not touched where the page is drawn under the review queue", async () => {
+    await mountFor("person", "success", "m2", "/?id=m2", merged);
+
+    expect(navigateTo).not.toHaveBeenCalled();
   });
 });
