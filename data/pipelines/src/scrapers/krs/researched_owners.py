@@ -29,9 +29,10 @@ A mutual insurer (TUW) a state group holds counts the same (decision on
 being a public owner (decision on 2026-11-24). Checked 2026-10-09, the three
 defence companies 2026-10-20, Energa Elektrownie Ostrołęka 2026-10-30, the 31
 the likely-public read found 2026-11-19, the KRUS fund's two mutuals and the
-companies Szymon asked about 2026-11-29, the state groups' S.A.s 2026-12-08; a
-sale changes it, so a source older than a year or two is worth reading again
-before a page quotes it.
+companies Szymon asked about 2026-11-29, the state groups' S.A.s 2026-12-08,
+the last of PGZ's and two found on Każdy Musi Gdzieś Pracować 2026-12-23; a sale
+changes it, so a source older than a year or two is worth reading again before a
+page quotes it.
 """
 
 import dataclasses
@@ -214,6 +215,13 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
         (dataclasses.replace(PGZ, share=">90%"),),
         "https://www.warynski.pl/o-nas/akcjonariusze/",
     ),
+    # MS WARYŃSKI DEVELOPMENT S.A.: Waryński's alone until 2013. The register
+    # files it as Waryński's dependent company (KSH art. 21(1)) and gives no
+    # share. The companies it builds through follow it.
+    "0000410394": Researched(
+        (ResearchedOwner("WARYŃSKI S.A. GRUPA HOLDINGOWA", "0000099611"),),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisAktualny/0000410394?rejestr=P&format=json",
+    ),
     # CENTRUM BANKOWO-FINANSOWE "NOWY ŚWIAT" S.A., PGZ's since 2022.
     "0000044482": Researched(
         (dataclasses.replace(PGZ, share="90%"),),
@@ -245,6 +253,19 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
     "0000297470": Researched(
         (PGZ,),
         "https://www.pitradwar.com/o-firmie",
+    ),
+    # ZURAD, radar equipment: PIT-RADWAR's until it took the company over on
+    # 2026-08-25.
+    "0000211833": Researched(
+        (ResearchedOwner("PIT-RADWAR S.A.", "0000297470", "100%"),),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000211833?rejestr=P&format=json",
+    ),
+    # WOJSKOWE ZAKŁADY LOTNICZE NR 4: the Treasury's alone until 2014, then in
+    # PGZ's group with the Treasury still a shareholder, until nr 2 took it over
+    # in 2020.
+    "0000295379": Researched(
+        (PGZ, SKARB_PANSTWA),
+        "https://nik.gov.pl/kontrole/wyniki-kontroli-nik/pobierz,kgp~p_21_015_202102181033501613640830~id0~01,typ,kj.pdf",
     ),
     # ZAKŁADY METALOWE "DEZAMET" S.A., artillery ammunition.
     "0000044261": Researched(
@@ -298,6 +319,12 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
     "0000130027": Researched(
         (ResearchedOwner("MIASTO KALISZ", share="39.84%"),),
         "https://www.faktykaliskie.info/artykul/58565,mieszkania-autobusy-i-piekarnia-przeglad-kaliskich-spolek",
+    ),
+    # PREZERO BIELSKO-BIAŁA S.A., the city's cleaning company, sold to SITA
+    # (now PreZero) but for this: the city's report on 2025, p. 81.
+    "0000033616": Researched(
+        (ResearchedOwner("GMINA BIELSKO-BIAŁA", share="38.98%"),),
+        "https://bielsko-biala.pl/sites/default/files/2026-07/1-raport-za-rok-2025.pdf",
     ),
     # ELEKTROCIEPŁOWNIA BIAŁYSTOK S.A., merged into Enea Wytwarzanie in 2014.
     "0000023369": Researched(
@@ -705,6 +732,12 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
     "0000065931": Researched(
         (SKARB_PANSTWA,),
         "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000065931?rejestr=P&format=json",
+    ),
+    # Kopalnia Siarki "Machów": MINISTER SKARBU PAŃSTWA. The gmina of
+    # Tarnobrzeg holds its successor, 0000289714.
+    "0000047755": Researched(
+        (SKARB_PANSTWA,),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000047755?rejestr=P&format=json",
     ),
     # OPAKOMET in privatisation: WOJEWODA MAŁOPOLSKI.
     "0000067518": Researched(
