@@ -161,7 +161,7 @@ import {
 const { summary } = defineProps<{ summary: PaySummary }>();
 
 const METHOD =
-  "Osoby z partii koalicji, które od 13.12.2023 weszły do zarządu lub rady nadzorczej albo dostały prokurę w spółce z udziałem państwa. Kwoty brutto za 2025 rok; z oświadczeń majątkowych tak, jak je wpisano: dochód, czasem netto. Z dokumentów: sprawozdania spółek o wynagrodzeniach, oświadczenia majątkowe i uchwały o wynagrodzeniach. Reszta, oznaczona „ok.”, to szacunki: z widełek w uchwałach, z oświadczenia innej osoby z tego samego organu albo z podobnych posad.";
+  "Osoby związane z partiami koalicji, które od 13.12.2023 weszły do zarządu lub rady spółki z udziałem państwa albo dostały prokurę. Kwoty brutto za 2025 rok; z oświadczeń majątkowych tak, jak je wpisano: dochód, czasem netto. Z dokumentów: sprawozdania spółek o wynagrodzeniach, oświadczenia majątkowe i uchwały o wynagrodzeniach. Reszta, oznaczona „ok.”, to szacunki: z widełek w uchwałach, z oświadczenia innej osoby z tego samego organu albo z podobnych posad.";
 
 /** The entries Rzeczpospolita printed: one man twice, 218 people, but 219
  * is the number everybody quotes (decision on 2026-11-30). */
