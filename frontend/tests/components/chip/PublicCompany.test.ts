@@ -39,6 +39,19 @@ describe("ChipPublicCompany", () => {
     ).toContain("Urząd");
   });
 
+  it("calls no company in KRS an urząd, whatever its name says", async () => {
+    // A name can carry the town it sits in, in brackets.
+    expect(
+      await labelOf({
+        company: company({
+          name: "SPÓŁKA (Starostwo Szadek)",
+          krsNumber: "0000000001",
+        }),
+        showUnknown: true,
+      }),
+    ).toContain("Właściciel nieustalony");
+  });
+
   it("never reads the scrapers' false as private", async () => {
     // KRS does not list the shareholders of a spółka akcyjna, so `false` is
     // what a company nobody could place looks like - Małopolska Agencja
