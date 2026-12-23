@@ -7,7 +7,7 @@ import type {
   EdgeType,
   Region,
 } from "../model";
-import { isFormerOwner } from "../ownership";
+import { isFormerOwner, isSmallStake, ownedUntil } from "../ownership";
 import { personNode, companyNode, regionNode } from "./nodes";
 
 export interface GraphLayout {
@@ -219,14 +219,21 @@ const edgeTraverse: Record<EdgeType, TraversePolicy> = {
   },
 };
 
+/** What a line says of a relation nobody named. */
+function unnamedLabel(edge: DBEdge): string {
+  // A founder's `owns` edge says who set the body up, not who holds it.
+  if (edge.founder) return "fundator";
+  const label = isSmallStake(edge) ? "udział" : edgeLabel[edge.type];
+  return [label, ownedUntil(edge)].filter(Boolean).join(", ");
+}
+
 export function getEdges(edgesFromDB: DBEdge[]) {
   return edgesFromDB.map((edge: DBEdge) => {
     const result: Edge = {
       id: edge.id,
       source: edge.source,
       target: edge.target,
-      // A founder's `owns` edge says who set the body up, not who holds it.
-      label: edge.name ?? (edge.founder ? "fundator" : edgeLabel[edge.type]),
+      label: edge.name ?? unnamedLabel(edge),
       type: edge.type,
       // A company that was sold is out of its old owner's reach, so its people
       // are not counted there.

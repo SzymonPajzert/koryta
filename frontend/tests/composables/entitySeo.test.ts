@@ -310,8 +310,14 @@ describe("entityDescription for a company with nobody to name", () => {
       richNode: company(name),
       ...extra,
     });
-  const owned = (name: string) =>
-    edge({ type: "owns", source: "x", target: name, richNode: company(name) });
+  const owned = (name: string, extra: Record<string, unknown> = {}) =>
+    edge({
+      type: "owns",
+      source: "x",
+      target: name,
+      richNode: company(name),
+      ...extra,
+    });
   const seat = (town: string) =>
     edge({
       type: "seat",
@@ -365,6 +371,55 @@ describe("entityDescription for a company with nobody to name", () => {
       ]),
     ).toBe(
       "SPÓŁKA (Łódź). Właściciele: Gmina Łódź, ŻURAW (Gdynia). Podmiot zależny: CÓRKA (Łódź). KRS 0000047341.",
+    );
+  });
+
+  it("calls 10% or less a stake, as the page does", () => {
+    expect(
+      entityDescription(place("RAFAKO (Racibórz)", { isPublic: true }), 1, [
+        owner("Skarb Państwa", { share: 0.0000148105 }),
+      ]),
+    ).toBe("RAFAKO (Racibórz). Udział: Skarb Państwa. KRS 0000047341.");
+    expect(
+      entityDescription(place("PETROBALTIC (Gdańsk)"), 3, [
+        owner("Skarb Państwa", { share: 0.01 }),
+        owner("ORLEN (Płock)", { share: 99.99 }),
+        // Nobody says how much, so it is an owner like any other.
+        owner("Gmina Gdańsk"),
+        owned("CÓRKA (Łódź)", { share: 10 }),
+      ]),
+    ).toBe(
+      "PETROBALTIC (Gdańsk). Właściciele: Gmina Gdańsk, ORLEN (Płock). Udział: Skarb Państwa. KRS 0000047341.",
+    );
+  });
+
+  it("names a former owner with the year, and not what the company sold", () => {
+    const orlen = owner("ORLEN (Płock)", { end_date: "2023-06-01" });
+    expect(
+      entityDescription(place("UNIMOT TERMINALE (Czechowice)"), 2, [
+        orlen,
+        owned("CÓRKA (Łódź)", { end_date: "2020-01-01" }),
+      ]),
+    ).toBe(
+      "UNIMOT TERMINALE (Czechowice). Właściciel: ORLEN (Płock), do 2023. KRS 0000047341.",
+    );
+    expect(
+      entityDescription(place("UNIMOT TERMINALE (Czechowice)"), 2, [
+        orlen,
+        owner("UNIMOT INVESTMENTS (Zawadzkie)"),
+      ]),
+    ).toBe(
+      "UNIMOT TERMINALE (Czechowice). Właściciele: UNIMOT INVESTMENTS (Zawadzkie), ORLEN (Płock) (do 2023). KRS 0000047341.",
+    );
+  });
+
+  it("calls it public where the one owner it names has left", () => {
+    expect(
+      entityDescription(place("SPÓŁKA (Łódź)", { isPublic: true }), 1, [
+        owner("ORLEN (Płock)", { end_date: "2023-06-01" }),
+      ]),
+    ).toBe(
+      "SPÓŁKA (Łódź). Instytucja publiczna. Właściciel: ORLEN (Płock), do 2023. KRS 0000047341.",
     );
   });
 

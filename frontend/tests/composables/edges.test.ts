@@ -3,6 +3,7 @@ import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import { defineComponent, h, shallowRef } from "vue";
 import {
+  currentFirst,
   onePerNode,
   useEdges,
   type EdgeNode,
@@ -53,6 +54,27 @@ describe("onePerNode", () => {
       edge("pomorskie", "owns", "pomorskie"),
     ]);
     expect(ids(rows)).toEqual(["gdansk", "pkp", "pomorskie"]);
+  });
+});
+
+describe("currentFirst", () => {
+  it("puts the owners in order of name, and the former ones after them", () => {
+    const former = (id: string, end_date: string) => ({
+      ...edge(id, "owns", id),
+      end_date,
+    });
+    const rows = [
+      former("adam", "2014-03-07"),
+      former("bank", "2023-06-01"),
+      edge("żuraw", "owns", "żuraw"),
+      edge("łódź", "owns", "łódź"),
+    ];
+    expect(ids(rows.toSorted(currentFirst))).toEqual([
+      "łódź",
+      "żuraw",
+      "bank",
+      "adam",
+    ]);
   });
 });
 

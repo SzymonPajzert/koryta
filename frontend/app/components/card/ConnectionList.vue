@@ -32,20 +32,20 @@
                company.
 
                Where the relation is a founder's rather than a shareholder's,
-               the line under the name says so first, then the sector: a row
-               has one such word at most (Szymon, 2026-11-11, board round
-               public-founders-label-r3). Under the name rather than after it,
-               because on a phone the name line ends in an ellipsis and the
-               word would go with it. -->
+               the line under the name says so first, then the sector (decision
+               on 2026-11-11, board round public-founders-label-r3); where it
+               is a former owner's, until when. Under the name rather than
+               after it, because on a phone the name line ends in an ellipsis
+               and the word would go with it. -->
           <div
-            v-if="founderText(edge)"
+            v-if="relationText(edge)"
             class="d-flex flex-wrap align-center ga-1"
           >
             <span
               class="text-body-2 text-medium-emphasis mr-1"
-              data-testid="founder-label"
+              data-testid="relation-label"
             >
-              {{ founderText(edge) }}
+              {{ relationText(edge) }}
             </span>
             <ChipCompanyCategories :company="edgeCompany(edge)" />
           </div>
@@ -85,13 +85,15 @@ import { computed } from "vue";
 import { mdiPlus, mdiTrashCanOutline } from "@mdi/js";
 import { entityIcon } from "~/utils/entityIcon";
 import {
+  currentFirst,
   edgeCompany,
   edgeIsPublishable,
   type EdgeNode,
 } from "~~/app/composables/edges";
+import { isSmallStake, ownedUntil } from "~~/shared/ownership";
 import { nodeLinkUrl } from "~~/shared/slugs";
 
-const { edges, title, canRemove, subjectPublished, founderLabel } =
+const { edges, title, canRemove, subjectPublished, founderLabel, saysStake } =
   defineProps<{
     title: string;
     edges: EdgeNode[];
@@ -112,6 +114,9 @@ const { edges, title, canRemove, subjectPublished, founderLabel } =
      * list that passes nothing draws a founder's row like any other. A function
      * because the word agrees with the row - see `utils/founders.ts`. */
     founderLabel?: (edge: EdgeNode) => string;
+    /** Whether a row says „udział” where its relation is of 10% or less: among
+     * the subsidiaries, whose heading does not say it. */
+    saysStake?: boolean;
   }>();
 
 const emit = defineEmits<{
@@ -129,14 +134,21 @@ function founderText(edge: EdgeNode): string | undefined {
   return founderLabel(edge);
 }
 
+/** What the row says about its relation beside the two names. */
+function relationText(edge: EdgeNode): string {
+  return [
+    founderText(edge),
+    saysStake && isSmallStake(edge) ? "udział" : undefined,
+    ownedUntil(edge),
+  ]
+    .filter(Boolean)
+    .join(", ");
+}
+
 /** By name. The rows were ordered by the people count they no longer show,
  * which ranked them by the same page-local group size - an order nobody could
  * read off the list. */
-const edgesSorted = computed(() =>
-  [...edges].sort((a, b) =>
-    (a.richNode.name || "").localeCompare(b.richNode.name || "", "pl"),
-  ),
-);
+const edgesSorted = computed(() => [...edges].sort(currentFirst));
 </script>
 
 <style scoped>

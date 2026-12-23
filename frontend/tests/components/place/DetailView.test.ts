@@ -124,6 +124,28 @@ describe("place/DetailView", () => {
     expect(page.findComponent(EmploymentHistory).props("edges")).toEqual([]);
   });
 
+  it("lists whoever holds 10% or less under „Udział”", async () => {
+    const owner = (id: string, fields: Partial<EdgeNode> = {}) => ({
+      ...into(id, "owns", { id, name: id, type: "place" }),
+      ...fields,
+    });
+    const page = await mountWith([
+      owner("orlen", { share: 99.99 }),
+      owner("skarb", { share: 0.01 }),
+      owner("nieznany"),
+      owner("dawny", { end_date: "2022-10-19" }),
+    ]);
+    const listed = (title: string) =>
+      page
+        .findAllComponents(ConnectionList)
+        .find((list) => list.props("title") === title)!
+        .props("edges")
+        .map((e: EdgeNode) => e.id);
+
+    expect(listed("Właściciele")).toEqual(["orlen", "nieznany", "dawny"]);
+    expect(listed("Udział")).toEqual(["skarb"]);
+  });
+
   it("tells the add dialog that the company's page is live", async () => {
     const page = await mountWith([]);
     expect(page.findComponent(AddRelationDialog).props("nodePublished")).toBe(

@@ -251,6 +251,17 @@ describe("regionPage", () => {
     expect(page?.moreSeated).toBe(0);
   });
 
+  it("leaves out a company the region sold, unless it is seated there", async () => {
+    company("sprzedana", []);
+    owns(GMINA, "sprzedana", { end_date: "2019-05-01" });
+    region("2215031", "Gmina miejska Wejherowo", ["tutejsza"]);
+    company("tutejsza", [GMINA], 5);
+    owns(GMINA, "tutejsza", { end_date: "2019-05-01" });
+
+    const page = await regionPage(db, GMINA, false);
+    expect(page?.companies.map((each) => each.id)).toEqual(["tutejsza"]);
+  });
+
   it("fills the list with companies only seated there, longest worked at first", async () => {
     const seated = Array.from({ length: 40 }, (_, i) => `s${i}`);
     region("2215", "Powiat wejherowski", ["wlasna", ...seated]);

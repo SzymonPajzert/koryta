@@ -7,6 +7,7 @@ import type {
   Person,
 } from "~~/shared/model";
 import type { TraversePolicy } from "~~/shared/graph/model";
+import { isFormerOwner, isSmallStake } from "~~/shared/ownership";
 import type { RoleSpell } from "~~/shared/rolelessSpells";
 
 export type EdgeNode = {
@@ -51,6 +52,8 @@ export type EdgeNode = {
   /** An `owns` edge from whoever set the other end up, not from a shareholder.
    * See `Edge.founder`. */
   founder?: boolean;
+  /** An owner's stake in per cent, where somebody states it. See `Edge.share`. */
+  share?: number;
   /** PKW's statements on a candidacy. See `Edge.party_member`. */
   party_member?: string;
   member_parties?: string[];
@@ -121,6 +124,18 @@ export function onePerNode(edges: EdgeNode[]): EdgeNode[] {
   return Array.from(chosen.values());
 }
 
+/** Sorts what a list of owners or subsidiaries names: by name, and after them
+ * the former ones, the last to part first. */
+export function currentFirst(a: EdgeNode, b: EdgeNode): number {
+  return (
+    Number(isFormerOwner(a)) - Number(isFormerOwner(b)) ||
+    (isFormerOwner(a)
+      ? (b.end_date ?? "").localeCompare(a.end_date ?? "")
+      : 0) ||
+    (a.richNode.name || "").localeCompare(b.richNode.name || "", "pl")
+  );
+}
+
 /** An employment row as `withoutRedundantRoleless` reads it, or nothing for a
  * row of any other kind - which the rule then leaves alone.
  *
@@ -166,6 +181,14 @@ export const edgeTypeLabels: Record<string, string> = {
   tagged: "Dotyczy tematu",
 };
 
+/** What a relation is called on its own row: its name, or its type's word,
+ * where an owner of 10% or less has a „Udział”. */
+function rowLabel(edge: Edge): string {
+  if (edge.name) return edge.name;
+  if (isSmallStake(edge)) return "Udział";
+  return edgeTypeLabels[edge.type] || edge.type;
+}
+
 export async function useEdges(nodeID: MaybeRefOrGetter<string | undefined>) {
   const { user } = useAuthState();
   const { data: localData, refresh: refreshLocal } = await authFetch(
@@ -193,7 +216,7 @@ export async function useEdges(nodeID: MaybeRefOrGetter<string | undefined>) {
       .filter((e: Edge) => e.target == id && nodes.value[e.source])
       .map((e: Edge) => ({
         ...e,
-        label: e.name || edgeTypeLabels[e.type] || e.type,
+        label: rowLabel(e),
         richNode: {
           ...nodes.value[e.source],
           type: nodes.value[e.source]?.entityType,
@@ -207,7 +230,7 @@ export async function useEdges(nodeID: MaybeRefOrGetter<string | undefined>) {
       .filter((e: Edge) => e.source == id && nodes.value[e.target])
       .map((e: Edge) => ({
         ...e,
-        label: e.name || edgeTypeLabels[e.type] || e.type,
+        label: rowLabel(e),
         richNode: {
           ...nodes.value[e.target],
           type: nodes.value[e.target]?.entityType,
@@ -221,7 +244,7 @@ export async function useEdges(nodeID: MaybeRefOrGetter<string | undefined>) {
       .filter((e: Edge) => e.references?.includes(id))
       .map((e: Edge) => ({
         ...e,
-        label: e.name || edgeTypeLabels[e.type] || e.type,
+        label: rowLabel(e),
         richNode: {
           ...nodes.value[e.source],
           type: nodes.value[e.source]?.entityType,

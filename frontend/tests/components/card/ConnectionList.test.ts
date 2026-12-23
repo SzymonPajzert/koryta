@@ -21,13 +21,17 @@ function edge(id: string, fields: Partial<EdgeNode> = {}): EdgeNode {
   } as EdgeNode;
 }
 
-function mountList(edges: EdgeNode[], founderLabel?: (e: EdgeNode) => string) {
+function mountList(
+  edges: EdgeNode[],
+  founderLabel?: (e: EdgeNode) => string,
+  saysStake?: boolean,
+) {
   return mount(ConnectionList, {
     global: {
       plugins: [vuetify],
       stubs: { ChipCompanyCategories: true, ChipEdgeDraftStatus: true },
     },
-    props: { title: "Właściciele", edges, founderLabel },
+    props: { title: "Właściciele", edges, founderLabel, saysStake },
   });
 }
 
@@ -38,7 +42,7 @@ describe("ConnectionList", () => {
       () => "Fundator",
     );
 
-    const labels = wrapper.findAll('[data-testid="founder-label"]');
+    const labels = wrapper.findAll('[data-testid="relation-label"]');
     expect(labels).toHaveLength(1);
     expect(labels[0]!.text()).toBe("Fundator");
     // Under the name, on the sector's line and before it - not in the name's
@@ -49,7 +53,7 @@ describe("ConnectionList", () => {
     expect(
       wrapper
         .find(".v-list-item-title")
-        .find('[data-testid="founder-label"]')
+        .find('[data-testid="relation-label"]')
         .exists(),
     ).toBe(false);
   });
@@ -64,7 +68,7 @@ describe("ConnectionList", () => {
     );
 
     const labels = wrapper
-      .findAll('[data-testid="founder-label"]')
+      .findAll('[data-testid="relation-label"]')
       .map((l) => l.text());
     expect(labels.sort()).toEqual(["założona", "założone"]);
   });
@@ -72,7 +76,7 @@ describe("ConnectionList", () => {
   it("draws a founder's row like any other where the list passes no word", () => {
     const wrapper = mountList([edge("arp", { founder: true })]);
 
-    expect(wrapper.find('[data-testid="founder-label"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="relation-label"]').exists()).toBe(false);
   });
 
   it("labels only an ownership edge", () => {
@@ -81,6 +85,39 @@ describe("ConnectionList", () => {
       () => "Fundator",
     );
 
-    expect(wrapper.find('[data-testid="founder-label"]').exists()).toBe(false);
+    expect(wrapper.find('[data-testid="relation-label"]').exists()).toBe(false);
+  });
+
+  const lines = (wrapper: ReturnType<typeof mountList>) =>
+    wrapper
+      .findAll('[data-testid="relation-label"]')
+      .map((label) => label.text());
+
+  it("says until when a former owner held it, and lists it last", () => {
+    const wrapper = mountList([
+      edge("a", { end_date: "2019-05-02" }),
+      edge("b", { end_date: "2022-10-19" }),
+      edge("c"),
+    ]);
+
+    expect(lines(wrapper)).toEqual(["do 2022", "do 2019"]);
+    expect(
+      wrapper.findAll(".v-list-item-title").map((title) => title.text()),
+    ).toEqual(["Spółka c", "Spółka b", "Spółka a"]);
+  });
+
+  it("says which subsidiary is only a small stake", () => {
+    const edges = [
+      edge("a", { share: 5 }),
+      edge("b", { share: 5, end_date: "2022-10-19" }),
+      edge("c", { share: 60 }),
+    ];
+
+    expect(lines(mountList(edges, undefined, true))).toEqual([
+      "udział",
+      "udział, do 2022",
+    ]);
+    // Under „Udział” the heading has said it.
+    expect(lines(mountList(edges))).toEqual(["do 2022"]);
   });
 });

@@ -348,15 +348,20 @@ describe("graph utils", () => {
       expect(edge!.label).toBe("właściciel");
     });
 
-    it("carries the stake somebody states", () => {
-      const [edge] = getEdges([{ ...owns, share: 10 }]);
+    it("calls 10% or less a stake", () => {
+      const [small, large] = getEdges([
+        { ...owns, share: 10 },
+        { ...owns, share: 10.5 },
+      ]);
 
-      expect(edge!.share).toBe(10);
+      expect(small).toMatchObject({ label: "udział", share: 10 });
+      expect(large).toMatchObject({ label: "właściciel", share: 10.5 });
     });
 
-    it("leads nowhere from a former owner", () => {
+    it("names a former owner with the year, and leads nowhere from it", () => {
       const [edge] = getEdges([{ ...owns, end_date: "2022-10-19" }]);
 
+      expect(edge!.label).toBe("właściciel, do 2022");
       expect(edge!.traverse).toEqual({
         forward: "dead_end",
         backward: "dead_end",

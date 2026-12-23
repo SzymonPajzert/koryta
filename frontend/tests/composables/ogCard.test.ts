@@ -199,6 +199,25 @@ describe("companyCardProps", () => {
     expect(parent.fact).toBe("Właściciel: SKARB PAŃSTWA");
   });
 
+  it("names a small stake only where nobody holds more, and no former owner", () => {
+    const holder = (name: string, fields: Record<string, unknown> = {}) =>
+      edge({ type: "owns", richNode: place(name), ...fields });
+    const fact = (...owners: EdgeNode[]) =>
+      companyCardProps({ ...base, company: company(), sources: [], owners })
+        .fact;
+
+    expect(fact(holder("SKARB PAŃSTWA", { share: 0.01 }))).toBe(
+      "Udział: SKARB PAŃSTWA",
+    );
+    expect(
+      fact(
+        holder("SKARB PAŃSTWA", { share: 0.01 }),
+        holder("ORLEN", { share: 99.99 }),
+        holder("LOTOS", { end_date: "2022-10-19" }),
+      ),
+    ).toBe("Właściciel: ORLEN");
+  });
+
   it("calls a subsidiary a podmiot, not a spółka", () => {
     // An SPZOZ or a fundusz held through an `owns` edge is not a spółka.
     const props = companyCardProps({

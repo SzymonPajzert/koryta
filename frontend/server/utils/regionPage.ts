@@ -9,6 +9,7 @@ import { readRegionStats } from "~~/server/utils/regionStats";
 import { displayRole } from "~~/shared/companyBodies";
 import { partyFieldsOf } from "~~/shared/mainParty";
 import { asArray, pageIsPublic } from "~~/shared/model";
+import { isFormerOwner } from "~~/shared/ownership";
 import { mostRecentPost, type TeaserEdge } from "~~/shared/personTeaser";
 import {
   REGION_ROWS,
@@ -183,6 +184,9 @@ async function companiesOf(
   const targets = docs
     .map((doc) => doc.data())
     .filter((edge) => (showDrafts ? edge.deleted !== true : pageIsPublic(edge)))
+    // Nothing counts a company the region sold, and its counters are what
+    // `regionHasContent` reads.
+    .filter((edge) => !isFormerOwner(edge))
     .map((edge) => edge.target as string)
     // It `owns` the regions inside it too.
     .filter((target) => !target.startsWith("teryt"));

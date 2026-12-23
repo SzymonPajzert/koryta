@@ -32,6 +32,7 @@ import { displayRole } from "~~/shared/companyBodies";
 import { categoryTitle } from "~~/shared/companyCategories";
 import { companyIdentifiers } from "~~/shared/identifiers";
 import { brand, card, ink } from "~~/shared/colors";
+import { isFormerOwner, isSmallStake } from "~~/shared/ownership";
 import { truncateDescription } from "~/composables/entitySeo";
 import { polishCounting, nominativeNoun } from "~/composables/polish";
 import { edgePerson, type EdgeNode } from "~/composables/edges";
@@ -172,10 +173,14 @@ export function companyCardProps(input: CompanyCardInput): NodeCardProps {
   }
 
   // Only a place→place `owns` edge licenses the word „Właściciel”: a region
-  // that holds shares is left to the list on the page.
-  const ownerPlaces = owners.filter(
-    (e) => e.type === "owns" && e.richNode.type === "place",
+  // that holds shares is left to the list on the page, and so is a former
+  // owner. One of 10% or less has a „Udział”, named where nobody holds more.
+  const holders = owners.filter(
+    (e) =>
+      e.type === "owns" && e.richNode.type === "place" && !isFormerOwner(e),
   );
+  const major = holders.filter((e) => !isSmallStake(e));
+  const ownerPlaces = major.length ? major : holders;
 
   // Filled chip = confirmed, outline chip = not confirmed, and that is the
   // whole visual grammar. `isPublic === false` and absent are the SAME state -
@@ -214,7 +219,7 @@ export function companyCardProps(input: CompanyCardInput): NodeCardProps {
   } else if (allPeople.size > 0) {
     fact = `Dawne władze w bazie: ${polishCounting(allPeople.size, "osoba", "osoby", "osób")}`;
   } else if (ownerPlaces.length > 0) {
-    fact = `Właściciel: ${truncateDescription(
+    fact = `${major.length ? "Właściciel" : "Udział"}: ${truncateDescription(
       ownerPlaces
         .slice(0, 2)
         .map((e) => e.richNode.name)

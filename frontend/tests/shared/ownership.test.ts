@@ -40,7 +40,7 @@ describe("a former owner", () => {
   });
 
   it("is named with the year alone", () => {
-    expect(ownedUntil(owns({ end_date: "2022-10-19" }))).toBe("w KRS do 2022");
+    expect(ownedUntil(owns({ end_date: "2022-10-19" }))).toBe("do 2022");
     expect(ownedUntil(owns())).toBeUndefined();
   });
 });

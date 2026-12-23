@@ -4,7 +4,12 @@ import { OTHER_PARTY } from "~~/shared/misc";
 import { displayRole } from "~~/shared/companyBodies";
 import { isoDay, longDate } from "~~/shared/dates";
 import { companyIdentifiers } from "~~/shared/identifiers";
-import { relationsPlural, type EdgeNode } from "~/composables/edges";
+import { isFormerOwner, isSmallStake, ownedUntil } from "~~/shared/ownership";
+import {
+  currentFirst,
+  relationsPlural,
+  type EdgeNode,
+} from "~/composables/edges";
 import { polishCounting } from "~/composables/polish";
 import { isOwnParty } from "~~/shared/partyTags";
 import { listedChips } from "~~/shared/mainParty";
@@ -418,9 +423,7 @@ function companyClauses(
   company: Company,
   edges: readonly EdgeNode[],
 ): Clause[] {
-  const owns = edges
-    .filter((e) => e.type === "owns")
-    .toSorted((a, b) => a.richNode.name.localeCompare(b.richNode.name, "pl"));
+  const owns = edges.filter((e) => e.type === "owns").toSorted(currentFirst);
   const owners = owns.filter((e) => e.target === company.id);
   const founder = founderNoun(company);
   const seat = townInCompanyName(company.name)
@@ -429,13 +432,14 @@ function companyClauses(
   const [number] = companyIdentifiers(company);
 
   return [
-    company.isPublic && !owners.length
+    company.isPublic && owners.every(isFormerOwner)
       ? fact("Instytucja publiczna")
       : undefined,
     namesClause(
       ["Właściciel", "Właściciele"],
-      owners.filter((e) => !e.founder),
+      owners.filter((e) => !e.founder && !isSmallStake(e)),
     ),
+    namesClause(["Udział", "Udział"], owners.filter(isSmallStake)),
     namesClause(
       [founder, founder === "Fundator" ? "Fundatorzy" : "Założyciele"],
       owners.filter((e) => e.founder),
@@ -443,7 +447,9 @@ function companyClauses(
     // Not „spółki”: an SPZOZ or a fund is none.
     namesClause(
       ["Podmiot zależny", "Podmioty zależne"],
-      owns.filter((e) => e.source === company.id),
+      owns.filter(
+        (e) => e.source === company.id && !isFormerOwner(e) && !isSmallStake(e),
+      ),
     ),
     seat ? fact(`Siedziba: ${oneLine(seat)}`) : undefined,
     number ? fact(`${number.register} ${number.value}`) : undefined,
@@ -456,9 +462,14 @@ function namesClause(
   [one, many]: [string, string],
   edges: EdgeNode[],
 ): Clause | undefined {
-  const items = onePerNode(edges).map(({ richNode }) =>
-    withParties(richNode.name, (richNode as Person).parties),
-  );
+  const items = onePerNode(edges).map((edge, _, { length }) => {
+    const { richNode } = edge;
+    const name = withParties(richNode.name, (richNode as Person).parties);
+    const until = ownedUntil(edge);
+    if (!until) return name;
+    // In a list the comma before the year would read as the next name's.
+    return length === 1 ? `${name}, ${until}` : `${name} (${until})`;
+  });
   if (!items.length) return undefined;
   return {
     head: `${items.length === 1 ? one : many}: `,

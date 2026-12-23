@@ -100,7 +100,7 @@
 
         <div class="mt-6">
           <CardConnectionList
-            :edges="owners"
+            :edges="majorOwners"
             title="Właściciele"
             :can-add="canAddRelations"
             :can-remove="canRemoveRelations"
@@ -112,8 +112,17 @@
             @published="refreshEdges()"
           />
           <CardConnectionList
+            :edges="smallOwners"
+            title="Udział"
+            :can-remove="canRemoveRelations"
+            :subject-published="subjectPublished"
+            @remove="openRemove"
+            @published="refreshEdges()"
+          />
+          <CardConnectionList
             :edges="subsidiaries"
             title="Spółki zależne"
+            says-stake
             :can-add="canAddRelations"
             :can-remove="canRemoveRelations"
             :subject-published="subjectPublished"
@@ -228,6 +237,7 @@ import {
 } from "~/composables/entitySeo";
 import { useAuthState, authFetch, authRequest } from "@/composables/auth";
 import type { Company, Revision } from "~~/shared/model";
+import { isFormerOwner, isSmallStake } from "~~/shared/ownership";
 import { companyCardProps } from "~/composables/ogCard";
 import FormAddRelationDialog from "~/components/form/AddRelationDialog.vue";
 import type { edgeTypeExt } from "~/composables/useEdgeTypes";
@@ -313,6 +323,12 @@ const ownerEdges = computed(() =>
 );
 /** One row per owner, however many copies of the relation there are. */
 const owners = computed(() => onePerNode(ownerEdges.value));
+/** The two headings they stand under: „Udział” from 10% down (decision on
+ * 2026-12-23), „Właściciele” over it and where nobody states the stake. */
+const majorOwners = computed(() =>
+  owners.value.filter((e) => !isSmallStake(e)),
+);
+const smallOwners = computed(() => owners.value.filter(isSmallStake));
 /** What the company holds, and the foundations and associations it set up,
  * which hold no shares to be held: those come in as an `owns` edge marked
  * `founder`, and the list says „założona” beside them (Szymon picked them
@@ -409,7 +425,9 @@ if (ogCardEligible.value) {
       company: company.value as Company,
       sources: sources.value,
       owners: owners.value,
-      subsidiaryCount: subsidiaries.value.length,
+      subsidiaryCount: subsidiaries.value.filter(
+        (e) => !isFormerOwner(e) && !isSmallStake(e),
+      ).length,
       location: location.value,
     }),
     {

@@ -26,10 +26,9 @@ export function isFormerOwner(edge: Ownership): boolean {
   return edge.type === "owns" && !!edge.end_date;
 }
 
-/** „w KRS do 2023” for a former owner: the year the register struck it out,
- * which for a sale late in a year is often the next one. */
+/** „do 2023” for a former owner (words: decision on 2026-12-24). The year is
+ * the one the register struck it out in, for a sale late in a year often the
+ * next one. */
 export function ownedUntil(edge: Ownership): string | undefined {
-  return isFormerOwner(edge)
-    ? `w KRS do ${edge.end_date!.slice(0, 4)}`
-    : undefined;
+  return isFormerOwner(edge) ? `do ${edge.end_date!.slice(0, 4)}` : undefined;
 }

@@ -68,7 +68,7 @@ test.describe("Fundator", { tag: pageTag("[seoType]/[slug]") }, () => {
     await expect(owners).toBeVisible({ timeout: 30_000 });
     // Only the fixture draws this founder, so a run on the seeded graph fails
     // here rather than banking a list with no label in it.
-    const label = owners.getByTestId("founder-label");
+    const label = owners.getByTestId("relation-label");
     await expect(label).toHaveText("Fundator", { timeout: 30_000 });
     // Where it is registered is no owner.
     await expect(owners.getByText("Miasto Warszawa")).toHaveCount(0);
@@ -88,7 +88,7 @@ test.describe("Fundator", { tag: pageTag("[seoType]/[slug]") }, () => {
 
     const subsidiaries = list(page, "Spółki zależne");
     await expect(subsidiaries).toBeVisible({ timeout: 30_000 });
-    const labels = subsidiaries.getByTestId("founder-label");
+    const labels = subsidiaries.getByTestId("relation-label");
     // A foundation is „założona”, a sports association „założone”, and the
     // company it merely owns says nothing.
     await expect(labels).toHaveText(["założona", "założone"], {
