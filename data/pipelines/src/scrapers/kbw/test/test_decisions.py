@@ -223,9 +223,9 @@ def test_the_words_a_scan_joined_round_a_name():
 
 def test_a_candidate_who_let_the_seat_pass_takes_nothing():
     folded = fold(
-        "mandat obejmuje Pani Agnieszka JASKÓLSKA - kandydatka z listy nr 15, która "
+        "mandat obejmuje Pani Agnieszka JASKÓŁCZAK - kandydatka z listy nr 15, która "
         "w związku ze zrzeczeniem się pierwszeństwa do obsadzenia mandatu przez "
-        "Pana Adama Jerzego Modrzyńskiego, w wyborach uzyskała kolejno"
+        "Pana Adama Jerzego Modrzewińskiego, w wyborach uzyskała kolejno"
     )
     assert role_at(folded, folded.index("agnieszka")) == "took_over"
     assert role_at(folded, folded.index("adama")) == "waived"

@@ -1108,14 +1108,14 @@ def test_person_names_are_capitalised(nodes, within_budget):
     `PeoplePayloads` used to pass whichever of its name columns was filled
     straight through, and those columns disagree on case - the PKW-merged one
     shouts the surname by convention, and some of what the company register
-    returns is in full capitals - so "MAŁGORZATA GRADZIUK" got a page next to
+    returns is in full capitals - so "MAŁGORZATA MAKIETUK" got a page next to
     the properly capitalised namesakes she shares a listing with. Nothing fails
     on it: the name is only ever displayed, and `nameChunksLower` is lowercased
     before it is indexed, so search still finds her. It just reads as shouting.
 
     Only shouting is asked about, because only shouting is unambiguous. Three
-    further names read oddly - one typed flat (`jerzy hardie-douglas`), one
-    whose elided article stayed lowercase (`D'obyrn`) and one that kept the
+    further names read oddly - one typed flat (`jerzy wzornik-testak`), one
+    whose elided article stayed lowercase (`D'atraly`) and one that kept the
     whitespace it was created with - and all three are left to whoever typed
     them, exactly as `format_person_name` leaves them.
 
@@ -1359,7 +1359,7 @@ def test_a_company_can_be_told_apart_from_the_others(nodes, within_budget):
     in August 24 were called "Przedsiębiorstwo Energetyki Cieplnej", and three
     separate registrations were all called exactly "Zakład Utylizacji Odpadów".
     On a person's page two of them are the same line twice, which is the
-    "wypisany dwa razy" note on Marek Staniszewski. `display_name` has since
+    "wypisany dwa razy" note on one page. `display_name` has since
     put the town in the name where the name does not already carry it, and the
     companies were re-ingested with it.
 
@@ -1930,7 +1930,7 @@ def test_occurrence_edges_may_repeat(edges, within_budget):
     """
     # 2 on the 2026-10-25T03:00:33.098Z export and on the 10-24 one, both on
     # unpublished pages, both kept by a page merge and both counted by
-    # `test_a_single_seat_run_is_stored_once` too. Tomasz Pawlak
+    # `test_a_single_seat_run_is_stored_once` too. On
     # AaAjgAyGQH4Ru1nZsJU7, Sejm 2005 in wielkopolskie: the copy
     # edge_Xkt3x0BtxfzO5oHRl4iC_teryt30_election_6_bWisJ104. Witold Stępień
     # p1HPFg4Y63DNYZOeJFtz, European Parliament 2019 under powiat 1008:
@@ -2011,9 +2011,9 @@ def test_a_single_seat_run_is_stored_once(edges, nodes, within_budget):
     once both are published.
     """
     # 2 on the 2026-10-25T03:00:33.098Z export and on the 10-24 one, both on
-    # unpublished pages. Tomasz Pawlak AaAjgAyGQH4Ru1nZsJU7, Sejm 2005: the copy
+    # unpublished pages. On AaAjgAyGQH4Ru1nZsJU7, Sejm 2005: the copy
     # edge_Xkt3x0BtxfzO5oHRl4iC_teryt30_election_6_bWisJ104 came with the page
-    # merge-duplicate-people folded into his in August. Witold Stępień
+    # merge-duplicate-people folded into it in August. Witold Stępień
     # p1HPFg4Y63DNYZOeJFtz, European Parliament 2019: fgXV1yaF2okWbz6jzT6A,
     # the 06-01 upload's copy, came with the page merged into his on 10-12.
     # Removing the two copies as „duplikat” takes this to zero.
@@ -2141,11 +2141,10 @@ def test_a_national_run_is_filed_under_its_district(edges, nodes, within_budget)
 
     Four of the counted ones stay where they are on purpose: the home lies in
     another województwo than the district, so the copy cannot be told from a
-    namesake's run and the ingest does not move it. They are the Sejm runs of
-    Koszarek 2oj0TW6vjOkQOA8xjs4a, Norbert Kwiatkowski xyjpVBtsHW37sjgul9JD,
-    Jabłoński KN947LkbkLBG3Z6Agbwq and Protasiewicz ENb8CrCGTG2q9TANeyZo. The
-    fifth left on purpose, Cieślukowski's Senat run JKqh2x1GW6DbQnVWik4u, has
-    no office, so it is not counted here.
+    namesake's run and the ingest does not move it. They are the Sejm runs
+    2oj0TW6vjOkQOA8xjs4a, xyjpVBtsHW37sjgul9JD, KN947LkbkLBG3Z6Agbwq and
+    ENb8CrCGTG2q9TANeyZo. The fifth left on purpose, the Senat run
+    JKqh2x1GW6DbQnVWik4u, has no office, so it is not counted here.
     """
     # 281 on the 2026-10-25T03:00:33.098Z export: Sejm 199, European
     # Parliament 60, Senat 22, 17 of them published. 300 on the 10-24 export,
@@ -2313,7 +2312,7 @@ def test_a_spell_of_employment_is_on_one_page(
     # linked Krzysztof Zaremba Krf3YgfPgU3qShbbX8OG beside the unlinked
     # Krzysztof Piotr Zaremba OxOLyO2vZ2YPSJ2dGET9 of 03-26: one person filed
     # twice, which only a merge stops (merge-linked-and-unlinked-person-twins).
-    # And it filed a namesake's jobs on a page of his own, Paweł Wiśniewski
+    # And it filed a namesake's jobs on a page of his own,
     # c4IOvR5Lz5pKSm440Fn5 beside uapqPAzp4VSQ38UghAhr (remove-namesake-jobs).
     # At about one a day this passes 57, the end of the buffer, around
     # 2026-11-04 and holds that night's upload: measure it again before then,
@@ -2379,10 +2378,10 @@ def test_employment_says_what_the_person_did(edges, entered_by_hand, within_budg
     They came from the kinds of rejestr.io connection that are not employment:
     an owner, a beneficial owner, a receiver appointed by a court. Those used
     to be published as jobs with no role, dated to whenever the registration
-    was recorded - so Tadeusz Krupiński, who left the board of ESV9 on
-    2026-06-19 and became its prokurent the same day, appeared to have *joined*
-    ESV9 that day. `KRS_RELATION_ROLES` now decides which connections are posts
-    and what each one is called.
+    was recorded - so somebody who left a company's board and became its
+    prokurent the same day appeared to have *joined* it that day.
+    `KRS_RELATION_ROLES` now decides which connections are posts and what each
+    one is called.
 
     So this asks the ingests. A person adding a post through the site may leave
     the role blank - `RelationDetailFields` puts no rule on it, and an article
@@ -3022,8 +3021,8 @@ def test_a_party_list_a_person_pinned_is_changed_only_by_a_person(
     The revision that sets the pin is not judged, so a robot that pinned a
     list it changed in the same write is outside this check, as
     backfill-parties-source.ts was when it emptied the lists a contributor had
-    stated in February on Olkiewicz (raqQZJO5CAbtU18aBmsx) and Myszko
-    (ExeCUCt1Ik5tFOD4tshJ). A revision that leaves `parties` out is passed
+    stated in February on raqQZJO5CAbtU18aBmsx and
+    ExeCUCt1Ik5tFOD4tshJ. A revision that leaves `parties` out is passed
     over, and one that takes `partiesSource` off unpins the page from there
     on: both are the drop check's (`test_a_later_revision_never_drops_a_field`)
     to catch, so a migration taking pins off has to be accounted for there.

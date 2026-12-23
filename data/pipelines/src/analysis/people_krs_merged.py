@@ -74,10 +74,10 @@ def person_keys(krs: pd.DataFrame) -> pd.Series:
 
     Except that two rejestr.io entries are never one person, whatever joins
     them (rejestr-io-entry-is-one-person). Where one PESEL matched two ids -
-    rejestr.io listing somebody twice, as 126307 and 715231 at 0000127464 on
-    the 2026-10-09 night (`match_rejestrio`) - each id stays a person of its
-    own, the PESEL on both, and `combine` names the pair for a reviewer to
-    merge their pages by hand.
+    rejestr.io listing somebody twice, as one pair on the 2026-10-09 night
+    (`match_rejestrio`) - each id stays a person of its own, the PESEL on
+    both, and `combine` names the pair for a reviewer to merge their pages by
+    hand.
 
     A person known by a PESEL alone and one known by a rejestr.io id alone are
     one person where they share a first name, a surname and a full birth date,
@@ -142,8 +142,8 @@ def _join_by_name_and_date(
 
     Failing any such namesake, on either side, to the one with their first
     name and birth date under a surname one of the two extends: Justyna
-    Monika Ryfa, as her newest odpis has her, is the Justyna Monika Ryfa
-    Rakowska of entry 2740942. Five people on the 2026-10-10 night, all a
+    Monika Atrapa, as her newest odpis has her, is the Justyna Monika Atrapa
+    Wzorcowa of her entry. Five people on the 2026-10-10 night, all a
     married name added or dropped; without it each would have had a page of
     her own beside the entry's, since the ingest's `namesAgree` holds the
     surname to the last word. Of the 85,303 PESELs on that night's rows, one
@@ -219,8 +219,8 @@ def _extended_surnames(
     Everybody else who fits by the first name, the date and the surname, as
     written or extended, counts against the pair without being a partner: a
     person known by a PESEL and an entry both, or one left to the exact name
-    or joined by it. Entry 7's Justyna Ryfa Rakowska may be the Justyna Ryfa
-    only an odpis names, or the Justyna Ryfa whose PESEL entry 9 carries -
+    or joined by it. Entry 7's Justyna Atrapa Wzorcowa may be the Justyna Atrapa
+    only an odpis names, or the Justyna Atrapa whose PESEL entry 9 carries -
     rejestr.io lists somebody twice now and then - and the second is never
     joined to entry 7, two entries being two people. With both there, which
     one entry 7 is would be a guess, and a wrong one hangs a stranger's posts
@@ -257,10 +257,10 @@ def _join_partners(partners: dict[str, set[str]], people: _People) -> None:
 
 
 def surname_extends(one: str, other: str) -> bool:
-    """Whether one folded surname is the other with words added: "ryfa" and
-    "ryfa rakowska", "griffin knoblauch" and "griffin" - a hyphen is a space
-    by now (`fold`). Sharing a word is not enough: "wollik littwin" and
-    "wollik litwin" is a typo or two people, not a surname taken on."""
+    """Whether one folded surname is the other with words added: "atrapa" and
+    "atrapa wzorcowa", "makieta szablon" and "makieta" - a hyphen is a space
+    by now (`fold`). Sharing a word is not enough: "fikcjan testtak" and
+    "fikcjan testak" is a typo or two people, not a surname taken on."""
     a, b = set(one.split()), set(other.split())
     return bool(a) and bool(b) and (a < b or b < a)
 

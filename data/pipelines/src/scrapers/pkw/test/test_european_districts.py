@@ -60,7 +60,7 @@ def test_a_district_is_filed_under_its_seats_wojewodztwo(year, district):
 
 
 def test_the_2004_district_numbered_p_is_left_to_the_seat_column():
-    # Joanna Paul's row; "Siedziba OKW" beside it says Poznań.
+    # One row's; "Siedziba OKW" beside it says Poznań.
     context = ElectionContext(2004, ElectionType.EUROPARLAMENT)
 
     assert lookup_teryt(TERYT, "P", context) == ""

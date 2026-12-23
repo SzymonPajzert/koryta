@@ -1115,11 +1115,11 @@ class SiteSnapshot:
         register entry than the payload's.
 
         By its `korytaId`, a `people_merged` row holding two entries did it:
-        Tadeusz Rozpara's page, linking 1220490, reached by a payload of his
-        namesake's 670747 in the 10-06 plan, one of 12. By the payload's own
-        link only through a merge, which none of the 173 merged people of the
-        2026-10-10 export makes. The same entry spelled another way is the
-        same entry (`register_entry`), and not held."""
+        a page linking one entry, reached by a payload of a namesake's, 12
+        times in the 10-06 plan. By the payload's own link only through a
+        merge, which none of the 173 merged people of the 2026-10-10 export
+        makes. The same entry spelled another way is the same entry
+        (`register_entry`), and not held."""
         survivor = self._survivor(page)
         return survivor is not None and links_another_entry(
             field(survivor, "rejestrIo"), field(payload, "rejestrIo")

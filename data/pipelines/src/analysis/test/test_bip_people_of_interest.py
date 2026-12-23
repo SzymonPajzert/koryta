@@ -83,7 +83,7 @@ def frames():
                 None,
                 ["222"],
                 "łukasz",
-                "żak",
+                "żyrafiak",
                 1975,
                 None,
                 [
@@ -133,7 +133,7 @@ def frames():
             ),
             # a namesake on the same council, twenty years younger
             pkw("Jan", None, "Kowalski", 2024, "120105", "Rada gminy", 1980),
-            pkw("Łukasz", None, "Żak", 2024, "100300", "Rada powiatu", 1975),
+            pkw("Łukasz", None, "Żyrafiak", 2024, "100300", "Rada powiatu", 1975),
         ]
     )
     koryta = pd.DataFrame(
@@ -157,7 +157,7 @@ def test_one_row_per_won_candidacy_since(frames):
     assert got == {
         ("Kowalski", 2024, "Rada gminy", "120105"),
         ("Kowalski", 2018, "Rada gminy", "120105"),
-        ("Żak", 2024, "Rada powiatu", "100300"),
+        ("Żyrafiak", 2024, "Rada powiatu", "100300"),
     }
 
 
@@ -174,10 +174,10 @@ def test_rows_carry_the_unit_people_and_priority(frames):
     assert jan.on_site and jan.published
     assert jan.priority == 3  # published: verified already, so last
     assert jan.namesakes == 1  # the younger Jan Kowalski on the same council
-    zak = out.loc[("Żak", 2024)]
-    assert zak.unit_level == "powiat" and not zak.on_site
-    assert zak.priority == 2  # no page yet
-    assert zak.pkw_age == 49
+    zyrafiak = out.loc[("Żyrafiak", 2024)]
+    assert zyrafiak.unit_level == "powiat" and not zyrafiak.on_site
+    assert zyrafiak.priority == 2  # no page yet
+    assert zyrafiak.pkw_age == 49
 
 
 def test_younger_namesake_is_not_joined_to_the_older_person(frames):
@@ -317,12 +317,14 @@ def test_a_mayor_who_also_won_a_council_seat_is_one_person(frames):
     person_pkw = pd.concat(
         [
             person_pkw,
-            pd.DataFrame([pkw("Łukasz", None, "Żak", 2024, "100300", "Wójt", 1975)]),
+            pd.DataFrame(
+                [pkw("Łukasz", None, "Żyrafiak", 2024, "100300", "Wójt", 1975)]
+            ),
         ],
         ignore_index=True,
     )
     out = people_of_interest(duckdb.connect(), people, person_pkw, koryta, since=2024)
-    assert out[out.last_name == "Żak"].namesakes.max() == 0
+    assert out[out.last_name == "Żyrafiak"].namesakes.max() == 0
 
 
 def test_a_candidacy_with_an_undated_page_counts_as_undated(frames):
@@ -378,7 +380,7 @@ def test_a_draft_comes_before_a_person_with_no_page(frames):
     koryta.loc[koryta.id == "k1", "is_public"] = False  # Jan's page is a draft
     out = people_of_interest(duckdb.connect(), people, person_pkw, koryta, since=2024)
     order = list(out.last_name)
-    assert order.index("Kowalski") < order.index("Żak")
+    assert order.index("Kowalski") < order.index("Żyrafiak")
     assert out[out.last_name == "Kowalski"].priority.iloc[0] == 0
 
 
@@ -504,7 +506,7 @@ def test_rows_say_whether_a_page_has_a_public_post(frames):
         duckdb.connect(), *frames, since=2018, public_posts={"k1"}
     ).set_index(["last_name", "election_year"])
     assert out.loc[("Kowalski", 2024)].public_post == True  # noqa: E712
-    assert out.loc[("Żak", 2024)].public_post == False  # noqa: E712 - no page
+    assert out.loc[("Żyrafiak", 2024)].public_post == False  # noqa: E712 - no page
     unasked = people_of_interest(duckdb.connect(), *frames, since=2018)
     assert unasked.public_post.isna().all()
     rows = list(iterate_pipeline(unasked, BipPersonOfInterest))

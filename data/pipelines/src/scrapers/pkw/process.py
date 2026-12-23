@@ -127,7 +127,7 @@ def statement(value: typing.Any) -> str | None:
 def strip_if_not_none(s: str | None):
     if s is None or s != s:  # check if s is nan
         return None
-    # TODO Agnieszka True is giving us some issues
+    # TODO a candidate whose surname is True is giving us some issues
     if isinstance(s, bool):
         s = str(s)
     return s.strip()

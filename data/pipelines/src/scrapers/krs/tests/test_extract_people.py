@@ -26,12 +26,12 @@ BUCKET = "gs://koryta-pl-crawled"
 def seat(start: str, end: str | None) -> dict:
     return {
         "typ": "osoba",
-        "id": 911114,
+        "id": 9000401,
         "tozsamosc": {
             "imie": "Marek",
-            "nazwisko": "Staniszewski",
-            "imiona_i_nazwisko": "Marek Staniszewski",
-            "data_urodzenia": "1958-04-11",
+            "nazwisko": "Zmyślewicz",
+            "imiona_i_nazwisko": "Marek Zmyślewicz",
+            "data_urodzenia": "1957-03-21",
         },
         "krs_powiazania_kwerendowane": [
             {"typ": "KRS_SUPERVISION", "data_start": start, "data_koniec": end}
@@ -121,13 +121,13 @@ def test_one_seat_crawled_four_times_is_one_row(context):
     """
     ctx, _ = context(
         {
-            connections("0000030563", "aktualne", "2026-02-13"): [
+            connections("0000000037", "aktualne", "2026-02-13"): [
                 seat("2007-10-16", None)
             ],
-            connections("0000030563", "aktualne", "2026-05-27"): [
+            connections("0000000037", "aktualne", "2026-05-27"): [
                 seat("2007-10-16", None)
             ],
-            connections("0000030563", "aktualne", "2026-07-19"): [
+            connections("0000000037", "aktualne", "2026-07-19"): [
                 seat("2007-10-16", "2026-07-07")
             ],
         }
@@ -149,11 +149,11 @@ def test_the_newest_crawl_wins_whichever_order_it_arrives_in(context, newest_fir
     so the newest has to win on its `date=` alone.
     """
     older = (
-        connections("0000030563", "aktualne", "2026-02-13"),
+        connections("0000000037", "aktualne", "2026-02-13"),
         [seat("2007-10-16", None)],
     )
     newer = (
-        connections("0000030563", "aktualne", "2026-07-19"),
+        connections("0000000037", "aktualne", "2026-07-19"),
         [seat("2007-10-16", "2026-07-07")],
     )
     arriving = [newer, older] if newest_first else [older, newer]
@@ -172,10 +172,10 @@ def test_current_and_historical_seats_are_both_kept(context):
     """A past seat and a present one at the same company are two real spells."""
     ctx, _ = context(
         {
-            connections("0000030563", "aktualne", "2026-07-19"): [
+            connections("0000000037", "aktualne", "2026-07-19"): [
                 seat("2020-01-01", None)
             ],
-            connections("0000030563", "historyczne", "2026-07-19"): [
+            connections("0000000037", "historyczne", "2026-07-19"): [
                 seat("2007-10-16", "2011-06-30")
             ],
         }
@@ -195,10 +195,10 @@ def test_blobs_that_are_not_connection_queries_contribute_nothing(context):
     """
     ctx, _ = context(
         {
-            "hostname=rejestr.io/api/v2/org/0000030563/date=2026-07-19": [
+            "hostname=rejestr.io/api/v2/org/0000000037/date=2026-07-19": [
                 seat("1999-01-01", None)
             ],
-            connections("0000030563", "aktualne", "2026-07-19"): [
+            connections("0000000037", "aktualne", "2026-07-19"): [
                 seat("2007-10-16", None)
             ],
         }
@@ -218,10 +218,10 @@ def test_an_empty_newest_crawl_falls_back_to_the_crawl_before_it(context):
     """
     ctx, _ = context(
         {
-            connections("0000030563", "aktualne", "2026-02-13"): [
+            connections("0000000037", "aktualne", "2026-02-13"): [
                 seat("2007-10-16", None)
             ],
-            connections("0000030563", "aktualne", "2026-07-19"): "",
+            connections("0000000037", "aktualne", "2026-07-19"): "",
         }
     )
 
@@ -239,8 +239,8 @@ def test_an_empty_newest_crawl_falls_back_to_the_crawl_before_it(context):
 def person(*connections: dict) -> dict:
     return {
         "typ": "osoba",
-        "id": 1387745,
-        "tozsamosc": {"imiona_i_nazwisko": "Krystyna Rozalia Gryglas"},
+        "id": 9000402,
+        "tozsamosc": {"imiona_i_nazwisko": "Krystyna Rozalia Makietowicz"},
         "krs_powiazania_kwerendowane": list(connections),
     }
 
@@ -252,7 +252,7 @@ def connection(typ: str, start: str | None = "2001-01-01", end: str | None = Non
 def test_a_board_seat_and_a_later_proxy_are_two_posts():
     """The spell they used to be collapsed into was neither of them.
 
-    Krystyna Gryglas was on the board of KRS 0000076251 for twenty months and
+    Krystyna Makietowicz was on a company's board for twenty months and
     its prokurent for the five years after that. Taking the earliest start and
     the latest end of the two made her a board member for seven years.
     """
@@ -301,7 +301,7 @@ def test_every_kind_of_post_says_which_one_it_is(typ, role):
 def test_owning_a_company_or_being_put_over_it_is_not_a_job(typ):
     """These used to be published as employment with no role and a stray date.
 
-    Tadeusz Krupiński left the board of ESV9 on 2026-06-19 and became its
+    Tadeusz Udawski left a board on 2026-06-19 and became the company's
     prokurent the same day. The proxy registration was written as a nameless
     job starting that day, so the company he had just left showed up among the
     ones he had just joined.
@@ -345,11 +345,11 @@ def unidentified_seat(start: str, end: str | None) -> dict:
     """
     return {
         "typ": "osoba-bez-pesel",
-        "id": 2906389,
+        "id": 9000403,
         "tozsamosc": {
             "imie": "Jerzy",
-            "nazwisko": "Gibas",
-            "imiona_i_nazwisko": "Jerzy Gibas",
+            "nazwisko": "Balonowicz",
+            "imiona_i_nazwisko": "Jerzy Balonowicz",
             "drugie_imiona": "",
         },
         "krs_powiazania_kwerendowane": [
@@ -367,7 +367,7 @@ def test_a_person_without_a_pesel_is_still_a_person(context):
     """
     ctx, _ = context(
         {
-            connections("0000030563", "aktualne", "2026-02-13"): [
+            connections("0000000037", "aktualne", "2026-02-13"): [
                 unidentified_seat("2007-10-16", None)
             ]
         }
@@ -376,14 +376,14 @@ def test_a_person_without_a_pesel_is_still_a_person(context):
     people = extract_people(ctx)
 
     assert len(people) == 1
-    assert people.iloc[0]["full_name"] == "Jerzy Gibas"
+    assert people.iloc[0]["full_name"] == "Jerzy Balonowicz"
     assert people.iloc[0]["rejestrio_type"] == "osoba-bez-pesel"
 
 
 def test_the_shape_is_recorded_rather_than_guessed_from_the_empty_fields(context):
     ctx, _ = context(
         {
-            connections("0000030563", "aktualne", "2026-02-13"): [
+            connections("0000000037", "aktualne", "2026-02-13"): [
                 seat("2007-10-16", None),
                 unidentified_seat("2010-01-01", None),
             ]
@@ -400,7 +400,7 @@ def test_the_shape_is_recorded_rather_than_guessed_from_the_empty_fields(context
 def test_an_organisation_is_still_not_a_person(context):
     ctx, _ = context(
         {
-            connections("0000030563", "aktualne", "2026-02-13"): [
+            connections("0000000037", "aktualne", "2026-02-13"): [
                 {"typ": "organizacja", "id": 1, "numery": {"krs": "0000000001"}}
             ]
         }
@@ -425,44 +425,44 @@ def test_a_failed_newest_crawl_falls_back_to_the_last_good_one(context):
     """
     ctx, _ = context(
         {
-            org("0000030563", "2026-02-13"): {
+            org("0000000037", "2026-02-13"): {
                 "nazwy": {"skrocona": "DOBRA"},
-                "numery": {"krs": "0000030563"},
+                "numery": {"krs": "0000000037"},
                 "typ": "organizacja",
             },
-            org("0000030563", "2026-07-19"): "",
+            org("0000000037", "2026-07-19"): "",
         }
     )
 
     seen = [name for name, _ in CompaniesKRS().iterate_blobs(ctx, "rejestr.io")]
 
-    assert seen == [f"{BUCKET}/{org('0000030563', '2026-02-13')}"]
+    assert seen == [f"{BUCKET}/{org('0000000037', '2026-02-13')}"]
 
 
 def test_the_newest_good_crawl_is_still_the_one_used(context):
     ctx, _ = context(
         {
-            org("0000030563", "2026-02-13"): {"numery": {"krs": "0000030563"}},
-            org("0000030563", "2026-07-19"): {"numery": {"krs": "0000030563"}},
+            org("0000000037", "2026-02-13"): {"numery": {"krs": "0000000037"}},
+            org("0000000037", "2026-07-19"): {"numery": {"krs": "0000000037"}},
         }
     )
 
     seen = [name for name, _ in CompaniesKRS().iterate_blobs(ctx, "rejestr.io")]
 
-    assert seen == [f"{BUCKET}/{org('0000030563', '2026-07-19')}"]
+    assert seen == [f"{BUCKET}/{org('0000000037', '2026-07-19')}"]
 
 
 def test_the_newest_crawl_wins_whichever_arrives_first(context):
     ctx, _ = context(
         {
-            org("0000030563", "2026-07-19"): {"numery": {"krs": "0000030563"}},
-            org("0000030563", "2026-02-13"): {"numery": {"krs": "0000030563"}},
+            org("0000000037", "2026-07-19"): {"numery": {"krs": "0000000037"}},
+            org("0000000037", "2026-02-13"): {"numery": {"krs": "0000000037"}},
         }
     )
 
     seen = [name for name, _ in CompaniesKRS().iterate_blobs(ctx, "rejestr.io")]
 
-    assert seen == [f"{BUCKET}/{org('0000030563', '2026-07-19')}"]
+    assert seen == [f"{BUCKET}/{org('0000000037', '2026-07-19')}"]
 
 
 def test_companies_come_out_in_listing_order_whatever_the_arrival_order(context):
@@ -646,7 +646,7 @@ def test_the_feed_of_somebody_no_company_feed_knows_gives_no_rows(context):
     ctx, _ = context(
         {
             person_feed("808738", "aktualne", "2026-07-19"): [
-                company("0000030563", board("2020-01-01"))
+                company("0000000037", board("2020-01-01"))
             ]
         }
     )
@@ -658,9 +658,9 @@ def test_a_company_feed_alongside_one_is_still_read(context):
     ctx, _ = context(
         {
             person_feed("808738", "aktualne", "2026-07-19"): [
-                {"typ": "organizacja", "numery": {"krs": "0000030563"}}
+                {"typ": "organizacja", "numery": {"krs": "0000000037"}}
             ],
-            connections("0000030563", "aktualne", "2026-02-13"): [
+            connections("0000000037", "aktualne", "2026-02-13"): [
                 seat("2007-10-16", None)
             ],
         }
@@ -672,18 +672,18 @@ def test_a_company_feed_alongside_one_is_still_read(context):
 def test_a_bought_feed_gives_its_posts_at_companies_no_company_feed_was_read_for(
     context,
 ):
-    """Marek Staniszewski's company feed names him at 0000030563; his own feed
+    """Marek Zmyślewicz's company feed names him at 0000000037; his own feed
     also names 0000099999, which nothing else does. That post comes from his
-    feed, under his name and birth date; the one at 0000030563 stays the
+    feed, under his name and birth date; the one at 0000000037 stays the
     company feed's alone."""
     ctx, _ = context(
         {
-            connections("0000030563", "aktualne", "2026-02-13"): [
+            connections("0000000037", "aktualne", "2026-02-13"): [
                 seat("2007-10-16", None)
             ],
-            person_feed("911114", "aktualne", "2026-10-17"): [
+            person_feed("9000401", "aktualne", "2026-10-17"): [
                 company(
-                    "0000030563",
+                    "0000000037",
                     {"typ": "KRS_SUPERVISION", "data_start": "2007-10-16"},
                 ),
                 company("99999", board("2026-09-29")),
@@ -711,9 +711,9 @@ def test_a_bought_feed_gives_its_posts_at_companies_no_company_feed_was_read_for
             "crawled_on",
         )
     } == {
-        "id": "911114",
-        "full_name": "Marek Staniszewski",
-        "birth_date": "1958-04-11",
+        "id": "9000401",
+        "full_name": "Marek Zmyślewicz",
+        "birth_date": "1957-03-21",
         "rejestrio_type": "osoba",
         "employed_krs": "0000099999",
         "employed_role": "Zarząd",
@@ -722,21 +722,21 @@ def test_a_bought_feed_gives_its_posts_at_companies_no_company_feed_was_read_for
         "crawled_on": "2026-10-17",
     }
     from_company = people[people["rejestrio_feed"].isna()]
-    assert list(from_company["employed_krs"]) == ["0000030563"]
+    assert list(from_company["employed_krs"]) == ["0000000037"]
 
 
 @pytest.mark.parametrize("newest_first", [False, True])
 def test_the_newest_crawl_of_a_persons_feed_wins(context, newest_first):
     older = (
-        person_feed("911114", "aktualne", "2026-09-01"),
+        person_feed("9000401", "aktualne", "2026-09-01"),
         [company("0000099999", board("2020-01-01"))],
     )
     newer = (
-        person_feed("911114", "aktualne", "2026-10-17"),
+        person_feed("9000401", "aktualne", "2026-10-17"),
         [company("0000099999", board("2020-01-01", "2026-10-01"))],
     )
     known = (
-        connections("0000030563", "aktualne", "2026-02-13"),
+        connections("0000000037", "aktualne", "2026-02-13"),
         [seat("2007-10-16", None)],
     )
     arriving = [newer, older] if newest_first else [older, newer]
@@ -750,13 +750,13 @@ def test_the_newest_crawl_of_a_persons_feed_wins(context, newest_first):
 def test_a_failed_crawl_of_a_persons_feed_falls_back_to_the_one_before(context):
     ctx, _ = context(
         {
-            connections("0000030563", "aktualne", "2026-02-13"): [
+            connections("0000000037", "aktualne", "2026-02-13"): [
                 seat("2007-10-16", None)
             ],
-            person_feed("911114", "aktualne", "2026-09-01"): [
+            person_feed("9000401", "aktualne", "2026-09-01"): [
                 company("0000099999", board("2020-01-01"))
             ],
-            person_feed("911114", "aktualne", "2026-10-17"): "",
+            person_feed("9000401", "aktualne", "2026-10-17"): "",
         }
     )
 
@@ -770,13 +770,13 @@ def test_both_of_a_persons_feeds_give_their_posts_once_each(context):
     and a post the two both list is still one."""
     ctx, _ = context(
         {
-            connections("0000030563", "aktualne", "2026-02-13"): [
+            connections("0000000037", "aktualne", "2026-02-13"): [
                 seat("2007-10-16", None)
             ],
-            person_feed("911114", "aktualne", "2026-10-17"): [
+            person_feed("9000401", "aktualne", "2026-10-17"): [
                 company("0000099999", board("2026-02-02"))
             ],
-            person_feed("911114", "historyczne", "2026-10-17"): [
+            person_feed("9000401", "historyczne", "2026-10-17"): [
                 company("0000099999", board("2001-05-05", "2004-06-30")),
                 company("0000077777", board("2010-01-01", "2012-12-31")),
                 company("0000077777", board("2010-01-01", "2012-12-31")),
@@ -798,11 +798,11 @@ def test_a_company_feed_that_lists_nobody_still_speaks_for_its_company(context):
     a failed crawl, which is stored as an empty object."""
     ctx, _ = context(
         {
-            connections("0000030563", "aktualne", "2026-02-13"): [
+            connections("0000000037", "aktualne", "2026-02-13"): [
                 seat("2007-10-16", None)
             ],
             connections("0000099999", "aktualne", "2026-05-27"): [],
-            person_feed("911114", "aktualne", "2026-10-17"): [
+            person_feed("9000401", "aktualne", "2026-10-17"): [
                 company("0000099999", board("2020-01-01"))
             ],
         }
@@ -816,10 +816,10 @@ def test_an_entry_without_a_pesel_takes_nothing_off_the_feed_of_its_number(conte
     number, it is a stranger's feed (`PERSON_TYPES`)."""
     ctx, _ = context(
         {
-            connections("0000030563", "aktualne", "2026-02-13"): [
+            connections("0000000037", "aktualne", "2026-02-13"): [
                 unidentified_seat("2007-10-16", None)
             ],
-            person_feed("2906389", "aktualne", "2026-10-17"): [
+            person_feed("9000403", "aktualne", "2026-10-17"): [
                 company("0000099999", board("2020-01-01"))
             ],
         }

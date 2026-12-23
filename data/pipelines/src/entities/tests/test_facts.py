@@ -29,7 +29,7 @@ from entities.facts import (
         ), "personal_relation"),
         (AffairInvolvementFact(
             url="u", justification="j", justification_in_text=None,
-            person="Zbigniew Ziobro",
+            person="Zbigniew Fikcjusz",
             role="kierujący zorganizowaną grupą przestępczą",
             affair="Fundusz Sprawiedliwości",
         ), "affair_involvement"),
@@ -47,13 +47,13 @@ def test_affair_involvement_carries_all_three_fields():
     """person, role and affair all survive serialization."""
     fact = AffairInvolvementFact(
         url="u", justification="j", justification_in_text=None,
-        person="Zbigniew Ziobro",
+        person="Zbigniew Fikcjusz",
         role="kierujący zorganizowaną grupą przestępczą",
         affair="Fundusz Sprawiedliwości",
     )
     restored = dict_to_fact(fact_to_dict(fact))
     assert isinstance(restored, AffairInvolvementFact)
-    assert restored.person == "Zbigniew Ziobro"
+    assert restored.person == "Zbigniew Fikcjusz"
     assert restored.role == "kierujący zorganizowaną grupą przestępczą"
     assert restored.affair == "Fundusz Sprawiedliwości"
 

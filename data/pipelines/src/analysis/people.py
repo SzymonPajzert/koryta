@@ -77,14 +77,14 @@ def preferred_spelling(
     order, and `krs_name` and `pkw_name` were its first element. Of the 8,152
     KRS people spelled the same two or more ways on the nights of 2026-10-06
     and 10-07, 3,638 changed `krs_name` overnight, and with it which namesake
-    `unique_krs` kept and which tests passed: Tomasz Marcin Sikora, born in
+    `unique_krs` kept and which tests passed: Tomasz Marcin Atrapczyk, born in
     1973, was a row one run and gone the next, whenever his name came out as
-    "Tomasz Sikora" - the name of the biathlete born that year.
+    "Tomasz Atrapczyk" - the name of a sportsman born that year.
 
     Preferred, in order:
     1. a spelling with the first name and surname the row was grouped by. For a
        register id those are what `create_people_table` chose, and what PKW is
-       matched against, so "Marcin Golański" rather than the copy typed
+       matched against, so "Marcin Makietański" rather than the copy typed
        without Polish letters;
     2. one with the row's middle name as well, which tells namesakes apart;
     3. not in capitals;
@@ -228,7 +228,7 @@ def people_merged(
     # 2026-10-10, of the 6,000 register people with a space in the surname 52
     # had a PKW record and none an article, against 28 of the 165 written with
     # a hyphen. Folded, 1,078 people gained a PKW record and 200 an article,
-    # and nobody lost one. A hyphen with spaces round it ("pakuła - błoch")
+    # and nobody lost one. A hyphen with spaces round it ("wzorna - próbna")
     # and the odd en dash ("okła – drewnowicz") are the same separator.
     # Nothing else is folded, and the rest of each join stands as it was.
     con.execute(
@@ -293,20 +293,20 @@ def people_merged(
         -- row through, because the two carry very different weight. A full
         -- date agreeing to the day is strong enough on its own that an
         -- approximate name costs nothing and earns its keep on KRS typos
-        -- ("Józedf Jan Malec"), short forms (Alek/Aleksander) and
+        -- ("Kazimeirz Jan Zmyślec"), short forms (Alek/Aleksander) and
         -- transliteration (Gennadij/Hennadij). A year alone rules out almost
         -- nobody, so the first name is the only thing left telling two people
-        -- apart and it has to be exact. Marzena Słomka was given Marek
-        -- Słomka's article on the strength of a shared "mar":
+        -- apart and it has to be exact. Marzena Szufladka was given Marek
+        -- Szufladka's article on the strength of a shared "mar":
         -- jaro_winkler_similarity('marzena', 'marek') is 0.8533, over the
         -- threshold by three thousandths. Nine of the ten year-only matches
         -- that leant on the threshold were somebody else; of the seven with a
         -- full date, none were.
         --
         -- For the same reason a year-only article may not name another middle
-        -- name than KRS does. Ryszard Jan Piasecki was given Ryszard Tomasz
-        -- Piasecki's biography, Andrzej Jan Nowak Andrzej Wojciech Nowak's -
-        -- Wikipedia titles that one "Andrzej W. Nowak" because there are
+        -- name than KRS does. Ryszard Jan Bajkowicki was given Ryszard Tomasz
+        -- Bajkowicki's biography, Adam Jan Nowak Adam Wojciech Nowak's -
+        -- Wikipedia titles that one "Adam W. Nowak" because there are
         -- several. Silence on either side still matches, as it does for PKW;
         -- 7 of the 549 year-only matches on 2026-10-07 contradicted it.
         SELECT
@@ -331,9 +331,9 @@ def people_merged(
         -- An article matched to the day outranks those matched on the year
         -- alone. Two articles under two titles are two people, and only one of
         -- them was born on the day KRS gives; the other is a namesake born the
-        -- same year. Robert Kwiatkowski (polityk) gives 1961-11-07, the day of
-        -- the Robert Kwiatkowski KRS has on Telewizja Polska's board, and
-        -- Robert Kwiatkowski (urzędnik) gives only 1961: counted as two equal
+        -- same year. Robert Testulski (polityk) gives 1961-08-21, the day of
+        -- the Robert Testulski KRS has on a company's board, and
+        -- Robert Testulski (urzędnik) gives only 1961: counted as two equal
         -- candidates, the pair took the politician's article from him. Reading
         -- every biography in the dump makes it commoner - Michał Zieliński
         -- (aktor), born in 1972, would have cost Michał Zieliński (polityk)
@@ -342,7 +342,7 @@ def people_merged(
         --
         -- A year-only article is then left to the namesakes no article names
         -- the day of, as it always was: the urzędnik's goes to the other
-        -- Robert Kwiatkowski KRS has born in 1961.
+        -- Robert Testulski KRS has born in 1961.
         SELECT * FROM wiki_candidates
         QUALIFY birth_date IS NOT NULL
             OR count(birth_date) OVER (PARTITION BY krs_row) = 0
@@ -388,7 +388,7 @@ def people_merged(
         --
         -- From the KRS person, once each. Joined from `krs_pkw_wiki` it came
         -- once per PKW candidate, and a person PKW has twice - Andrzej
-        -- Wyszyński, entry 1291534, as two silent records born 1954 and 1955 -
+        -- Szkicowski, entry 9000521, as two silent records born 1954 and 1955 -
         -- counted as two candidates for his own page, which `koryta_match`
         -- then refused as not unique.
         SELECT
@@ -420,9 +420,9 @@ def people_merged(
                 )
                 -- Nor where the page stores the day its person was born and
                 -- the register gives this one another: a name is what
-                -- namesakes share. Krzysztof Hetman's page, the PSL MEP born
-                -- 1974-06-27, was the only candidate of entry 1203566, a
-                -- Krzysztof Hetman born 1963-10-10, and the 2026-10-10 payload
+                -- namesakes share. Krzysztof Latawiecki's page, an MEP born
+                -- 1974-09-05, was the only candidate of entry 9000501, a
+                -- Krzysztof Latawiecki born 1963-04-22, and the 2026-10-10 payload
                 -- was planned to link the live page to him. A page storing
                 -- only a year is held to the year; one storing no date, as
                 -- 375 of the 378 unlinked pages matched that day do, still
@@ -452,8 +452,8 @@ def people_merged(
         -- Measured against the 2026-08-29 export: 87 pages were each the only
         -- candidate for several different people at once - six Jerzy
         -- Kaczmareks, born between 1943 and 1968, all reaching the one page of
-        -- that name, and a "Tomasz Zielinski" page reaching a Tomasz Dzielinski
-        -- as well. Sending the id for all six would have written six careers
+        -- that name, and a "Tomasz Zielinski" page reaching a man whose surname
+        -- is a letter longer. Sending the id for all six would have written six careers
         -- onto one page: not a duplicate but a collapse, and the very thing the
         -- register id was carried to stop.
         --
@@ -482,15 +482,15 @@ def people_merged(
         -- article is the primary match (Szymon, 2026-10-07): a candidacy
         -- naming another middle name than the article's is somebody else's,
         -- and one naming the same is as good as one KRS agrees with. Andrzej
-        -- Pietrzyk, born 1953-08-24, is "Andrzej Bartłomiej" to his biography,
+        -- Kukiełek, born 1953-02-17, is "Andrzej Bartłomiej" to his biography,
         -- and silence gave him the one 1953 "Andrzej Bolesław" PKW has, a
-        -- candidate in Jaworze; five people on 2026-10-07 had a candidacy
+        -- candidate elsewhere; five people on 2026-10-07 had a candidacy
         -- their article contradicted, and 22 gained one the article confirms
-        -- that silence had left to nobody - Andrzej Sebastian Duda among them.
+        -- that silence had left to nobody.
         -- A record silent on the middle name stays as good as before, though
         -- KRS's middle name would rank it lower: PKW often has one person as
         -- two silent records, and silence picks nobody out of two - Hanna
-        -- Suchocka would lose her 1991-1997 candidacies to her 2011 one.
+        -- Zmyślanka would lose her 1991-1997 candidacies to her 2011 one.
         -- A year-only article does not speak here: the year rules out almost
         -- nobody.
         SELECT
@@ -551,9 +551,9 @@ def people_merged(
         -- splits a record standing in two places (decision on 2026-11-22). A
         -- record of no other place goes; one that also stood where the person
         -- did keeps those runs, which PKW's undated national records pool
-        -- across namesakes - Marek Szczepański's PO Sejm runs in pomorskie
-        -- with a namesake's Senate run in śląskie. Only for this person:
-        -- everybody else the record fits keeps all of it.
+        -- across namesakes - one's Sejm runs in one region with another's
+        -- Senate run elsewhere. Only for this person: everybody else the
+        -- record fits keeps all of it.
         SELECT
             c.* REPLACE (
                 CASE WHEN d.places IS NULL THEN c.elections
@@ -573,8 +573,8 @@ def people_merged(
         -- other people it fits and however many records fit them. Szymon,
         -- 2026-10-07: "if we don't have any point of information to say that
         -- the two records don't match in PKW, they should be attached". PKW
-        -- has one person as several records often enough - Maciej Wyszyński
-        -- three times, Hanna Suchocka silent in the 1990s and named in 2011 -
+        -- has one person as several records often enough - Hanna Zmyślanka
+        -- silent in the 1990s and named in 2011 -
         -- and taking the record whose middle name agreed threw the rest of a
         -- career away, while silence that left several records took none of
         -- them: 2,843 people on 2026-10-07, 7,199 records between them. Which
@@ -594,7 +594,7 @@ def people_merged(
         -- The parts of a record `split_records_by_place` split tie on all of
         -- that, and the one with the most candidacies wins, so the region the
         -- surname is counted in is where most of the career was, every run
-        -- alike: Anna Paluch's Sejm runs in małopolskie, not a namesake's one.
+        -- alike: an MP's Sejm runs in one region, not a namesake's one elsewhere.
         SELECT
             best.* EXCLUDE (krs_birth_year) REPLACE (every.elections AS elections),
             every.pkw_records,
@@ -682,10 +682,9 @@ def people_merged(
         -- the two naming different middle names are two different people, and
         -- the candidacy is the surer of them: PKW's middle name is what the
         -- candidate wrote on the form, the article's whatever its lead says.
-        -- Andrzej Brzeziński, born 1947-01-22, on a Bydgoszcz municipal
-        -- company's board, was both the Andrzej Włodzimierz born 1947 who
-        -- stood for the SLD in 2010 and Andrzej Maciej, a Łódź historian
-        -- "ur. 1947"; the article goes.
+        -- Andrzej Modeliński, born 1947-06-19, on a municipal company's
+        -- board, was both the Andrzej Włodzimierz born 1947 who stood in
+        -- 2010 and Andrzej Maciej, a historian "ur. 1947"; the article goes.
         SELECT w.* FROM wiki_match w
         WHERE w.birth_date IS NOT NULL
             OR NOT EXISTS (

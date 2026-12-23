@@ -107,7 +107,7 @@ def test_the_2014_mayoral_workbook_says_which_office_and_who_won(tmp_path):
             + ["%\ngłosów", "Mandat"],
             # Witko: 35% in the first round, then the run-off.
             ["101601", "P", "Marcin", "Witko", "43", 35.0, None, 53.7, "T"],
-            ["101601", "P", "Rafał", "Zagozdon", "48", 41.0, None, 46.3, None],
+            ["101601", "P", "Rafał", "Atrapowicz", "48", 41.0, None, 46.3, None],
             ["020101", "B", "Piotr", "Roman", "50", 60.0, "T", None, None],
             ["020101", "B", "Jan", "Nowak", "50", 40.0, None, None, None],
         ]
@@ -124,7 +124,7 @@ def test_the_2014_mayoral_workbook_says_which_office_and_who_won(tmp_path):
 
     assert [(p.last_name, p.position, p.candidacy_success) for p in people] == [
         ("Witko", "P", "TRUE"),
-        ("Zagozdon", "P", "FALSE"),
+        ("Atrapowicz", "P", "FALSE"),
         ("Roman", "B", "TRUE"),
         ("Nowak", "B", "FALSE"),
     ]

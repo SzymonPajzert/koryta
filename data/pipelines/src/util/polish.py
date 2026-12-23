@@ -88,16 +88,16 @@ def parse_name(pkw_name: str, format: PkwFormat):
 
 #: Words that stay lowercase when a shouted name is put back into case. A
 #: nobiliary particle is part of the surname rather than a word of its own
-#: ("Piotr van der Coghen"), and `vel` is how the registers write an alias
-#: ("Jan Kowalski vel Kuropatwa"); capitalising either of them spells the name
+#: ("Piotr van der Nibylok"), and `vel` is how the registers write an alias
+#: ("Jan Kowalski vel Szablon"); capitalising either of them spells the name
 #: wrong. In first position there is nothing for the particle to hang off - a
 #: name that begins with one is being shown on its own - so it is capitalised
 #: like any other word.
 #:
 #: Only a shouted word is looked up here, which is what keeps "Jolanta Den" and
-#: "Maria Du Vall" - real koryta.pl people whose surname *is* one of these words
-#: - out of it: their capital is a choice somebody made, and nothing below
-#: touches a word that carries a choice.
+#: "Maria Du Modell" - people whose surname *is* one of these words - out of it:
+#: their capital is a choice somebody made, and nothing below touches a word
+#: that carries a choice.
 NAME_PARTICLES = frozenset(
     {
         "van",
@@ -123,13 +123,13 @@ NAME_PARTICLES = frozenset(
 )
 
 #: What separates two parts of one word, each of which is capitalised on its
-#: own: a double-barrelled surname (Hardie-Douglas) and the elided article of
-#: D'Obyrn or O'Brien. Both spellings of the apostrophe occur in the registers.
+#: own: a double-barrelled surname (Wzornik-Testak) and the elided article of
+#: D'Atraly or O'Brien. Both spellings of the apostrophe occur in the registers.
 NAME_PART_SEPARATORS = "-'\u2019"
 
 
 def _capitalize_shouted(part: str) -> str:
-    """One part of a shouted word - `GRADZIUK`, or the `NOWAK` of `KOWALSKA-NOWAK`.
+    """One part of a shouted word - `MAKIETUK`, or the `NOWAK` of `KOWALSKA-NOWAK`.
 
     The part holds no lowercase letter, so lowering everything after the first
     one loses nothing: there was no case in it to lose.
@@ -145,16 +145,16 @@ def format_person_name(name: str) -> str:
     """A person's name with any word that shouts put back into case.
 
     The sources do not agree on case. PKW shouts every surname by convention -
-    its listings spell a candidate "KOPCZYŃSKI Andrzej Jacek" - and some of what
+    its listings spell a candidate "WZORCZYŃSKI Andrzej Jacek" - and some of what
     the company register returns arrives in full capitals too: five people have
-    a koryta.pl page named "MAŁGORZATA GRADZIUK" or the like, sitting in the
+    a koryta.pl page named "MAŁGORZATA MAKIETUK" or the like, sitting in the
     same listings as the properly capitalised majority.
 
     A word holding even one lowercase letter is left exactly as it is, whatever
-    it looks like. Its case is a spelling somebody chose - `McDonald`, `Du Vall`
-    and the lowercased `hardie-douglas` alike - and this is not a proofreader:
+    it looks like. Its case is a spelling somebody chose - `McDonald`, `Du Modell`
+    and the lowercased `wzornik-testak` alike - and this is not a proofreader:
     it undoes shouting, and nothing else. Which is also what makes it different
-    from `str.title()`, whose flattening of `van der Coghen` to `Van Der Coghen`
+    from `str.title()`, whose flattening of `van der Nibylok` to `Van Der Nibylok`
     is exactly the kind of guess that is not wanted.
 
     Whitespace is left alone for the same reason, so the transformation is only
@@ -187,15 +187,15 @@ def adds_middle_names(full: str, short: str) -> bool:
     """Whether `full` is `short` with given names written in after the first.
 
     rejestr.io spells one register entry the way each company's filing has it,
-    with the middle name and without: "Antoni Sikoń" at one company, "Antoni
-    Ignacy Sikoń" at the next. The longer one is the same name, more of it. So
+    with the middle name and without: "Antoni Atrapoń" at one company, "Antoni
+    Ignacy Atrapoń" at the next. The longer one is the same name, more of it. So
     `full` has to begin and end with the words `short` does and keep every word
     of it, in order and as written, adding words only in between. A spelling
     that changes anything - another surname, a typo, the case of a word - is a
     different spelling, which this does not vouch for.
 
     A word the register typed twice is not a middle name either: "Mirosław
-    Dywan Dywan" is a filing's slip, not a man whose middle name is his surname.
+    Próbniak Próbniak" is a filing's slip, not a man whose middle name is his surname.
 
     Compared exactly as written; a caller to whom case does not matter folds
     both sides first. `addsMiddleNames` in `frontend/shared/names.ts` is the

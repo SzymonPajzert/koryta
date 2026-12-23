@@ -288,7 +288,11 @@ class TestPipelinesFallBack(unittest.TestCase):
         # 2026-10-10: no date, as a page without the field has none.
         export = pd.DataFrame(
             [
-                {"id": "hetman", "name": "Krzysztof Hetman", "birthDate": "1974-06-27"},
+                {
+                    "id": "latawiecki",
+                    "name": "Krzysztof Latawiecki",
+                    "birthDate": "1974-09-05",
+                },
                 {"id": "blank", "name": "Jan Kowalski", "birthDate": ""},
                 {"id": "none", "name": "Jan Nowak", "birthDate": None},
             ]
@@ -300,7 +304,7 @@ class TestPipelinesFallBack(unittest.TestCase):
 
         dated = df.dropna(subset=["birth_date"])
         self.assertEqual(
-            dict(zip(dated["id"], dated["birth_date"])), {"hetman": "1974-06-27"}
+            dict(zip(dated["id"], dated["birth_date"])), {"latawiecki": "1974-09-05"}
         )
 
     def test_people_carry_the_scores_the_models_have_on_their_page(self):

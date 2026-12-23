@@ -270,20 +270,16 @@ def split_records_by_place(con):
     one person, and `create_people_table` joins the two records to say so. It
     cannot tell that apart from two different people who share a name and a
     birth year, and some records give themselves away by standing in two
-    places at once - Tomasz Wojciech Krasowski in both Warszawa and powiat
-    sokólski, in 2010, 2014, 2018 and 2024; Andrzej Jankowski in Ostrów
-    Wielkopolski and in Leszno in 2010, which is the "wiele osób na raz zostało
-    połączonych" note on his page.
+    places at once, one of them in the same two in four local elections.
 
     Such a record used to have its candidacies emptied, and the emptying took
     whole careers with it. PKW's Sejm, Senate and European lists since 2001
     carry no age, so a name whose dated holders are more than a year apart
     pools all its national runs into one undated record, and one namesake's
-    run emptied it: Anna Paluch, a PiS MP, had none of her Sejm wins in okręg
-    14 from 2005 to 2019, because a namesake from Koprzywnica stood in okręg 33
-    in 2023. On the 2026-10-10 inputs that was 18,980 records, and 30,820
-    candidacies of 4,187 register people - 400 Sejm wins among them. Szymon,
-    2026-10-11: split them by place instead.
+    run emptied it: an MP had none of her Sejm wins, because a namesake stood
+    in another okręg once. On the 2026-10-10 inputs that was 18,980 records,
+    and 30,820 candidacies of 4,187 register people - 400 Sejm wins among them.
+    They are split by place instead (decision on 2026-10-11).
 
     Each part keeps the record's name, middle name and birth year, so it fits
     exactly the people the whole record did, and attaches the way any record

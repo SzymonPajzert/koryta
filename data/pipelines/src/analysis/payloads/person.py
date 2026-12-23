@@ -698,11 +698,10 @@ def one_row_per_spell(companies: list[Company]) -> list[Company]:
     per row, though - `findEdgeOrCreate` places the n-th row of an identity on
     the n-th stored edge, so the second row is a second edge - and a payload
     that carries one spell twice writes it twice. Every people plan from
-    2026-10-06 to 2026-10-10 had two such people, both on the Polskie LNG board
-    (0000345690) from 2015-08-28 with an extra row ending that same day: Robert
-    Marian Soszyński, who left on 2016-03-14, and Jan Chadam, on 2017-10-11.
-    The 10-07 run stored Soszyński's spell twice in one request
-    (`test_one_spell_of_employment_is_stored_once`).
+    2026-10-06 to 2026-10-10 had two such people, both on one company's board
+    from 2015-08-28 with an extra row ending that same day: one left on
+    2016-03-14, the other on 2017-10-11. The 10-07 run stored such a spell twice
+    in one request (`test_one_spell_of_employment_is_stored_once`).
 
     The rows collapse onto the first, which keeps the end that says the most:
     a closed one over an open one, since the register lists a current job with
@@ -1033,7 +1032,7 @@ def matching_one_page(payloads: list[Person], snapshot: SiteSnapshot) -> list[Pe
     There a name has to serve as the identifier, so it is trusted only where it
     names one person in the payloads *and* one page on the site. Where it names
     several the payload is dropped rather than resolved: which of four Piotr
-    Mrozińskis a page is about is not a question the payloads can answer, and a
+    Przykładeckis a page is about is not a question the payloads can answer, and a
     wrong candidacy on a real page is a worse outcome than a missing one.
 
     A name and a birth date pool two people only where another payload reaches
@@ -1264,9 +1263,8 @@ def parties_from_candidacies(elections: list[Election]) -> list[str]:
     approves the union along with the update. Since `split_records_by_place`
     (2026-10-11) gives a person every part of a PKW record two people stood
     in, that would have put a namesake's party live on 12 published pages of
-    the 2026-10-10 inputs - SLD on the page of Rafał Mucha of Gryfino, a PiS
-    Sejm candidate, from the other Rafał Marek Mucha born 1972, who stood in
-    powiat miechowski in 2010 while he stood in powiat gryfiński.
+    the 2026-10-10 inputs - on a Sejm candidate's page, the party of a namesake
+    who stood in another powiat in the same local election.
     """
     clashing = in_two_places(elections)
     counted = [
@@ -1433,9 +1431,9 @@ def in_two_places(elections: list[Election]) -> set[int]:
     candidacy always names one): the Sejm and the Senat of one year are one
     parliamentary election, and every local office of one year, „Samorząd”
     included, is one local election. Until 2026-10-30 this keyed by the office,
-    as `_extract_elections` names it, so a Warsaw namesake's 2024 Rada
-    dzielnicy run never met Kamil Klimek's Rada miasta run in Suwałki, and its
-    Trzecia Droga list gave his page PSL and Polska 2050. On the 2026-10-30
+    as `_extract_elections` names it, so a namesake's Rada dzielnicy run never
+    met a councillor's Rada miasta run of the same year in another city, and
+    its list gave the councillor's page two parties. On the 2026-10-30
     people_enriched the office key missed a clash in 5,955 rows, and the
     payloads of 37 published pages carried a party only such a clash names.
 
@@ -1474,7 +1472,7 @@ def unmapped_committees(elections: list[Election]) -> list[str]:
 
 #: What a PKW record or a Wikipedia article may join the parts of a double
 #: surname with: a hyphen, an en dash now and then, spaces round either or not.
-#: "pakuła - błoch" and "okła – drewnowicz" are hyphens typed loosely, as
+#: "wzorna - próbna" and "okła – drewnowicz" are hyphens typed loosely, as
 #: `surname_key` in `people_merged` already reads them.
 SURNAME_SEPARATOR = re.compile(r"[\s–-]+")
 
@@ -1505,8 +1503,8 @@ def hyphenate_surname(name: str, surnames: typing.Iterable) -> str:
     always, and not a claim against one: 30,943 of PKW's records write a
     surname with a hyphen against 1,296 with a space only, most of those a
     particle ("von essen") no source hyphenates at all. 31 people of
-    2026-10-11 had PKW records both ways, Andrzej Żmuda Trzebiatowski among
-    them, and two had PKW's space against Wikipedia's hyphen.
+    2026-10-11 had PKW records both ways, and two had PKW's space against
+    Wikipedia's hyphen.
     """
     words = name.split()
     joined: set[int] = set()

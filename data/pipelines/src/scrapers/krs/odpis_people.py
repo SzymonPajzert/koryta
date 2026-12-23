@@ -32,8 +32,8 @@ that is the newer source having seen an entry the older had not.
   day, it matches both ids and its rows are written once per id, so each entry
   keeps the post, its own spelling and the PESEL. The two stay two people all
   the same (`PeopleKRSMerged`): two rejestr.io entries are never one, and the
-  run names the pair for a reviewer to merge their pages by hand (ids 126307
-  and 715231 at 0000127464, on the 2026-10-09 night).
+  run names the pair for a reviewer to merge their pages by hand (one pair on
+  the 2026-10-09 night).
 - Somebody without a PESEL takes no rejestr.io identity. The odpis prints
   some of them a birth date in the PESEL's place, but rejestr.io's
   ``osoba-bez-pesel`` entry has no date to match it on, and its id names

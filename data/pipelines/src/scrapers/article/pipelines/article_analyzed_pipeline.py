@@ -1590,8 +1590,8 @@ def _fact_matches_koryta(
     """Whether a fact's person (subject for relations) matches one of the
     article's confirmed koryta people by name — the same match the website
     ingest uses to link a fact to a person page (`matchPeopleByName`): one of
-    the person's `_person_name_keys`, so "Antoni Sikoń" for a page named Antoni
-    Ignacy Sikoń, and one no other confirmed person answers to, since the site
+    the person's `_person_name_keys`, so "Antoni Atrapoń" for a page named Antoni
+    Ignacy Atrapoń, and one no other confirmed person answers to, since the site
     links a fact to nobody rather than guess between two.
     """
     subject = fact.get("person") or fact.get("subject")

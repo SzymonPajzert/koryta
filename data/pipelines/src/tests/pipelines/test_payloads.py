@@ -156,15 +156,15 @@ def test_a_shouted_register_name_is_capitalised(mock_ctx):
     pipeline.people = MockPipeline(
         [
             {
-                "full_name": "MAŁGORZATA GRADZIUK",
-                "krs_name": "MAŁGORZATA GRADZIUK",
+                "full_name": "MAŁGORZATA MAKIETUK",
+                "krs_name": "MAŁGORZATA MAKIETUK",
                 "rejestrio_id": ["123"],
                 "employment": [],
                 "elections": [],
             },
             {
-                "full_name": "Piotr van der Coghen",
-                "krs_name": "Piotr van der Coghen",
+                "full_name": "Piotr van der Nibylok",
+                "krs_name": "Piotr van der Nibylok",
                 "rejestrio_id": ["456"],
                 "employment": [],
                 "elections": [],
@@ -176,7 +176,7 @@ def test_a_shouted_register_name_is_capitalised(mock_ctx):
 
     # The particle stays lowercase: it is part of the surname, and this is a
     # capitalisation rather than a `str.title()`.
-    assert list(result_df["name"]) == ["Małgorzata Gradziuk", "Piotr van der Coghen"]
+    assert list(result_df["name"]) == ["Małgorzata Makietuk", "Piotr van der Nibylok"]
 
 
 @pytest.mark.parametrize(

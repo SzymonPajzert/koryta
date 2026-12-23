@@ -149,7 +149,7 @@ def create_people_table(
         ),
         spelling AS (
             -- The best attested; then the one with the most Polish letters,
-            -- because an entry typed without them ("Golanski") is a copy of
+            -- because an entry typed without them ("Makietanski") is a copy of
             -- one typed with them and never the other way round; then the
             -- commonest; then the first alphabetically, so that the answer
             -- does not depend on the order the rows arrive in.

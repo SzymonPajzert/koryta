@@ -753,7 +753,7 @@
   "tvbraniewo24.pl": "tvbraniewo24\\.pl/aktualnosci/\\d+[^/]+|tvbraniewo24\\.pl/s/\\d+/[^/]+",
   "tvdzierzgon.pl": "tvdzierzgon\\.pl/aktualnosci/\\d+,[a-z0-9\\-]+",
   "tvgniezno.pl": "/wiadomosc/\\d+-.+?\\.html$",
-  "tvklodzka.pl": "\\d{2}-\\d{2}-\\w+.*|rozmowa-z-michalem-piszko-burmistrzem-klodzka-\\d+|.*-\\d{2}-\\d{2}.*|.*-w-\\w+.*|.*-i-\\w+.*|.*-z-\\w+.*|.*-na-\\w+.*|.*-w-ludwikowicach-klodzkich|.*-w-oldrzychowicach-klodzkich|.*-w-klodzku|.*-w-kudowie-zdroju|.*-w-polanicy-zdroju|sezon-artystyczny-oficjalnie-otwarty|matury-2026-rozpoczete|powiat-klodzki-wybory-samorzadowe-2024-wyniki|twierdza-srebrna-gora-wsrod-diamentow-forbesa-2026-historia-napedzana-nowoczesnym-zarzadzaniem|.*-dzien-niedzwiedzia-polarnego|.*-got",
+  "tvklodzka.pl": "\\d{2}-\\d{2}-\\w+.*|.*-\\d{2}-\\d{2}.*|.*-w-\\w+.*|.*-i-\\w+.*|.*-z-\\w+.*|.*-na-\\w+.*|.*-w-ludwikowicach-klodzkich|.*-w-oldrzychowicach-klodzkich|.*-w-klodzku|.*-w-kudowie-zdroju|.*-w-polanicy-zdroju|sezon-artystyczny-oficjalnie-otwarty|matury-2026-rozpoczete|powiat-klodzki-wybory-samorzadowe-2024-wyniki|twierdza-srebrna-gora-wsrod-diamentow-forbesa-2026-historia-napedzana-nowoczesnym-zarzadzaniem|.*-dzien-niedzwiedzia-polarnego|.*-got",
   "tvluban.pl": "tvluban\\.pl/(?:youtube|tv-dami|tv-boleslawiec|ar|gh)/|tvluban\\.pl/\\w+-(?:\\d+|ar|gh)",
   "tvlubartow.pl": "artykul/[^/]+-\\d+",
   "tvmalbork.pl": "tvmalbork\\.pl/aktualnosci/\\d+,[\\w-]+(\\.\\w+)?",

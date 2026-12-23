@@ -14,7 +14,7 @@ from analysis.bip_urls_classified import (
 
 
 def test_tag_names_replaces_person_name_runs() -> None:
-    assert "<NAME>" in tag_names("korekta Piotr Świerkosz.pdf")
+    assert "<NAME>" in tag_names("korekta Piotr Ścinkosz.pdf")
     assert tag_names("umowa nr 5") == "umowa nr 5"
 
 

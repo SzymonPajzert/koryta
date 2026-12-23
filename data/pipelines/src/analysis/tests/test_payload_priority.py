@@ -322,7 +322,7 @@ def test_a_noted_page_goes_after_the_bought_and_data_noted_missing_first():
         stored_person("bought", "Ewa Lis", "https://rejestr.io/osoby/3"),
         stored_person("missing", "Olga Wilk", "https://rejestr.io/osoby/4"),
         stored_person("asked", "Piotr Sowa", "https://rejestr.io/osoby/5"),
-        stored_person("both", "Adam Kos", "https://rejestr.io/osoby/6"),
+        stored_person("both", "Adam Klocz", "https://rejestr.io/osoby/6"),
     )
     published = person(
         "Jan Kowalski",
@@ -346,7 +346,7 @@ def test_a_noted_page_goes_after_the_bought_and_data_noted_missing_first():
         "https://rejestr.io/osoby/5",
         Company(krs=PRIVATE, start="2026-09-20"),
     )
-    both = person("Adam Kos", "https://rejestr.io/osoby/6", parties=["PSL"])
+    both = person("Adam Klocz", "https://rejestr.io/osoby/6", parties=["PSL"])
 
     picks = prioritised(
         [],
@@ -370,7 +370,7 @@ def test_a_noted_page_goes_after_the_bought_and_data_noted_missing_first():
     assert [(p.person.name, p.tier, p.since) for p in picks] == [
         ("Ewa Lis", BOUGHT, "2019-05-01"),
         ("Olga Wilk", NOTED_MISSING, "2024-01-01"),
-        ("Adam Kos", NOTED_MISSING, None),
+        ("Adam Klocz", NOTED_MISSING, None),
         ("Piotr Sowa", NOTED, "2026-09-20"),
         ("Jan Kowalski", PUBLISHED, "2026-09-01"),
     ]
@@ -453,7 +453,7 @@ def test_each_pick_says_whether_its_page_is_published_whatever_the_tier():
         stored_person("pub-bought", "Ewa Lis", "https://rejestr.io/osoby/3"),
         stored_person("draft-bought", "Olga Wilk", "https://rejestr.io/osoby/4"),
         stored_person("pub-noted", "Piotr Sowa", "https://rejestr.io/osoby/5"),
-        stored_person("draft-noted", "Adam Kos", "https://rejestr.io/osoby/6"),
+        stored_person("draft-noted", "Adam Klocz", "https://rejestr.io/osoby/6"),
         stored_person("draft", "Celina Lis", "https://rejestr.io/osoby/7"),
     )
 
@@ -472,7 +472,7 @@ def test_each_pick_says_whether_its_page_is_published_whatever_the_tier():
             changed("Ewa Lis", "https://rejestr.io/osoby/3", "2026-08-02"),
             changed("Olga Wilk", "https://rejestr.io/osoby/4", "2026-08-01"),
             changed("Piotr Sowa", "https://rejestr.io/osoby/5", "2026-07-02"),
-            changed("Adam Kos", "https://rejestr.io/osoby/6", "2026-07-01"),
+            changed("Adam Klocz", "https://rejestr.io/osoby/6", "2026-07-01"),
             changed("Celina Lis", "https://rejestr.io/osoby/7", "2026-06-01"),
         ],
         site,
@@ -492,7 +492,7 @@ def test_each_pick_says_whether_its_page_is_published_whatever_the_tier():
         ("Ewa Lis", BOUGHT, True),
         ("Olga Wilk", BOUGHT, False),
         ("Piotr Sowa", NOTED, True),
-        ("Adam Kos", NOTED, False),
+        ("Adam Klocz", NOTED, False),
         ("Jan Kowalski", PUBLISHED, True),
         ("Celina Lis", ON_SITE, False),
     ]
@@ -624,7 +624,7 @@ def test_the_newest_post_first_and_on_one_day_a_company_the_site_has_first():
     fourth = "0000000004"
     site = snapshot()  # A page for PUBLIC; none for OTHER_PUBLIC or the fourth.
     newer = odpis_only("Karol Nowy", Company(krs=PUBLIC, start="2025-02-01"))
-    at_a_page = odpis_only("Zofia Zając", Company(krs=PUBLIC, start="2024-05-01"))
+    at_a_page = odpis_only("Zofia Zszywka", Company(krs=PUBLIC, start="2024-05-01"))
     board = [
         odpis_only("Barbara Lis", Company(krs=OTHER_PUBLIC, start="2024-05-01")),
         odpis_only("Adam Bąk", Company(krs=OTHER_PUBLIC, start="2024-05-01")),
@@ -648,7 +648,7 @@ def test_the_newest_post_first_and_on_one_day_a_company_the_site_has_first():
 
     assert [(p.person.name, p.since) for p in picks] == [
         ("Karol Nowy", "2025-02-01"),
-        ("Zofia Zając", "2024-05-01"),
+        ("Zofia Zszywka", "2024-05-01"),
         ("Adam Bąk", "2024-05-01"),
         ("Barbara Lis", "2024-05-01"),
         ("Agata Ryba", "2024-05-01"),
@@ -750,7 +750,7 @@ def test_people_with_an_entry_in_a_current_seat_go_as_the_odpis_only_ones_do():
         return person(name, f"https://rejestr.io/osoby/{number}", *companies)
 
     newer = linked("Karol Nowy", 1, Company(krs=PUBLIC, start="2025-02-01"))
-    at_a_page = linked("Zofia Zając", 2, Company(krs=PUBLIC, start="2024-05-01"))
+    at_a_page = linked("Zofia Zszywka", 2, Company(krs=PUBLIC, start="2024-05-01"))
     board = [
         linked("Barbara Lis", 3, Company(krs=OTHER_PUBLIC, start="2024-05-01")),
         linked("Adam Bąk", 4, Company(krs=OTHER_PUBLIC, start="2024-05-01")),
@@ -772,7 +772,7 @@ def test_people_with_an_entry_in_a_current_seat_go_as_the_odpis_only_ones_do():
 
     assert [(p.person.name, p.since) for p in picks] == [
         ("Karol Nowy", "2025-02-01"),
-        ("Zofia Zając", "2024-05-01"),
+        ("Zofia Zszywka", "2024-05-01"),
         ("Adam Bąk", "2024-05-01"),
         ("Barbara Lis", "2024-05-01"),
         ("Agata Ryba", "2024-05-01"),
@@ -948,7 +948,7 @@ def test_the_declaration_groups_are_the_crawl_s_priorities_0_and_2():
     seat = Company(krs=PUBLIC, start="2020-01-01")
     new = [
         person("Anna Nowak", "https://rejestr.io/osoby/1", seat),
-        person("Marek Zając", "https://rejestr.io/osoby/7", seat),
+        person("Marek Zszywek", "https://rejestr.io/osoby/7", seat),
     ]
     later = Company(krs=PUBLIC, start="2024-05-01")
     on_site = [
@@ -980,7 +980,7 @@ def test_the_declaration_groups_are_the_crawl_s_priorities_0_and_2():
 
     assert picks(DECLARATION_DRAFTS, DECLARATION_NO_PAGE) == {
         "Anna Nowak": (DECLARATION_NO_PAGE,),
-        "Marek Zając": (),
+        "Marek Zszywek": (),
         "Iga Pawlak": (),
         "Ewa Lis": (DECLARATION_DRAFTS,),
         "Olga Wilk": (),
@@ -1012,7 +1012,7 @@ def test_somebody_whose_public_post_ended_is_declared_newest_term_first():
             elections=[won("2024")],
         ),
         person(
-            "Adam Kos",
+            "Adam Klocz",
             "https://rejestr.io/osoby/3",
             ended,
             elections=[won("2024"), won("2018")],
@@ -1052,7 +1052,7 @@ def test_somebody_whose_public_post_ended_is_declared_newest_term_first():
         ]
 
     assert picks(DECLARATION_NO_PAGE) == [
-        ("Adam Kos", DECLARED),
+        ("Adam Klocz", DECLARED),
         ("Beata Kos", DECLARED),
         ("Anna Nowak", DECLARED),
         ("Ewa Lis", DECLARED),

@@ -616,7 +616,7 @@ def test_some_refusals_make_the_run_partial_and_say_who(runs):
 
 def test_a_person_held_back_is_counted_printed_and_named_with_the_reason(runs, capsys):
     """A 409 is how the ingest holds a person back: a page of the name with no
-    birth date to tell, or - Krzysztof Hetman's on 2026-10-10 - the page the
+    birth date to tell, or - Krzysztof Latawiecki's on 2026-10-10 - the page the
     payload names storing another birth date. Its reason reaches the page."""
     held = Response(
         409,
@@ -624,24 +624,24 @@ def test_a_person_held_back_is_counted_printed_and_named_with_the_reason(runs, c
             "url": "/api/ingest/person",
             "statusCode": 409,
             "statusMessage": "",
-            "message": "Krzysztof Hetman, born 1963-10-10: the page the payload "
-            "names (Nd153mxyMKYahquOIsiI) stores 1974-06-27; held",
+            "message": "Krzysztof Latawiecki, born 1963-04-22: the page the payload "
+            "names (Testowa0Strona0Osoby) stores 1974-09-05; held",
         },
     )
     session = Session(person=[person(), held])
 
-    submit("person", people("Anna Nowak", "Krzysztof Hetman"), session)
+    submit("person", people("Anna Nowak", "Krzysztof Latawiecki"), session)
 
     end = runs[0].ending()
     assert (end["state"], end["counters"]["failed"]) == ("partial", 1)
-    assert end["errors"] == [f"Krzysztof Hetman: 409 {held.text}"]
-    assert "stores 1974-06-27; held" in capsys.readouterr().err
+    assert end["errors"] == [f"Krzysztof Latawiecki: 409 {held.text}"]
+    assert "stores 1974-09-05; held" in capsys.readouterr().err
 
 
 def test_a_payload_of_another_entry_is_a_failed_person_not_a_dropped_change(
     runs, capsys
 ):
-    """Tadeusz Rozpara's page links one entry, and the 10-06 plan's payload for
+    """Tadeusz Bajkora's page links one entry, and the 10-06 plan's payload for
     it named a namesake's. The ingest refuses it whole (`refuseAnotherEntry`),
     so it is a failure the next run sends again, not a change the site kept."""
     held = Response(
@@ -650,19 +650,19 @@ def test_a_payload_of_another_entry_is_a_failed_person_not_a_dropped_change(
             "url": "/api/ingest/person",
             "statusCode": 409,
             "statusMessage": "",
-            "message": "Tadeusz Rozpara, rejestr.io entry 670747: the page the "
-            "payload names (msll649JpWZMJ7K1yR4f) links entry 1220490; held",
+            "message": "Tadeusz Bajkora, rejestr.io entry 9000512: the page the "
+            "payload names (Druga0Strona0Testowa) links entry 9000511; held",
         },
     )
     session = Session(person=[person(), held])
 
-    submit("person", people("Anna Nowak", "Tadeusz Rozpara"), session)
+    submit("person", people("Anna Nowak", "Tadeusz Bajkora"), session)
 
     end = runs[0].ending()
     assert (end["state"], end["counters"]["failed"]) == ("partial", 1)
     assert end["counters"]["dropped_changes"] == 0
-    assert end["errors"] == [f"Tadeusz Rozpara: 409 {held.text}"]
-    assert "links entry 1220490; held" in capsys.readouterr().err
+    assert end["errors"] == [f"Tadeusz Bajkora: 409 {held.text}"]
+    assert "links entry 9000511; held" in capsys.readouterr().err
 
 
 def test_every_person_refused_is_the_site_refusing_the_run(runs):

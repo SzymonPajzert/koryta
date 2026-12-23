@@ -205,7 +205,7 @@ def build_coverage(blobs, snapshots, updates, crawled=None):
     return coverage, ctx, result
 
 
-# "Kowal" and "Nowak" are five letters, "Małgorzata" ten, "Adam" four.
+# "Kukil" and "Nowak" are five letters, "Małgorzata" ten, "Adam" four.
 BOARD = [person("K****", "M*********"), person("N****", "A***")]
 SPAN = [(KRS, "2026-06-01"), (KRS, "2026-07-30")]
 
@@ -214,7 +214,7 @@ def test_a_response_naming_everybody_is_not_stale():
     _, ctx, df = build_coverage(
         {
             connections_blob(KRS, "2026-07-10"): [
-                entry("Kowal", "Małgorzata"),
+                entry("Kukil", "Małgorzata"),
                 entry("Nowak", "Adam"),
             ]
         },
@@ -228,7 +228,7 @@ def test_a_response_naming_everybody_is_not_stale():
 
 def test_a_response_missing_a_board_member_is_stale():
     coverage, ctx, df = build_coverage(
-        {connections_blob(KRS, "2026-07-10"): [entry("Kowal", "Małgorzata")]},
+        {connections_blob(KRS, "2026-07-10"): [entry("Kukil", "Małgorzata")]},
         {KRS: {"2026-07-05": BOARD}},
         SPAN,
     )
@@ -240,7 +240,7 @@ def test_a_response_missing_a_board_member_is_stale():
 def test_a_register_change_in_between_is_not_evidence():
     """The board can legitimately differ if the register moved after we asked."""
     coverage, ctx, df = build_coverage(
-        {connections_blob(KRS, "2026-07-10"): [entry("Kowal", "Małgorzata")]},
+        {connections_blob(KRS, "2026-07-10"): [entry("Kukil", "Małgorzata")]},
         {KRS: {"2026-07-05": BOARD}},
         [*SPAN, (KRS, "2026-07-08")],
     )
@@ -252,7 +252,7 @@ def test_a_register_change_in_between_is_not_evidence():
 
 def test_a_span_the_bulletin_does_not_cover_is_not_evidence():
     coverage, ctx, df = build_coverage(
-        {connections_blob(KRS, "2026-09-10"): [entry("Kowal", "Małgorzata")]},
+        {connections_blob(KRS, "2026-09-10"): [entry("Kukil", "Małgorzata")]},
         {KRS: {"2026-09-05": BOARD}},
         SPAN,
     )
@@ -264,7 +264,7 @@ def test_a_span_the_bulletin_does_not_cover_is_not_evidence():
 def test_a_snapshot_taken_after_the_response_still_counts():
     """It says what the register held, if the bulletin says nothing moved."""
     coverage, ctx, df = build_coverage(
-        {connections_blob(KRS, "2026-07-01"): [entry("Kowal", "Małgorzata")]},
+        {connections_blob(KRS, "2026-07-01"): [entry("Kukil", "Małgorzata")]},
         {KRS: {"2026-07-05": BOARD}},
         SPAN,
     )
@@ -276,7 +276,7 @@ def test_a_snapshot_taken_after_the_response_still_counts():
 
 def test_a_snapshot_taken_after_a_change_does_not_count():
     coverage, ctx, df = build_coverage(
-        {connections_blob(KRS, "2026-07-01"): [entry("Kowal", "Małgorzata")]},
+        {connections_blob(KRS, "2026-07-01"): [entry("Kukil", "Małgorzata")]},
         {KRS: {"2026-07-05": BOARD}},
         [*SPAN, (KRS, "2026-07-03")],
     )
@@ -287,7 +287,7 @@ def test_a_snapshot_taken_after_a_change_does_not_count():
 
 def test_the_snapshot_nearest_in_time_is_the_one_used():
     _, _, df = build_coverage(
-        {connections_blob(KRS, "2026-07-10"): [entry("Kowal", "Małgorzata")]},
+        {connections_blob(KRS, "2026-07-10"): [entry("Kukil", "Małgorzata")]},
         {KRS: {"2026-06-01": [person("Z*****", "K*****")], "2026-07-12": BOARD}},
         SPAN,
     )
@@ -303,7 +303,7 @@ def test_a_seat_the_register_has_taken_away_is_still_a_disagreement():
     coverage, ctx, df = build_coverage(
         {
             connections_blob(KRS, "2026-07-10"): [
-                entry("Kowal", "Małgorzata"),
+                entry("Kukil", "Małgorzata"),
                 entry("Nowak", "Adam"),
                 entry("Zieliński", "Karol"),
             ]
@@ -322,7 +322,7 @@ def test_a_beneficial_owner_is_not_a_phantom():
     _, _, df = build_coverage(
         {
             connections_blob(KRS, "2026-07-10"): [
-                entry("Kowal", "Małgorzata"),
+                entry("Kukil", "Małgorzata"),
                 entry("Nowak", "Adam"),
                 {
                     "typ": "osoba",
@@ -354,7 +354,7 @@ def test_the_newest_snapshot_at_or_before_the_scrape_is_the_one_used():
     _, _, df = build_coverage(
         {
             connections_blob(KRS, "2026-07-10"): [
-                entry("Kowal", "Małgorzata"),
+                entry("Kukil", "Małgorzata"),
                 entry("Nowak", "Adam"),
             ]
         },
@@ -377,8 +377,8 @@ def test_the_newest_snapshot_at_or_before_the_scrape_is_the_one_used():
 def stale_twice():
     return build_coverage(
         {
-            connections_blob(KRS, "2026-07-01"): [entry("Kowal", "Małgorzata")],
-            connections_blob(KRS, "2026-07-10"): [entry("Kowal", "Małgorzata")],
+            connections_blob(KRS, "2026-07-01"): [entry("Kukil", "Małgorzata")],
+            connections_blob(KRS, "2026-07-10"): [entry("Kukil", "Małgorzata")],
         },
         {KRS: {"2026-06-05": BOARD}},
         SPAN,
@@ -396,9 +396,9 @@ def test_a_stale_company_is_held_back_until_the_backoff_runs_out():
 def test_a_company_that_caught_up_is_not_queued_again():
     coverage, ctx, _ = build_coverage(
         {
-            connections_blob(KRS, "2026-07-01"): [entry("Kowal", "Małgorzata")],
+            connections_blob(KRS, "2026-07-01"): [entry("Kukil", "Małgorzata")],
             connections_blob(KRS, "2026-07-10"): [
-                entry("Kowal", "Małgorzata"),
+                entry("Kukil", "Małgorzata"),
                 entry("Nowak", "Adam"),
             ],
         },

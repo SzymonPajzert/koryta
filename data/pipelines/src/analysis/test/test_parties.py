@@ -341,14 +341,13 @@ PSL = "KOMITET WYBORCZY POLSKIE STRONNICTWO LUDOWE"
 
 
 def test_a_candidacy_in_two_places_at_once_names_no_party():
-    """Rafał Mucha of Gryfino, a PiS Sejm candidate, and one from Miechów.
+    """A Sejm candidate, and a namesake who stood in another powiat.
 
     PKW has the two as one record, which `split_records_by_place` splits, and
-    the page gets both parts for a reviewer to take the other man's off. In
-    2010 the record stands in powiat miechowski and powiat gryfiński at once,
-    and nothing here says which run is his. `parties` goes live with any
-    update to a live page, before a reviewer has looked, so the SLD of the
-    Miechów run cannot go into it.
+    the page gets both parts for a reviewer to take the namesake's off. In one
+    local election the record stands in two powiats at once, and nothing here
+    says which run is whose. `parties` goes live with any update to a live
+    page, before a reviewer has looked, so neither run's party can go into it.
     """
     assert parties_from_candidacies(
         [
@@ -393,13 +392,12 @@ TRZECIA_DROGA = "KKW TRZECIA DROGA PSL-PL2050 SZYMONA HOŁOWNI"
 
 
 def test_two_offices_of_one_local_election_are_one_election():
-    """Kamil Klimek, a Suwałki councillor, and a Warsaw namesake.
+    """A councillor, and a namesake who stood in another city.
 
-    PKW has the two as one record, „KLIMEK Kamil Paweł 1984”: in 2024 it
-    stands for Rada miasta in Suwałki and for Rada dzielnicy in Warszawa, on
-    the Trzecia Droga list. The payload names the office as the election type,
-    and keyed by it the two runs never met, so the Warsaw committee's PSL and
-    Polska 2050 went into his page's parties on 2026-10-26. Every office of
+    PKW has the two as one record: in one year it stands for Rada miasta in
+    one city and for Rada dzielnicy in another. The payload names the office
+    as the election type, and keyed by it the two runs never met, so the
+    namesake's list put its parties on the councillor's page. Every office of
     one year's local election is one election.
     """
     row = pd.Series(
@@ -443,13 +441,13 @@ def test_two_offices_of_one_local_election_are_one_election():
 
 
 def test_the_sejm_and_the_senat_of_one_year_are_one_election():
-    """Łukasz Mikołajczyk, elected to the Senat for PiS in wielkopolskie in 2015.
+    """A senator, and a namesake who stood for the Sejm in another region.
 
-    His undated PKW record, „MIKOŁAJCZYK Łukasz ?”, also holds a 2015 Sejm
-    run on the PSL list in dolnośląskie, likely a namesake's from there: the
-    Sejm and the Senat are filled in one election, and nobody stands for both.
-    Keyed by the chamber, the two never met and the payload named PSL for him.
-    Neither 2015 run speaks for a party now, and his PiS stands on his others.
+    PKW has the two as one undated record, with a run for each chamber in the
+    year the senator was elected: the Sejm and the Senat are filled in one
+    election, and nobody stands for both. Keyed by the chamber, the two never
+    met and the payload named the namesake's party too. Neither run of that
+    year speaks for a party now, and the senator's stands on their others.
     """
     row = pd.Series(
         {

@@ -1,6 +1,6 @@
 """Recognising an api-krs person in a rejestr.io response.
 
-api-krs masks names (see `scrapers.krs.people_parsing`), so "Kaliszewski"
+api-krs masks names (see `scrapers.krs.people_parsing`), so "Kopiowiński"
 arrives as ``K**********``: the initial and the length survive and nothing
 else. rejestr.io serves names in full. A censored name therefore cannot be
 compared to a plain one directly, but it can be reduced to the same
@@ -18,11 +18,11 @@ The two sources spell a compound surname three different ways, which is why a
 censored surname stands for a set of signatures rather than one:
 
 * split across the two components, joined by rejestr.io -
-  ``K*****`` + ``S******`` against "Kałuża Swoboda";
+  ``K*****`` + ``S******`` against "Kukłoń Szablun";
 * whole in the first component, separator included -
-  ``S*****************`` against "Spiczak Brzeziński";
+  ``S*****************`` against "Spinacz Bezimiński";
 * only the first part in the first component -
-  ``K**********`` against "Kaliszewski Vel Kieliszewski".
+  ``K**********`` against "Kopiowiński Vel Kukiełkowski".
 
 The last one is why the rejestr.io side offers every token-boundary prefix of
 its surname rather than just the whole string.

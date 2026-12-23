@@ -99,23 +99,25 @@ def test_the_node_id_beats_a_disagreeing_name():
 
 def test_two_candidates_for_one_page_are_both_dropped():
     """Both would land on that page, pooling two people's candidacies."""
-    payloads = [payload("Piotr Mroziński"), payload("Piotr Mroziński")]
-    assert matching_one_page(payloads, site(("1", "Piotr Mroziński", None))) == []
+    payloads = [payload("Piotr Przykładecki"), payload("Piotr Przykładecki")]
+    assert matching_one_page(payloads, site(("1", "Piotr Przykładecki", None))) == []
 
 
 def test_two_pages_for_one_candidate_is_dropped():
     """Which of the two `limit(1)` returns is not something to guess at."""
-    snapshot = site(("1", "Piotr Mroziński", None), ("2", "Piotr Mroziński", None))
-    assert matching_one_page([payload("Piotr Mroziński")], snapshot) == []
+    snapshot = site(
+        ("1", "Piotr Przykładecki", None), ("2", "Piotr Przykładecki", None)
+    )
+    assert matching_one_page([payload("Piotr Przykładecki")], snapshot) == []
 
 
 def test_an_ambiguous_name_does_not_cost_anybody_else_their_payload():
     payloads = [
-        payload("Piotr Mroziński"),
-        payload("Piotr Mroziński"),
+        payload("Piotr Przykładecki"),
+        payload("Piotr Przykładecki"),
         payload("Jan Kowalski"),
     ]
-    snapshot = site(("1", "Piotr Mroziński", None), ("2", "Jan Kowalski", None))
+    snapshot = site(("1", "Piotr Przykładecki", None), ("2", "Jan Kowalski", None))
     assert names(matching_one_page(payloads, snapshot)) == ["Jan Kowalski"]
 
 
@@ -123,12 +125,12 @@ def test_a_shared_name_is_no_obstacle_once_the_links_are_known():
     """The ambiguity guard is only for the fallback. Two namesakes the site has
     two pages for are resolved by link, and neither has to be dropped."""
     snapshot = site(
-        ("1", "Piotr Mroziński", "https://rejestr.io/osoby/1"),
-        ("2", "Piotr Mroziński", "https://rejestr.io/osoby/2"),
+        ("1", "Piotr Przykładecki", "https://rejestr.io/osoby/1"),
+        ("2", "Piotr Przykładecki", "https://rejestr.io/osoby/2"),
     )
     payloads = [
-        payload("Piotr Mroziński", register="https://rejestr.io/osoby/1"),
-        payload("Piotr Mroziński", register="https://rejestr.io/osoby/2"),
+        payload("Piotr Przykładecki", register="https://rejestr.io/osoby/1"),
+        payload("Piotr Przykładecki", register="https://rejestr.io/osoby/2"),
     ]
     assert len(matching_one_page(payloads, snapshot)) == 2
 
@@ -234,15 +236,15 @@ def test_the_node_id_is_a_page_however_the_name_reads():
 
 def test_two_unlinked_namesakes_would_collapse_and_are_dropped():
     """The second upload's name fallback finds the page the first one created."""
-    payloads = [payload("Piotr Mroziński"), payload("Piotr Mroziński")]
+    payloads = [payload("Piotr Przykładecki"), payload("Piotr Przykładecki")]
     assert missing_from_koryta(payloads, site()) == []
 
 
 def test_two_namesakes_are_kept_once_both_carry_a_link():
     """Two links disagree, so the second upload creates rather than lands."""
     payloads = [
-        payload("Piotr Mroziński", register="https://rejestr.io/osoby/1"),
-        payload("Piotr Mroziński", register="https://rejestr.io/osoby/2"),
+        payload("Piotr Przykładecki", register="https://rejestr.io/osoby/1"),
+        payload("Piotr Przykładecki", register="https://rejestr.io/osoby/2"),
     ]
     assert len(missing_from_koryta(payloads, site())) == 2
 
@@ -251,17 +253,17 @@ def test_one_namesake_without_a_link_costs_the_whole_group():
     """The unlinked one lands on whichever page went up first; there is no
     saying which of the three the merged page would be about."""
     payloads = [
-        payload("Piotr Mroziński", register="https://rejestr.io/osoby/1"),
-        payload("Piotr Mroziński", register="https://rejestr.io/osoby/2"),
-        payload("Piotr Mroziński"),
+        payload("Piotr Przykładecki", register="https://rejestr.io/osoby/1"),
+        payload("Piotr Przykładecki", register="https://rejestr.io/osoby/2"),
+        payload("Piotr Przykładecki"),
     ]
     assert missing_from_koryta(payloads, site()) == []
 
 
 def test_an_ambiguous_name_costs_nobody_else_their_payload_either():
     payloads = [
-        payload("Piotr Mroziński"),
-        payload("Piotr Mroziński"),
+        payload("Piotr Przykładecki"),
+        payload("Piotr Przykładecki"),
         payload("Jan Kowalski"),
     ]
     assert names(missing_from_koryta(payloads, site())) == ["Jan Kowalski"]

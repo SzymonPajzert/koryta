@@ -43,7 +43,7 @@ def names(people):
 
 
 def test_a_second_surname_component_is_kept():
-    """ "Kałuża Swoboda" is two fields; folding them loses which Kałuża it is."""
+    """ "Kukłoń Szablun" is two fields; folding them loses which Kukłoń it is."""
     data = odpis(
         dzial2={
             "organNadzoru": [

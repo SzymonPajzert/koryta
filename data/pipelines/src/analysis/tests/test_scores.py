@@ -729,14 +729,14 @@ class TestPopulationJoin:
             [
                 {
                     "id": "n1",
-                    "full_name": "Sebastian Wierzbicki",
+                    "full_name": "Sebastian Szablonowski",
                     "is_public": False,
                     "parties": [],
                     "rejestrIo": "https://rejestr.io/osoby/1",
                 },
                 {
                     "id": "n2",
-                    "full_name": "Sebastian Wierzbicki",
+                    "full_name": "Sebastian Szablonowski",
                     "is_public": False,
                     "parties": [],
                     "rejestrIo": "https://rejestr.io/osoby/2",
@@ -744,13 +744,13 @@ class TestPopulationJoin:
             ],
             [
                 {
-                    "name": "Sebastian Wierzbicki",
+                    "name": "Sebastian Szablonowski",
                     "rejestrIo": "https://rejestr.io/osoby/1",
                     "companies": [{"krs": "1"}],
                     "elections": [],
                 },
                 {
-                    "name": "Sebastian Wierzbicki",
+                    "name": "Sebastian Szablonowski",
                     "rejestrIo": "https://rejestr.io/osoby/2",
                     "companies": [{"krs": "2"}],
                     "elections": [],

@@ -225,19 +225,19 @@ def test_a_year_only_biography_matches_somebody_born_that_year(ctx):
     """
     result = match(
         ctx,
-        [krs_person("piotr", "uszok", "1959-03-02")],
-        [article("Piotr Uszok", "1959-00-00")],
+        [krs_person("piotr", "nibylak", "1959-03-02")],
+        [article("Piotr Nibylak", "1959-00-00")],
     )
 
-    assert list(result["wiki_name"]) == ["Piotr Uszok"]
+    assert list(result["wiki_name"]) == ["Piotr Nibylak"]
 
 
 def test_a_year_only_biography_does_not_match_a_different_year(ctx):
     """Dropping the day must not amount to dropping the year with it."""
     result = match(
         ctx,
-        [krs_person("piotr", "uszok", "1984-03-02")],
-        [article("Piotr Uszok", "1959-00-00")],
+        [krs_person("piotr", "nibylak", "1984-03-02")],
+        [article("Piotr Nibylak", "1959-00-00")],
     )
 
     assert result["wiki_name"].isna().all()
@@ -247,8 +247,8 @@ def test_a_dated_biography_still_has_to_agree_on_the_day(ctx):
     """Where the article is precise, so is the match."""
     result = match(
         ctx,
-        [krs_person("piotr", "uszok", "1959-03-02")],
-        [article("Piotr Uszok", "1959-11-30")],
+        [krs_person("piotr", "nibylak", "1959-03-02")],
+        [article("Piotr Nibylak", "1959-11-30")],
     )
 
     assert result["wiki_name"].isna().all()
@@ -257,11 +257,11 @@ def test_a_dated_biography_still_has_to_agree_on_the_day(ctx):
 def test_a_dated_biography_matches_the_day_it_names(ctx):
     result = match(
         ctx,
-        [krs_person("piotr", "uszok", "1959-03-02")],
-        [article("Piotr Uszok", "1959-03-02")],
+        [krs_person("piotr", "nibylak", "1959-03-02")],
+        [article("Piotr Nibylak", "1959-03-02")],
     )
 
-    assert list(result["wiki_name"]) == ["Piotr Uszok"]
+    assert list(result["wiki_name"]) == ["Piotr Nibylak"]
 
 
 def test_a_middle_name_only_pkw_knows_still_matches(ctx):
@@ -284,8 +284,8 @@ def test_a_middle_name_only_krs_knows_still_matches(ctx):
     """Silence is symmetric: PKW is as free to omit one as KRS is."""
     result = match_pkw(
         ctx,
-        [krs_person("marcin", "marzyński", "1979-02-04", second="tomasz")],
-        [pkw_person("marcin", "marzyński", 1979)],
+        [krs_person("marcin", "wymyślicki", "1979-05-16", second="tomasz")],
+        [pkw_person("marcin", "wymyślicki", 1979)],
     )
 
     assert candidacy_years(result) == ["2024"]
@@ -295,15 +295,15 @@ def test_middle_names_that_disagree_still_do_not_match(ctx):
     """Relaxing silence must not relax contradiction."""
     result = match_pkw(
         ctx,
-        [krs_person("jacek", "guzicki", "1972-10-06", second="piotr")],
-        [pkw_person("jacek", "guzicki", 1972, second="andrzej")],
+        [krs_person("jacek", "atrapicki", "1972-07-19", second="piotr")],
+        [pkw_person("jacek", "atrapicki", 1972, second="andrzej")],
     )
 
     assert candidacy_years(result) == []
 
 
 def test_silence_attaches_every_candidate_it_leaves(ctx):
-    """Piotr Mrozińskis stand; KRS names no middle name for its one.
+    """Piotr Przykładeckis stand; KRS names no middle name for its one.
 
     Any of them could be the person, and nothing says which, so all of them
     go to the page and the reviewers remove the strangers'. Refusing them all,
@@ -311,17 +311,17 @@ def test_silence_attaches_every_candidate_it_leaves(ctx):
     """
     result = match_pkw(
         ctx,
-        [krs_person("piotr", "mroziński", "1955-04-15")],
+        [krs_person("piotr", "przykładecki", "1955-09-23")],
         [
-            pkw_person("piotr", "mroziński", 1955, second="paweł", years=("2018",)),
-            pkw_person("piotr", "mroziński", 1956, second="teofil", years=("2024",)),
+            pkw_person("piotr", "przykładecki", 1955, second="paweł", years=("2018",)),
+            pkw_person("piotr", "przykładecki", 1956, second="teofil", years=("2024",)),
         ],
     )
 
     assert candidacy_years(result) == ["2018", "2024"]
     assert list(result["pkw_records"].iloc[0]) == [
-        "piotr paweł mroziński 1955",
-        "piotr teofil mroziński 1956",
+        "piotr paweł przykładecki 1955",
+        "piotr teofil przykładecki 1956",
     ]
 
 
@@ -344,11 +344,11 @@ def test_an_agreeing_middle_name_names_the_person_and_keeps_the_silent_ones(ctx)
     assert list(result["pkw_name"]) == ["mariusz mieczysław mandat"]
 
 
-def paluch_split(ctx) -> list[dict]:
-    """Anna Paluch's undated record as `people_pkw_merged` splits it by place.
+def split_by_place(ctx) -> list[dict]:
+    """Anna Kartuch's undated record as `people_pkw_merged` splits it by place.
 
-    Her Sejm runs in małopolskie (okręg 14), a Koprzywnica namesake's 2023 run
-    in świętokrzyskie (okręg 33), and a European run with no place at all.
+    Her Sejm runs in małopolskie, a namesake's 2023 run in świętokrzyskie, and
+    a European run with no place at all.
     """
     rows = [
         ("12", 2005, "sejmu"),
@@ -361,12 +361,12 @@ def paluch_split(ctx) -> list[dict]:
         [
             {
                 "first_name": "Anna",
-                "last_name": "Paluch",
+                "last_name": "Kartuch",
                 "middle_name": None,
                 "teryt_candidacy": teryt,
                 "teryt_living": None,
                 "birth_year": None,
-                "pkw_name": "Anna PALUCH",
+                "pkw_name": "Anna KARTUCH",
                 "party": "Komitet Wyborczy Prawo i Sprawiedliwość",
                 "election_year": year,
                 "election_type": kind,
@@ -385,13 +385,13 @@ def test_a_person_gets_every_part_of_a_record_split_by_place(ctx):
     all of them, and the namesake's 2023 run with them, for a reviewer to
     take off her page - as any candidacy of a record two people fit.
     """
-    parts = paluch_split(ctx)
+    parts = split_by_place(ctx)
     assert len(parts) == 3
 
-    result = match_pkw(ctx, [krs_person("anna", "paluch", "1960-03-31")], parts)
+    result = match_pkw(ctx, [krs_person("anna", "kartuch", "1960-08-12")], parts)
 
     assert candidacy_years(result) == ["2005", "2014", "2019", "2023", "2023"]
-    assert list(result["pkw_records"].iloc[0]) == ["Anna PALUCH ?"] * 3
+    assert list(result["pkw_records"].iloc[0]) == ["Anna KARTUCH ?"] * 3
 
 
 def test_the_part_with_most_of_the_career_names_the_person(ctx):
@@ -399,22 +399,22 @@ def test_the_part_with_most_of_the_career_names_the_person(ctx):
 
     The record that names a person also gives the region their surname is
     counted in for `unique_chance`, and with three equal parts that was
-    whichever came first: here the namesake's okręg 33, or nowhere at all.
+    whichever came first: here the namesake's region, or nowhere at all.
     """
-    parts = paluch_split(ctx)
+    parts = split_by_place(ctx)
 
     for order in itertools.permutations(parts):
         # `people_merged` registers its functions once per connection.
         run = SimpleNamespace(con=duckdb.connect())
         result = match_pkw(
-            run, [krs_person("anna", "paluch", "1960-03-31")], list(order)
+            run, [krs_person("anna", "kartuch", "1960-08-12")], list(order)
         )
 
         assert list(result["teryt_wojewodztwo"].iloc[0]) == ["12"]
 
 
 def test_a_year_only_biography_needs_the_first_name_exactly(ctx):
-    """The bug: Marzena Słomka's page carried Marek Słomka's biography.
+    """The bug: Marzena Szufladka's page carried Marek Szufladka's biography.
 
     `jaro_winkler_similarity('marzena', 'marek')` is 0.8533 - over the
     threshold by three thousandths, on the strength of a shared "mar". A birth
@@ -425,8 +425,8 @@ def test_a_year_only_biography_needs_the_first_name_exactly(ctx):
     """
     result = match(
         ctx,
-        [krs_person("marzena", "słomka", "1971-05-22")],
-        [article("Marek Słomka", "1971-00-00")],
+        [krs_person("marzena", "szufladka", "1971-08-14")],
+        [article("Marek Szufladka", "1971-00-00")],
     )
 
     assert result["wiki_name"].isna().all()
@@ -435,16 +435,16 @@ def test_a_year_only_biography_needs_the_first_name_exactly(ctx):
 def test_a_dated_biography_still_forgives_a_misspelt_first_name(ctx):
     """The other nine in ten, which the fuzzy match is there for.
 
-    KRS spells Józef Malec "Józedf", and a birth date agreeing to the day says
+    KRS spells Kazimierz Zmyślec "Kazimeirz", and a birth date agreeing to the day says
     who he is regardless - so the tolerance stays where it is corroborated.
     """
     result = match(
         ctx,
-        [krs_person("józedf", "malec", "1955-03-28")],
-        [article("Józef Jan Malec", "1955-03-28")],
+        [krs_person("kazimeirz", "zmyślec", "1955-10-11")],
+        [article("Kazimierz Jan Zmyślec", "1955-10-11")],
     )
 
-    assert list(result["wiki_name"]) == ["Józef Jan Malec"]
+    assert list(result["wiki_name"]) == ["Kazimierz Jan Zmyślec"]
 
 
 def test_two_biographies_that_both_fit_decide_nothing(ctx):
@@ -456,10 +456,10 @@ def test_two_biographies_that_both_fit_decide_nothing(ctx):
     """
     result = match(
         ctx,
-        [krs_person("robert", "kwiatkowski", "1961-11-07")],
+        [krs_person("robert", "testulski", "1961-08-21")],
         [
-            article("Robert Kwiatkowski (urzędnik)", "1961-11-07"),
-            article("Robert Kwiatkowski (polityk)", "1961-11-07"),
+            article("Robert Testulski (urzędnik)", "1961-08-21"),
+            article("Robert Testulski (polityk)", "1961-08-21"),
         ],
     )
 
@@ -469,21 +469,21 @@ def test_two_biographies_that_both_fit_decide_nothing(ctx):
 def test_a_namesake_the_first_name_rules_out_leaves_one_match(ctx):
     """Refusing ambiguity must not refuse what is no longer ambiguous.
 
-    Dariusz Popławski drew two candidates: his own article and Mariusz
-    Popławski's, the latter on a shared birth year and the threshold alone.
+    Dariusz Szkicowicz drew two candidates: his own article and Mariusz
+    Szkicowicz's, the latter on a shared birth year and the threshold alone.
     With the year-only branch made exact that one is gone before the count is
     taken, and the person keeps the biography that is actually his.
     """
     result = match(
         ctx,
-        [krs_person("dariusz", "popławski", "1975-09-12")],
+        [krs_person("dariusz", "szkicowicz", "1975-04-27")],
         [
-            article("Dariusz Popławski (wicewojewoda)", "1975-09-12"),
-            article("Mariusz Popławski", "1975-00-00"),
+            article("Dariusz Szkicowicz (wicewojewoda)", "1975-04-27"),
+            article("Mariusz Szkicowicz", "1975-00-00"),
         ],
     )
 
-    assert list(result["wiki_name"]) == ["Dariusz Popławski (wicewojewoda)"]
+    assert list(result["wiki_name"]) == ["Dariusz Szkicowicz (wicewojewoda)"]
 
 
 def test_a_namesake_matched_on_the_year_takes_nothing_from_one_matched_to_the_day(
@@ -505,51 +505,51 @@ def test_a_namesake_matched_on_the_year_takes_nothing_from_one_matched_to_the_da
 
 
 def test_a_year_only_biography_goes_to_the_namesake_the_day_did_not_decide(ctx):
-    """Robert Kwiatkowski (polityk) gives the day, Robert Kwiatkowski
-    (urzędnik) only the year, and KRS has two Robert Kwiatkowskis born that
+    """Robert Testulski (polityk) gives the day, Robert Testulski
+    (urzędnik) only the year, and KRS has two Robert Testulskis born that
     year. The day gives the politician his article, and the year-only one has a
     single namesake left - as it would if the politician's were not there."""
-    politician = krs_person("robert", "kwiatkowski", "1961-11-07")
-    namesake = krs_person("robert", "kwiatkowski", "1961-03-15")
+    politician = krs_person("robert", "testulski", "1961-08-21")
+    namesake = krs_person("robert", "testulski", "1961-03-15")
     result = match(
         ctx,
         [politician, {**namesake, "rejestrio_id": ["2"]}],
         [
-            article("Robert Kwiatkowski (polityk)", "1961-11-07"),
-            article("Robert Kwiatkowski (urzędnik)", "1961-00-00"),
+            article("Robert Testulski (polityk)", "1961-08-21"),
+            article("Robert Testulski (urzędnik)", "1961-00-00"),
         ],
     )
 
     assert dict(zip(result["birth_date"], result["wiki_name"])) == {
-        "1961-11-07": "Robert Kwiatkowski (polityk)",
-        "1961-03-15": "Robert Kwiatkowski (urzędnik)",
+        "1961-08-21": "Robert Testulski (polityk)",
+        "1961-03-15": "Robert Testulski (urzędnik)",
     }
 
 
 def test_a_year_only_biography_naming_another_middle_name_is_somebody_else(ctx):
-    """The bug: Ryszard Jan Piasecki carried Ryszard Tomasz Piasecki's article.
+    """The bug: Ryszard Jan Bajkowicki carried Ryszard Tomasz Bajkowicki's article.
 
     Both were born in 1951, which is all the article says, so the middle name
     is the one thing telling them apart - and it says they are two people.
     """
     result = match(
         ctx,
-        [krs_person("ryszard", "piasecki", "1951-04-19", second="jan")],
-        [article("Ryszard Tomasz Piasecki", "1951-00-00")],
+        [krs_person("ryszard", "bajkowicki", "1951-10-30", second="jan")],
+        [article("Ryszard Tomasz Bajkowicki", "1951-00-00")],
     )
 
     assert result["wiki_name"].isna().all()
 
 
 def test_a_year_only_biography_giving_an_initial_still_matches(ctx):
-    """Wikipedia writes some middle names as initials: "Andrzej W. Nowak"."""
+    """Wikipedia writes some middle names as initials: "Adam W. Nowak"."""
     result = match(
         ctx,
-        [krs_person("andrzej", "nowak", "1974-11-10", second="wojciech")],
-        [article("Andrzej W. Nowak", "1974-00-00")],
+        [krs_person("adam", "nowak", "1974-08-18", second="wojciech")],
+        [article("Adam W. Nowak", "1974-00-00")],
     )
 
-    assert list(result["wiki_name"]) == ["Andrzej W. Nowak"]
+    assert list(result["wiki_name"]) == ["Adam W. Nowak"]
 
 
 def test_a_qualifier_in_brackets_is_not_a_middle_name(ctx):
@@ -557,11 +557,11 @@ def test_a_qualifier_in_brackets_is_not_a_middle_name(ctx):
     what they are called, so it contradicts no middle name."""
     result = match(
         ctx,
-        [krs_person("andrzej", "sikora", "1946-12-01", second="jan")],
-        [article("Andrzej Sikora (ur. 1946)", "1946-00-00")],
+        [krs_person("andrzej", "atrapczyk", "1946-05-29", second="jan")],
+        [article("Andrzej Atrapczyk (ur. 1946)", "1946-00-00")],
     )
 
-    assert list(result["wiki_name"]) == ["Andrzej Sikora (ur. 1946)"]
+    assert list(result["wiki_name"]) == ["Andrzej Atrapczyk (ur. 1946)"]
 
 
 # ------------------------------- an article matched to the day speaks for KRS
@@ -580,55 +580,55 @@ def match_all(ctx, krs: list[dict], pkw: list[dict], articles: list[dict]):
 
 
 def test_a_dated_biography_refuses_a_candidacy_naming_another_middle_name(ctx):
-    """The bug: Andrzej Pietrzyk, born 1953-08-24, stood in Jaworze in 2010.
+    """The bug: Andrzej Kukiełek, born 1953-02-17, stood somewhere in 2010.
 
-    KRS names no middle name for him, so the one Andrzej Pietrzyk PKW has born
+    KRS names no middle name for him, so the one Andrzej Kukiełek PKW has born
     in 1953 was his by silence - "Andrzej Bolesław", while his biography,
     matched to the day, calls him "Andrzej Bartłomiej". A full date outweighs
     PKW's year give or take one, so the candidacy is somebody else's.
     """
     result = match_all(
         ctx,
-        [krs_person("andrzej", "pietrzyk", "1953-08-24")],
-        [pkw_person("andrzej", "pietrzyk", 1953, second="bolesław", years=("2010",))],
-        [article("Andrzej Bartłomiej Pietrzyk", "1953-08-24")],
+        [krs_person("andrzej", "kukiełek", "1953-02-17")],
+        [pkw_person("andrzej", "kukiełek", 1953, second="bolesław", years=("2010",))],
+        [article("Andrzej Bartłomiej Kukiełek", "1953-02-17")],
     )
 
     assert candidacy_years(result) == []
-    assert list(result["wiki_name"]) == ["Andrzej Bartłomiej Pietrzyk"]
+    assert list(result["wiki_name"]) == ["Andrzej Bartłomiej Kukiełek"]
 
 
 def test_a_dated_biography_picks_the_candidacy_silence_could_not(ctx):
-    """Andrzej Duda, born 1972-05-16, had no candidacy: KRS names no middle
-    name, and silence picks nobody out of two Andrzej Dudas born 1971-1972.
+    """Andrzej Umownik, born 1972-10-25, had no candidacy: KRS names no middle
+    name, and silence picks nobody out of two Andrzej Umowniks born 1971-1972.
     His biography calls him "Andrzej Sebastian", which one of them is."""
     result = match_all(
         ctx,
-        [krs_person("andrzej", "duda", "1972-05-16")],
+        [krs_person("andrzej", "umownik", "1972-10-25")],
         [
-            pkw_person("andrzej", "duda", 1972, second="sebastian", years=("2015",)),
-            pkw_person("andrzej", "duda", 1971, second="jan", years=("2018",)),
+            pkw_person("andrzej", "umownik", 1972, second="sebastian", years=("2015",)),
+            pkw_person("andrzej", "umownik", 1971, second="jan", years=("2018",)),
         ],
-        [article("Andrzej Sebastian Duda", "1972-05-16")],
+        [article("Andrzej Sebastian Umownik", "1972-10-25")],
     )
 
     assert candidacy_years(result) == ["2015"]
 
 
 def test_a_dated_biography_leaves_a_silent_candidacy_alone(ctx):
-    """Hanna Suchocka is "Hanna Stanisława" to her article and plain "Hanna" in
+    """Hanna Zmyślanka is "Hanna Stanisława" to her article and plain "Hanna" in
     both of PKW's records of her. Ranked below a middle name the article names,
     as KRS's would rank them, two silent records would decide nothing, and she
     would lose her candidacies to a rule meant to make them surer. Both records
     are hers, and both bring their candidacies."""
     result = match_all(
         ctx,
-        [krs_person("hanna", "suchocka", "1946-04-03")],
+        [krs_person("hanna", "zmyślanka", "1946-09-12")],
         [
-            pkw_person("hanna", "suchocka", 1946, years=("1991", "1993", "1997")),
-            pkw_person("hanna", "suchocka", None, years=("2011",)),
+            pkw_person("hanna", "zmyślanka", 1946, years=("1991", "1993", "1997")),
+            pkw_person("hanna", "zmyślanka", None, years=("2011",)),
         ],
-        [article("Hanna Stanisława Suchocka", "1946-04-03")],
+        [article("Hanna Stanisława Zmyślanka", "1946-09-12")],
     )
 
     assert candidacy_years(result) == ["1991", "1993", "1997", "2011"]
@@ -652,13 +652,13 @@ def test_the_middle_name_krs_gives_outweighs_the_articles(ctx):
 
 def test_a_year_only_biography_yields_to_the_candidacy(ctx):
     """A year rules out almost nobody, so "ur. 1947" is not enough to refuse
-    PKW's Andrzej Włodzimierz Brzeziński to KRS's Andrzej Brzeziński - it is
+    PKW's Andrzej Włodzimierz Modeliński to KRS's Andrzej Modeliński - it is
     the article, naming Andrzej Maciej, that is somebody else's."""
     result = match_all(
         ctx,
-        [krs_person("andrzej", "brzeziński", "1947-01-22")],
-        [pkw_person("andrzej", "brzeziński", 1947, second="włodzimierz")],
-        [article("Andrzej Maciej Brzeziński", "1947-00-00")],
+        [krs_person("andrzej", "modeliński", "1947-06-19")],
+        [pkw_person("andrzej", "modeliński", 1947, second="włodzimierz")],
+        [article("Andrzej Maciej Modeliński", "1947-00-00")],
     )
 
     assert candidacy_years(result) == ["2024"]
@@ -669,13 +669,13 @@ def test_a_year_only_biography_stays_beside_a_silent_candidacy(ctx):
     """Silence on either side still contradicts nothing."""
     result = match_all(
         ctx,
-        [krs_person("andrzej", "brzeziński", "1947-01-22")],
-        [pkw_person("andrzej", "brzeziński", 1947)],
-        [article("Andrzej Maciej Brzeziński", "1947-00-00")],
+        [krs_person("andrzej", "modeliński", "1947-06-19")],
+        [pkw_person("andrzej", "modeliński", 1947)],
+        [article("Andrzej Maciej Modeliński", "1947-00-00")],
     )
 
     assert candidacy_years(result) == ["2024"]
-    assert list(result["wiki_name"]) == ["Andrzej Maciej Brzeziński"]
+    assert list(result["wiki_name"]) == ["Andrzej Maciej Modeliński"]
 
 
 def match_koryta(ctx, krs: list[dict], koryta: list[dict]) -> pd.DataFrame:
@@ -870,7 +870,7 @@ def test_two_krs_rows_carrying_one_register_id_both_reach_the_page(ctx):
 
 
 def test_a_person_pkw_has_twice_still_reaches_their_page(ctx):
-    """The bug: Andrzej Wyszyński, entry 1291534, was never matched to his page.
+    """The bug: Andrzej Szkicowski, entry 9000521, was never matched to his page.
 
     PKW has him as two records with no middle name, born 1954 and 1955, and
     KRS gives none either, so both stayed his candidates. The page match was
@@ -878,16 +878,16 @@ def test_a_person_pkw_has_twice_still_reaches_their_page(ctx):
     """
     result = people_merged(
         ctx,
-        pd.DataFrame([krs_person("andrzej", "wyszyński", "1954-08-05")]),
+        pd.DataFrame([krs_person("andrzej", "szkicowski", "1954-11-28")]),
         pd.DataFrame(columns=WIKI_COLUMNS),
         pd.DataFrame(
             [
-                pkw_person("andrzej", "wyszyński", 1954, years=("2010",)),
-                pkw_person("andrzej", "wyszyński", 1955, years=("2014",)),
+                pkw_person("andrzej", "szkicowski", 1954, years=("2010",)),
+                pkw_person("andrzej", "szkicowski", 1955, years=("2014",)),
             ]
         ),
         pd.DataFrame(
-            [koryta_person("Andrzej Wyszyński", "node-1", rejestrio_id="1")],
+            [koryta_person("Andrzej Szkicowski", "node-1", rejestrio_id="1")],
             columns=KORYTA_COLUMNS,
         ),
         pd.DataFrame(columns=["last_name", "teryt", "count"]),
@@ -907,7 +907,7 @@ def site_pages(ctx, pages: pd.DataFrame) -> pd.DataFrame:
 def test_a_page_s_birth_date_is_carried_where_it_reads_as_one(ctx):
     """106 pages of the 2026-10-10 export store "", which is no date."""
     stored = {
-        "full": "1974-06-27",
+        "full": "1974-09-05",
         "year": "1974",
         "blank": "",
         "typed": "27.06.1974",
@@ -928,7 +928,7 @@ def test_a_page_s_birth_date_is_carried_where_it_reads_as_one(ctx):
     born = site_pages(ctx, pages)["birth_date"]
 
     assert {key: value for key, value in born.items() if isinstance(value, str)} == {
-        "full": "1974-06-27",
+        "full": "1974-09-05",
         "year": "1974",
     }
 
@@ -1003,9 +1003,9 @@ def test_a_page_merged_away_is_not_a_namesake_of_the_page_it_went_into(ctx):
 def test_a_page_merged_away_lends_its_name_to_no_namesake(ctx):
     """Why a tombstone is left out rather than followed to its survivor.
 
-    Witold Heronim Stępień's page linked no entry and was merged into Witold
-    Stępień's, which links 1332974, and by its name it fits namesakes of his:
-    405711, born 1968, is one. Kept, the tombstone offered them itself.
+    Witold Heronim Szkicownik's page linked no entry and was merged into Witold
+    Szkicownik's, which links 9000531, and by its name it fits namesakes of his:
+    9000532, born 1968, is one. Kept, the tombstone offered them itself.
     Followed, it would offer them the survivor - a page linking somebody
     else's entry, which the name tier offers nobody. Only the namesake is in
     the register here, so that the rule alone answers, and not the survivor's
@@ -1013,10 +1013,12 @@ def test_a_page_merged_away_lends_its_name_to_no_namesake(ctx):
     """
     result = match_site(
         ctx,
-        [registered(krs_person("witold", "stępień", "1968-10-28"), "405711")],
+        [registered(krs_person("witold", "szkicownik", "1968-03-19"), "9000532")],
         [
-            site_page("tombstone", "Witold Heronim Stępień", merged_into="survivor"),
-            site_page("survivor", "Witold Stępień", "https://rejestr.io/osoby/1332974"),
+            site_page("tombstone", "Witold Heronim Szkicownik", merged_into="survivor"),
+            site_page(
+                "survivor", "Witold Szkicownik", "https://rejestr.io/osoby/9000531"
+            ),
         ],
     )
 
@@ -1068,20 +1070,20 @@ def test_a_koryta_people_with_no_merge_keeps_every_page(ctx, merged_into):
     assert list(pages.index) == ["node-1"]
 
 
-HETMAN_1963 = {
-    **krs_person("krzysztof", "hetman", "1963-10-10"),
-    "rejestrio_id": ["1203566"],
+LATAWIECKI_1963 = {
+    **krs_person("krzysztof", "latawiecki", "1963-04-22"),
+    "rejestrio_id": ["9000501"],
 }
 
 
 def test_a_page_born_on_another_day_is_not_this_person_by_name(ctx):
-    """Krzysztof Hetman's page, the PSL MEP born 1974-06-27 with no register
-    link, was the only page entry 1203566 - a Krzysztof Hetman born
-    1963-10-10 - fitted by name, and the 2026-10-10 payload carried its id."""
+    """Krzysztof Latawiecki's page, an MEP born 1974-09-05 with no register
+    link, was the only page entry 9000501 - a Krzysztof Latawiecki born
+    1963-04-22 - fitted by name, and the 2026-10-10 payload carried its id."""
     result = match_koryta(
         ctx,
-        [HETMAN_1963],
-        [koryta_person("Krzysztof Hetman", "node-1", birth_date="1974-06-27")],
+        [LATAWIECKI_1963],
+        [koryta_person("Krzysztof Latawiecki", "node-1", birth_date="1974-09-05")],
     )
 
     assert list(result["koryta_id"]) == [None]
@@ -1090,8 +1092,8 @@ def test_a_page_born_on_another_day_is_not_this_person_by_name(ctx):
 def test_a_page_born_on_the_day_is_still_this_person_by_name(ctx):
     result = match_koryta(
         ctx,
-        [HETMAN_1963],
-        [koryta_person("Krzysztof Hetman", "node-1", birth_date="1963-10-10")],
+        [LATAWIECKI_1963],
+        [koryta_person("Krzysztof Latawiecki", "node-1", birth_date="1963-04-22")],
     )
 
     assert list(result["koryta_id"]) == ["node-1"]
@@ -1101,8 +1103,8 @@ def test_a_page_born_on_the_day_is_still_this_person_by_name(ctx):
 def test_a_page_storing_only_a_year_is_held_to_the_year(ctx, stored, matched):
     result = match_koryta(
         ctx,
-        [HETMAN_1963],
-        [koryta_person("Krzysztof Hetman", "node-1", birth_date=stored)],
+        [LATAWIECKI_1963],
+        [koryta_person("Krzysztof Latawiecki", "node-1", birth_date=stored)],
     )
 
     assert list(result["koryta_id"]) == [matched]
@@ -1115,10 +1117,13 @@ def test_the_register_link_wins_over_a_birth_date_the_page_stores(ctx):
     lose the page."""
     result = match_koryta(
         ctx,
-        [HETMAN_1963],
+        [LATAWIECKI_1963],
         [
             koryta_person(
-                "Krzysztof Hetman", "node-1", rejestrio_id="1203566", birth_date="1974"
+                "Krzysztof Latawiecki",
+                "node-1",
+                rejestrio_id="9000501",
+                birth_date="1974",
             )
         ],
     )
@@ -1215,8 +1220,8 @@ def test_every_person_gets_every_candidacy_that_fits_them(ctx):
 
 def test_namesakes_born_the_same_day_are_both_kept_whatever_they_score(ctx):
     """Only one of them matches the candidacy; that must not cost the other his row."""
-    robert = registered(krs_person("janusz", "kowalczyk", "1962-01-01", "robert"), "1")
-    piotr = registered(krs_person("janusz", "kowalczyk", "1962-01-01", "piotr"), "2")
+    robert = registered(krs_person("janusz", "kowalczyk", "1962-06-03", "robert"), "1")
+    piotr = registered(krs_person("janusz", "kowalczyk", "1962-06-03", "piotr"), "2")
     result = match_pkw(
         ctx, [robert, piotr], [pkw_person("janusz", "kowalczyk", 1962, second="robert")]
     )
@@ -1261,12 +1266,12 @@ def test_a_double_surname_written_with_a_space_finds_pkws_hyphen(ctx):
 
 
 def test_a_hyphen_with_spaces_round_it_is_the_same_surname(ctx):
-    """Either source types one now and then: "Pakuła - Błoch" in the register,
-    "Żmuda - Trzebiatowski" on PKW's lists."""
+    """Either source types one now and then, the register and PKW's lists
+    alike."""
     result = match_pkw(
         ctx,
-        [krs_person("iwona", "pakuła - błoch", "1970-05-05")],
-        [pkw_person("iwona", "pakuła-błoch", 1970)],
+        [krs_person("iwona", "wzorna - próbna", "1970-05-05")],
+        [pkw_person("iwona", "wzorna-próbna", 1970)],
     )
 
     assert candidacy_years(result) == ["2024"]
@@ -1309,15 +1314,18 @@ def test_every_matched_record_s_surname_is_carried_for_the_payload(ctx):
     payload whichever record ranked first."""
     result = match_pkw(
         ctx,
-        [krs_person("iwona", "pakuła błoch", "1970-05-05")],
+        [krs_person("iwona", "wzorna próbna", "1970-05-05")],
         [
-            pkw_person("iwona", "pakuła błoch", 1970, years=("2018",)),
-            pkw_person("iwona", "pakuła - błoch", 1970, years=("2024",)),
+            pkw_person("iwona", "wzorna próbna", 1970, years=("2018",)),
+            pkw_person("iwona", "wzorna - próbna", 1970, years=("2024",)),
         ],
     )
 
     assert candidacy_years(result) == ["2018", "2024"]
-    assert list(result["pkw_last_names"].iloc[0]) == ["pakuła - błoch", "pakuła błoch"]
+    assert list(result["pkw_last_names"].iloc[0]) == [
+        "wzorna - próbna",
+        "wzorna próbna",
+    ]
 
 
 # ------------------------------------------------- which spelling names the row
@@ -1330,12 +1338,12 @@ def spelled(first: str, last: str, birth_date: str, second: str, *names: str) ->
 
 
 def test_a_namesake_spelled_two_ways_keeps_his_row(ctx):
-    """The bug: Tomasz Marcin Sikora, born 1973-02-26, was a row one night and
+    """The bug: Tomasz Marcin Atrapczyk, born 1973-03-18, was a row one night and
     gone the next.
 
-    His entries read "Tomasz Sikora" and "Tomasz Marcin Sikora", and `krs_name`
-    was whichever of the two duckdb listed first. As "Tomasz Sikora" he shared
-    a name and a birth year with the biathlete born that December, and
+    His entries read "Tomasz Atrapczyk" and "Tomasz Marcin Atrapczyk", and `krs_name`
+    was whichever of the two duckdb listed first. As "Tomasz Atrapczyk" he shared
+    a name and a birth year with a sportsman born that November, and
     `unique_krs` keeps one row per name and year.
     """
     result = match_koryta(
@@ -1343,22 +1351,22 @@ def test_a_namesake_spelled_two_ways_keeps_his_row(ctx):
         [
             spelled(
                 "tomasz",
-                "sikora",
-                "1973-02-26",
+                "atrapczyk",
+                "1973-03-18",
                 "marcin",
-                "Tomasz Sikora",
-                "Tomasz Marcin Sikora",
+                "Tomasz Atrapczyk",
+                "Tomasz Marcin Atrapczyk",
             ),
-            spelled("tomasz", "sikora", "1973-12-21", "wacław", "Tomasz Sikora"),
+            spelled("tomasz", "atrapczyk", "1973-11-09", "wacław", "Tomasz Atrapczyk"),
         ],
         [],
     )
 
-    assert sorted(result["krs_name"]) == ["Tomasz Marcin Sikora", "Tomasz Sikora"]
+    assert sorted(result["krs_name"]) == ["Tomasz Atrapczyk", "Tomasz Marcin Atrapczyk"]
 
 
 def test_the_name_is_the_spelling_the_row_was_matched_by(ctx):
-    """Marcin Golański's entries are typed with Polish letters and without.
+    """Marcin Makietański's entries are typed with Polish letters and without.
 
     `create_people_table` gives his register id the spelling with them, and
     PKW is matched against that - so the row's name has to be that one too,
@@ -1369,17 +1377,17 @@ def test_the_name_is_the_spelling_the_row_was_matched_by(ctx):
         [
             spelled(
                 "marcin",
-                "golański",
-                "1978-11-08",
+                "makietański",
+                "1978-02-23",
                 "jerzy",
-                "Marcin Golanski",
-                "Marcin Golański",
+                "Marcin Makietanski",
+                "Marcin Makietański",
             )
         ],
-        [pkw_person("marcin", "golański", 1978, second="jerzy")],
+        [pkw_person("marcin", "makietański", 1978, second="jerzy")],
     )
 
-    assert list(result["krs_name"]) == ["Marcin Golański"]
+    assert list(result["krs_name"]) == ["Marcin Makietański"]
     assert candidacy_years(result) == ["2024"]
 
 
@@ -1387,15 +1395,15 @@ def test_the_name_is_the_spelling_the_row_was_matched_by(ctx):
     "names",
     list(
         itertools.permutations(
-            ["Andrzej Sikora", "ANDRZEJ JAN SIKORA", "Andrzej Jan Sikora"]
+            ["Andrzej Atrapczyk", "ANDRZEJ JAN ATRAPCZYK", "Andrzej Jan Atrapczyk"]
         )
     ),
 )
 def test_the_spelling_does_not_depend_on_the_order_it_comes_in(names):
     """The middle name, then not shouting - whichever order duckdb lists them."""
     assert (
-        preferred_spelling(list(names), "andrzej", "jan", "sikora")
-        == "Andrzej Jan Sikora"
+        preferred_spelling(list(names), "andrzej", "jan", "atrapczyk")
+        == "Andrzej Jan Atrapczyk"
     )
 
 
@@ -1551,7 +1559,7 @@ def test_a_cold_run_restores_what_the_merge_reads_and_still_merges(
                 ]
             ),
             "people_wiki_merged": people_wiki_merged(
-                ctx, pd.DataFrame([article("Piotr Uszok", "1959-03-02")])
+                ctx, pd.DataFrame([article("Piotr Nibylak", "1959-03-02")])
             ),
             "people_pkw_merged": pd.DataFrame(
                 [
@@ -1758,10 +1766,10 @@ def test_a_removal_with_no_office_matches_any_election_of_its_year(ctx):
 
 def test_a_removal_keeps_the_record_s_runs_where_the_person_stood(ctx):
     """PKW's national runs are undated, so namesakes' Sejm and Senate runs
-    pool into one record: Marek Szczepański's PO Sejm runs in pomorskie and a
+    pool into one record: Marek Szpargański's Sejm runs in pomorskie and a
     namesake's Senate run in śląskie. Taking the Senate run off his page takes
     that place's runs off him, not his own."""
-    pooled = pkw_in("marek", "szczepański", 1973, "22", years=("2005", "2011"))
+    pooled = pkw_in("marek", "szpargański", 1973, "22", years=("2005", "2011"))
     senate = dict(pooled["elections"][1])
     senate.update(
         teryt_candidacy_wojewodztwo="24",
@@ -1775,10 +1783,10 @@ def test_a_removal_keeps_the_record_s_runs_where_the_person_stood(ctx):
     pooled["elections"].append(senate)
     result = match_with_page(
         ctx,
-        [krs_person("marek", "szczepański", "1973-10-05")],
+        [krs_person("marek", "szpargański", "1973-04-19")],
         [pooled],
-        [koryta_person("Marek Szczepański", "szczepanski", rejestrio_id="1")],
-        [removed("szczepanski", "24", "2011", kind="parliament")],
+        [koryta_person("Marek Szpargański", "szparganski", rejestrio_id="1")],
+        [removed("szparganski", "24", "2011", kind="parliament")],
     )
 
     assert sorted(

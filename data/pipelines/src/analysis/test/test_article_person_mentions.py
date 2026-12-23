@@ -34,21 +34,21 @@ from scrapers.koryta.download import _teryt_from_edges
 @pytest.fixture
 def profiles_and_map():
     """Small synthetic profile index + region map for unit tests."""
-    kmiec_sanok = PersonProfile()
-    kmiec_sanok.woj = {"18"}
-    kmiec_sanok.powiat = {"1817"}
-    kmiec_sanok.parties = {"psl"}
-    kmiec_sanok.orgs = {"regionaln", "izb"}
+    nibylec_sanok = PersonProfile()
+    nibylec_sanok.woj = {"18"}
+    nibylec_sanok.powiat = {"1817"}
+    nibylec_sanok.parties = {"psl"}
+    nibylec_sanok.orgs = {"regionaln", "izb"}
 
-    kmiec_sedziszow = PersonProfile()
-    kmiec_sedziszow.woj = {"18"}
-    kmiec_sedziszow.powiat = {"1815"}
-    kmiec_sedziszow.parties = {"pis"}
-    kmiec_sedziszow.orgs = {"gospodark", "komunaln"}
+    nibylec_sedziszow = PersonProfile()
+    nibylec_sedziszow.woj = {"18"}
+    nibylec_sedziszow.powiat = {"1815"}
+    nibylec_sedziszow.parties = {"pis"}
+    nibylec_sedziszow.orgs = {"gospodark", "komunaln"}
 
     index = PersonProfileIndex()
-    index.add("Bogusław Norbert Kmieć", "p1", kmiec_sanok)
-    index.add("Bogusław Kmieć", "p2", kmiec_sedziszow)
+    index.add("Bogusław Norbert Nibyleć", "p1", nibylec_sanok)
+    index.add("Bogusław Nibyleć", "p2", nibylec_sedziszow)
 
     return index
 
@@ -139,17 +139,17 @@ def test_employed_krs_resolves_via_rejestrio():
 def test_a_link_takes_no_company_of_the_entry_without_a_pesel_of_its_number(
     tmp_path, monkeypatch
 ):
-    """/osoby/2830475 is Rafał Duchniewski; Boerre Longum, without a PESEL,
+    """/osoby/9000701 is Rafał Zmyślik; Espen Nibylund, without a PESEL,
     has the same number at another company (2026-10-10)."""
     rows = [
-        {"id": "2830475", "employed_krs": "0000053695", "rejestrio_type": "osoba"},
+        {"id": "9000701", "employed_krs": "0000000029", "rejestrio_type": "osoba"},
         {
-            "id": "2830475",
-            "employed_krs": "0000077982",
+            "id": "9000701",
+            "employed_krs": "0000000031",
             "rejestrio_type": "osoba-bez-pesel",
         },
         # Written before the type was: an osoba.
-        {"id": "270186", "employed_krs": "0000012345"},
+        {"id": "9000301", "employed_krs": "0000012345"},
     ]
     (tmp_path / "person_krs").mkdir()
     (tmp_path / "person_krs" / "person_krs.jsonl").write_text(
@@ -158,8 +158,8 @@ def test_a_link_takes_no_company_of_the_entry_without_a_pesel_of_its_number(
     monkeypatch.setattr(article_person_mentions, "VERSIONED_DIR", str(tmp_path))
 
     assert _person_krs_map() == {
-        "2830475": {"0000053695"},
-        "270186": {"0000012345"},
+        "9000701": {"0000000029"},
+        "9000301": {"0000012345"},
     }
 
 
@@ -178,27 +178,27 @@ class FakeDomainMap:
 def test_region_powiat_confirms(profiles_and_map):
     domain_map = FakeDomainMap({"1817"}, {"18"})
     confirmed = _confirm_mentions(
-        {"Bogusław Kmieć", "Bogusław Norbert Kmieć"},
-        "Burmistrz Sanoka Bogusław Kmieć nie dostał wotum zaufania.",
+        {"Bogusław Nibyleć", "Bogusław Norbert Nibyleć"},
+        "Burmistrz Sanoka Bogusław Nibyleć nie dostał wotum zaufania.",
         "esanok.pl",
         profiles_and_map,
         domain_map,
     )
-    assert "Bogusław Norbert Kmieć" in confirmed
-    assert "p1" in confirmed["Bogusław Norbert Kmieć"]
+    assert "Bogusław Norbert Nibyleć" in confirmed
+    assert "p1" in confirmed["Bogusław Norbert Nibyleć"]
     assert any(
         s.type == "region" and s.value == "powiat"
-        for s in confirmed["Bogusław Norbert Kmieć"]["p1"]
+        for s in confirmed["Bogusław Norbert Nibyleć"]["p1"]
     )
-    assert "Bogusław Kmieć" not in confirmed
+    assert "Bogusław Nibyleć" not in confirmed
 
 
 def test_region_woj_fallback_does_not_confirm_with_powiat(profiles_and_map):
     # Same woj (18) but wrong powiat -> woj fallback must NOT confirm
     domain_map = FakeDomainMap(set(), {"18"})
     confirmed = _confirm_mentions(
-        {"Bogusław Kmieć"},
-        "Bogusław Kmieć w jakimś artykule z województwa podkarpackiego.",
+        {"Bogusław Nibyleć"},
+        "Bogusław Nibyleć w jakimś artykule z województwa podkarpackiego.",
         "rrs24.net",
         profiles_and_map,
         domain_map,
@@ -209,13 +209,13 @@ def test_region_woj_fallback_does_not_confirm_with_powiat(profiles_and_map):
 def test_party_abbreviation_confirms(profiles_and_map):
     domain_map = FakeDomainMap(set(), set())
     confirmed = _confirm_mentions(
-        {"Bogusław Kmieć"},
-        "Poseł PiS Bogusław Kmieć skomentował sprawę.",
+        {"Bogusław Nibyleć"},
+        "Poseł PiS Bogusław Nibyleć skomentował sprawę.",
         "natemat.pl",
         profiles_and_map,
         domain_map,
     )
-    assert confirmed["Bogusław Kmieć"]["p2"] == [
+    assert confirmed["Bogusław Nibyleć"]["p2"] == [
         ProofSignal(type="party", value="pis")
     ]
 
@@ -223,8 +223,8 @@ def test_party_abbreviation_confirms(profiles_and_map):
 def test_party_not_confirmed_by_partial_word(profiles_and_map):
     domain_map = FakeDomainMap(set(), set())
     confirmed = _confirm_mentions(
-        {"Bogusław Kmieć"},
-        "Bogusław Kmieć spisał oświadczenie.",
+        {"Bogusław Nibyleć"},
+        "Bogusław Nibyleć spisał oświadczenie.",
         "natemat.pl",
         profiles_and_map,
         domain_map,
@@ -235,23 +235,23 @@ def test_party_not_confirmed_by_partial_word(profiles_and_map):
 def test_organization_stems_confirm(profiles_and_map):
     domain_map = FakeDomainMap(set(), set())
     confirmed = _confirm_mentions(
-        {"Bogusław Kmieć"},
-        "Bogusław Kmieć z Przedsiębiorstwa Gospodarki Komunalnej i Mieszkaniowej.",
+        {"Bogusław Nibyleć"},
+        "Bogusław Nibyleć z Przedsiębiorstwa Gospodarki Komunalnej i Mieszkaniowej.",
         "natemat.pl",
         profiles_and_map,
         domain_map,
     )
-    assert "Bogusław Kmieć" in confirmed
+    assert "Bogusław Nibyleć" in confirmed
     assert any(
-        s.type == "organization" for s in confirmed["Bogusław Kmieć"]["p2"]
+        s.type == "organization" for s in confirmed["Bogusław Nibyleć"]["p2"]
     )
 
 
 def test_no_proof_drops(profiles_and_map):
     domain_map = FakeDomainMap(set(), set())
     confirmed = _confirm_mentions(
-        {"Bogusław Kmieć"},
-        "Bogusław Kmieć był na spotkaniu sąsiedzkim.",
+        {"Bogusław Nibyleć"},
+        "Bogusław Nibyleć był na spotkaniu sąsiedzkim.",
         "natemat.pl",
         profiles_and_map,
         domain_map,
@@ -388,15 +388,15 @@ def test_resolve_merged_survives_a_cycle():
 
 def test_load_index_aliases_merged_name_onto_the_survivor():
     rows = [
-        _person_row("p1", "Marian Antoni Uherek"),
-        _person_row("p2", "Marian Uherek", merged_into="p1"),
+        _person_row("p1", "Marian Antoni Makietek"),
+        _person_row("p2", "Marian Makietek", merged_into="p1"),
     ]
     index, profiles = _load_index_and_profiles(rows, {}, {})
     # The duplicate's shorter name now resolves to the survivor's display, and
     # therefore to the survivor's id - never to the tombstone p2.
-    assert index.find_in_text("Marian Uherek") == {"Marian Antoni Uherek"}
-    assert index.find_in_text("Marian Antoni Uherek") == {"Marian Antoni Uherek"}
-    candidates = profiles.candidates("Marian Antoni Uherek")
+    assert index.find_in_text("Marian Makietek") == {"Marian Antoni Makietek"}
+    assert index.find_in_text("Marian Antoni Makietek") == {"Marian Antoni Makietek"}
+    candidates = profiles.candidates("Marian Antoni Makietek")
     assert [pid for pid, _ in candidates] == ["p1"]
 
 
@@ -410,15 +410,15 @@ def test_load_index_finds_a_person_by_the_name_an_article_uses():
     """A page carries every given name the register knows; an article
     writes two of them, and the whole name alone matched none of it."""
     rows = [
-        _person_row("p1", "Antoni Ignacy Sikoń"),
-        _person_row("p2", "Urszula Lucyna Wach Górny"),
+        _person_row("p1", "Antoni Ignacy Atrapoń"),
+        _person_row("p2", "Urszula Lucyna Wzór Modelak"),
     ]
     index, _ = _load_index_and_profiles(rows, {}, {})
-    found = index.find_in_text("Prezes Antoni Sikoń powiedział")
-    assert found == {"Antoni Ignacy Sikoń"}
-    found = index.find_in_text("radna Urszula Wach Górny")
-    assert found == {"Urszula Lucyna Wach Górny"}
-    assert index.find_in_text("Antoni Ignacy Sikoń") == {"Antoni Ignacy Sikoń"}
+    found = index.find_in_text("Prezes Antoni Atrapoń powiedział")
+    assert found == {"Antoni Ignacy Atrapoń"}
+    found = index.find_in_text("radna Urszula Wzór Modelak")
+    assert found == {"Urszula Lucyna Wzór Modelak"}
+    assert index.find_in_text("Antoni Ignacy Atrapoń") == {"Antoni Ignacy Atrapoń"}
 
 
 def test_load_index_offers_a_short_name_to_everybody_it_fits():
@@ -450,8 +450,8 @@ def test_content_hash_is_stable_and_content_sensitive():
 
 def test_legacy_ids_by_survivor_maps_the_duplicate():
     rows = [
-        {"id": "surv", "full_name": "Marian Antoni Uherek"},
-        {"id": "dup", "full_name": "Marian Uherek", "merged_into": "surv"},
+        {"id": "surv", "full_name": "Marian Antoni Makietek"},
+        {"id": "dup", "full_name": "Marian Makietek", "merged_into": "surv"},
     ]
     assert _legacy_ids_by_survivor(rows) == {"surv": {"dup"}}
 

@@ -1,7 +1,7 @@
 """Parsing of censored people from api-krs.ms.gov.pl JSON responses.
 
 api-krs serves personal data masked: every name arrives as its first character
-followed by one asterisk per remaining character, so "Kaliszewski" comes back
+followed by one asterisk per remaining character, so "Kopiowiński" comes back
 as ``K**********``. What survives is the initial and the length, which is
 enough to tell two board members apart and - see `scrapers.krs.names` - enough
 to recognise the same person in a rejestr.io response.
@@ -136,9 +136,9 @@ class CensoredPerson:
     """One person as api-krs masks them, with the role they hold.
 
     ``surname`` keeps the components apart because the register does:
-    "Kałuża Swoboda" arrives as ``nazwiskoICzlon`` plus ``nazwiskoIICzlon``,
+    "Kukłoń Szablun" arrives as ``nazwiskoICzlon`` plus ``nazwiskoIICzlon``,
     and folding the two into one string would make her indistinguishable from
-    a "Kałuża" who holds a different seat.
+    a "Kukłoń" who holds a different seat.
 
     ``born`` is the one field here the register does not mask. It is carried
     for the same reason as ``pesel``: for 347 people in the crawl it is the

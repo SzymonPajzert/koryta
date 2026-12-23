@@ -307,20 +307,26 @@ def test_an_undated_page_writing_the_hyphen_with_a_space_holds_the_person_back()
 
 
 # ------------------------------------------- the page the payload names
-HETMAN = page(
-    "hetman", "Krzysztof Hetman", birthDate="1974-06-27", rejestrIo="", published=True
+LATAWIECKI = page(
+    "latawiecki",
+    "Krzysztof Latawiecki",
+    birthDate="1974-09-05",
+    rejestrIo="",
+    published=True,
 )
 
 
 def namesake(**fields) -> Person:
-    """The 2026-10-10 payload of entry 1203566, named onto the MEP's page."""
-    entry = person("Krzysztof Hetman", "1963-10-10", f"{REGISTER}1203566")
-    return replace(entry, **{"korytaId": "hetman", **fields})
+    """The 2026-10-10 payload of entry 9000501, named onto the MEP's page."""
+    entry = person("Krzysztof Latawiecki", "1963-04-22", f"{REGISTER}9000501")
+    return replace(entry, **{"korytaId": "latawiecki", **fields})
 
 
 def test_a_page_the_payload_names_born_on_another_day_holds_it_back():
     """`refuseAnotherBirthDate`: a 409, and no other page looked for."""
-    site = snapshot(HETMAN, page("other", "Krzysztof Hetman", birthDate="1963-10-10"))
+    site = snapshot(
+        LATAWIECKI, page("other", "Krzysztof Latawiecki", birthDate="1963-04-22")
+    )
 
     assert resolve(site, namesake()) == (None, HELD_BORN)
     assert matching_one_page([namesake()], site) == []
@@ -328,56 +334,58 @@ def test_a_page_the_payload_names_born_on_another_day_holds_it_back():
 
 
 def test_a_page_the_payload_names_is_held_to_the_year_it_stores_alone():
-    assert resolve(snapshot({**HETMAN, "birthDate": "1974"}), namesake()) == (
+    assert resolve(snapshot({**LATAWIECKI, "birthDate": "1974"}), namesake()) == (
         None,
         HELD_BORN,
     )
-    assert resolve(snapshot({**HETMAN, "birthDate": "1963"}), namesake()) == (
-        "hetman",
+    assert resolve(snapshot({**LATAWIECKI, "birthDate": "1963"}), namesake()) == (
+        "latawiecki",
         BY_PAGE_ID,
     )
 
 
 def test_a_page_the_payload_names_with_no_birth_date_is_still_the_page():
     for stored in ("", None):
-        site = snapshot({**HETMAN, "birthDate": stored})
+        site = snapshot({**LATAWIECKI, "birthDate": stored})
 
-        assert resolve(site, namesake()) == ("hetman", BY_PAGE_ID)
-    assert resolve(snapshot(HETMAN), namesake(birthDate=None)) == (
-        "hetman",
+        assert resolve(site, namesake()) == ("latawiecki", BY_PAGE_ID)
+    assert resolve(snapshot(LATAWIECKI), namesake(birthDate=None)) == (
+        "latawiecki",
         BY_PAGE_ID,
     )
 
 
 def test_a_page_linking_the_payloads_own_entry_is_the_page_whatever_its_date():
     """One entry is one human; the page's date is a reviewer's to fix."""
-    site = snapshot({**HETMAN, "rejestrIo": f"{REGISTER}1203566/krzysztof-hetman"})
+    site = snapshot(
+        {**LATAWIECKI, "rejestrIo": f"{REGISTER}9000501/krzysztof-latawiecki"}
+    )
 
-    assert resolve(site, namesake()) == ("hetman", BY_PAGE_ID)
+    assert resolve(site, namesake()) == ("latawiecki", BY_PAGE_ID)
 
 
 # ---------------------------- a page reached under another entry's link
-ROZPARA = page(
-    "rozpara",
-    "Tadeusz Rozpara",
-    birthDate="1953-12-01",
-    rejestrIo=f"{REGISTER}1220490",
+BAJKORA = page(
+    "bajkora",
+    "Tadeusz Bajkora",
+    birthDate="1953-06-14",
+    rejestrIo=f"{REGISTER}9000511",
     published=True,
 )
 
 
 def under_another_entry(**fields) -> Person:
-    """The 10-06 payload for Tadeusz Rozpara's page, under his namesake's
+    """The 10-06 payload for Tadeusz Bajkora's page, under his namesake's
     entry: `people_merged` had grouped the two."""
-    entry = person("Tadeusz Rozpara", "1953-12-01", f"{REGISTER}670747")
-    return replace(entry, **{"korytaId": "rozpara", **fields})
+    entry = person("Tadeusz Bajkora", "1953-06-14", f"{REGISTER}9000512")
+    return replace(entry, **{"korytaId": "bajkora", **fields})
 
 
 def test_a_page_the_payload_names_linking_another_entry_holds_it_back():
     """`refuseAnotherEntry`: a 409, and no other page looked for - not even
     the one that links the payload's entry."""
     site = snapshot(
-        ROZPARA, page("namesake", "Tadeusz Rozpara", rejestrIo=f"{REGISTER}670747")
+        BAJKORA, page("namesake", "Tadeusz Bajkora", rejestrIo=f"{REGISTER}9000512")
     )
 
     assert resolve(site, under_another_entry()) == (None, HELD_ENTRY)
@@ -387,22 +395,22 @@ def test_a_page_the_payload_names_linking_another_entry_holds_it_back():
 
 def test_another_birth_date_is_the_hold_a_page_is_held_by_first():
     """The ingest asks about the date first, and says so in its 409."""
-    site = snapshot(ROZPARA)
+    site = snapshot(BAJKORA)
 
-    assert resolve(site, under_another_entry(birthDate="1952-04-25")) == (
+    assert resolve(site, under_another_entry(birthDate="1952-09-07")) == (
         None,
         HELD_BORN,
     )
 
 
 def test_the_pages_own_entry_spelled_another_way_is_still_the_page():
-    own = under_another_entry(rejestrIo=f"{REGISTER}1220490")
-    for spelled in (f"{REGISTER}1220490/tadeusz-rozpara", f"{REGISTER}1220490/"):
-        site = snapshot({**ROZPARA, "rejestrIo": spelled})
+    own = under_another_entry(rejestrIo=f"{REGISTER}9000511")
+    for spelled in (f"{REGISTER}9000511/tadeusz-bajkora", f"{REGISTER}9000511/"):
+        site = snapshot({**BAJKORA, "rejestrIo": spelled})
 
-        assert resolve(site, own) == ("rozpara", BY_PAGE_ID)
-    assert resolve(snapshot({**ROZPARA, "rejestrIo": ""}), under_another_entry()) == (
-        "rozpara",
+        assert resolve(site, own) == ("bajkora", BY_PAGE_ID)
+    assert resolve(snapshot({**BAJKORA, "rejestrIo": ""}), under_another_entry()) == (
+        "bajkora",
         BY_PAGE_ID,
     )
 
@@ -411,14 +419,14 @@ def test_an_entry_merged_into_a_page_linking_another_holds_it_back():
     """The register lookup follows the merge, as `lookupNodeDoc` does."""
     merged = page(
         "merged",
-        "Tadeusz Rozpara",
-        rejestrIo=f"{REGISTER}670747",
-        merged_into="rozpara",
+        "Tadeusz Bajkora",
+        rejestrIo=f"{REGISTER}9000512",
+        merged_into="bajkora",
     )
     by_register = under_another_entry(korytaId=None)
 
-    assert resolve(snapshot(ROZPARA, merged), by_register) == (None, HELD_ENTRY)
-    survivor = {**ROZPARA, "rejestrIo": f"{REGISTER}670747"}
+    assert resolve(snapshot(BAJKORA, merged), by_register) == (None, HELD_ENTRY)
+    survivor = {**BAJKORA, "rejestrIo": f"{REGISTER}9000512"}
     assert snapshot(merged, survivor).resolve(asdict(by_register)).how == BY_REGISTER
 
 
@@ -446,8 +454,7 @@ def test_two_people_of_one_name_and_birth_date_are_left_out_together():
 
 def test_of_a_linked_and_an_unlinked_namesake_only_the_unlinked_waits():
     """The linked one makes a page with its link, which nothing else lands
-    on while its namesake is held; Jan Król, entry 1016065, and Jörn-Erik
-    Mantz, 3356429, were held for theirs on 2026-10-10."""
+    on while its namesake is held; two were held for theirs on 2026-10-10."""
     linked, unlinked = person(register="osoby/1"), person("Anna Nowak")
     third = person("Anna M. Nowak")
 
@@ -539,11 +546,11 @@ def test_a_page_found_by_the_name_alone_is_not_sent_as_theirs():
 
 
 def test_two_entries_of_one_pesel_go_out_as_two_people_named_for_a_reviewer(capsys):
-    """Ids 126307 and 715231 share a PESEL. Each goes out under its own entry,
+    """Ids 9000101 and 9000102 share a PESEL. Each goes out under its own entry,
     never merged, and the run names the pair - not the PESEL - for a reviewer."""
     rows = [
-        row(rejestrio_id=["715231"]),
-        row(rejestrio_id=["126307"]),
+        row(rejestrio_id=["9000102"]),
+        row(rejestrio_id=["9000101"]),
         row(rejestrio_id=["5"], pesel_fingerprint=[G]),
     ]
     payloads = [payload_of(**dict(one)) for one in rows]
@@ -551,13 +558,13 @@ def test_two_entries_of_one_pesel_go_out_as_two_people_named_for_a_reviewer(caps
     report_shared_pesel(payloads, rows)
 
     assert [one.rejestrIo for one in payloads] == [
-        f"{REGISTER}715231",
-        f"{REGISTER}126307",
+        f"{REGISTER}9000102",
+        f"{REGISTER}9000101",
         f"{REGISTER}5",
     ]
     out = capsys.readouterr().out
     assert "1 PESELs are two rejestr.io entries or more" in out
-    assert out.rstrip().endswith(": 126307, 715231")
+    assert out.rstrip().endswith(": 9000101, 9000102")
     assert F not in out and G not in out
 
 

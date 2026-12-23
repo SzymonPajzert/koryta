@@ -155,10 +155,10 @@ def lookup_teryt(teryt: Teryt, s: str, context: ElectionContext) -> str:
     try:
         district = int(s)
     except ValueError:
-        # PKW numbered one 2004 European district "P" - Joanna Paul, who stood
+        # PKW numbered one 2004 European district "P", for a candidate who stood
         # in Poznań. The file's "Siedziba OKW" column, read after this one,
-        # still places her; the 2009, 2014 and 2024 lists, which have no such
-        # column, number every row.
+        # still places the row; the 2009, 2014 and 2024 lists, which have no
+        # such column, number every row.
         if context.election_type == ElectionType.EUROPARLAMENT:
             return ""
         raise

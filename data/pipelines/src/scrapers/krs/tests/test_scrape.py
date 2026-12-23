@@ -528,38 +528,41 @@ def test_a_public_company_with_its_connections_is_not_bought_again():
     assert "0001251428" not in queue
 
 
-#: BB INVEST, which only the feed bought at /osoby/2900081 lists - the osoba
-#: of that number's, bought for an Anna Hetman without a PESEL.
+#: BB INVEST, which only the feed bought at /osoby/9000201 lists - the osoba
+#: of that number's, bought for an Anna Rysunkowska without a PESEL.
 BB_INVEST = "0000921420"
-HETMAN_WITHOUT_PESEL = ("2900081", "Anna Hetman", WITHOUT_PESEL)
+RYSUNKOWSKA_WITHOUT_PESEL = ("9000201", "Anna Rysunkowska", WITHOUT_PESEL)
 
 
 def test_a_feed_bought_for_an_entry_without_a_pesel_queues_nothing(capsys):
     scraper, queue = _queue(
-        ctx=_PersonFeeds({"2900081": [BB_INVEST], "614388": ["0000002790"]}),
-        krs_people=[HETMAN_WITHOUT_PESEL, ("614388", "Anna Hetman", "osoba")],
+        ctx=_PersonFeeds({"9000201": [BB_INVEST], "9000202": ["0000002790"]}),
+        krs_people=[
+            RYSUNKOWSKA_WITHOUT_PESEL,
+            ("9000202", "Anna Rysunkowska", "osoba"),
+        ],
     )
 
     assert BB_INVEST not in queue
     assert scraper.company_reasons == {"0000002790": {REASON_PERSON_FEED}}
-    assert "left unread: ['2900081']" in capsys.readouterr().out
+    assert "left unread: ['9000201']" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
     ("pages", "hardcoded", "krs_people"),
     [
         # A page links it: an osoba no crawled company lists yet.
-        ([("page", "Maciej Tuszakowski", "https://rejestr.io/osoby/2900081")], [], []),
+        ([("page", "Maciej Plakatowski", "https://rejestr.io/osoby/9000201")], [], []),
         # The hardcoded list names it.
-        ([], ["2900081"], []),
+        ([], ["9000201"], []),
         # An osoba of the crawl has the number too, and the feed is theirs.
-        ([], [], [("2900081", "Marcin Piżuch", "osoba")]),
+        ([], [], [("9000201", "Marcin Żetonik", "osoba")]),
     ],
 )
 def test_a_feed_whose_number_is_an_osoba_s_is_read(pages, hardcoded, krs_people):
     _, queue = _queue(
-        ctx=_PersonFeeds({"2900081": [BB_INVEST]}),
-        krs_people=[HETMAN_WITHOUT_PESEL, *krs_people],
+        ctx=_PersonFeeds({"9000201": [BB_INVEST]}),
+        krs_people=[RYSUNKOWSKA_WITHOUT_PESEL, *krs_people],
         pages=pages,
         hardcoded=hardcoded,
     )
@@ -569,9 +572,9 @@ def test_a_feed_whose_number_is_an_osoba_s_is_read(pages, hardcoded, krs_people)
 
 def test_a_page_named_as_the_entry_without_a_pesel_vouches_for_no_feed():
     _, queue = _queue(
-        ctx=_PersonFeeds({"2900081": [BB_INVEST]}),
-        krs_people=[HETMAN_WITHOUT_PESEL],
-        pages=[("page", "Anna Hetman", "https://rejestr.io/osoby/2900081")],
+        ctx=_PersonFeeds({"9000201": [BB_INVEST]}),
+        krs_people=[RYSUNKOWSKA_WITHOUT_PESEL],
+        pages=[("page", "Anna Rysunkowska", "https://rejestr.io/osoby/9000201")],
     )
 
     assert BB_INVEST not in queue
@@ -682,59 +685,59 @@ def _people(pages, votes, krs_people=(), merged=(), published=(), public_before=
     return scraper, {str(person.id) for person in queued}
 
 
-OWCZAREKS = [
-    ("270186", "Krzysztof Owczarek"),
-    ("395543", "Krzysztof Owczarek"),
-    ("688265", "Krzysztof Owczarek"),
+WZORCZYKS = [
+    ("9000301", "Krzysztof Wzorczyk"),
+    ("9000302", "Krzysztof Wzorczyk"),
+    ("9000303", "Krzysztof Wzorczyk"),
 ]
 
 
 def test_a_vote_buys_the_entry_the_page_links_and_none_of_its_namesakes():
-    """One vote on Krzysztof Owczarek's page bought four Krzysztof Owczareks."""
+    """One vote on Krzysztof Wzorczyk's page bought four Krzysztof Wzorczyks."""
     scraper, queued = _people(
-        pages=[("page", "Krzysztof Owczarek", "https://rejestr.io/osoby/270186")],
+        pages=[("page", "Krzysztof Wzorczyk", "https://rejestr.io/osoby/9000301")],
         votes=[("page", 1)],
-        krs_people=OWCZAREKS,
-        merged=[("Krzysztof Owczarek", ["395543"])],
+        krs_people=WZORCZYKS,
+        merged=[("Krzysztof Wzorczyk", ["9000302"])],
     )
 
-    assert queued == {"270186"}
-    assert scraper.person_reasons == {"270186": {REASON_INTERESTING_PERSON}}
+    assert queued == {"9000301"}
+    assert scraper.person_reasons == {"9000301": {REASON_INTERESTING_PERSON}}
 
 
 def test_a_page_without_a_link_is_still_matched_by_name():
     """The name is all it has, so every namesake goes to a reviewer."""
     _, queued = _people(
-        pages=[("page", "Krzysztof Owczarek", None)],
+        pages=[("page", "Krzysztof Wzorczyk", None)],
         votes=[("page", 1)],
-        krs_people=OWCZAREKS,
+        krs_people=WZORCZYKS,
     )
 
-    assert queued == {"270186", "395543", "688265"}
+    assert queued == {"9000301", "9000302", "9000303"}
 
 
 def test_a_page_spelling_a_middle_name_still_gets_the_entry_it_links():
-    """The register writes "Bartosz Polaczek", so a name match found nobody."""
+    """The register writes "Bartosz Szablonik", so a name match found nobody."""
     _, queued = _people(
         pages=[
             (
                 "page",
-                "Bartosz Miłosz Polaczek",
-                "https://rejestr.io/osoby/1509017",
+                "Bartosz Miłosz Szablonik",
+                "https://rejestr.io/osoby/9000304",
             )
         ],
         votes=[("page", 1)],
-        krs_people=[("1509017", "Bartosz Polaczek")],
+        krs_people=[("9000304", "Bartosz Szablonik")],
     )
 
-    assert queued == {"1509017"}
+    assert queued == {"9000304"}
 
 
 def test_only_a_vote_for_interesting_buys_anything():
     _, queued = _people(
-        pages=[("page", "Krzysztof Owczarek", "https://rejestr.io/osoby/270186")],
+        pages=[("page", "Krzysztof Wzorczyk", "https://rejestr.io/osoby/9000301")],
         votes=[("page", 0), ("a page the export lacks", 1)],
-        krs_people=OWCZAREKS,
+        krs_people=WZORCZYKS,
     )
 
     assert queued == set()
@@ -743,25 +746,25 @@ def test_only_a_vote_for_interesting_buys_anything():
 def test_a_page_published_since_the_day_buys_what_a_vote_would():
     """Nobody voted, but a reviewer put the page live."""
     scraper, queued = _people(
-        pages=[("page", "Krzysztof Owczarek", "https://rejestr.io/osoby/270186")],
+        pages=[("page", "Krzysztof Wzorczyk", "https://rejestr.io/osoby/9000301")],
         votes=[],
-        krs_people=OWCZAREKS,
+        krs_people=WZORCZYKS,
         published=["page"],
     )
 
-    assert queued == {"270186"}
-    assert scraper.person_reasons == {"270186": {REASON_PUBLISHED_PERSON}}
+    assert queued == {"9000301"}
+    assert scraper.person_reasons == {"9000301": {REASON_PUBLISHED_PERSON}}
 
 
 def test_a_published_page_without_a_link_is_matched_by_name_as_a_voted_one_is():
     scraper, queued = _people(
-        pages=[("page", "Krzysztof Owczarek", None)],
+        pages=[("page", "Krzysztof Wzorczyk", None)],
         votes=[],
-        krs_people=OWCZAREKS,
+        krs_people=WZORCZYKS,
         published=["page"],
     )
 
-    assert queued == {"270186", "395543", "688265"}
+    assert queued == {"9000301", "9000302", "9000303"}
     assert set(map(frozenset, scraper.person_reasons.values())) == {
         frozenset({REASON_PUBLISHED_PERSON})
     }
@@ -769,9 +772,9 @@ def test_a_published_page_without_a_link_is_matched_by_name_as_a_voted_one_is():
 
 def test_a_page_public_on_the_day_already_waits_for_the_day_to_move_back():
     _, queued = _people(
-        pages=[("page", "Krzysztof Owczarek", "https://rejestr.io/osoby/270186")],
+        pages=[("page", "Krzysztof Wzorczyk", "https://rejestr.io/osoby/9000301")],
         votes=[],
-        krs_people=OWCZAREKS,
+        krs_people=WZORCZYKS,
         published=["page"],
         public_before=["page"],
     )
@@ -782,18 +785,18 @@ def test_a_page_public_on_the_day_already_waits_for_the_day_to_move_back():
 def test_a_page_voted_and_published_is_billed_as_voted():
     """The published row of the bill is what publishing adds to the votes."""
     scraper, _ = _people(
-        pages=[("page", "Krzysztof Owczarek", "https://rejestr.io/osoby/270186")],
+        pages=[("page", "Krzysztof Wzorczyk", "https://rejestr.io/osoby/9000301")],
         votes=[("page", 1)],
-        krs_people=OWCZAREKS,
+        krs_people=WZORCZYKS,
         published=["page"],
     )
     query = RejestrIOQuery(
-        person=RejestrIOKey(id="270186"),
+        person=RejestrIOKey(id="9000301"),
         queries=[QueryType.REJESTRIO_OSOBY_KRS_POWIAZANIA_AKTUALNE],
-        reasons=sorted(scraper.person_reasons["270186"]),
+        reasons=sorted(scraper.person_reasons["9000301"]),
     )
 
-    assert scraper.person_reasons["270186"] == {
+    assert scraper.person_reasons["9000301"] == {
         REASON_INTERESTING_PERSON,
         REASON_PUBLISHED_PERSON,
     }
@@ -827,9 +830,9 @@ def test_without_a_day_every_published_page_counts(monkeypatch):
 @pytest.mark.parametrize(
     ("link", "entry"),
     [
-        ("https://rejestr.io/osoby/270186", "270186"),
-        ("https://rejestr.io/osoby/270186/", "270186"),
-        ("https://rejestr.io/osoby/270186/krzysztof-owczarek", "270186"),
+        ("https://rejestr.io/osoby/9000301", "9000301"),
+        ("https://rejestr.io/osoby/9000301/", "9000301"),
+        ("https://rejestr.io/osoby/9000301/krzysztof-wzorczyk", "9000301"),
         ("https://rejestr.io/krs/0000012345", None),
         ("", None),
         (None, None),
@@ -844,7 +847,7 @@ def test_the_entry_a_link_names(link, entry):
     ("page", "registered"),
     [
         ("Tomasz Jerzy Kotajny", "Tomasz Kotajny"),  # a middle name
-        ("Igor Radziewicz Winnicki", "IGOR RADZIEWICZ WINNICKI"),  # capitals
+        ("Igor Makiecki Testowicz", "IGOR MAKIECKI TESTOWICZ"),  # capitals
         ("Barbara Misterska-Dragan", "Barbara Misterska Dragan"),  # a hyphen
         ("Grzegorz Gwóźdź", "Grzegorz Gwozdz"),  # no Polish letters
     ],
@@ -858,74 +861,74 @@ def test_a_name_written_otherwise_is_not_another_name(page, registered):
 def test_a_link_to_another_name_is_bought_as_linked_and_named_in_the_log(capsys):
     """A wrong link is a reviewer's to fix; buying its namesakes would not."""
     _, queued = _people(
-        pages=[("page", "Krzysztof Owczarek", "https://rejestr.io/osoby/999")],
+        pages=[("page", "Krzysztof Wzorczyk", "https://rejestr.io/osoby/999")],
         votes=[("page", 1)],
-        krs_people=[*OWCZAREKS, ("999", "Adam Nowak")],
+        krs_people=[*WZORCZYKS, ("999", "Adam Nowak")],
     )
 
     assert queued == {"999"}
     assert (
-        "Krzysztof Owczarek (page page) links rejestr.io/osoby/999: Adam Nowak"
+        "Krzysztof Wzorczyk (page page) links rejestr.io/osoby/999: Adam Nowak"
         in capsys.readouterr().out
     )
 
 
 def test_an_entry_the_register_rows_lack_has_no_name_to_disagree_with():
-    linked = {"1124887": {"id": "page", "full_name": "Janusz Pancerz"}}
+    linked = {"9000305": {"id": "page", "full_name": "Janusz Papierowicz"}}
 
     assert misnamed_links(linked, {}) == []
 
 
 # ------------------------------------------------- entries without a PESEL
-#: rejestr.io numbers its entries without a PESEL apart from its osoby: 2697087
+#: rejestr.io numbers its entries without a PESEL apart from its osoby: 9000206
 #: is both, two people (2026-10-09).
-STANCZUK = ("2697087", "Grzegorz Stańczuk", "osoba")
-COHEN = ("2697087", "Lior Cohen", WITHOUT_PESEL)
+NIBYNSKI = ("9000206", "Grzegorz Nibyński", "osoba")
+SZABLONEK = ("9000206", "Ilan Szablonek", WITHOUT_PESEL)
 
 
 def test_a_name_never_buys_an_entry_without_a_pesel(capsys):
-    """2900081 is an Anna Hetman without a PESEL, on a board in 2001-2003.
-    Bought by the name of the PO politician's page, its feed listed BB INVEST,
+    """9000201 is an Anna Rysunkowska without a PESEL, on a board in 2001-2003.
+    Bought by the name of a politician's page, its feed listed BB INVEST,
     a company neither of them sat in."""
     _, queued = _people(
-        pages=[("page", "Anna Hetman", None)],
+        pages=[("page", "Anna Rysunkowska", None)],
         votes=[("page", 1)],
         krs_people=[
-            ("614388", "Anna Hetman", "osoba"),
-            ("2900081", "Anna Hetman", WITHOUT_PESEL),
+            ("9000202", "Anna Rysunkowska", "osoba"),
+            ("9000201", "Anna Rysunkowska", WITHOUT_PESEL),
         ],
     )
 
-    assert queued == {"614388"}
-    assert "Entries without a PESEL not bought: 1 ['2900081']" in (
+    assert queued == {"9000202"}
+    assert "Entries without a PESEL not bought: 1 ['9000201']" in (
         capsys.readouterr().out
     )
 
 
 def test_a_number_two_entries_share_is_bought_for_its_osoba_alone():
     _, for_the_osoba = _people(
-        pages=[("page", "Grzegorz Stańczuk", None)],
+        pages=[("page", "Grzegorz Nibyński", None)],
         votes=[],
-        krs_people=[COHEN, STANCZUK],
+        krs_people=[SZABLONEK, NIBYNSKI],
         published=["page"],
     )
     _, for_the_other = _people(
-        pages=[("page", "Lior Cohen", None)],
+        pages=[("page", "Ilan Szablonek", None)],
         votes=[],
-        krs_people=[COHEN, STANCZUK],
+        krs_people=[SZABLONEK, NIBYNSKI],
         published=["page"],
     )
 
-    assert for_the_osoba == {"2697087"}
+    assert for_the_osoba == {"9000206"}
     assert for_the_other == set()
 
 
 def test_a_link_its_page_names_as_the_entry_without_a_pesel_buys_nothing():
-    """/osoby/2697087 is Grzegorz Stańczuk's feed, not Lior Cohen's."""
+    """/osoby/9000206 is Grzegorz Nibyński's feed, not Ilan Szablonek's."""
     _, queued = _people(
-        pages=[("page", "Lior Cohen", "https://rejestr.io/osoby/2697087")],
+        pages=[("page", "Ilan Szablonek", "https://rejestr.io/osoby/9000206")],
         votes=[("page", 1)],
-        krs_people=[COHEN, STANCZUK],
+        krs_people=[SZABLONEK, NIBYNSKI],
     )
 
     assert queued == set()
@@ -934,24 +937,24 @@ def test_a_link_its_page_names_as_the_entry_without_a_pesel_buys_nothing():
 def test_a_link_to_a_number_known_only_without_a_pesel_still_names_an_osoba(
     capsys,
 ):
-    """Maciej Tuszakowski's page links 2788562, which `PeopleKRS` knows only as
-    Monika Ruggli without a PESEL: an osoba no crawled company lists. Nor is
+    """Maciej Plakatowski's page links 9000205, which `PeopleKRS` knows only as
+    Monika Testulska without a PESEL: an osoba no crawled company lists. Nor is
     her name another name for the link to be checked against."""
     _, queued = _people(
-        pages=[("page", "Maciej Tuszakowski", "https://rejestr.io/osoby/2788562")],
+        pages=[("page", "Maciej Plakatowski", "https://rejestr.io/osoby/9000205")],
         votes=[("page", 1)],
-        krs_people=[("2788562", "Monika Ruggli", WITHOUT_PESEL)],
+        krs_people=[("9000205", "Monika Testulska", WITHOUT_PESEL)],
     )
 
-    assert queued == {"2788562"}
-    assert "Monika Ruggli" not in capsys.readouterr().out
+    assert queued == {"9000205"}
+    assert "Monika Testulska" not in capsys.readouterr().out
 
 
 def test_a_register_row_without_a_type_is_an_osoba():
     """`PeopleKRS` took no other shape until it recorded which a row was."""
     osoba, without_pesel = names_by_entry(
-        pd.DataFrame({"id": ["270186"], "full_name": ["Krzysztof Owczarek"]})
+        pd.DataFrame({"id": ["9000301"], "full_name": ["Krzysztof Wzorczyk"]})
     )
 
-    assert osoba == {"270186": {"Krzysztof Owczarek"}}
+    assert osoba == {"9000301": {"Krzysztof Wzorczyk"}}
     assert without_pesel == {}

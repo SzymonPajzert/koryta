@@ -67,13 +67,13 @@ def test_parse_name(pkw_name, format, expected):
     [
         # A shouted name, which is the whole point: this is how the five worst
         # koryta.pl pages are named today.
-        ("MAŁGORZATA GRADZIUK", "Małgorzata Gradziuk"),
-        ("ŁUKASZ ŚWIĘCICKI", "Łukasz Święcicki"),
+        ("MAŁGORZATA MAKIETUK", "Małgorzata Makietuk"),
+        ("ŁUKASZ ŚCIĘGNICKI", "Łukasz Ścięgnicki"),
         # PKW shouts the surname and leaves the rest alone; so does this.
         ("KOWALSKA-NOWAK Anna", "Kowalska-Nowak Anna"),
-        ("Dawid JABROCKI", "Dawid Jabrocki"),
-        ("KAROLINA GŁOWACKA-JOŃCZYK", "Karolina Głowacka-Jończyk"),
-        ("MAŁGORZATA PROCHWICZ O'SHAUGHNESSY", "Małgorzata Prochwicz O'Shaughnessy"),
+        ("Dawid MAKIETOCKI", "Dawid Makietocki"),
+        ("KAROLINA GŁÓWKARSKA-SZABLOŃCZYK", "Karolina Główkarska-Szablończyk"),
+        ("MAŁGORZATA WZORCEWICZ O'NIBYLLY", "Małgorzata Wzorcewicz O'Nibylly"),
         # Already in case, and so left alone - this renames nobody whose name
         # the register spelled properly.
         ("Andrzej Grzyb", "Andrzej Grzyb"),
@@ -81,19 +81,19 @@ def test_parse_name(pkw_name, format, expected):
         ("Jan A. Kowalski", "Jan A. Kowalski"),
         # Putting a shouted name back in case, a particle belongs to the surname
         # and stays lowercase; leading it, there is nothing for it to hang off.
-        ("PIOTR VAN DER COGHEN", "Piotr van der Coghen"),
-        ("VAN DER COGHEN PIOTR", "Van der Coghen Piotr"),
-        ("Piotr van der Coghen", "Piotr van der Coghen"),
-        ("Jan Kowalski vel Kuropatwa", "Jan Kowalski vel Kuropatwa"),
+        ("PIOTR VAN DER NIBYLOK", "Piotr van der Nibylok"),
+        ("VAN DER NIBYLOK PIOTR", "Van der Nibylok Piotr"),
+        ("Piotr van der Nibylok", "Piotr van der Nibylok"),
+        ("Jan Kowalski vel Szablon", "Jan Kowalski vel Szablon"),
         # A particle word that is somebody's actual surname keeps the capital
-        # its writer gave it - these are real koryta.pl people.
+        # its writer gave it.
         ("Jolanta Den", "Jolanta Den"),
-        ("Maria Du Vall", "Maria Du Vall"),
+        ("Maria Du Modell", "Maria Du Modell"),
         # Not shouting, so not this function's business, however it reads: a
         # name typed flat, one whose elided article was left lowercase, and the
         # whitespace a scraper left behind all come back untouched.
-        ("jerzy hardie-douglas", "jerzy hardie-douglas"),
-        ("Kajetan Ludwik D'obyrn", "Kajetan Ludwik D'obyrn"),
+        ("jerzy wzornik-testak", "jerzy wzornik-testak"),
+        ("Kajetan Ludwik D'atraly", "Kajetan Ludwik D'atraly"),
         ("  Anna   Nowak\t", "  Anna   Nowak\t"),
         # Case somebody chose is information, and `str.title()` would lose it.
         ("Ronald McDonald", "Ronald McDonald"),
@@ -107,15 +107,15 @@ def test_format_person_name(raw, expected):
 @pytest.mark.parametrize(
     "raw",
     [
-        "MAŁGORZATA GRADZIUK",
-        "Dawid JABROCKI",
-        "PIOTR VAN DER COGHEN",
-        "jerzy hardie-douglas",
-        "Piotr van der Coghen",
+        "MAŁGORZATA MAKIETUK",
+        "Dawid MAKIETOCKI",
+        "PIOTR VAN DER NIBYLOK",
+        "jerzy wzornik-testak",
+        "Piotr van der Nibylok",
         "Jolanta Den",
         "Ronald McDonald",
         "Bartosz Kopania (Pablo Morales)",
-        "Maciej Rembiś `",
+        "Maciej Atrapiś `",
     ],
 )
 def test_format_person_name_is_idempotent(raw):
@@ -133,21 +133,21 @@ def test_format_person_name_is_idempotent(raw):
     ("full", "short", "expected"),
     [
         # The register's two spellings of one entry, the reason this exists.
-        ("Antoni Ignacy Sikoń", "Antoni Sikoń", True),
+        ("Antoni Ignacy Atrapoń", "Antoni Atrapoń", True),
         ("Jan Maria Józef Kowalski", "Jan Kowalski", True),
         ("Jan Maria Józef Kowalski", "Jan Maria Kowalski", True),
         # The words between the first name and the surname are not checked for
         # being given names: a double surname written with a space is a fuller
         # spelling of the same woman as well.
         ("Anna Nowak Kowalska", "Anna Kowalska", True),
-        ("Piotr Jan van der Coghen", "Piotr van der Coghen", True),
+        ("Piotr Jan van der Nibylok", "Piotr van der Nibylok", True),
         # Anything that changes a word is another spelling, not more of this one.
         ("Anna Maria Nowak", "Anna Kowalska", False),
         ("Łukasz Jan Nowak", "Lukasz Nowak", False),
         ("Kamil Sebastian Barczyk", "KAMIL BARCZYK", False),
         ("Jan Kowalski Nowak", "Jan Kowalski", False),
         # A slip of the register's, not a middle name.
-        ("Mirosław Dywan Dywan", "Mirosław Dywan", False),
+        ("Mirosław Próbniak Próbniak", "Mirosław Próbniak", False),
         ("Jan Jan Kowalski", "Jan Kowalski", False),
         # Nothing added, or nothing to add to.
         ("Jan Kowalski", "Jan Kowalski", False),
@@ -210,7 +210,7 @@ def test_spaced_surname(name, expected):
     ("name", "stored", "expected"),
     [
         # A middle name, as before.
-        ("Antoni Ignacy Sikoń", "Antoni Sikoń", True),
+        ("Antoni Ignacy Atrapoń", "Antoni Atrapoń", True),
         # The hyphen the register cannot write, the reason this exists.
         ("Anna Nowak-Rudnik", "Anna Nowak Rudnik", True),
         ("Władysław Kosiniak-Kamysz", "Władysław Kosiniak Kamysz", True),

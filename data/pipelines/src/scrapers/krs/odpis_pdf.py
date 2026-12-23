@@ -111,8 +111,8 @@ _NOISE_RE = re.compile(
 #: It has to be removed as a *unit*, before anything is read line by line. Drop
 #: only the first line and the page count is left behind as a bare number,
 #: which is indistinguishable from a ``wprow.`` cell and lands in whatever
-#: value the footer interrupted: "MAREK BUDZIK 60", "CZŁONEK ZARZĄDU 60",
-#: "JACEK WŁADYSŁAW 60 GRYZŁO". Silent, and it corrupts a person's name.
+#: value the footer interrupted: "MAREK ATRAPEK 60", "CZŁONEK ZARZĄDU 60",
+#: "JACEK WŁADYSŁAW 60 SZKICŁO". Silent, and it corrupts a person's name.
 _PAGE_FOOTER_RE = re.compile(r"Strona\s+\d+\s+z\s*\n\s*\d+\s*(?:\n|$)")
 
 
@@ -139,8 +139,8 @@ ROLE_BY_RUBRYKA: tuple[tuple[str, str], ...] = (
     # differently and the sp. z o.o./SA prefix above finds nobody in it. This
     # is the *only* place a spolka jawna's or komandytowa's controllers appear:
     # found by `unread_person_rubryki` in 2 of 28 stored odpisy -- the three
-    # SZPANSCY partners of KRS 0000157870, and CLIMAMEDIC sp. z o.o. with
-    # PANEK at KRS 0000352529, a sp.k. whose general partner is a company.
+    # partners of a spolka jawna, and a company with a person beside it at a
+    # sp.k. whose general partner is a company.
     ("uprawnieni do reprezentowania spolki", "reprezentacja"),
     ("organ nadzoru", "nadzor"),
     ("prokurenci", "prokurent"),

@@ -2171,9 +2171,9 @@ PUBLIC_MEMBERS: dict[str, Members] = {
         "https://ziemiabielska.pl/walne-zebranie-czlonkow-23/",
     ),
     "0000234873": Members(  # ZWIĄZEK PRACODAWCÓW MEDIÓW PUBLICZNYCH
-        "the public broadcasters, all Treasury companies; Radio Lublin's"
-        " liquidator chairs its audit committee",
-        "https://radio.lublin.pl/2024/05/miroslaw-kasprzak-przewodniczacym-komisji-rewizyjnej-zwiazku-pracodawcow-mediow-publicznych",
+        "TVP, Polskie Radio and the 17 regional radio companies, all Treasury"
+        " companies",
+        "https://centruminformacji.tvp.pl/33177675/nowy-zarzad-zwiazku-pracodawcow-mediow-publicznych",
     ),
     # DARŁOWSKA LOKALNA GRUPA RYBACKA W DORZECZU WIEPRZY, GRABOWEJ I UNIEŚCI
     "0000338834": Members(

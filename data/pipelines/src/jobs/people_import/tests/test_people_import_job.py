@@ -1318,7 +1318,7 @@ def test_new_hires_only_an_odpis_names_leave_the_run_to_the_pages_after_them(
         candidate("Beata Kos", HIRE, "2026-09-30"),
         odpis_only("Celina Lis", "2026-09-20"),
         odpis_only("Dorota Wilk", "2026-09-10"),
-        candidate("Olga Sowa", BOUGHT),
+        candidate("Olga Skoroszyt", BOUGHT),
         candidate("Jan Kowalski", PUBLISHED),
     ]
     priority.answers = [person("created")] * 2 + [person("updated")] * 2
@@ -1326,7 +1326,12 @@ def test_new_hires_only_an_odpis_names_leave_the_run_to_the_pages_after_them(
     argv = ["--scope", "priority", "--max-uploads", "10", "--max-new-odpis-only", "1"]
     assert job.main(argv) == 0
 
-    assert priority.sent() == ["Anna Nowak", "Beata Kos", "Olga Sowa", "Jan Kowalski"]
+    assert priority.sent() == [
+        "Anna Nowak",
+        "Beata Kos",
+        "Olga Skoroszyt",
+        "Jan Kowalski",
+    ]
     assert priority.summary()["tiers"][HIRE] == 2
     assert "New hires only an odpis names: 1 of 3 planned" in capsys.readouterr().out
 
@@ -1363,7 +1368,7 @@ def test_people_only_an_odpis_names_in_an_older_post_take_ten_a_run(priority, ca
     their pages made as a new hire's are."""
     priority.candidates = [
         candidate("Anna Nowak", HIRE, "2026-09-30"),
-        candidate("Olga Sowa", BOUGHT),
+        candidate("Olga Skoroszyt", BOUGHT),
         *[odpis_only(f"Osoba {i}", "2025-01-01", SEATED) for i in range(1, 13)],
         candidate("Jan Kowalski", PUBLISHED),
     ]
@@ -1374,7 +1379,7 @@ def test_people_only_an_odpis_names_in_an_older_post_take_ten_a_run(priority, ca
     assert job.main(["--scope", "priority", "--max-uploads", "100"]) == 0
 
     sent = priority.sent()
-    assert sent[:2] == ["Anna Nowak", "Olga Sowa"]
+    assert sent[:2] == ["Anna Nowak", "Olga Skoroszyt"]
     assert sent[2:12] == [f"Osoba {i}" for i in range(1, 11)]
     assert sent[12:] == ["Jan Kowalski"]
     summary = priority.summary()
@@ -1449,7 +1454,7 @@ def test_people_with_an_entry_in_an_older_post_take_fifty_a_run(priority, capsys
     people only an odpis names, and ahead of the published pages."""
     priority.candidates = [
         candidate("Anna Nowak", HIRE, "2026-09-30"),
-        candidate("Olga Sowa", BOUGHT),
+        candidate("Olga Skoroszyt", BOUGHT),
         odpis_only("Beata Kos", "2025-01-01", SEATED),
         *[candidate(f"Osoba {i}", LINKED, "2024-01-01") for i in range(1, 53)],
         candidate("Jan Kowalski", PUBLISHED),
@@ -1461,7 +1466,7 @@ def test_people_with_an_entry_in_an_older_post_take_fifty_a_run(priority, capsys
     assert job.main(["--scope", "priority", "--max-uploads", "100"]) == 0
 
     sent = priority.sent()
-    assert sent[:3] == ["Anna Nowak", "Olga Sowa", "Beata Kos"]
+    assert sent[:3] == ["Anna Nowak", "Olga Skoroszyt", "Beata Kos"]
     assert sent[3:53] == [f"Osoba {i}" for i in range(1, 51)]
     assert sent[53:] == ["Jan Kowalski"]
     summary = priority.summary()
@@ -1528,7 +1533,7 @@ def test_published_pages_past_max_published_wait_and_the_pages_after_them_go(
         candidate("Olga Wilk", BOUGHT),
         candidate("Piotr Sowa", NOTED, published=True),
         candidate("Jan Kowalski", PUBLISHED),
-        candidate("Adam Kos", PUBLISHED),
+        candidate("Adam Klocz", PUBLISHED),
         candidate("Celina Lis", ON_SITE),
     ]
     priority.answers = [person("created")] + [person("updated")] * 4
@@ -2049,7 +2054,7 @@ def test_a_line_hashed_as_listed_is_hashed_again_off_its_runs_payloads(capsys):
                 ]
             ),
             f"{job.PAYLOADS_PREFIX}{part}": gzipped(
-                [before, other, holding([], "Olga Sowa")]
+                [before, other, holding([], "Olga Skoroszyt")]
             ),
         }
     )
@@ -2059,10 +2064,10 @@ def test_a_line_hashed_as_listed_is_hashed_again_off_its_runs_payloads(capsys):
     tonight = [
         build.Candidate(holding(POSTS[::-1]), PUBLISHED, None),
         build.Candidate(holding([], "Ewa Lis"), PUBLISHED, None),
-        build.Candidate(holding([], "Olga Sowa"), PUBLISHED, None),
+        build.Candidate(holding([], "Olga Skoroszyt"), PUBLISHED, None),
     ]
     planned, skipped = job.plan_priority(tonight, seen, max_new=5)
-    assert [c.payload["name"] for c in planned] == ["Olga Sowa"]
+    assert [c.payload["name"] for c in planned] == ["Olga Skoroszyt"]
     assert skipped == 2
     out = capsys.readouterr().out
     assert "Sent with the hash of the payload as listed: 2; 2 hashed again" in out
@@ -2944,7 +2949,7 @@ def test_a_group_goes_after_the_noted_out_of_a_budget_of_its_own():
     found = [
         candidate("Anna Nowak", HIRE),
         member("Beata Kos", HIRE, "skarb-panstwa"),
-        candidate("Olga Sowa", BOUGHT),
+        candidate("Olga Skoroszyt", BOUGHT),
         candidate("Piotr Lis", NOTED),
         odpis_only("Celina Bąk", tier=SEATED),
         member("Jan Mazur", LINKED, "skarb-panstwa"),
@@ -2953,7 +2958,7 @@ def test_a_group_goes_after_the_noted_out_of_a_budget_of_its_own():
         member("Iga Pawlak", LINKED, "skarb-panstwa"),
         member("Zofia Kruk", PUBLISHED, "skarb-panstwa"),
         member("Marta Sikora", ON_SITE, "skarb-panstwa"),
-        candidate("Marek Zając", ON_SITE),
+        candidate("Marek Zszywek", ON_SITE),
     ]
 
     planned, _ = job.plan_priority(
@@ -2970,7 +2975,7 @@ def test_a_group_goes_after_the_noted_out_of_a_budget_of_its_own():
         ("Anna Nowak", HIRE, ""),
         # A new hire goes ahead of every group anyway.
         ("Beata Kos", HIRE, ""),
-        ("Olga Sowa", BOUGHT, ""),
+        ("Olga Skoroszyt", BOUGHT, ""),
         ("Piotr Lis", NOTED, ""),
         ("Jan Mazur", LINKED, "skarb-panstwa"),
         ("Ewa Wilk", LINKED, "skarb-panstwa"),
@@ -2982,7 +2987,7 @@ def test_a_group_goes_after_the_noted_out_of_a_budget_of_its_own():
         ("Adam Wójcik", LINKED, ""),
         # A published page keeps the run's own cap: a reviewer's.
         ("Zofia Kruk", PUBLISHED, ""),
-        ("Marek Zając", ON_SITE, ""),
+        ("Marek Zszywek", ON_SITE, ""),
     ]
 
 
@@ -3051,7 +3056,7 @@ def test_a_group_with_no_budget_or_nobody_in_it_changes_nothing():
     found = [
         candidate("Anna Nowak", HIRE),
         odpis_only("Beata Kos", tier=HIRE),
-        candidate("Olga Sowa", BOUGHT, published=True),
+        candidate("Olga Skoroszyt", BOUGHT, published=True),
         candidate("Piotr Lis", MISSING),
         candidate("Iga Pawlak", NOTED, published=True),
         odpis_only("Celina Bąk", tier=SEATED),
@@ -3060,7 +3065,7 @@ def test_a_group_with_no_budget_or_nobody_in_it_changes_nothing():
         candidate("Adam Wójcik", LINKED),
         member("Ewa Lis", LINKED, "skarb-panstwa"),
         member("Zofia Kruk", PUBLISHED, "skarb-panstwa"),
-        candidate("Marek Zając", PUBLISHED),
+        candidate("Marek Zszywek", PUBLISHED),
         member("Marta Sikora", ON_SITE, "skarb-panstwa"),
     ]
 
@@ -3092,7 +3097,7 @@ def test_the_fill_gives_the_slots_left_to_the_people_past_their_cap_alone():
         odpis_only("Dorota Wilk", tier=SEATED),
         *[candidate(f"Osoba {i}", LINKED) for i in range(1, 6)],
         candidate("Zofia Kruk", PUBLISHED),
-        candidate("Marek Zając", PUBLISHED),
+        candidate("Marek Zszywek", PUBLISHED),
     ]
 
     def plan(fill_to: int | None, max_new: int = 50) -> list[tuple[str, bool]]:
@@ -3128,7 +3133,7 @@ def test_a_run_with_a_priority_group_says_what_it_planned_and_sent_for_it(
         member("Ewa Wilk", LINKED, "skarb-panstwa"),
         candidate("Adam Wójcik", LINKED),
         member("Marta Sikora", ON_SITE, "skarb-panstwa"),
-        candidate("Marek Zając", ON_SITE),
+        candidate("Marek Zszywek", ON_SITE),
     ]
     priority.answers = [person("created", page) for page in ("a", "b", "c")]
     priority.answers += [person("updated", "d"), person("created", "e")]
@@ -3145,7 +3150,7 @@ def test_a_run_with_a_priority_group_says_what_it_planned_and_sent_for_it(
         "Jan Mazur",
         "Marta Sikora",
         "Ewa Wilk",
-        "Marek Zając",
+        "Marek Zszywek",
     ]
     summary = priority.summary()
     assert summary["state"] == "succeeded"
@@ -3326,7 +3331,7 @@ def test_somebody_in_no_public_post_goes_only_for_their_group():
         member("Ewa Wilk", DECLARED, NO_PAGE),
         member("Iga Pawlak", DECLARED, NO_PAGE),
         member("Zofia Kruk", DECLARED, NO_PAGE),
-        candidate("Marek Zając", ON_SITE),
+        candidate("Marek Zszywek", ON_SITE),
     ]
 
     planned, _ = job.plan_priority(
@@ -3343,7 +3348,7 @@ def test_somebody_in_no_public_post_goes_only_for_their_group():
         ("Jan Mazur", LINKED, NO_PAGE),
         ("Ewa Wilk", DECLARED, NO_PAGE),
         # Past new=2: Iga Pawlak and Zofia Kruk wait, though the run has room.
-        ("Marek Zając", ON_SITE, ""),
+        ("Marek Zszywek", ON_SITE, ""),
     ]
     planned, _ = job.plan_priority(found, set(), 50, max_rejestrio_current=5)
     assert DECLARED not in [c.tier for c in planned]

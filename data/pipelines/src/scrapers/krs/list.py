@@ -149,7 +149,7 @@ def posts_held(item: dict, unknown: typing.Counter[str] | None = None) -> list[P
 
     A person turns up once per company, with every connection they have ever had
     to it listed together - and those are not all the same thing, nor all at the
-    same time. Krystyna Gryglas sat on the board of KRS 0000076251 from December
+    same time. Krystyna Makietowicz sat on one company's board from December
     2001 to August 2003 and was its prokurent for the five years after that; 6.5%
     of entries mix kinds like this, and rather more mix dates.
 

@@ -115,12 +115,12 @@ def test_a_candidacy_with_no_recorded_residence_still_has_its_region(ctx):
 SOKOLKA = "2010"
 POWIAT_KLOBUCKI = "2404"
 WOJ_SLASKIE = "24"
-# Anna Paluch's okręg 14 and the Koprzywnica namesake's okręg 33: PKW files a
-# Sejm candidacy under the województwo, małopolskie and świętokrzyskie.
+# An MP's region and her namesake's: PKW files a Sejm candidacy under the
+# województwo.
 MALOPOLSKIE = "12"
 SWIETOKRZYSKIE = "26"
 POWIAT_LIMANOWSKI = "1207"
-# Andrzej Jankowski's two 2010 candidacies, both in wielkopolskie.
+# Two powiats of one województwo, wielkopolskie.
 POWIAT_OSTROWSKI = "3017"
 LESZNO = "3063"
 
@@ -143,15 +143,15 @@ def candidacies(*rows: dict) -> pd.DataFrame:
     return pd.DataFrame([base | row for row in rows])
 
 
-def paluch(*rows: dict) -> pd.DataFrame:
+def undated(*rows: dict) -> pd.DataFrame:
     """Undated national runs of one name, as every Sejm list since 2001 is."""
     return candidacies(
         *(
             {
                 "first_name": "Anna",
-                "last_name": "Paluch",
+                "last_name": "Kartuch",
                 "middle_name": None,
-                "pkw_name": "Anna PALUCH",
+                "pkw_name": "Anna KARTUCH",
                 "birth_year": None,
                 "election_type": "sejmu",
             }
@@ -214,7 +214,7 @@ def test_each_part_keeps_the_name_and_the_birth_year(ctx):
 
 
 def test_a_namesakes_run_no_longer_takes_a_career_with_it(ctx):
-    """Anna Paluch's Sejm wins in okręg 14 against a 2023 run in okręg 33.
+    """Anna Kartuch's Sejm wins in one region against a namesake's run in another.
 
     The two 2023 runs are two places in one election, which used to empty the
     whole undated record. Split by województwo, her career in małopolskie -
@@ -223,7 +223,7 @@ def test_a_namesakes_run_no_longer_takes_a_career_with_it(ctx):
     """
     merged = people_pkw_merged(
         ctx,
-        paluch(
+        undated(
             {"teryt_candidacy": MALOPOLSKIE, "election_year": 2005},
             {"teryt_candidacy": MALOPOLSKIE, "election_year": 2019},
             {"teryt_candidacy": MALOPOLSKIE, "election_year": 2023},
@@ -255,7 +255,7 @@ def test_a_run_with_no_place_is_a_record_of_its_own(ctx):
     """
     merged = people_pkw_merged(
         ctx,
-        paluch(
+        undated(
             {"teryt_candidacy": MALOPOLSKIE, "election_year": 2023},
             {"teryt_candidacy": SWIETOKRZYSKIE, "election_year": 2023},
             {
@@ -274,7 +274,7 @@ def test_a_run_with_no_place_is_a_record_of_its_own(ctx):
 
 
 def test_two_powiats_of_one_wojewodztwo_split_by_powiat(ctx):
-    """Andrzej Jankowski in Ostrów Wielkopolski and in Leszno in 2010.
+    """One name in Ostrów Wielkopolski and in Leszno in 2010.
 
     One record for wielkopolskie would still stand in two places, so the
     województwo is split by powiat, and the sejmik run, which is in both,

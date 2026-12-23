@@ -104,8 +104,8 @@ def _name_forms(name: str) -> list[tuple[str, ...]]:
     The whole name, and for a page with a middle name the two shorter forms the
     site's `personNameKeys` links facts by: without the second word, and the
     first word with the last. A page carries every given name the register
-    knows and an article almost never does - it writes "Antoni Sikoń" about
-    Antoni Ignacy Sikoń - so indexed by the whole name alone he was found in
+    knows and an article almost never does - it writes "Antoni Atrapoń" about
+    Antoni Ignacy Atrapoń - so indexed by the whole name alone he was found in
     none of them. Several people answering to one short form are each kept or
     not by the proof that follows, as two people of one name already are; the
     judge is told a missing middle name is no reason to refuse.
@@ -456,8 +456,7 @@ def _person_krs_map() -> dict[str, set[str]]:
     The osoby only. A ``rejestrIo`` URL, ``/osoby/<n>``, is the osoba numbered
     n, and rejestr.io numbers its entries without a PESEL apart
     (`scrapers.krs.list.PERSON_TYPES`): read with them, 18 pages on 2026-10-10
-    took a stranger's company each - Rafał Duchniewski's link, 2830475, also
-    Boerre Longum's seat at 0000077982.
+    took a stranger's company each.
     """
     mapping: dict[str, set[str]] = {}
     path = Path(VERSIONED_DIR) / "person_krs" / "person_krs.jsonl"
@@ -504,8 +503,8 @@ def _load_index_and_profiles(
 
     Merged-away people are not indexed under their own id; their name is added
     as an alias of the survivor instead. The site sends readers of a duplicate
-    page to the survivor, and the two names usually differ - "Marian Uherek"
-    was merged into "Marian Antoni Uherek" - so dropping the duplicate outright
+    page to the survivor, and the two names usually differ - "Marian Makietek"
+    was merged into "Marian Antoni Makietek" - so dropping the duplicate outright
     would stop its name matching anything at all.
     """
     index = PersonNameIndex()

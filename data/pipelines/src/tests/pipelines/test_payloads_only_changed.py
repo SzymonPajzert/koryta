@@ -159,9 +159,9 @@ def test_a_new_spelling_of_a_stored_person_is_not_a_new_person():
 def test_a_middle_name_the_page_left_out_is_kept():
     """`updatedPerson` writes it in: 492 pages were made from the short form
     of a name the register also spells in full."""
-    snapshot = SiteSnapshot(nodes(person={"name": "Antoni Sikoń"}), edges())
+    snapshot = SiteSnapshot(nodes(person={"name": "Antoni Atrapoń"}), edges())
 
-    assert snapshot.changes(payload(name="Antoni Ignacy Sikoń")) == [PERSON_FIELDS]
+    assert snapshot.changes(payload(name="Antoni Ignacy Atrapoń")) == [PERSON_FIELDS]
 
 
 @pytest.mark.parametrize(
@@ -187,7 +187,7 @@ def test_the_case_of_a_page_titled_in_one_case_is_kept(stored):
     ("stored", "sent"),
     [
         # The page has more than the payload; a name is never shortened.
-        ("Antoni Ignacy Sikoń", "Antoni Sikoń"),
+        ("Antoni Ignacy Atrapoń", "Antoni Atrapoń"),
         # Another spelling, which `updatedPerson` leaves to whoever wrote the
         # page's - and which would otherwise keep the payload every night.
         ("Anna Kowalska", "Anna Maria Nowak"),
@@ -1420,8 +1420,8 @@ class TestCanonicalName:
         assert canonical_name(["Anna Kowalska", "Anna Maria Nowak"]) == "Anna Kowalska"
 
     def test_a_surname_typed_twice_is_not_a_middle_name(self):
-        assert canonical_name(["Mirosław Dywan Dywan", "Mirosław Dywan"]) == (
-            "Mirosław Dywan"
+        assert canonical_name(["Mirosław Próbniak Próbniak", "Mirosław Próbniak"]) == (
+            "Mirosław Próbniak"
         )
 
     def test_the_choice_does_not_depend_on_the_order_it_arrives_in(self):
@@ -1495,10 +1495,10 @@ class TestHyphenatedSurname:
             canonical_name(spellings) or "", surnames
         )
 
-    @pytest.mark.parametrize("surname", ["pakuła - błoch", "pakuła – błoch"])
+    @pytest.mark.parametrize("surname", ["wzorna - próbna", "wzorna – próbna"])
     def test_a_hyphen_typed_loosely_is_a_hyphen(self, surname):
-        assert hyphenate_surname("Iwona Pakuła Błoch", [surname]) == (
-            "Iwona Pakuła-Błoch"
+        assert hyphenate_surname("Iwona Wzorna Próbna", [surname]) == (
+            "Iwona Wzorna-Próbna"
         )
 
     @pytest.mark.parametrize(
@@ -1522,7 +1522,7 @@ class TestHyphenatedSurname:
         ("name", "surnames"),
         [
             # A surname no source hyphenates.
-            ("Piotr van der Coghen", ["van der coghen"]),
+            ("Piotr van der Nibylok", ["van der nibylok"]),
             ("Anna Nowak Rudnik", ["nowak rudnik", None, float("nan")]),
             # Other words than the name ends in.
             ("Anna Nowak Rudnik", ["nowak-rudnicka"]),

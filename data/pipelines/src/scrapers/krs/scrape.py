@@ -968,8 +968,8 @@ def names_by_entry(
     ``osoba`` entries, and of its ``osoba-bez-pesel`` ones.
 
     Apart, because rejestr.io numbers the two apart
-    (`scrapers.krs.list.PERSON_TYPES`): 2697087 is Grzegorz Stańczuk as an
-    osoba and Lior Cohen without a PESEL. A row without a type is an osoba:
+    (`scrapers.krs.list.PERSON_TYPES`): 9000206 is Grzegorz Nibyński as an
+    osoba and Ilan Szablonek without a PESEL. A row without a type is an osoba:
     `PeopleKRS` took no other shape until it recorded which one a row was.
     """
     osoba: dict[str, set[str]] = {}
@@ -1002,9 +1002,8 @@ def meant_without_pesel(
     Only the name can say so. On its own a link names an osoba, even one whose
     number `PeopleKRS` knows only without a PESEL: an osoba no crawled company
     lists. Of the 18 pages linking a number some entry without a PESEL has on
-    2026-10-10, 17 were named as the osoba of the number, and Maciej
-    Tuszakowski's, linking 2788562, as nobody `PeopleKRS` holds under it: that
-    is Monika Ruggli without a PESEL. Bought, a link its page's name does mean
+    2026-10-10, 17 were named as the osoba of the number, and one as nobody
+    `PeopleKRS` holds under it. Bought, a link its page's name does mean
     otherwise would be somebody else's feed.
     """
     name = first_and_last(page_name) if isinstance(page_name, str) else None
@@ -1267,15 +1266,14 @@ class ScrapeRejestrIO(Pipeline[RejestrIOQuery]):
 
         Such a feed is the osoba of that number's (`people_to_scrape`), whom
         nobody asked for, so the companies it lists are no reason to buy
-        anything. 2900081, bought 2026-10-06 for an Anna Hetman without a
-        PESEL, lists BB INVEST (0000921420), and every paid queue of 10-09/10
-        held it under person_feed; 3256221 lists 0001115997. No other feed
-        lists either. A link still vouches for its number, as it does in
-        `people_to_scrape`: an osoba no crawled company lists has no row as
-        one until its feed is read. A number an osoba of the crawl also has is
-        read as before, since its feed is that osoba's. The one such feed
-        bought for an entry without a PESEL, 2900112's, lists three companies
-        crawled already.
+        anything. One bought 2026-10-06 lists BB INVEST (0000921420), and
+        every paid queue of 10-09/10 held it under person_feed; another lists
+        0001115997. No other feed lists either. A link still vouches for its
+        number, as it does in `people_to_scrape`: an osoba no crawled company
+        lists has no row as one until its feed is read. A number an osoba of
+        the crawl also has is read as before, since its feed is that osoba's.
+        The one such feed bought for an entry without a PESEL lists three
+        companies crawled already.
         """
         osoba, without_pesel = names_by_entry(self.people.read_or_process(ctx))
         vouched = set(
@@ -1435,21 +1433,19 @@ class ScrapeRejestrIO(Pipeline[RejestrIOQuery]):
         A vote is on a page, and a page carrying a rejestr.io link says which
         entry it is - one entry is one person - so that entry alone is bought.
         Matched by the page's name instead, one vote bought every namesake
-        rejestr.io holds: four Krzysztof Owczareks for one page, and 110 of
-        the 580 entries the votes queued on 2026-10-09. None of them gets a
-        page, since the people step creates one for a rejestr.io entry only
-        as a new hire. A page without a link is still matched by name, the one
+        rejestr.io holds: four of one name for one page, and 110 of the 580
+        entries the votes queued on 2026-10-09. None of them gets a page,
+        since the people step creates one for a rejestr.io entry only as a new
+        hire. A page without a link is still matched by name, the one
         thing it has, and a reviewer tells its namesakes apart.
 
         Never to an entry without a PESEL. `/osoby/<n>` answers for the osoba
         numbered n, and rejestr.io numbers the entries without a PESEL apart
         (`scrapers.krs.list.PERSON_TYPES`), so matching one by name bought a
-        stranger's feed. Three were bought for voted pages before 2026-10-10:
-        2900081 for Anna Hetman's, 2900112 for Krystian Probierz's and 3256221
-        for Ryszard Jaśkowski's, and none of the three feeds lists the company
-        the entry sat in. Two more were a name away that day: the public pages
-        of Grzegorz Janik and Marek Beroud, without a link. A page whose link
-        and name both point at such an entry is left out as well
+        stranger's feed. Three were bought for voted pages before 2026-10-10,
+        and none of the three feeds lists the company the entry sat in. Two
+        more were a name away that day: public pages without a link. A page
+        whose link and name both point at such an entry is left out as well
         (`meant_without_pesel`), though none did that day.
         """
         self.person_reasons = {}

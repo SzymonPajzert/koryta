@@ -343,7 +343,7 @@ def test_a_page_footer_interrupting_a_person_is_not_read_as_data(people):
 
     Dropping only the first line leaves the page count as a bare number, which
     is indistinguishable from an entry cell: it landed in the value as
-    "MAREK BUDZIK 60" on a real document.
+    "MAREK ATRAPEK 60" on a real document.
     """
     sitting = find(people, "NOWAK")
     assert sitting.surname == "NOWAK"
@@ -403,7 +403,7 @@ def test_a_seat_held_by_a_body_has_a_regon_and_no_birth_date(people):
 
 
 def foreign_board(
-    identifier: str, given: str = "ZDRAVKA", surname: str = "DEMETER BUBALO"
+    identifier: str, given: str = "ZLATINA", surname: str = "NIBYTER ATRALO"
 ) -> str:
     """A board of one, whose identifier field reads `identifier`."""
     return f"""
@@ -474,8 +474,8 @@ def test_no_pesel_is_ever_carried_on_the_record(people):
 @pytest.mark.parametrize(
     ("surname", "given"),
     [
-        ("DEMETER BUBALO", f"ZDRAVKA {BOARD_CURRENT}"),
-        (f"DEMETER BUBALO {BOARD_CURRENT}", "ZDRAVKA"),
+        ("NIBYTER ATRALO", f"ZLATINA {BOARD_CURRENT}"),
+        (f"NIBYTER ATRALO {BOARD_CURRENT}", "ZLATINA"),
     ],
     ids=["given names", "surname"],
 )
@@ -485,7 +485,7 @@ def test_a_pesel_typed_into_a_name_is_taken_out_of_it(surname, given):
     record its fingerprint and birth date."""
     board = foreign_board(f"{BOARD_CURRENT}, ------", given=given, surname=surname)
     [person] = parse_people(board, krs="1", salt="s")
-    assert person.full_name == "ZDRAVKA DEMETER BUBALO"
+    assert person.full_name == "ZLATINA NIBYTER ATRALO"
     assert person.pesel_fingerprint == pesel_util.fingerprint(BOARD_CURRENT, "s")
     assert person.birth_date == "1970-02-08"
 

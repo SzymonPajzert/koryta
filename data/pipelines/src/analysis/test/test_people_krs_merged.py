@@ -79,9 +79,9 @@ def test_one_person_spelled_two_ways_is_one_row(ctx):
     merged = merge(
         ctx,
         [
-            post("7", "Marcin", "Golański", "Jerzy", A),
-            post("7", "Marcin", "Golanski", "Jerzy", B),
-            post("7", "Marcin", "Golanski", "Jerzy", C),
+            post("7", "Marcin", "Makietański", "Jerzy", A),
+            post("7", "Marcin", "Makietanski", "Jerzy", B),
+            post("7", "Marcin", "Makietanski", "Jerzy", C),
         ],
     )
 
@@ -91,7 +91,7 @@ def test_one_person_spelled_two_ways_is_one_row(ctx):
     assert list(row["rejestrio_id"]) == ["7"]
     # The entry typed without Polish letters is the copy, even outnumbering
     # the original two to one.
-    assert row["last_name"] == "golański"
+    assert row["last_name"] == "makietański"
 
 
 def test_a_namesake_keeps_his_own_row(ctx):
@@ -180,20 +180,20 @@ def by_id(merged: pd.DataFrame) -> dict[tuple[str, ...], list[str]]:
 
 
 def test_two_register_entries_are_two_people_whatever_they_are_called(ctx):
-    """The bug: Tomasz Sikora, entry 1872055, born 1973-09-04 and written with
+    """The bug: Tomasz Atrapczyk, entry 9000541, born 1973-07-30 and written with
     no middle name, was on two strangers' rows at once.
 
-    Grouped by name and birth year, his entry joined every Tomasz Sikora born
-    in 1973 that had a middle name - the biathlete born in December and
-    Tomasz Marcin, born in February - so both rows carried his id and his post.
+    Grouped by name and birth year, his entry joined every Tomasz Atrapczyk born
+    in 1973 that had a middle name - the one born in November and
+    Tomasz Marcin, born in March - so both rows carried his id and his post.
     No register entry has two birth dates, and two entries are two people.
     """
     merged = merge(
         ctx,
         [
-            post("11", "Tomasz", "Sikora", None, A, born="1973-09-04"),
-            post("12", "Tomasz", "Sikora", "Wacław", B, born="1973-12-21"),
-            post("13", "Tomasz", "Sikora", "Marcin", C, born="1973-02-26"),
+            post("11", "Tomasz", "Atrapczyk", None, A, born="1973-07-30"),
+            post("12", "Tomasz", "Atrapczyk", "Wacław", B, born="1973-11-09"),
+            post("13", "Tomasz", "Atrapczyk", "Marcin", C, born="1973-03-18"),
         ],
     )
 
@@ -207,8 +207,8 @@ def test_two_register_entries_born_the_same_day_stay_two_people(ctx):
     merged = merge(
         ctx,
         [
-            post("21", "Adam", "Wójcik", "", A, born="1954-12-24"),
-            post("22", "Adam", "Wójcik", "", B, born="1954-12-24"),
+            post("21", "Adam", "Wójcik", "", A, born="1954-08-20"),
+            post("22", "Adam", "Wójcik", "", B, born="1954-08-20"),
         ],
     )
 
@@ -251,9 +251,9 @@ def test_a_seat_two_entries_could_be_is_left_on_its_own(ctx):
     merged = merge(
         ctx,
         [
-            post("21", "Adam", "Wójcik", "", A, born="1954-12-24"),
-            post("22", "Adam", "Wójcik", "", B, born="1954-12-24"),
-            post(None, "Adam", "Wójcik", "", C, born="1954-12-24"),
+            post("21", "Adam", "Wójcik", "", A, born="1954-08-20"),
+            post("22", "Adam", "Wójcik", "", B, born="1954-08-20"),
+            post(None, "Adam", "Wójcik", "", C, born="1954-08-20"),
         ],
     )
 
@@ -334,12 +334,12 @@ def test_people_merged_never_prints_a_pesel_fingerprint(ctx, capsys):
 
 def test_people_merged_keeps_two_entries_with_one_name_and_birth_year(ctx):
     """`unique_krs` kept one row per name and birth year: of the two Tomasz
-    Sikoras born in 1973 under one name, it dropped one."""
+    Atrapczyks born in 1973 under one name, it dropped one."""
     krs = merge(
         ctx,
         [
-            post("11", "Tomasz", "Sikora", None, A, born="1973-09-04"),
-            post("12", "Tomasz", "Sikora", "Wacław", B, born="1973-12-21"),
+            post("11", "Tomasz", "Atrapczyk", None, A, born="1973-07-30"),
+            post("12", "Tomasz", "Atrapczyk", "Wacław", B, born="1973-11-09"),
         ],
     )
 

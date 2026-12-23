@@ -261,7 +261,7 @@ def test_bare_town_org_folds_for_municipal_head():
     # "burmistrz @ Kisielice" == "burmistrz @ Urząd Miejski w Kisielicach".
     a = _fact_key(
         {"fact_type": "employment", "organization": "Kisielice", "role": "burmistrz"},
-        person_name="tomasz koprowiak",
+        person_name="tomasz atrapiak",
     )
     b = _fact_key(
         {
@@ -269,7 +269,7 @@ def test_bare_town_org_folds_for_municipal_head():
             "organization": "Urząd Miejski w Kisielicach",
             "role": "burmistrz",
         },
-        person_name="tomasz koprowiak",
+        person_name="tomasz atrapiak",
     )
     assert a == b
     # A company with a non-municipal role is untouched.
@@ -839,15 +839,15 @@ def test_fact_matches_koryta_subject_for_relation():
 def test_fact_matches_koryta_past_the_middle_name_the_page_carries():
     """The page has every given name the register knows; an article has two."""
     names = {
-        "sikon": "Antoni Ignacy Sikoń",
-        "wach": "Urszula Lucyna Wach Górny",
+        "atrapon": "Antoni Ignacy Atrapoń",
+        "wzor": "Urszula Lucyna Wzór Modelak",
         "kowalska": "Anna Kowalska-Nowak",
     }
     ids = list(names)
-    sikon = employment("Antoni Sikoń", "Orlen", "prezes")
-    assert _fact_matches_koryta(sikon, "a.pl/1", ids, names)
-    wach = employment("Urszula Wach-Górny", "Rada Miasta", "radna")
-    assert _fact_matches_koryta(wach, "a.pl/1", ids, names)
+    atrapon = employment("Antoni Atrapoń", "Orlen", "prezes")
+    assert _fact_matches_koryta(atrapon, "a.pl/1", ids, names)
+    wzor = employment("Urszula Wzór-Modelak", "Rada Miasta", "radna")
+    assert _fact_matches_koryta(wzor, "a.pl/1", ids, names)
     # A hyphenated surname is never cut in half.
     nowak = employment("Anna Nowak", "Orlen", "prezes")
     assert not _fact_matches_koryta(nowak, "a.pl/1", ids, names)
@@ -896,12 +896,12 @@ def test_fact_key_name_only_matches_name_key_without_id():
 def test_fact_key_name_only_relation_uses_subject():
     fact = {
         "fact_type": "personal_relation",
-        "subject": "Barbara Gieroń",
+        "subject": "Barbara Wzorcoń",
         "object": "Łukasz",
         "relation": "matka",
     }
     assert _fact_key_name_only(fact) == _fact_key(
-        fact, person_name="barbara gieroń", person_id=""
+        fact, person_name="barbara wzorcoń", person_id=""
     )
 
 

@@ -197,14 +197,13 @@ def test_a_page_stores_its_register_entry_s_birth_date(site, register, within_bu
     """
     # 9 on the 2026-10-25 export against that night's person_krs_combined, the
     # same 9 as on 10-24 (4 published on both days):
-    # Nadbereżny 0X7979cKKZjvbn8eVlA2 (1985-05-12, the register 05-21) and
-    # Prządka 7bO5InrOtNrgV3dOTTh1 (1962 for 1969), typed on 10-19 and 10-21;
-    # Marszałek ODCjdfkn5xpC7SF13zis and Sobolewska sJpYDxkYqXYaWUTO2p8X, typed
-    # with the month off; Brodziak-Cisak 5lKDCByJCTLePHRAYIKH, made by hand; and
-    # Miłosz 73sYeefSoL6z6TKDjil1, Grzegorczyk E5qr4a7lr3esvSaBu6Ks, Pawlicki
-    # oJjR5rI7QQyXbULpAI6t and Konarski PdPDfZ4uDW0boJuABV2r, from uploads of
-    # 09-13 to 10-06. Goes down as reviewers correct the dates or the links,
-    # and up with a typo.
+    # 0X7979cKKZjvbn8eVlA2 (1985-05-12, the register 05-21) and
+    # 7bO5InrOtNrgV3dOTTh1 (1962 for 1969), typed on 10-19 and 10-21;
+    # ODCjdfkn5xpC7SF13zis and sJpYDxkYqXYaWUTO2p8X, typed with the month off;
+    # 5lKDCByJCTLePHRAYIKH, made by hand; and 73sYeefSoL6z6TKDjil1,
+    # E5qr4a7lr3esvSaBu6Ks, oJjR5rI7QQyXbULpAI6t and PdPDfZ4uDW0boJuABV2r, from
+    # uploads of 09-13 to 10-06. Goes down as reviewers correct the dates or the
+    # links, and up with a typo.
     KNOWN_CONTRADICTED = 9
 
     contradicted = contradicted_birth_dates(site, register)

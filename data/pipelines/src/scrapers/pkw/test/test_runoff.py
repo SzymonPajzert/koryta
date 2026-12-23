@@ -33,17 +33,17 @@ def test_the_2024_run_off_says_who_won_the_first_rounds_candidacy():
                     FIRST_ROUND,
                     ["Prezydent Miasta Poznania", "CZERWIŃSKI Zbigniew"]
                     + ["64", "306401", "Nie", "Tak"],
-                    ["Prezydent Miasta Poznania", "GARCZEWSKI Łukasz"]
+                    ["Prezydent Miasta Poznania", "MAKIETEWSKI Łukasz"]
                     + ["40", "306401", "Nie", "Nie"],
                     ["Prezydent Miasta Poznania", "JAŚKOWIAK Jacek"]
                     + ["61", "306401", "Nie", "Tak"],
                     ["Prezydent Miasta Bolesławiec", "ROMAN Piotr"]
                     + ["62", "020101", "Tak", "Nie"],
-                    # Staniszewski went through and withdrew, so the run-off
+                    # Szkicalski went through and withdrew, so the run-off
                     # was a vote for or against Dorobek alone.
                     ["Burmistrz Miasta i Gminy Bodzanów", "DOROBEK Jarosław"]
                     + ["57", "141902", "Nie", "Tak"],
-                    ["Burmistrz Miasta i Gminy Bodzanów", "STANISZEWSKI Jerzy Maciej"]
+                    ["Burmistrz Miasta i Gminy Bodzanów", "SZKICALSKI Jerzy Maciej"]
                     + ["70", "141902", "Nie", "Tak"],
                 )
             },
@@ -67,11 +67,11 @@ def test_the_2024_run_off_says_who_won_the_first_rounds_candidacy():
     # One row a candidacy, the run-off's on the first round's.
     assert [(p.last_name, p.candidacy_success) for p in people] == [
         ("CZERWIŃSKI", "FALSE"),
-        ("GARCZEWSKI", "FALSE"),
+        ("MAKIETEWSKI", "FALSE"),
         ("JAŚKOWIAK", "TRUE"),
         ("ROMAN", "TRUE"),
         ("DOROBEK", "TRUE"),
-        ("STANISZEWSKI", "FALSE"),
+        ("SZKICALSKI", "FALSE"),
     ]
 
     # `--limit` cuts the candidacies, not each file: Bodzanów's run-off, first
@@ -81,7 +81,7 @@ def test_the_2024_run_off_says_who_won_the_first_rounds_candidacy():
 
     assert [(p.last_name, p.candidacy_success) for p in people] == [
         ("CZERWIŃSKI", "FALSE"),
-        ("GARCZEWSKI", "FALSE"),
+        ("MAKIETEWSKI", "FALSE"),
         ("JAŚKOWIAK", "TRUE"),
     ]
 
