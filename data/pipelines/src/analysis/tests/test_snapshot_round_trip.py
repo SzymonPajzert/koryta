@@ -24,6 +24,7 @@ from analysis.payloads.site import (
     ENRICHED_CANDIDACY,
     NEW_SEAT,
     SiteSnapshot,
+    describing,
 )
 from entities.composite import Person
 from scrapers.koryta.download import KorytaEdges, KorytaExport, KorytaNodes
@@ -114,8 +115,8 @@ def test_a_page_already_saying_what_the_payload_says_is_not_news(tmp_path, name)
 def test_every_edge_field_the_comparison_reads_is_exported():
     read = {
         name
-        for rules in EDGE_SEMANTICS.values()
-        for name in (*rules.discriminators, *rules.annotations)
+        for edge_type, rules in EDGE_SEMANTICS.items()
+        for name in (*rules.discriminators, *describing(edge_type))
     }
 
     assert read <= set(KorytaEdges.fields)
@@ -143,6 +144,35 @@ def test_a_stored_result_is_read_as_the_ingest_reads_it(tmp_path, elected, expec
     snapshot = SiteSnapshot(nodes, stored)
 
     assert snapshot.changes(payload(elections=[WON])) == expected
+
+
+STATED = {
+    "party_member": "członek partii politycznej: Polskie Stronnictwo Ludowe",
+    "member_parties": ["PSL"],
+    "supported_by": "Polskie Stronnictwo Ludowe, Polska 2050 Szymona Hołowni",
+    "backing_parties": ["PSL", "Polska 2050"],
+}
+
+
+@pytest.mark.parametrize(
+    ("stored", "expected"),
+    [
+        (STATED, []),
+        ({}, [ENRICHED_CANDIDACY]),
+        # Another reading of PKW's words, which replaces the stored one.
+        (dict(STATED, backing_parties=["PSL"]), [ENRICHED_CANDIDACY]),
+    ],
+)
+def test_pkw_s_statements_are_read_as_the_ingest_reads_them(tmp_path, stored, expected):
+    """The lists among them have to come back as lists, not as their text."""
+    edges = through_the_export(
+        [dict(STORED_CANDIDACY, **stored), OTHER_EDGE], KorytaEdges, tmp_path
+    )
+    nodes = through_the_export([PERSON, REGION], KorytaNodes, tmp_path)
+    snapshot = SiteSnapshot(nodes, edges)
+
+    candidacy = {k: v for k, v in WON.items() if k != "elected"}
+    assert snapshot.changes(payload(elections=[candidacy | STATED])) == expected
 
 
 COMPANY = {"id": "place-1", "type": "place", "name": "KARR", "krsNumber": "0000073772"}
