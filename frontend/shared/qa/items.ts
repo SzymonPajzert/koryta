@@ -132,6 +132,7 @@ export { default as komentarz_nie_kasuje_oceny_faktu } from "./items/komentarz-n
 export { default as komisja_rewizyjna_zamiast_rady_nadzorczej } from "./items/komisja-rewizyjna-zamiast-rady-nadzorczej";
 export { default as koniec_mandatu } from "./items/koniec-mandatu";
 export { default as koryta_2026_w_liczbach } from "./items/koryta-2026-w-liczbach";
+export { default as krotkie_strony_od_gory_ekranu } from "./items/krotkie-strony-od-gory-ekranu";
 export { default as krotsze_id_rewizji } from "./items/krotsze-id-rewizji";
 export { default as krotsze_wiersze_powiazan_na_telefonie } from "./items/krotsze-wiersze-powiazan-na-telefonie";
 export { default as kto_kogo_zastapil } from "./items/kto-kogo-zastapil";
