@@ -317,8 +317,21 @@ service cloud.firestore {
           && data.categoryVotes.values().hasOnly([-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5]);
     }
 
+    // A reader reads their own votes and nobody else's. What everybody's come
+    // to is on the page (`stats.votes`), which /api answers with. The
+    // datascience group reads the scoring models', to replace them.
     match /votes/{voteId} {
-      allow read: if true;
+      // `useVotes` asks for the reader's vote on a page whether there is one or
+      // not. One that is not there says whose it would be by its id alone.
+      allow get: if request.auth != null
+          && (request.auth.token.datascience == true
+              || (resource == null
+                  ? voteId.matches('.*_' + request.auth.uid)
+                  : resource.data.userUid == request.auth.uid));
+      allow list: if request.auth != null
+          && (request.auth.token.datascience == true
+              || resource.data.userUid == request.auth.uid);
+
       allow create, update: if request.auth != null
           && isOwnVote(voteId, request.resource.data, request.auth.uid)
           && isSaneVote(request.resource.data);
