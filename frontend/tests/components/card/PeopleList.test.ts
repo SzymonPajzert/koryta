@@ -4,6 +4,7 @@ import { ref, type Ref } from "vue";
 import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
+import { useListWithStats } from "~/composables/entity/listWithStats";
 import PeopleList from "../../../app/components/card/PeopleList.vue";
 
 const vuetify = createVuetify({ components, directives });
@@ -85,6 +86,27 @@ describe("CardPeopleList", () => {
 
     expect(wrapper.text()).not.toContain("powiąza");
     listResult.pending.value = false;
+  });
+
+  it("opens the table on the powiat in the order the card lists it", async () => {
+    listResult.tableItems.value = [
+      { id: "a", name: "Jan Kowalski", experience: 4 },
+    ];
+    listResult.totalItems.value = 1;
+
+    const wrapper = mountCard();
+    await flushPromises();
+
+    const [query] = vi.mocked(useListWithStats).mock.lastCall!;
+    const { sortBy, sortDesc } = query.value;
+    expect(sortBy).toBe("experience");
+    const row = wrapper
+      .findAllComponents(components.VListItem)
+      .find((item) => item.props("title") === "Zobacz cały region");
+    expect(row!.props("to")).toEqual({
+      path: "/eksploruj/tabela",
+      query: { teryt: "1411", sortBy, sortDesc },
+    });
   });
 
   it("lets the reader unpick the powiat from its header", async () => {

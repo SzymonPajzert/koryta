@@ -44,7 +44,13 @@
       link
       title="Zobacz cały region"
       :subtitle="totalLabel"
-      :to="`/eksploruj/tabela?teryt=${String(props.region.teryt).padStart(4, '0')}`"
+      :to="{
+        path: '/eksploruj/tabela',
+        query: {
+          teryt: String(props.region.teryt).padStart(4, '0'),
+          ...LONGEST_WORK_FIRST,
+        },
+      }"
     >
       <template #append>
         <v-icon
@@ -99,14 +105,17 @@ function subtitle(person: Partial<PersonRich>) {
   return "";
 }
 
+/** The order of the card's rows, and of the table its last row opens, which
+ * otherwise lists the same powiat in the database's own order. */
+const LONGEST_WORK_FIRST = { sortBy: "experience", sortDesc: "true" } as const;
+
 const apiQuery = computed(() => {
   return {
     type: "person",
     limit: 9,
     page: 1,
     teryt: props.region?.id ? props.region.id : undefined,
-    sortBy: "experience",
-    sortDesc: "true",
+    ...LONGEST_WORK_FIRST,
   } as Query;
 });
 

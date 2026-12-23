@@ -228,7 +228,7 @@
             v-bind="activatorProps"
             variant="text"
             size="small"
-            class="text-none flex-shrink-0"
+            class="text-none flex-shrink-0 tabela-query-bar__sort"
             :aria-label="sortKey ? `Sortowanie: ${sortLabel}` : 'Sortowanie'"
             :prepend-icon="mdiSort"
             :append-icon="sortArrow"
@@ -912,6 +912,14 @@ function clearAll() {
   }
   .tabela-query-bar__rail:not(:has(.v-chip)) {
     padding-bottom: 0;
+  }
+  /* So that „Filtry (1)”, „1112 osób” and „Lata pracy”, what a region's link
+     opens on, share one line from a 360px phone up. */
+  .tabela-query-bar__main {
+    column-gap: 4px !important;
+  }
+  .tabela-query-bar__sort {
+    padding-inline: 8px 0;
   }
   .tabela-query-bar__count {
     min-width: 0;
