@@ -11,9 +11,10 @@ import { withoutInternalFields } from "../../server/utils/revisions";
 import { reportRemaining } from "./remaining";
 
 /**
- * Take off the published pages the party that only a joint list gave them,
- * where the person's own record names the other partner (decision on
- * 2026-12-09; `list_parties` in data/pipelines/src/analysis/payloads/person.py).
+ * Take off the pages, drafts too (decision on 2026-12-23), the party that only
+ * a joint list gave them, where the person's own record names the other
+ * partner (decision on 2026-12-09; `list_parties` in
+ * data/pipelines/src/analysis/payloads/person.py).
  *
  * The import never takes a party off a page (`partiesAfterImport` in
  * shared/partyFloor.ts), so the pages up already keep both. Run this only once
@@ -29,8 +30,9 @@ import { reportRemaining } from "./remaining";
  * and one that does not hold the partner its record names yet, which would be
  * left with neither until the night adds it.
  *
- * Each page gets a revision, approved as written, as the ingest files the
- * parties it learns on a live page.
+ * Each page gets a revision, as the ingest files the parties it learns: on a
+ * live page approved as written, on a draft waiting, as the version that
+ * publishing it approves.
  *
  * Usage, against the running dev:prod-data emulator:
  *   npx tsx scripts/migrate/narrow-joint-list-parties.ts            # dry run
@@ -193,6 +195,8 @@ type Plan = {
   drop: string[];
 };
 
+const isUp = ({ doc }: Plan) => doc.get("published") === true;
+
 async function main() {
   const isProd = process.argv.includes("--prod");
   const commit = process.argv.includes("--commit");
@@ -213,7 +217,6 @@ async function main() {
   const people = await db
     .collection("nodes")
     .where("type", "==", "person")
-    .where("published", "==", true)
     .get();
   // A removed or merged page is not a page, whatever its flag says.
   const live = people.docs.filter(
@@ -268,8 +271,9 @@ async function main() {
     for (const party of drop) byParty.set(party, (byParty.get(party) ?? 0) + 1);
   }
   console.log(
-    `${live.length} published person page(s). ${due.length} hold a party ` +
-      `only a joint list gives: ${commit ? "taking" : "would take"} off ` +
+    `${live.length} person page(s). ${due.length} hold a party only a joint ` +
+      `list gives, ${due.filter(isUp).length} of them published: ` +
+      `${commit ? "taking" : "would take"} off ` +
       [...byParty].map(([party, n]) => `${party} ${n}`).join(", ") +
       ".",
   );
@@ -304,7 +308,8 @@ async function main() {
 
   let batch = db.batch();
   let pending = 0;
-  for (const { doc, stored, drop } of due) {
+  for (const plan of due) {
+    const { doc, stored, drop } = plan;
     const data = doc.data() ?? {};
     const fields = withOwnParties(
       data,
@@ -312,6 +317,7 @@ async function main() {
     );
     const now = Timestamp.now();
     const revisionRef = db.collection("revisions").doc();
+    const settled = isUp(plan) || !!data.revision_id;
     batch.set(revisionRef, {
       node_id: doc.id,
       collection: "nodes",
@@ -319,9 +325,9 @@ async function main() {
       update_time: now,
       update_user: AUTHOR,
       update_automatic: true,
-      status: "approved",
-      review_user: AUTHOR,
-      review_time: now,
+      ...(settled
+        ? { status: "approved", review_user: AUTHOR, review_time: now }
+        : { status: "pending" }),
     });
     batch.update(
       doc.ref,
