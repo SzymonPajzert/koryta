@@ -73,12 +73,13 @@ test("the oldest article is reachable from the pager", async ({ page }) => {
 
   // The count comes from the server rather than from the length of one fetch,
   // so the footer knows about every article and not just the first hundred.
-  // Read as the last number in "1-50 of 119" instead of matched against a
+  // Read as the last number in "1-50 z 119" instead of matched against a
   // total, because the other /zrodla specs seed rows of their own.
   const info = await page
     .locator(".v-data-table-footer__info")
     .first()
     .innerText();
+  expect(info.trim()).toMatch(/^1-50 z \d+$/);
   const total = Number(info.match(/(\d+)\D*$/)?.[1]);
   expect(total).toBeGreaterThanOrEqual(COUNT);
 

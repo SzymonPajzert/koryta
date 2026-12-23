@@ -151,9 +151,7 @@
            and keeps every filter readable, which is the whole job of a chip
            that stands in for a control the reader can no longer see. -->
       <div class="d-flex flex-wrap align-center ga-1 tabela-query-bar__rail">
-        <!-- `close-label` because VChip names its x „Close”, in English,
-             whatever the page is written in: the default is a Vuetify locale
-             key and this app ships no Polish translation for it. Spelled out
+        <!-- `close-label` because VChip calls every x „Zamknij”. Spelled out
              per chip so a screen reader, and an e2e locator, can say which of
              six filters is about to go.
 

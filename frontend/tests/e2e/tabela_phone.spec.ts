@@ -111,7 +111,7 @@ test.describe("the table on a phone", () => {
     // filtrów”, not a weaker assertion: „one tap away” is the report it exists
     // for.
     //
-    // Exact: the autocomplete also renders a "Clear Partia" icon button, and
+    // Exact: the autocomplete also renders a „Wyczyść Partia” icon button, and
     // a loose match picks up both.
     const party = page.getByLabel("Partia", { exact: true });
     await expect(party).toBeHidden();

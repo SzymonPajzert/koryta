@@ -162,6 +162,7 @@
         :items="sortedArticles"
         :items-length="articleCount"
         :items-per-page-options="[25, 50, 100]"
+        items-per-page-text="Wierszy na stronę:"
         mobile-breakpoint="md"
         hover
       >

@@ -272,6 +272,9 @@ export default defineNuxtConfig({
       importComposables: false,
     },
     vuetifyOptions: {
+      // The words Vuetify has of its own: pagers, clear buttons, empty lists.
+      locale: { locale: "pl" },
+      localeMessages: ["pl"],
       icons: {
         defaultSet: "mdi-svg",
       },

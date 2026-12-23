@@ -168,8 +168,8 @@ const rows = computed(() =>
   ),
 );
 
-/** The most rows drawn at once. One page, without the table's own pager -
- * which speaks English - and the rarest queries are the least worth reading. */
+/** The most rows drawn at once. One page, without the table's own pager: the
+ * rarest queries are the least worth reading. */
 const MAX_ROWS = 300;
 const shownRows = computed(() => rows.value.slice(0, MAX_ROWS));
 

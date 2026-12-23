@@ -124,8 +124,7 @@
            na przejrzenie wszystkiego” - and from a phone, where 24 cards stood
            one under another: „max 6 było i dalej już strony, inaczej ciężko
            dojść do sekcji dyskusja”. Below the lines, where a reader who got
-           to the end of a page is. The labels are Polish by hand: this app
-           gives Vuetify no locale, and its own would read „Go to page 2”. -->
+           to the end of a page is. -->
       <v-pagination
         v-if="pageCount > 1"
         :model-value="currentPage"
