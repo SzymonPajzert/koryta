@@ -6,6 +6,7 @@ import {
 import { getApp } from "firebase-admin/app";
 import { editorFreshCachedEventHandler } from "~~/server/utils/handlers";
 import { fetchEdgeEndpointNodes } from "~~/server/utils/edgeNodes";
+import { postScanIsCut } from "~~/server/utils/postScan";
 import { storedAggregate } from "~~/server/utils/storedAggregate";
 import { asArray, pageIsPublic } from "~~/shared/model";
 import { displayRole, postIsPaid, unpaidSeats } from "~~/shared/companyBodies";
@@ -119,9 +120,6 @@ const WINDOW_DAYS = 30;
 
 /** How many edges to read per round trip while scanning. */
 const SCAN_PAGE = 500;
-
-/** The most edge documents one computation will read. */
-const MAX_SCAN = 20000;
 
 /** The node fields this endpoint reads.
  *
@@ -299,7 +297,8 @@ async function countMilestones(
       edges.push(edge);
     }
 
-    if (snap.size < SCAN_PAGE || scanned >= MAX_SCAN) break;
+    if (snap.size < SCAN_PAGE || postScanIsCut("serviceMilestones", scanned))
+      break;
   }
 
   const nodes = await fetchEdgeEndpointNodes(db, edges, NODE_FIELDS);
