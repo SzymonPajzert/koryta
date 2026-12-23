@@ -283,9 +283,10 @@ async function seedDatabase() {
   }
 
   // The seeded reader has answered the mail question already - no to both
-  // topics - so the one-time prompt signed-in readers are asked it in
-  // (components/mail/OptInPrompt.vue) stays out of every screenshot and spec
-  // that signs in as them. mail_campaign.spec.ts asks a fresh account instead.
+  // topics - so the question a sign-in asks
+  // (components/mail/NewsletterQuestion.vue) stays out of every screenshot and
+  // spec that signs in as them. newsletter_question.spec.ts asks fresh
+  // accounts instead.
   batch.set(
     db.collection("users").doc("test-user"),
     { newsletter: { callsToAction: false, recentPeople: false } },

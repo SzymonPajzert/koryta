@@ -156,8 +156,8 @@ if (auth) {
 const { due, whenKnown } = useNewsletterQuestion();
 const newsletterNote = ref<string | null>(null);
 /** Gives up waiting for `due` after a while, so a document that never loads
- * leaves the reader at the greeting rather than at a spinner; the layout's
- * card asks them later. */
+ * leaves the reader at the greeting rather than at a spinner; their next
+ * sign-in asks them. */
 const stopWaiting = ref(false);
 watch(
   user,

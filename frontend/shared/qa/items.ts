@@ -150,6 +150,7 @@ export { default as model_posada_w_miejscu_kandydowania } from "./items/model-po
 export { default as my_contributions } from "./items/my-contributions";
 export { default as nazwisko_dwuczlonowe_z_lacznikiem } from "./items/nazwisko-dwuczlonowe-z-lacznikiem";
 export { default as newsletter_bez_konta } from "./items/newsletter-bez-konta";
+export { default as newsletter_bez_okienka_w_rogu } from "./items/newsletter-bez-okienka-w-rogu";
 export { default as newsletter_pytanie_przy_logowaniu } from "./items/newsletter-pytanie-przy-logowaniu";
 export { default as noc_dodaje_firmy_przed_osobami } from "./items/noc-dodaje-firmy-przed-osobami";
 export { default as noc_wysyla_zmiany_firm } from "./items/noc-wysyla-zmiany-firm";

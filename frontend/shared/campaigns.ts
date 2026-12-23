@@ -64,9 +64,9 @@ export type MailPreferences = {
   teamMail?: boolean;
 };
 
-/** Whether a reader has answered the mail question - on /profil or in the
- * prompt the layout shows - with either answer. Any stored newsletter choice
- * counts: somebody who switched both topics off has answered too. */
+/** Whether a reader has answered the mail question - after a sign-in or on
+ * /profil - with either answer. Any stored newsletter choice counts: somebody
+ * who switched both topics off has answered too. */
 export function mailPromptAnswered(
   config: { newsletter?: unknown } | null | undefined,
 ): boolean {
@@ -74,16 +74,18 @@ export function mailPromptAnswered(
 }
 
 /** Where the newsletter question is put to a reader: right after they create
- * an account, right after they sign in (on /login or in the sign-in dialog),
- * or in the card the layout shows to a signed-in reader nobody has asked yet.
- * Plausible's `where` on the mail-prompt goals. */
-export const newsletterAskPlaces = ["signup", "login", "prompt"] as const;
+ * an account, or right after they sign in, on /login or in the sign-in
+ * dialog. Plausible's `where` on the mail-prompt goals. */
+export const newsletterAskPlaces = ["signup", "login"] as const;
 
 export type NewsletterAskPlace = (typeof newsletterAskPlaces)[number];
 
 /** Every way the newsletter topics of an account change: an answer to the
- * question, a switch on /profil, or the link in a campaign's footer. */
-export type NewsletterChangeVia = NewsletterAskPlace | "profil" | "wypisz";
+ * question, a switch on /profil, or the link in a campaign's footer. `prompt`
+ * is only on older answers, from the card taken off the corner of the page
+ * (decision on 2026-12-23). */
+export type NewsletterChangeVia =
+  NewsletterAskPlace | "prompt" | "profil" | "wypisz";
 
 /** When and how the topics last changed, stored beside them as
  * `users/{uid}.newsletterUpdated`, so that a consent can be shown to have been
@@ -520,8 +522,8 @@ function communityLines(stats: CommunityStats | null): string[] {
 }
 
 /** Why the reader is getting the message: the footer has to say. An account
- * can have said yes at sign-in, in the corner card or on /profil, so the line
- * names the account rather than any one of those places. */
+ * can have said yes at sign-in or on /profil, so the line names the account
+ * rather than either place. */
 function reasonLine(
   via: "optedIn" | "team",
   topic: CampaignTopic,

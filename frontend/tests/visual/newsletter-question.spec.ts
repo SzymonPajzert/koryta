@@ -10,8 +10,8 @@ import { waitForLoginFormHydrated } from "../e2e/helpers/login";
 
 /** The newsletter question (components/mail/NewsletterQuestion.vue) where it
  * is put to a reader: on /login right after creating an account or signing
- * in, in the sign-in dialog the header opens, and in the corner card a later
- * visit gets; then the /profil card that manages the answer.
+ * in, and in the sign-in dialog the header opens; then the /profil card that
+ * manages the answer.
  *
  * Every account here is made for its project, with a fixed address and name,
  * and made again on every run, so the question is always due and the
@@ -192,14 +192,3 @@ test(
     await expectProfileCard(page, "newsletter-profil-niepotwierdzony.png");
   },
 );
-
-test("newsletter-w-rogu", async ({ page }, testInfo) => {
-  test.setTimeout(180_000);
-  const user = await freshAccount(address("ola", testInfo), "Ola Wiśniewska");
-  await signInOnLoginPage(page, user);
-  // Leaves without answering; the next page asks in the corner.
-  await page.goto("/o-nas", { waitUntil: "domcontentloaded" });
-  const card = page.locator("[data-mail-opt-in]");
-  await expect(card).toBeVisible({ timeout: 30_000 });
-  await expect(card).toHaveScreenshot("newsletter-w-rogu.png");
-});

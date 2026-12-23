@@ -287,7 +287,6 @@
       :style="footerWaiting ? { visibility: 'hidden' } : undefined"
     />
     <FeedbackLauncher />
-    <MailOptInPrompt />
   </v-main>
 </template>
 

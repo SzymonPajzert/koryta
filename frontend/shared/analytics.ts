@@ -297,7 +297,7 @@ export const GOALS = {
   // that ask grows it, and whether mail brings anybody back.
   "mail-prompt:shown": {
     description:
-      "A signed-in reader who never answered was asked whether they want the newsletter. `where` is `signup` (right after creating an account), `login` (right after signing in, on /login or in the sign-in dialog) or `prompt` (the card the layout shows later). The denominator for `mail-prompt:answer`.",
+      "A signed-in reader who never answered was asked whether they want the newsletter. `where` is `signup` (right after creating an account) or `login` (right after signing in, on /login or in the sign-in dialog); until the decision on 2026-12-23 also `prompt`, a card in the corner of the page. The denominator for `mail-prompt:answer`.",
     props: ["where"],
     // Shown because a page loaded, not because the reader did anything.
     passive: true,

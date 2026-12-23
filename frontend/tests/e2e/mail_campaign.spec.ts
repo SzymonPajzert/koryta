@@ -1,6 +1,5 @@
 import { test, expect } from "@playwright/test";
 import { logIn, USERS } from "./helpers/auth";
-import { waitForLoginFormHydrated } from "./helpers/login";
 import { initializeApp, getApps, getApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
 import type { Firestore } from "firebase-admin/firestore";
@@ -39,7 +38,7 @@ async function account(
       .doc(uid)
       .set({ newsletter: options.newsletter });
   }
-  return { uid, email, password: "password123" };
+  return { uid, email };
 }
 
 test.describe("Campaign mail", () => {
@@ -128,48 +127,5 @@ test.describe("Campaign mail", () => {
     expect(user.data()?.newsletter?.callsToAction).toBe(false);
     const after = await db.collection("mailCampaigns").doc(campaignId).get();
     expect(after.data()?.unsubscribed).toEqual([reader.uid]);
-  });
-
-  test("a reader who walks away from the question is asked once more, in the corner", async ({
-    page,
-  }) => {
-    test.setTimeout(240_000);
-    const stamp = Date.now() + 1;
-    const db = adminDb();
-    const reader = await account(stamp, "asked", { emailVerified: true });
-
-    await page.goto("/login?redirect=%2Fpomoc", {
-      waitUntil: "domcontentloaded",
-    });
-    await waitForLoginFormHydrated(page);
-    await page.locator("input#email").fill(reader.email);
-    await page.locator("input#password").fill(reader.password);
-    await page.locator('button[type="submit"]').click({ force: true });
-
-    // /login asks first; the reader leaves without answering.
-    await expect(page.locator("[data-newsletter-question]")).toBeVisible({
-      timeout: 30_000,
-    });
-    await page.goto("/pomoc", { waitUntil: "domcontentloaded" });
-
-    const prompt = page.locator("[data-mail-opt-in]");
-    await expect(prompt).toBeVisible({ timeout: 30_000 });
-    await prompt.locator("[data-newsletter-yes]").click();
-    await expect(prompt).toBeHidden();
-
-    await expect(async () => {
-      const user = await db.collection("users").doc(reader.uid).get();
-      expect(user.data()?.newsletter).toEqual({
-        callsToAction: true,
-        recentPeople: true,
-      });
-      expect(user.data()?.newsletterUpdated?.via).toBe("prompt");
-    }).toPass({ timeout: 30_000 });
-
-    // Answered is answered: a reload does not ask again.
-    await page.reload({ waitUntil: "domcontentloaded" });
-    await expect(page.locator("main")).toBeVisible();
-    await page.waitForTimeout(3_000);
-    await expect(prompt).toHaveCount(0);
   });
 });

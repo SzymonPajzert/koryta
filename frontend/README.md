@@ -396,8 +396,8 @@ accounts: the pilot first, then everybody else. The rules are in
 
 - **Who can get one** — an administrator, as a message to the team, unless they
   switched "Wiadomości dla zespołu" off on `/profil`; anybody else only if they
-  switched the campaign's topic on, on `/profil` or in the one-time prompt
-  signed-in readers are shown (`components/mail/OptInPrompt.vue`). Confirmed
+  switched the campaign's topic on, on `/profil` or in the question asked right
+  after signing in (`components/mail/NewsletterQuestion.vue`). Confirmed
   addresses only, as for notifications. The server decides this again for each
   recipient before queueing: the page's checkboxes are a suggestion.
 - **Once per person** - each message is `mail/campaign_<id>_<uid>`, written in
