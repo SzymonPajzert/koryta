@@ -476,5 +476,66 @@ describe("api/edges/successions unpublished holders", () => {
     expect(bob).toMatchObject({ parties: ["PiS"], published: false });
     expect(bob?.partyHidden).toBeUndefined();
     expect(current.map((post) => post.personName)).toContain("Dan Dopisany");
+    expect(current.map((post) => post.personName)).not.toContain(
+      "Fil Usunięty",
+    );
+  });
+});
+
+/** The person's side of a handover: whoever is asked about is held to the same
+ * rule as the neighbour, or a draft's posts go out beside a published
+ * neighbour's party. */
+describe("api/edges/successions of a page the reader may not open", () => {
+  const posts = async () => await call<PersonSuccessions>({ personId: "anna" });
+
+  beforeEach(() => {
+    vi.clearAllMocks();
+    reader.signedIn = false;
+    nodes = {
+      anna: { name: "Anna Nowak", type: "person", published: false },
+      jan: {
+        name: "Jan Kowalski",
+        type: "person",
+        published: true,
+        parties: ["PiS"],
+      },
+      szpital: { name: "Szpital", type: "place", published: true },
+    };
+    edges = {
+      e1: seat({
+        source: "jan",
+        start_date: "2018-01-01",
+        end_date: "2021-01-01",
+      }),
+      e2: seat({ source: "anna", start_date: "2021-01-01", end_date: null }),
+    };
+  });
+
+  it("answers nothing about a draft to a logged out reader", async () => {
+    expect(await posts()).toEqual({ posts: [], hidden: 0 });
+  });
+
+  it("answers a signed in reader about a draft", async () => {
+    reader.signedIn = true;
+
+    expect((await posts()).posts[0]?.predecessor).toMatchObject({
+      personName: "Jan Kowalski",
+      parties: ["PiS"],
+    });
+  });
+
+  it("answers nobody about a removed page", async () => {
+    nodes.anna = { ...nodes.anna, published: true, deleted: true };
+    for (const signedIn of [false, true]) {
+      reader.signedIn = signedIn;
+      expect(await posts()).toEqual({ posts: [], hidden: 0 });
+    }
+  });
+
+  it("answers nobody about an id that names no page", async () => {
+    delete nodes.anna;
+    reader.signedIn = true;
+
+    expect(await posts()).toEqual({ posts: [], hidden: 0 });
   });
 });
