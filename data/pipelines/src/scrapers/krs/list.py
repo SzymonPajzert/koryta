@@ -483,6 +483,10 @@ BECAME_PUBLIC: dict[str, str] = {
 #: shareholder of a spółka akcyjna.
 OWNER_ROLES = ("wspolnik", "jedyny_akcjonariusz")
 
+#: Who runs an SPZOZ, as an odpis pełny titles them, and nobody else: all 1,201
+#: bodies on file with a form and such an organ are SPZOZ (2026-12-23).
+SPZOZ_MANAGER = r"KIEROWNIK (?:SAMODZIELNEGO )?PUBLICZNEGO\b"
+
 #: `CompaniesKRS`'s sources that only a machine with the PESEL key builds, read
 #: by `process` itself - see `CompaniesKRS.preprocess_sources`.
 ODPIS_SOURCES = ("odpis_seats", "odpis_entries")
@@ -913,6 +917,33 @@ class CompaniesKRS(Pipeline[KrsCompany]):
                 found.add(krs)
         return len(found)
 
+    def add_hospitals_on_file(self, seats: DataFrame) -> int:
+        """Mark public each SPZOZ that only its odpis pełny on file tells for one.
+
+        Only a public body can set one up (art. 6 ustawy o działalności
+        leczniczej), so the form alone makes it public. A struck-off one has no
+        form: the odpis aktualny gives it, and there is none. The odpis pełny
+        still names the two organs only an SPZOZ has, its manager
+        (`SPZOZ_MANAGER`) and its rada społeczna. The hospital's own name is no
+        guide: SZPITAL WOJEWÓDZKI WE WŁOCŁAWKU does not say what it was.
+
+        The council goes in `supervisory_organ`, which is what makes its seats
+        unpaid (`entities.company_bodies`). Public alone would turn each of them
+        into a paid public post. Returns how many it marked.
+        """
+        council = set(padded_krs(seats.loc[seats["organ"] == "rada_spoleczna", "krs"]))
+        manager = seats["organ_name"].map(_cell).str.match(SPZOZ_MANAGER)
+        marked = 0
+        for krs in council | set(padded_krs(seats.loc[manager, "krs"])):
+            company = self.companies.get(krs)
+            if company is None or company.form:
+                continue
+            company.is_public = True
+            if krs in council:
+                company.supervisory_organ = "rada_spoleczna"
+            marked += 1
+        return marked
+
     def mark_public_owner(self, company: KrsCompany, name: str) -> bool:
         """Make `company` public if `name` is a public owner; whether it was one.
 
@@ -1259,6 +1290,8 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         if seats is not None:
             found = self.add_public_owners_on_file(seats)
             print(f"Public owners at strike-off on file: {found} companies")
+            hospitals = self.add_hospitals_on_file(seats)
+            print(f"SPZOZ by the odpis on file alone: {hospitals} bodies")
         joined = self.add_owners_by_regon()
         print(f"Owners by REGON: {joined} holdings joined")
         marked = self.add_researched_owners()

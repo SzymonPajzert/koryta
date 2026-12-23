@@ -170,8 +170,8 @@ class CompanyFacts:
     name: str | None
     teryt: str | None
     is_public: bool
-    #: What supervises the company, by its legal form: `RADA_SPOLECZNA` for an
-    #: SPZOZ, empty for the rest (`entities.company_bodies.supervisory_body`).
+    #: What supervises the company: `RADA_SPOLECZNA` for an SPZOZ, empty for the
+    #: rest (`entities.company_bodies.supervisory_body`).
     supervisory_body: str = ""
     #: Whether a seat here is paid, by the body's own statute, where the
     #: pipelines know (`researched_owners.seat_pay`); None elsewhere.
@@ -288,7 +288,7 @@ class Population:
         """Whether this post is a seat on a rada społeczna, which is unpaid.
 
         The role says it is a seat on the supervisory organ rather than a job
-        in the management, and the legal form says that organ is a rada
+        in the management, and the company says that organ is a rada
         społeczna. The role alone cannot: the register gives every
         supervisory seat the same label. A Zarząd post at an SPZOZ is its
         salaried director and is not one.
@@ -705,7 +705,8 @@ class PeopleScoreModel(Pipeline):
                 teryt=str(row["teryt_code"]) if row.get("teryt_code") else None,
                 is_public=bool(is_public) if not pd.isna(is_public) else False,
                 supervisory_body=supervisory_body(
-                    form if isinstance(form, str) else None
+                    form if isinstance(form, str) else None,
+                    row.get("supervisory_organ"),
                 ),
                 paid_seats=_paid_seats(krs),
             )

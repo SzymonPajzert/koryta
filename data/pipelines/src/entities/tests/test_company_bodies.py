@@ -5,6 +5,7 @@ the api-krs response for the named KRS number, so an entry can be re-checked
 against the register.
 """
 
+import math
 import unittest
 
 from entities.company_bodies import (
@@ -33,6 +34,15 @@ class TestSupervisoryBody(unittest.TestCase):
         self.assertEqual(supervisory_body(None), "")
         self.assertEqual(supervisory_body(""), "")
         self.assertEqual(supervisory_body("   "), "")
+
+    def test_a_hospital_struck_off_is_told_by_its_organ(self):
+        # KRS 0000138606, the Żywiec hospital: its odpis pełny names a "RADA
+        # SPOŁECZNA", and there is no odpis aktualny to give the form.
+        self.assertEqual(supervisory_body(None, "rada_spoleczna"), RADA_SPOLECZNA)
+
+    def test_no_other_organ_says_anything(self):
+        for organ in ("rada_nadzorcza", "komisja_rewizyjna", "brak", None, math.nan):
+            self.assertEqual(supervisory_body(None, organ), "")
 
     def test_the_form_is_compared_case_insensitively_and_whole(self):
         self.assertEqual(supervisory_body(SPZOZ.lower()), RADA_SPOLECZNA)

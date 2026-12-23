@@ -505,7 +505,7 @@ class TestRadaSpolecznaCeiling:
 
         assert demote_unpaid_seats_only({"Anna": 5}, pop) == {"Anna": 5}
 
-    def test_the_legal_form_is_read_off_the_register(self):
+    def test_the_form_or_the_organ_is_read_off_the_register(self):
         scorer = model(PeopleScoresCapture)
         scorer.people_payloads.read_or_process = lambda ctx: pd.DataFrame.from_records(
             [
@@ -530,6 +530,14 @@ class TestRadaSpolecznaCeiling:
                     "form": SPZOZ,
                 },
                 {"krs": "0000000002", "name": "Klub", "is_public": None, "form": None},
+                # Struck off: the form is gone, its odpis pełny names the organ.
+                {
+                    "krs": "0000000003",
+                    "name": "Szpital zamknięty",
+                    "is_public": True,
+                    "form": None,
+                    "supervisory_organ": "rada_spoleczna",
+                },
             ]
         )
 
@@ -537,6 +545,7 @@ class TestRadaSpolecznaCeiling:
 
         assert result.companies["0000000001"].supervisory_body == RADA_SPOLECZNA
         assert result.companies["0000000002"].supervisory_body == ""
+        assert result.companies["0000000003"].supervisory_body == RADA_SPOLECZNA
         assert result.holds_only_unpaid_seats("Anna")
 
 
