@@ -1,5 +1,11 @@
 import { describe, it, expect } from "vitest";
-import { isoDay, longDate, shortDate, monthYear } from "../../shared/dates";
+import {
+  dateAsKnown,
+  isoDay,
+  longDate,
+  shortDate,
+  monthYear,
+} from "../../shared/dates";
 
 describe("isoDay", () => {
   it("reads an ISO day", () => {
@@ -81,5 +87,13 @@ describe("monthYear", () => {
   it("answers with an empty string by default", () => {
     expect(monthYear("2019")).toBe("");
     expect(monthYear(null, "brak daty")).toBe("brak daty");
+  });
+});
+
+describe("dateAsKnown", () => {
+  it("adds no day and no month the source does not give", () => {
+    expect(dateAsKnown("2024-04-12")).toBe("12 kwietnia 2024");
+    expect(dateAsKnown("2024-04")).toBe("kwietnia 2024");
+    expect(dateAsKnown("2024")).toBe("2024");
   });
 });

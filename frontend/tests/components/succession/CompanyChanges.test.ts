@@ -343,6 +343,23 @@ describe("SuccessionCompanyChanges", () => {
     expect(composition.text()).toContain("Krzysztof Ołówkowski");
   });
 
+  it("says since when as far as the source does, a year or a month alone", async () => {
+    response = {
+      successions: [],
+      current: [
+        post("Anna Zmyślona", { start: "2024" }),
+        post("Jan Wymyślony", { start: "2024-09" }),
+      ],
+      hidden: 0,
+    };
+
+    const text = (await mountChanges("urzad")).text();
+
+    expect(text).toMatch(/od 2024(?!\d)/);
+    expect(text).toContain("od września 2024");
+    expect(text).not.toContain("brak daty");
+  });
+
   it("says nobody holds an open post rather than heading an empty grid", async () => {
     response = {
       successions: turnover("2024-04-12", [

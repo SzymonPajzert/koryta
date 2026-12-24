@@ -98,7 +98,7 @@
                         <v-icon :icon="mdiCalendarBlankOutline" size="13" />
                         {{
                           post.start
-                            ? `od ${longDate(post.start)}`
+                            ? `od ${dateAsKnown(post.start)}`
                             : "bez daty powołania"
                         }}
                       </span>
@@ -377,7 +377,7 @@ import { authFetch } from "~/composables/auth";
 import { teaserArrival, watchTeaserExit } from "~/composables/teaserJourney";
 import { createSlug, generateEntityUrl } from "~~/shared/slugs";
 import { gapLabel, MAX_GAP_DAYS, MAX_OVERLAP_DAYS } from "~~/shared/succession";
-import { isoDay, longDate, shortDate } from "~~/shared/dates";
+import { dateAsKnown, isoDay, longDate, shortDate } from "~~/shared/dates";
 import { listedChips, mainPartyOf } from "~~/shared/mainParty";
 import { canonicalParty } from "~~/shared/misc";
 import type {

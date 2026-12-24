@@ -97,6 +97,12 @@ export function monthYear(
   return month && year ? `${month} ${year}` : fallback;
 }
 
+/** A date as far as its source gives it, to follow „od”: „12 kwietnia 2024”,
+ * „kwietnia 2024” or „2024”. */
+export function dateAsKnown(date: string): string {
+  return longDate(date, monthYear(`${date}-01`, date));
+}
+
 /** The Warsaw calendar date, `YYYY-MM-DD`.
  *
  * Lived in `server/utils/crawledBucket.ts`, which is where the crawler needs
