@@ -164,6 +164,9 @@ _FIXUPS = (
     ("SIEMIANOWICE", "SIEMIANOWICE SLASKIE"),
     # The town; its first word alone matches gmina Nowe.
     ("GMINA NOWA SOL-MIASTO", "GMINA MIEJSKA NOWA SOL"),
+    # Their first words alone match gmina Bielsk and gmina Nowy Dwór.
+    ("BIELSKU PODLASKIM", "BIELSK PODLASKI"),
+    ("MAZOWICKI", "MAZOWIECKI"),
 )
 
 #: Genitive and adjectival endings, longest first. Chopped to build a key that a
@@ -256,6 +259,12 @@ def classify(name: str) -> tuple[Level | None, str | None, str]:
     return None, None, text
 
 
+def _key(name: str) -> str:
+    """A normalised name without its hyphens, which the register leaves out or
+    spaces apart: "KRYNICA ZDRÓJ", "STRZELECKO - DREZDENECKI"."""
+    return " ".join(name.replace("-", " ").split())
+
+
 def stem_key(core: str) -> str:
     """A key a declined name and its nominative both reduce to.
 
@@ -299,7 +308,7 @@ class JstIndex:
         self._exact: dict[tuple[Level, str], list[Unit]] = {}
         self._stemmed: dict[tuple[Level, str], list[Unit]] = {}
         for unit in units:
-            key = normalise(unit.name)
+            key = _key(normalise(unit.name))
             self._exact.setdefault((unit.level, key), []).append(unit)
             self._stemmed.setdefault((unit.level, stem_key(key)), []).append(unit)
 
@@ -388,6 +397,7 @@ class JstIndex:
             if narrowed:
                 candidates = narrowed
 
+        candidates = self._fuller(level, core, candidates, within_wojewodztwo)
         if len(candidates) == 1:
             return candidates[0].teryt
         if within_wojewodztwo:
@@ -407,11 +417,29 @@ class JstIndex:
 
     def _lookup(self, level: Level, core: str) -> list["Unit"]:
         """Exact name, then the stemmed key."""
+        core = _key(core)
         if not core:
             return []
         return self._exact.get((level, core)) or self._stemmed.get(
             (level, stem_key(core)), []
         )
+
+    def _fuller(
+        self, level: Level, core: str, found: list[Unit], within: str | None
+    ) -> list[Unit]:
+        """The one unit of the company's wojewodztwo whose name goes on past
+        this one, where all that were found lie elsewhere: "GMINA KOSTRZYN", the
+        whole name of a gmina near Poznań, owns MZK (0000158228) in Kostrzyn nad
+        Odrą."""
+        if any(u.wojewodztwo == within for u in found):
+            return found
+        fuller = [
+            u
+            for u in self.units
+            if (u.level, u.wojewodztwo) == (level, within)
+            and _key(normalise(u.name)).startswith(_key(core) + " ")
+        ]
+        return fuller if len(fuller) == 1 else found
 
     def _fuzzy(
         self, level: Level, core: str, within_wojewodztwo: str | None

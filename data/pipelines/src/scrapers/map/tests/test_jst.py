@@ -58,6 +58,20 @@ def index() -> JstIndex:
         # A town whose genitive drops a vowel, and the villages round it
         ("30", "28", "01", "1", "Wągrowiec"),
         ("30", "28", "07", "2", "Wągrowiec"),
+        # Names whose first words, or whose stem, are another unit's
+        ("12", "10", "07", "3", "Krynica-Zdrój"),
+        ("06", "18", "04", "2", "Krynice"),
+        ("08", "06", None, None, "strzelecko-drezdenecki"),
+        ("16", "11", None, None, "strzelecki"),
+        ("20", "03", "01", "1", "Bielsk Podlaski"),
+        ("14", "19", "01", "2", "Bielsk"),
+        ("14", "14", "01", "1", "Nowy Dwór Mazowiecki"),
+        ("20", "11", "06", "2", "Nowy Dwór"),
+        ("08", "01", "01", "1", "Kostrzyn nad Odrą"),
+        ("30", "21", "08", "3", "Kostrzyn"),
+        ("28", "14", "03", "3", "Dobre Miasto"),
+        ("14", "34", "04", "2", "Dobre"),
+        ("04", "11", "02", "2", "Dobre"),
     ]
     return JstIndex.from_terc(
         pd.DataFrame(rows, columns=["WOJ", "POW", "GMI", "RODZ", "NAZWA"])
@@ -202,6 +216,31 @@ class TestResolve(unittest.TestCase):
     def test_nowa_sol_miasto_is_the_town_and_not_gmina_nowe(self):
         # Off an odpis pełny: Tygodnik Krąg, KRS 0000367681
         self.assertEqual(self.index.resolve("GMINA NOWA SÓL-MIASTO"), "0804011")
+
+    def test_a_hyphen_left_out_or_spaced_apart(self):
+        # MPGK in Krynica-Zdrój, KRS 0000167961; PCZ in Drezdenko, 0000345177
+        self.assertEqual(self.index.resolve("GMINA KRYNICA ZDRÓJ", "12"), "1210073")
+        self.assertEqual(
+            self.index.resolve("POWIAT STRZELECKO - DREZDENECKI", "08"), "0806"
+        )
+
+    def test_a_locative_and_a_typo_are_not_the_shorter_name(self):
+        # Przedsiębiorstwo Komunalne, KRS 0000064444; ZBK, KRS 0000069552
+        self.assertEqual(
+            self.index.resolve("GMINA MIEJSKA W BIELSKU PODLASKIM", "20"), "2003011"
+        )
+        self.assertEqual(
+            self.index.resolve("GMINA MIASTO NOWY DWÓR MAZOWICKI", "14"), "1414011"
+        )
+
+    def test_the_longer_name_in_the_company_s_own_wojewodztwo(self):
+        # MZK, KRS 0000158228
+        self.assertEqual(self.index.resolve("GMINA KOSTRZYN", "08"), "0801011")
+        self.assertEqual(self.index.resolve("GMINA KOSTRZYN", "30"), "3021083")
+        # Their suffix is dropped as the register's own: KRS 0000119861
+        self.assertEqual(self.index.resolve("GMINA DOBRE MIASTO", "28"), "2814033")
+        # Owned from afar, with no longer name nearby
+        self.assertEqual(self.index.resolve("GMINA KRYNICE", "14"), "0618042")
 
     def test_skarb_panstwa_never_gets_a_teryt_code(self):
         # Giving the Treasury a code would put it in the running for a company's
