@@ -567,7 +567,7 @@ class ProcessPolicy:
         Every pipeline a run reaches gets its tree, not only the first one.
         Deciding the first alone left any later pipeline outside its tree read
         from disk whatever --refresh said: `koryta --all-pipelines --refresh
-        all` rebuilt CommitteeParties' four pipelines on the nightly VM and
+        all` rebuilt the first tree's four pipelines on the nightly VM and
         read or restored the other forty. Decisions already made stand, and
         `refreshed_pipelines` keeps a pipeline two trees share from running
         twice.

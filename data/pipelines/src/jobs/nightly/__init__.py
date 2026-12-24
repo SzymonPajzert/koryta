@@ -273,8 +273,7 @@ EXIT_FAILED = 1
 #: On 2026-10-24 they failed the reprocess and held the people and scores.
 #: The people scoring models are the scores step's: it rebuilds them all in one
 #: tree. Built here, each builds the payloads again for an output nothing reads
-#: in between - 30 of the reprocess's 115 minutes on 2026-12-10. PeopleParties,
-#: 19 more, is read by a notebook alone.
+#: in between - 30 of the reprocess's 115 minutes on 2026-12-10.
 EXCLUDED = (
     "KorytaDiffer",
     "PeopleScoreCoverage",
@@ -300,7 +299,6 @@ EXCLUDED = (
     "PeopleScoresPublishable",
     "PeopleScoresSuccession",
     "PeopleScoresTurnover",
-    "PeopleParties",
 )
 
 #: Held at what is on disk, or restored from the shared cache when nothing is:
