@@ -334,10 +334,6 @@ export default defineNuxtConfig({
   },
 
   sentry: {
-    sourceMapsUploadOptions: {
-      org: "romb",
-      project: "koryta-pl",
-    },
     telemetry: !isLocal,
 
     /** What actually loads sentry.server.config.ts on a deployed backend.
@@ -358,9 +354,10 @@ export default defineNuxtConfig({
     autoInjectServerSentry: "top-level-import",
   },
 
-  sourcemap: {
-    client: "hidden",
-  },
+  // No build sends its source maps to Sentry, so none are made (decision on
+  // 2026-12-23). Not by Sentry's own `sourcemaps.disable`, which also leaves
+  // out the commit that every report names as its release.
+  $production: { sourcemap: false },
 
   ogImage: {
     defaults: {
