@@ -121,14 +121,16 @@ function idCount(value: unknown): number {
 }
 
 /** A node document as somebody who may not see drafts is to be shown it: its
- * `stats.edges.all` taken off. Returns a copy; `data` is left as it was, since
- * it can be an entry of `fetchNodes`'s cache.
+ * `stats.edges.all` and `stats.searchLine` taken off. Returns a copy; `data` is
+ * left as it was, since it can be an entry of `fetchNodes`'s cache.
  *
  * `all` is `approved` with the unpublished relations counted in, and its
  * `targetNodeIds` names what they point at - the company of an employment
  * nobody has reviewed, the region a candidacy was in. A reader who may not see
  * a relation may not see where it leads either, and a published page carries
- * `all` as much as a draft does.
+ * `all` as much as a draft does. The search lines say it in words: one of them
+ * is over every relation, reviewed or not. /api/search sends a hit the line
+ * its reader may see, and no page reads them off the document.
  *
  * One number survives it, as `hiddenTargets`: how many more there are, which
  * is what the logged-out table says to invite a sign-in ("W tym widoku
@@ -138,17 +140,18 @@ function idCount(value: unknown): number {
 export function dropDraftStats<T extends FirebaseFirestore.DocumentData>(
   data: T,
 ): T {
-  const edges = data.stats?.edges;
-  if (!edges || typeof edges !== "object" || !("all" in edges)) return data;
-  const { all, ...rest } = edges;
-  const hiddenTargets = Math.max(
-    0,
-    idCount(all?.targetNodeIds) - idCount(rest.approved?.targetNodeIds),
-  );
-  return {
-    ...data,
-    stats: { ...data.stats, edges: { ...rest, hiddenTargets } },
-  };
+  if (!data.stats) return data;
+  const { searchLine: _lines, ...stats } = data.stats;
+  const { edges } = stats;
+  if (edges && typeof edges === "object" && "all" in edges) {
+    const { all, ...rest } = edges;
+    const hiddenTargets = Math.max(
+      0,
+      idCount(all?.targetNodeIds) - idCount(rest.approved?.targetNodeIds),
+    );
+    stats.edges = { ...rest, hiddenTargets };
+  }
+  return { ...data, stats };
 }
 
 export function parseNodeDoc<T extends { id?: string; visibility?: boolean }>(

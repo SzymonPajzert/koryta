@@ -42,4 +42,20 @@ describe("dropDraftStats", () => {
     });
     expect(shown.stats.edges).toMatchObject({ hiddenTargets: 1 });
   });
+
+  // One of them is over the relations nobody has approved too.
+  it("takes off the lines the search box draws", () => {
+    const node = {
+      stats: {
+        isApproved: true,
+        searchLine: {
+          approved: { what: "WODNIK", ties: ["company-1"] },
+          all: { where: "Mielec", what: "Rada miasta", ties: ["teryt1811"] },
+        },
+      },
+    };
+
+    expect(dropDraftStats(node)).toEqual({ stats: { isApproved: true } });
+    expect(node.stats).toHaveProperty("searchLine");
+  });
 });
