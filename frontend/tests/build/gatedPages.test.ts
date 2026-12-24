@@ -45,3 +45,21 @@ describe("a page behind the login", () => {
     ).toBe(true);
   });
 });
+
+// Decision on 2026-12-23.
+describe("an open page", () => {
+  it("/graf stays out of search engines: it draws nothing on its own", () => {
+    expect(routeRules["/graf"]?.robots).toBe(false);
+  });
+
+  it("/oswiadczenia stays in them", () => {
+    expect(routeRules["/oswiadczenia"]?.robots).toBeUndefined();
+    expect(
+      robots.disallow.filter((prefix) => "/oswiadczenia".startsWith(prefix)),
+    ).toEqual([]);
+    // No effect today, and out of the results the day the module reads it.
+    expect(
+      readFileSync(`${pagesDir}oswiadczenia/index.vue`, "utf8"),
+    ).not.toMatch(/robots: false/);
+  });
+});
