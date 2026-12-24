@@ -210,6 +210,7 @@ export { default as polityka_prywatnosci_pliki_cookies } from "./items/polityka-
 export { default as polityka_prywatnosci_zapytania_wyszukiwarki } from "./items/polityka-prywatnosci-zapytania-wyszukiwarki";
 export { default as pomiar_tabeli_eksploruj } from "./items/pomiar-tabeli-eksploruj";
 export { default as pomiar_uzycia_strony } from "./items/pomiar-uzycia-strony";
+export { default as pomoc_bez_rad_spolecznych } from "./items/pomoc-bez-rad-spolecznych";
 export { default as poparcie_pkw_na_kandydaturach } from "./items/poparcie-pkw-na-kandydaturach";
 export { default as poparcie_pkw_raz } from "./items/poparcie-pkw-raz";
 export { default as poprawianie_powiazan } from "./items/poprawianie-powiazan";

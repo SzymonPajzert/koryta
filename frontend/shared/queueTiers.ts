@@ -1,4 +1,6 @@
+import type { UnpaidSeats } from "./companyBodies";
 import type { Edge, Person } from "./model";
+import { publicEmployment } from "./stats";
 
 /** How hard it is to check one person, from the outside.
  *
@@ -12,8 +14,8 @@ import type { Edge, Person } from "./model";
  *
  * The tiers are what a person *can* be checked with, in ascending order of
  * what it costs the reader, and a person is filed under the cheapest one they
- * qualify for. Measured against the 2026-09-19 export: 407 people in tier 1,
- * 859 in tier 2 and 1,320 in tier 3, with 6,488 in none of them.
+ * qualify for. Measured against the 2026-12-24 export: 902 unpublished people in
+ * tier 1, 1,033 in tier 2 and 1,935 in tier 3, with 24,749 in none of them.
  */
 export const queueTiers = [1, 2, 3] as const;
 
@@ -113,24 +115,15 @@ function hasText(value: unknown): boolean {
   return typeof value === "string" && value.trim() !== "";
 }
 
-/** Whether the person holds, or recently held, a post at a company somebody
- * has shown to be publicly owned.
+/** Whether one of these posts is held, or was until `since`.
  *
  * An open-ended post counts however old its start: `end_date` is absent
  * because nobody has left, which is the strongest version of "current" the
  * register offers. */
-function publicPost(
-  edges: Edge[],
-  publicPlaceIds: ReadonlySet<string>,
-  since?: string,
-): boolean {
-  return edges.some((edge) => {
-    if (edge.type !== "employed" || !publicPlaceIds.has(edge.target)) {
-      return false;
-    }
-    if (!since) return true;
-    return !hasText(edge.end_date) || edge.end_date! >= since;
-  });
+function heldSince(posts: Edge[], since: string): boolean {
+  return posts.some(
+    (post) => !hasText(post.end_date) || post.end_date! >= since,
+  );
 }
 
 /** Which tier this person belongs in, or 0 for none of them.
@@ -141,12 +134,17 @@ function publicPost(
  * Showing each of them three times would make the three counts on /pomoc add
  * up to more people than exist.
  *
+ * A public post is one the site counts as employment (`publicEmployment`): a
+ * seat nobody is paid to sit on, as on a hospital's rada społeczna, is none, and
+ * a mayor's office alone is none either (decisions on 2026-12-23).
+ *
  * @param factTypes `fact_type` of every extraction matched to this person.
  */
 export function queueTier(
   person: Pick<Person, "wikipedia" | "rejestrIo">,
   edges: Edge[],
   publicPlaceIds: ReadonlySet<string>,
+  unpaidSeats: ReadonlyMap<string, UnpaidSeats>,
   factTypes: Iterable<string>,
   now: Date = new Date(),
 ): QueueTier | 0 {
@@ -154,6 +152,11 @@ export function queueTier(
   // compares a date of birth and a region, and reads the party off the
   // article - no source they have to find for themselves.
   if (hasText(person.wikipedia) && hasText(person.rejestrIo)) return 1;
+
+  // A removed relation is somebody else's, or gone: no counter takes it
+  // (`computeEdgeStats`).
+  const live = edges.filter((edge) => edge.deleted !== true);
+  const posts = publicEmployment(live, publicPlaceIds, unpaidSeats);
 
   // Tier 2: a mandate won inside the window, and a public post inside the
   // shorter one. The win is what makes the oświadczenie majątkowe exist, and
@@ -164,17 +167,14 @@ export function queueTier(
   // shared/api.ts - so this reads a bare `true` rather than distinguishing
   // false from absent, both of which mean nobody said.
   const winSince = isoYearsAgo(now, WIN_WINDOW_YEARS);
-  const wonRecently = edges.some(
+  const wonRecently = live.some(
     (edge) =>
       edge.type === "election" &&
       edge.elected === true &&
       hasText(edge.start_date) &&
       edge.start_date! >= winSince,
   );
-  if (
-    wonRecently &&
-    publicPost(edges, publicPlaceIds, isoYearsAgo(now, POST_WINDOW_YEARS))
-  ) {
+  if (wonRecently && heldSince(posts, isoYearsAgo(now, POST_WINDOW_YEARS))) {
     return 2;
   }
 
@@ -184,8 +184,7 @@ export function queueTier(
   // and a party membership tells the site nothing about a person who holds no
   // public post.
   const anchored =
-    publicPost(edges, publicPlaceIds) ||
-    edges.some((edge) => edge.type === "election");
+    posts.length > 0 || live.some((edge) => edge.type === "election");
   if (!anchored) return 0;
   for (const factType of factTypes) {
     if (CHECKABLE_FACT_TYPES.has(factType)) return 3;

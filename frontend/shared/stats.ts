@@ -291,7 +291,7 @@ export function computeVoteStats(
  * (`Company.paidSeats`) has every post taken out. See
  * `shared/companyBodies.ts`.
  */
-function publicEmployment(
+export function publicEmployment(
   edges: Edge[],
   publicPlaceIds: ReadonlySet<string>,
   unpaidSeats: ReadonlyMap<string, UnpaidSeats>,
