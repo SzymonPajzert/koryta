@@ -1,4 +1,4 @@
-import { expect, type Page } from "@playwright/test";
+import { expect, type Locator, type Page } from "@playwright/test";
 
 /** Get a page ready for a `fullPage` shot, after the clicks that set it up.
  *
@@ -18,4 +18,32 @@ export async function readyForFullPage(page: Page) {
   ).toHaveCount(0);
   await page.evaluate(() => window.scrollTo(0, 0));
   await page.evaluate(() => document.fonts.ready);
+}
+
+/** Shoots a slice of the page: from the top of `first` to the end of `last`,
+ * as wide as the window, wherever on the page the two stand. */
+export async function expectSliceShot(
+  page: Page,
+  first: Locator,
+  last: Locator,
+  name: string,
+) {
+  // A button that was clicked is drawn darker under the pointer, and until the
+  // click's ripple has played out.
+  await page.mouse.move(0, 0);
+  await expect(page.locator(".v-ripple__animation")).toHaveCount(0);
+  await readyForFullPage(page);
+  // Page coordinates: `readyForFullPage` has the window back at the top.
+  const top = (await first.boundingBox())!;
+  const bottom = (await last.boundingBox())!;
+  await expect(page).toHaveScreenshot(name, {
+    fullPage: true,
+    timeout: 20_000,
+    clip: {
+      x: 0,
+      y: top.y,
+      width: page.viewportSize()!.width,
+      height: bottom.y + bottom.height - top.y,
+    },
+  });
 }

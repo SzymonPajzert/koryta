@@ -1,5 +1,5 @@
 import type { GraphLayout } from "../../../shared/graph/util";
-import type { Node, NodeStats } from "../../../shared/graph/model";
+import type { Edge, Node, NodeStats } from "../../../shared/graph/model";
 import { NODE_COLORS } from "../../../shared/graph/nodes";
 
 /** Stand-ins for `/api/graph/local/[id]` with owners in them, for the
@@ -118,6 +118,71 @@ export function ownedGraph(subjectId: string): GraphLayout {
       relation(gmina, "owns", "właściciel"),
       relation(town, "seat", "siedziba"),
     ],
+  };
+}
+
+/** An owner's relation, with what the site knows beside it: the stake, and the
+ * day a former owner left. */
+const owns = (
+  source: string,
+  target: string,
+  known: { share?: number; end_date?: string },
+): Edge => ({
+  id: `${source}edge${target}`,
+  source,
+  target,
+  type: "owns",
+  label: "właściciel",
+  visibility: true,
+  ...known,
+});
+
+/** A company's page where the stakes are known: one company holds it, one has
+ * 5% of it, and one sold it in 2023, which would come first by its name. */
+export function stakesGraph(subjectId: string): GraphLayout {
+  const parent = "visstakeparent";
+  const small = "visstakesmall";
+  const former = "visstakeformer";
+  // With a sector, which shares its line with the year.
+  const formerOwner = {
+    ...place(former, "DAWNA SPÓŁKA MATKA TESTOWA (Płock)"),
+    categories: ["energetyka"],
+  };
+  return {
+    nodes: {
+      [subjectId]: place(subjectId, "Wojewódzki Zakład Testowy"),
+      [parent]: place(parent, "SPÓŁKA MATKA TESTOWA (Warszawa)"),
+      [small]: place(small, "FUNDUSZ TESTOWY (Warszawa)"),
+      [former]: formerOwner,
+    },
+    edges: [
+      owns(parent, subjectId, { share: 95 }),
+      owns(small, subjectId, { share: 5 }),
+      owns(former, subjectId, { end_date: "2023-06-30" }),
+    ],
+    nodeGroups: [],
+  };
+}
+
+/** The other end: the page of an owner that holds one company, has 5% of
+ * another and sold a third. */
+export function holdingsGraph(subjectId: string): GraphLayout {
+  const held = "visheldco";
+  const small = "vissmallco";
+  const sold = "vissoldco";
+  return {
+    nodes: {
+      [subjectId]: place(subjectId, "Wojewódzki Zakład Testowy"),
+      [held]: place(held, "SPÓŁKA ZALEŻNA TESTOWA (Kraków)"),
+      [small]: place(small, "ZAKŁAD TESTOWY (Łódź)"),
+      [sold]: place(sold, "DAWNA SPÓŁKA ZALEŻNA TESTOWA (Gdynia)"),
+    },
+    edges: [
+      owns(subjectId, held, { share: 100 }),
+      owns(subjectId, small, { share: 5 }),
+      owns(subjectId, sold, { end_date: "2023-06-30" }),
+    ],
+    nodeGroups: [],
   };
 }
 
