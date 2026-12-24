@@ -5,7 +5,10 @@ from __future__ import annotations
 
 import base64
 import json
+from pathlib import Path
 from typing import Any
+
+import pytest
 
 from jobs.bip_crawler.sisco import ENGINE, attachments, form, tables, trail
 from jobs.bip_crawler.tests.test_people_mode_review import PDF, html, row, search
@@ -52,6 +55,8 @@ COUNCIL = (
     "rok 2024",
 )
 TITLE = "Gmina Brzeg - Biuletyn Informacji PublicznejDokumenty BIP"
+#: The page itself, saved on 2026-12-24: ``bipdt1:`` before each configuration.
+SAVED = (Path(__file__).parent / "test_data" / "sisco_page.html").read_bytes()
 
 
 def answer(*files: tuple[str, str, str | None]) -> bytes:
@@ -95,6 +100,14 @@ def test_a_tables_configuration_comes_out_of_its_script() -> None:
     assert tables(content) == [("fileList-1569", CONFIG)]
     assert trail(content) == list(COUNCIL)
     assert tables(b"<html><table id='fileList-1'></table></html>") == []
+
+
+def test_a_configuration_is_read_past_its_marker() -> None:
+    ((table, config),) = tables(SAVED)
+    assert table == "fileList-1569"
+    assert config["sqlData"] == CONFIG["sqlData"]
+    assert config["extraData"] == CONFIG["extraData"]
+    assert trail(SAVED) == list(COUNCIL)
 
 
 def test_the_call_sends_the_pages_own_configuration() -> None:
@@ -150,13 +163,18 @@ def test_a_call_that_gives_no_rows_gives_no_files() -> None:
     assert robots == []
 
 
-def test_the_walk_reads_a_declarations_pages_attachments(tmp_path) -> None:
+@pytest.mark.parametrize(
+    "served",
+    [html(TITLE, page(*COUNCIL)), (200, "text/html; charset=UTF-8", SAVED)],
+    ids=["without the marker", "as saved"],
+)
+def test_the_walk_reads_a_declarations_pages_attachments(tmp_path, served) -> None:
     file = (
         f"{HOST}/uploaded_files/serwis_files/attachments/bip/1569/e7552c96bad2d725.pdf"
     )
     sites = {
         HOST: html(TITLE, '<a href="/dokumenty,5_1569">Rok 2024</a>'),
-        f"{HOST}/dokumenty,5_1569": html(TITLE, page(*COUNCIL)),
+        f"{HOST}/dokumenty,5_1569": served,
         file: (200, "application/pdf", PDF + b"w"),
     }
     engine = Engine()
