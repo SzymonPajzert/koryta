@@ -12,6 +12,9 @@
    - A UI change that waits for Szymon's OK goes to him as a round on the
      design board, and notes he left on a round are read from there. See
      `.claude/skills/design-feedback/SKILL.md`.
+   - A change to how something looks ships with its picture: a baseline in
+     `tests/visual/` that shows the new look, in the same branch (decision on
+     2026-12-23). No test checks this.
    - The Vuetify MCP server (`vuetify-mcp`), where it is installed, answers for
      Vuetify 4 unless told otherwise. Always pass the installed version
      (`npm ls vuetify`, 3.13.0 in October 2026). Its feature and install guides

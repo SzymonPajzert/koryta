@@ -347,7 +347,10 @@ Baselines are committed under `tests/visual/__screenshots__/` and are
 OS-specific (the `linux` baselines are the source of truth, compared in CI on
 every PR). After an intentional UI change, regenerate them on Linux with
 `npm run test:visual:update` and commit the updated PNGs; on failure CI uploads
-a `playwright-visual-report` artifact with the image diffs.
+a `playwright-visual-report` artifact with the image diffs. A look that no
+baseline shows yet - a dialog, a chip, what a signed-in reader sees - gets one
+in the same branch (decision on 2026-12-23): `tests/visualCoverage.test.ts` only
+asks that every page has a picture, not every state of it.
 
 Visual tests run without the layout's chrome: the footer, the signed-in strip
 and the „Zgłoś” button are gone, and the app bar is an empty band
