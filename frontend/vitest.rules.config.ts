@@ -1,12 +1,18 @@
+import { dirname } from "node:path";
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
-/** Firestore rules tests.
+const root = dirname(fileURLToPath(import.meta.url));
+
+/** Rules tests, Firestore's and Storage's, and who reads what of the site
+ * (tests/rules/access.rules.test.ts), which asks the API routes too.
  *
  * Plain node, not the nuxt environment the other suites use: these talk to the
- * emulator over the wire and never load the app. They need a firestore
- * emulator around them, which `npm run test:rules` provides.
+ * emulators over the wire and never load the app. They need the emulators
+ * around them, which `npm run test:rules` provides.
  */
 export default defineConfig({
+  resolve: { alias: { "~~": root, "#shared": `${root}/shared` } },
   test: {
     environment: "node",
     include: ["tests/rules/**/*.test.ts"],
