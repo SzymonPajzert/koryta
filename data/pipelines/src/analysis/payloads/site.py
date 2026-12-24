@@ -202,6 +202,7 @@ PERSON_FIELDS = "person node learns a field"
 MISSING_COMPANY = "company not on koryta.pl"
 NEW_EMPLOYMENT = "employment not stored"
 ENDED_EMPLOYMENT = "stored employment learns its end"
+CORRECTED_END = "stored employment ends on another day"
 NEW_CANDIDACY = "candidacy not stored"
 ENRICHED_CANDIDACY = "stored candidacy learns a field"
 MOVED_CANDIDACY = "stored candidacy moves to the district it was stood in"
@@ -500,11 +501,7 @@ def fills_annotations(
     `fillAnnotations` in `person.post.ts`: everything the row adds is an
     annotation - a job's end, on a job stored while it was held - and the edge
     has not been removed. `deleted` is True off a fresh frame and 1.0 off one
-    read back from disk.
-
-    Not predicted: the ingest also replaces a stored end only an import wrote
-    (`importedEnd`), which takes the edge's revisions, and the export read here
-    has none. A payload whose only news is such an end reads as unchanged.
+    read back from disk. An end that differs is `corrects_the_end`'s.
     """
     if stored.get("deleted") == 1:
         return False
@@ -516,6 +513,24 @@ def fills_annotations(
     return any(
         learns(stored, incoming, name) for name in describing(incoming.get("type"))
     ) and not any(adds(name) for name in rules.discriminators)
+
+
+def corrects_the_end(
+    stored: typing.Mapping[str, typing.Any],
+    incoming: typing.Mapping[str, typing.Any],
+) -> bool:
+    """Whether the payload ends a stored job on another day than the page does,
+    which the ingest writes where only an import wrote the stored end
+    (`importedEnd` in `person.post.ts`; decision on 2026-12-23).
+
+    Who wrote it takes the job's revisions, which the frames do not hold. So an
+    end a person typed counts here too: the ingest keeps it, and the payload
+    comes back only when the 30 days of `--resend-after` are over.
+    """
+    if incoming.get("type") != "employed" or stored.get("deleted") == 1:
+        return False
+    before, after = field(stored, "end_date"), field(incoming, "end_date")
+    return before is not None and after is not None and before != after
 
 
 def preferred_copy(
@@ -1423,6 +1438,8 @@ class SiteSnapshot:
                 case "enriches":
                     # The news is the end, so that is the day it dates from.
                     reasons.append((ENDED_EMPLOYMENT, day_of(company.get("end"))))
+                case "corrects":
+                    reasons.append((CORRECTED_END, day_of(company.get("end"))))
                 case _:
                     reasons.append((NEW_EMPLOYMENT, started))
         return reasons
@@ -1618,7 +1635,8 @@ class _EdgeMatcher:
         self.claimed: dict[str, tuple] = {}
 
     def place(self, edge: Edge) -> str:
-        """Whether the site already says this: "same", "enriches" or "new"."""
+        """Whether the site already says this: "same", "enriches", "corrects" -
+        a job that ends on another day - or "new"."""
         identity = edge_identity(edge)
         occurrence = self.occurrences[identity]
         self.occurrences[identity] += 1
@@ -1683,6 +1701,8 @@ class _EdgeMatcher:
         if occurrence < len(unclaimed):
             taken = unclaimed[occurrence]
             self.claimed[str(taken.get("id"))] = identity
+            if corrects_the_end(taken, edge):
+                return "corrects"
             # Matched exactly and still a write: the ingest fills in what the
             # row says about the episode and the edge does not
             # (`fillAnnotations`), on the spare copies past it as well. A
