@@ -10,11 +10,21 @@ interface incomingUrl {
   url: string;
 }
 
+/** What a page says about itself - its title, its date - for a reader who is
+ * adding it as an article. It fetches whatever address it is given, so it
+ * works for signed-in readers alone; both forms that call it are behind a
+ * login. */
 export const getPageMeta = functions.https.onCall<incomingUrl>(
   {
     region: "europe-west1",
   },
   async (request, _context) => {
+    if (!request.auth) {
+      throw new functions.https.HttpsError(
+        "unauthenticated",
+        "Zaloguj się, żeby dodać artykuł.",
+      );
+    }
     let url = request.data.url;
     if (!url) {
       throw new functions.https.HttpsError(
