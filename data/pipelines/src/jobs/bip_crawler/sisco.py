@@ -5,9 +5,9 @@ SISCO eDc (page templates by editore.pl) serves 20 units of the people mode
 from one server (bip.brzeg.pl, hazlach.samorzady.pl, bip.um.opole.pl ...: 212
 candidacies not found on 10-31). A document page lists its attachments in an
 empty table, ``#fileList-<page>``, which its script fills: the page's
-``$("#fileList-<page>").edDatatables("<base64>")`` holds the table's
-``dataTableCfg``, and the rows come from a POST of it, DataTables' fields
-around it in jQuery.param's form, to
+``$("#fileList-<page>").edDatatables("bipdt1:<base64>")`` holds the table's
+``dataTableCfg`` (without ``bipdt1:`` in early November 2026), and the rows
+come from a POST of it, DataTables' fields around it in jQuery.param's form, to
 ``/scripts_ajax/serwis_datatable/ajx_dataTableEngine.php``. The answer is JSON
 after a byte-order mark, ``{recordsTotal, data: [{Nazwa, Opis}]}``, ``Nazwa``
 the file's link (``<a href="/uploaded_files/serwis_files/attachments/bip/
@@ -44,7 +44,9 @@ ENGINE = "/scripts_ajax/serwis_datatable/ajx_dataTableEngine.php"
 #: The breadcrumb's innermost sections a file's heading carries.
 SECTIONS = 4
 
-_TABLE = re.compile(r'\$\("#(fileList-[\w-]+)"\)\.edDatatables\("([A-Za-z0-9+/=]+)"\)')
+_TABLE = re.compile(
+    r'\$\("#(fileList-[\w-]+)"\)\.edDatatables\("(?:bipdt1:)?([A-Za-z0-9+/=]+)"\)'
+)
 _TRAIL = re.compile(r'<ol class="breadcrumb">(.*?)</ol>', re.S)
 _ITEM = re.compile(r"<li\b[^>]*>(.*?)</li>", re.S)
 _TAG = re.compile(r"<[^>]+>")
