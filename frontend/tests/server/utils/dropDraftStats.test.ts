@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from "vitest";
-import { dropDraftStats } from "../../../server/utils/fetch";
+import { dropDraftStats, publicCopy } from "../../../server/utils/fetch";
 
 // Hoisted above the import: fetch.ts defines its cached functions at load.
 vi.hoisted(() => {
@@ -57,5 +57,44 @@ describe("dropDraftStats", () => {
 
     expect(dropDraftStats(node)).toEqual({ stats: { isApproved: true } });
     expect(node.stats).toHaveProperty("searchLine");
+  });
+});
+
+describe("publicCopy", () => {
+  it("names none of the accounts that worked on the page", () => {
+    const uid = "uidWspolpracownika0000000001";
+    const node = {
+      name: "Anna Nowak",
+      published: true,
+      user: uid,
+      update_user: uid,
+      update_time: "2026-10-01T12:00:00.000Z",
+      votes: { interesting: { [uid]: 1 } },
+      revision_id: `revisions/proposal_person-1_${uid}_1`,
+      revisions: { latest_id: `proposal_person-1_${uid}_1`, total: 1 },
+      needs_split: {
+        reason: "Dwie osoby o jednym nazwisku.",
+        at: "2026-10-02T12:00:00.000Z",
+        user: uid,
+      },
+    };
+
+    expect(publicCopy(node)).toEqual({
+      name: "Anna Nowak",
+      published: true,
+      update_time: "2026-10-01T12:00:00.000Z",
+      needs_split: { at: "2026-10-02T12:00:00.000Z" },
+    });
+    // The cached original is left as it was.
+    expect(node).toHaveProperty("user", uid);
+  });
+
+  it("leaves out the unpublished relations too", () => {
+    const all = { targetNodeIds: ["company-1"] };
+    const approved = { targetNodeIds: [] };
+
+    expect(publicCopy({ stats: { edges: { all, approved } } })).toEqual({
+      stats: { edges: { approved, hiddenTargets: 1 } },
+    });
   });
 });
