@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import { getQuery } from "h3";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import ProgressBar from "../../../app/components/explore/ProgressBar.vue";
 import {
@@ -17,14 +18,20 @@ global.ResizeObserver = class {
   disconnect() {}
 };
 
-registerEndpoint("/api/stats/progress", () => ({
-  total: 100,
-  approved: 40,
-  reviewed: 20,
-  toCheck: 40,
-  withVotes: 12,
-  withNotes: 3,
-}));
+/** What the bar asked the endpoint for, latest last. */
+const asked: Record<string, unknown>[] = [];
+
+registerEndpoint("/api/stats/progress", (event) => {
+  asked.push(getQuery(event));
+  return {
+    total: 100,
+    approved: 40,
+    reviewed: 20,
+    toCheck: 40,
+    withVotes: 12,
+    withNotes: 3,
+  };
+});
 
 const query = { visibility: "all" } as never;
 
@@ -36,6 +43,18 @@ const mount = (props: Record<string, unknown> = {}) =>
 const MEDIUM_EMPHASIS = "#666666";
 
 describe("ExploreProgressBar", () => {
+  /** The endpoint counts behind a filter only for a signed-in reader who says
+   * so with `latest`; without it the bar would stay a skeleton. */
+  it("asks for the table's filters, and as a signed-in reader", async () => {
+    await mount({ query: { parties: ["PSL"], place: ["firm"] } });
+
+    expect(asked.at(-1)).toMatchObject({
+      parties: "PSL",
+      place: "firm",
+      latest: "true",
+    });
+  });
+
   /** Both callers pass `hide-cta` - /eksploruj/nowe is the page the button
    * links to, and the query bar draws its own filled copy at the end of the
    * work row - so the tonal one here was never painted. Asserted without the

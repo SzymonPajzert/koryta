@@ -5,6 +5,10 @@ import {
   categoryParam,
 } from "~~/server/utils/nodeFilters";
 import { readMatching } from "~~/server/utils/nodeScan";
+import {
+  editorFreshCachedEventHandler,
+  wantsLatest,
+} from "~~/server/utils/handlers";
 import { logger } from "firebase-functions/logger";
 import {
   combineProgressCounts,
@@ -127,14 +131,26 @@ async function countProgress(
  * table filters. Status filters (visibility, hideVoted) are deliberately not
  * accepted: the response breaks people down by exactly those statuses.
  *
- * The response does not depend on the requesting user, so it is cached
- * briefly and shared.
+ * The counts take in unpublished people, so behind a filter they are for
+ * signed-in readers: asked for one company and one party, they say which party
+ * the unpublished person on its board has on record. Those for the whole site
+ * go to anybody, as the home page and /pomoc print them.
+ *
+ * The same for every signed-in reader, so they share a copy for as long as
+ * everybody else shares theirs.
  */
-export default defineCachedEventHandler(
+export default editorFreshCachedEventHandler(
   async (event): Promise<ProgressStats> => {
     const query = await getValidatedQuery(event, (q) =>
       queryValidator.parse(q),
     );
+    const filtered = Object.values(query).some((value) => value !== undefined);
+    if (filtered && !(await wantsLatest(event))) {
+      throw createError({
+        statusCode: 401,
+        message: "Zaloguj się, aby zobaczyć postęp dla wybranych filtrów.",
+      });
+    }
     const db = getFirestore("koryta-pl");
 
     const { ops, fields, empty } = await buildStructuralFilterOps(
@@ -173,5 +189,5 @@ export default defineCachedEventHandler(
 
     return scanProgress(nodes);
   },
-  { maxAge: 300, swr: true },
+  { maxAge: 300, editorMaxAge: 300 },
 );
