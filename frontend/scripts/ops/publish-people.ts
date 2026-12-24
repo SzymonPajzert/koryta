@@ -6,8 +6,14 @@ import {
   getFirestore,
   type DocumentData,
   type Firestore,
+  type WriteBatch,
 } from "firebase-admin/firestore";
 import { z } from "zod";
+import {
+  ensureArticleNode,
+  findArticleNodeId,
+} from "../../server/utils/articles";
+import { recordAudit } from "../../server/utils/audit";
 import { afterHandPublication } from "../../server/utils/declarationDecisions";
 import {
   clashingCandidacies,
@@ -20,6 +26,7 @@ import {
   publishEdgesInBatch,
   unpublishEdgeInBatch,
 } from "../../server/utils/edgePublication";
+import { edgeDocumentId } from "../../server/utils/edges";
 import { peopleImportRunning } from "../../server/utils/jobs";
 import { setPagePublished } from "../../server/utils/pagePublication";
 import {
@@ -27,11 +34,12 @@ import {
   createRevisionTransaction,
   holdsRevision,
   nodeRevisions,
+  sameStoredValue,
   withoutInternalFields,
 } from "../../server/utils/revisions";
 import type { AuditEntry } from "../../shared/audit";
 import { withOwnParties } from "../../shared/mainParty";
-import { OTHER_PARTY } from "../../shared/misc";
+import { OTHER_PARTY, partyColors } from "../../shared/misc";
 import {
   approvedRevisionId,
   asArray,
@@ -54,6 +62,10 @@ import { isAutomatedUid, isPublicEmployment } from "../../shared/stats";
  * mailed. The parties its runs name join the page's, and one that would name
  * none beside a candidacy names „Inne” (`partiesAfterApproval`).
  *
+ * A page needs a political tie. Where it names no party and shows no candidacy
+ * the row carries the tie (`tieSchema`), which goes onto the page in the same
+ * commit; without one the row is refused.
+ *
  * A row that no longer says what he read is refused, with the reason, and the
  * others go on (`planRow`). A second run finds every page public and writes
  * nothing; a page taken down since stays down, unless `--again` names its row.
@@ -61,7 +73,8 @@ import { isAutomatedUid, isPublicEmployment } from "../../shared/stats";
  *
  * The receipt, saved beside the list, names each page before it goes up.
  * `--undo` hides what it names, but not a page that changed since
- * (`changedSince`). The approvals stay, as on a page hidden by hand.
+ * (`changedSince`). The approvals stay, as on a page hidden by hand, and so do
+ * the words of a tie on the page and the pages made for its articles.
  *
  * Usage, from frontend/ after `npx nuxt prepare`:
  *   run() { npx tsx --tsconfig .nuxt/tsconfig.server.json scripts/ops/publish-people.ts "$@"; }
@@ -72,6 +85,37 @@ import { isAutomatedUid, isPublicEmployment } from "../../shared/stats";
  * `--only 1-25` keeps those rows, `--limit 10` the first ten of what is left,
  * `--again 3` lets row 3 up though it was taken down.
  */
+
+/** What ties somebody to politics who names no party and shows no candidacy:
+ * an office by appointment, a party role, a political job or a relative. */
+const tieSchema = z
+  .object({
+    /** The page's description. */
+    description: z.string().trim().min(1).optional(),
+    /** A politician with a public page, and what this person is to them. */
+    relative: z
+      .object({ page: z.string().min(1), is: z.string().trim().min(1) })
+      .optional(),
+    /** The party it ties them to, drawn pale. */
+    party: z
+      .string()
+      .refine((name) => Object.hasOwn(partyColors, name), "no such party")
+      .optional(),
+    /** The press that says so. None where the page's Wikipedia article does. */
+    articles: z.array(
+      z.object({
+        url: z.string().url(),
+        name: z.string().trim().min(1),
+        date: z.string().date(),
+      }),
+    ),
+  })
+  .refine(
+    ({ description, relative }) => description || relative,
+    "a tie says something or names somebody",
+  );
+
+type Tie = z.infer<typeof tieSchema>;
 
 /** A row of the list, best first. The script reads these fields; `who`,
  * `posts`, `runs`, `article`, `article_kind` and `source` are for its reader. */
@@ -85,6 +129,10 @@ const rowSchema = z.object({
   edges: z.array(z.string().min(1)).max(EDGE_PUBLISH_CHUNK),
   /** Doubts nobody has settled. */
   warnings: z.array(z.string()),
+  tie: tieSchema.optional(),
+  /** The name to go up under: the register leaves the hyphen out of a double
+   * surname. */
+  rename: z.string().trim().min(1).optional(),
 });
 
 export type Row = z.infer<typeof rowSchema>;
@@ -115,7 +163,10 @@ type Plan = {
   approve: (Revision & { id: string }) | null;
   /** The approved one it has. */
   approved: string | null;
+  /** The listed relations, and those of the tie that the page has already. */
   edges: StoredEdge[];
+  /** How many relations of the tie the page lacks, and the tie in words. */
+  tie: { missing: number; words: string } | null;
   /** The parties it goes up naming, where its runs change them
    * (`partiesAfterApproval`). */
   parties: string[] | null;
@@ -227,11 +278,26 @@ function pageRefusal(row: Row, page: DocumentData): string | null {
   if (page.deleted === true) return "removed";
   if (pageIsPublic(page)) return ALREADY_PUBLIC;
   if (page.needs_split) return "marked as two people";
-  if (page.name !== row.expect.name) return `its name is ${page.name} now`;
+  if (page.name !== row.expect.name && page.name !== row.rename) {
+    return `its name is ${page.name} now`;
+  }
   const now = asArray<string>(page.parties);
   const read = row.expect.parties;
-  if (sameParties(now, read)) return null;
-  return `its parties: ${partyNames(now)} now, ${partyNames(read)} read`;
+  if (!sameParties(now, read)) {
+    return `its parties: ${partyNames(now)} now, ${partyNames(read)} read`;
+  }
+  return row.tie ? tieRefusal(row.tie, page) : null;
+}
+
+/** Why the tie would not stand on the page as the list's reader saw it. */
+function tieRefusal(tie: Tie, page: DocumentData): string | null {
+  if (tie.articles.length === 0 && !page.wikipedia) {
+    return "no source for its tie";
+  }
+  const says = tie.description && page.content;
+  return says && says !== tie.description
+    ? `its description is „${says}” now`
+    : null;
 }
 
 /** Why the listed relations would not make a page the site publishes: one
@@ -241,6 +307,7 @@ function relationsRefusal(
   page: DocumentData & { id: string },
   listed: readonly StoredEdge[],
   ends: ReadonlyMap<string, DocumentData>,
+  tied: boolean,
 ): string | null {
   for (const edge of listed) {
     const end = ends.get(otherEnd(edge, page.id));
@@ -264,8 +331,8 @@ function relationsRefusal(
   if (!listed.some((edge) => isPublicEmployment(edge, ends.get(edge.target)))) {
     return "no paid public post would show";
   }
-  if (runs.length === 0 && asArray(page.parties).length === 0) {
-    return "no party, and no candidacy would show";
+  if (!tied && runs.length === 0 && asArray(page.parties).length === 0) {
+    return "no party, candidacy or tie would show";
   }
   return null;
 }
@@ -307,6 +374,29 @@ async function takenDownOn(db: Firestore, page: string) {
   return last?.action === "unpublish" ? last.at.slice(0, 10) : null;
 }
 
+/** The pages the relations of a tie lead to: each article's, undefined where it
+ * has none yet, and the relative's. */
+async function tieEnds(
+  db: Firestore,
+  { articles, relative }: Tie,
+): Promise<(string | undefined)[]> {
+  const cited = await Promise.all(
+    articles.map(({ url }) => findArticleNodeId(db, url)),
+  );
+  return relative ? [...cited, relative.page] : cited;
+}
+
+/** „Były wiceprezydent Poznania”, „zięć: Anna Nowak; PO pale”. */
+function tieInWords(
+  { description, relative, party }: Tie,
+  ends: ReadonlyMap<string, DocumentData>,
+): string {
+  const related =
+    relative && `${relative.is}: ${ends.get(relative.page)?.name}`;
+  const pale = party && `${party} pale`;
+  return [description, related, pale].filter(Boolean).join("; ");
+}
+
 /** What publishing the row would write, or why it is refused. */
 async function planRow(
   db: Firestore,
@@ -337,16 +427,32 @@ async function planRow(
   const live = edges.find(pageIsPublic);
   if (live)
     return { refused: `relation ${live.id} is public, the page is not` };
+  const tied = row.tie ? await tieEnds(db, row.tie) : [];
+  // A relation of the tie that is there already, typed by hand or left by a
+  // run undone, goes up like the listed ones.
+  const isTie = (edge: StoredEdge) =>
+    ["mentions", "connection"].includes(edge.type) &&
+    tied.includes(otherEnd(edge, row.page));
   const listed = edges.filter(
-    ({ id, deleted }) => row.edges.includes(id) && deleted !== true,
+    (edge) =>
+      edge.deleted !== true && (row.edges.includes(edge.id) || isTie(edge)),
   );
   const gone = row.edges.find((id) => !listed.some((edge) => edge.id === id));
   if (gone) return { refused: `relation ${gone} is gone` };
-  const ends = await readNodes(
-    db,
-    listed.map((edge) => otherEnd(edge, row.page)),
+  const joined = listed.map((edge) => otherEnd(edge, row.page));
+  const known = tied.filter((id) => id !== undefined);
+  const ends = await readNodes(db, [...joined, ...known]);
+  const hidden = known.find((id) => !pageIsPublic(ends.get(id) ?? {}));
+  if (hidden) {
+    const name = ends.get(hidden)?.name ?? "nothing";
+    return { refused: `its tie leads to ${name}, not public` };
+  }
+  const unfit = relationsRefusal(
+    { ...page, id: row.page },
+    listed,
+    ends,
+    !!row.tie,
   );
-  const unfit = relationsRefusal({ ...page, id: row.page }, listed, ends);
   if (unfit) return { refused: unfit };
 
   const stands = listed.some((edge) => edge.type === "election");
@@ -354,9 +460,89 @@ async function planRow(
     approve,
     approved,
     edges: listed,
+    tie: row.tie
+      ? {
+          missing: tied.filter((id) => !id || !joined.includes(id)).length,
+          words: tieInWords(row.tie, ends),
+        }
+      : null,
     // `relationsRefusal` has found a paid public post among them.
     parties: partiesAfterApproval(page, listed, stands),
   };
+}
+
+/** What the row gives the page itself: the parties its runs add, the name to
+ * go up under, and the description and the pale party of a tie. */
+function pageFields(row: Row, plan: Plan, stored: DocumentData) {
+  const { tie, rename } = row;
+  const pale = asArray<string>(stored.connectedParties);
+  return {
+    ...(plan.parties ? withOwnParties(stored, plan.parties) : {}),
+    ...(rename ? { name: rename } : {}),
+    ...(tie?.description ? { content: tie.description } : {}),
+    ...(tie?.party && !pale.includes(tie.party)
+      ? { connectedParties: [...pale, tie.party] }
+      : {}),
+  };
+}
+
+/** Makes the relations of a tie that lead anywhere but to the pages in
+ * `joined`: each article's mention of the page, and the one to the relative,
+ * which cites the articles. Live at once, as the page goes up in the same
+ * commit. The revision of each, by its id. */
+async function addTieRelations(
+  db: Firestore,
+  batch: WriteBatch,
+  { page, tie }: Row,
+  joined: readonly string[],
+  user: { uid: string },
+): Promise<[string, string][]> {
+  if (!tie) return [];
+  const { articles, relative } = tie;
+  const cited: string[] = [];
+  for (const { url, name, date } of articles) {
+    const article = { url, name, publishedDate: date };
+    cited.push((await ensureArticleNode(db, batch, user, article)).nodeId);
+  }
+  const relations: Edge[] = cited.map((source) => ({
+    type: "mentions",
+    source,
+    target: page,
+  }));
+  if (relative) {
+    relations.push({
+      type: "connection",
+      source: page,
+      target: relative.page,
+      name: relative.is,
+      references: cited,
+    });
+  }
+  return relations
+    .filter((relation) => !joined.includes(otherEnd(relation, page)))
+    .map((relation) => {
+      const ref = db.collection("edges").doc(edgeDocumentId(relation));
+      const { revisionRef } = createRevisionTransaction(
+        db,
+        batch,
+        user,
+        ref,
+        relation,
+        { approve: true, published: true },
+      );
+      recordAudit(
+        db,
+        {
+          action: "publish",
+          collection: "edges",
+          target_id: ref.id,
+          revision_id: revisionRef.id,
+          user: user.uid,
+        },
+        batch,
+      );
+      return [ref.id, revisionRef.id];
+    });
 }
 
 /** Publishes a planned row. `save` gets its receipt before the commit, so a run
@@ -377,27 +563,32 @@ async function publishRow(
     await applyRevision(db, revisionRef, plan.approve, user);
   }
   const batch = db.batch();
-  if (plan.parties) {
-    const stored = (await pageRef.get()).data() ?? {};
+  const stored = (await pageRef.get()).data() ?? {};
+  const fields = pageFields(row, plan, stored);
+  const changes = Object.entries(fields).some(
+    ([name, value]) => !sameStoredValue(stored[name], value),
+  );
+  if (changes) {
     const { revisionRef } = createRevisionTransaction(
       db,
       batch,
       user,
       pageRef,
-      {
-        ...withoutInternalFields(stored),
-        ...withOwnParties(stored, plan.parties),
-      },
+      { ...withoutInternalFields(stored), ...fields },
       { automatic: true, approve: true, stored },
     );
     revision = revisionRef.id;
   }
   setPagePublished(db, batch, row.page, true, user);
   const approved = await publishEdgesInBatch(db, batch, plan.edges, user);
-  const edges = plan.edges.map(({ id, revision_id }) => [
-    id,
-    approved.get(id) ?? approvedRevisionId(revision_id) ?? null,
-  ]);
+  const joined = plan.edges.map((edge) => otherEnd(edge, row.page));
+  const edges = [
+    ...plan.edges.map(({ id, revision_id }) => [
+      id,
+      approved.get(id) ?? approvedRevisionId(revision_id) ?? null,
+    ]),
+    ...(await addTieRelations(db, batch, row, joined, user)),
+  ];
   save({
     n: row.n,
     page: row.page,
@@ -485,12 +676,14 @@ export async function publishPeople(
     }
     if (commit) await publishRow(db, row, plan, user, save);
     outcome.done.push(n);
-    outcome.relations += plan.edges.length;
+    outcome.relations += plan.edges.length + (plan.tie?.missing ?? 0);
+    const name = row.rename ?? expect.name;
     const parties = partyNames(plan.parties ?? expect.parties);
     const [posts, runs] = ["employed", "election"].map(
       (type) => plan.edges.filter((edge) => edge.type === type).length,
     );
-    const what = `${expect.name} (${parties}), posts: ${posts}, runs: ${runs}`;
+    const tie = plan.tie ? `, tie: ${plan.tie.words}` : "";
+    const what = `${name} (${parties}), posts: ${posts}, runs: ${runs}${tie}`;
     say(n, what, page);
   }
   return outcome;

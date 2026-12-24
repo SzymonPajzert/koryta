@@ -85,24 +85,31 @@ const docRef = (collection: string, id: string) => {
   return { ...ref, get: async () => snapshot(ref) };
 };
 
-const query = (collection: string, filters: [string, string, unknown][]) => ({
-  where: (field: string, op: string, value: unknown) =>
-    query(collection, [...filters, [field, op, value]]),
-  get: async () => ({
-    docs: [...stored]
-      .filter(([path]) => path.startsWith(`${collection}/`))
-      .filter(([, data]) =>
-        filters.every(([field, op, value]) =>
-          op === "in"
-            ? (value as unknown[]).includes(data[field])
-            : data[field] === value,
-        ),
-      )
-      .map(([path]) =>
-        snapshot(docRef(collection, path.slice(collection.length + 1))),
-      ),
-  }),
-});
+const query = (collection: string, filters: [string, string, unknown][]) => {
+  const found = {
+    where: (field: string, op: string, value: unknown) =>
+      query(collection, [...filters, [field, op, value]]),
+    // What the site's lookups of an article ask for besides; more is no harm.
+    select: () => found,
+    limit: () => found,
+    get: async () => {
+      const docs = [...stored]
+        .filter(([path]) => path.startsWith(`${collection}/`))
+        .filter(([, data]) =>
+          filters.every(([field, op, value]) =>
+            op === "in"
+              ? (value as unknown[]).includes(data[field])
+              : data[field] === value,
+          ),
+        )
+        .map(([path]) =>
+          snapshot(docRef(collection, path.slice(collection.length + 1))),
+        );
+      return { docs, empty: docs.length === 0 };
+    },
+  };
+  return found;
+};
 
 const batch = () => {
   const writes: (() => void)[] = [];
@@ -401,6 +408,197 @@ function comparable() {
     .sort();
 }
 
+const ARTICLE = {
+  url: "https://gazeta.example/nowa-prezeska",
+  name: "Nowa prezeska",
+  date: "2026-05-08",
+};
+
+/** Anna with no party and no candidacy, and the row that says what ties her to
+ * politics: a sentence an article supports, unless told otherwise. */
+function untied(own: Partial<Row> = {}): Row {
+  const name = "Anna Kowalska";
+  draft("nodes", "anna", { type: "person", name, parties: [] });
+  return {
+    ...anna,
+    expect: { name, parties: [] },
+    edges: ["anna-post"],
+    tie: { description: "Była wojewoda", articles: [ARTICLE] },
+    ...own,
+  };
+}
+
+/** The documents of a kind that the runs have made: „edges”, „nodes”. */
+const made = (collection: string) =>
+  [...stored].filter(([path]) => path.startsWith(`${collection}/new-`));
+
+describe("a tie the row carries", () => {
+  const mention = () =>
+    [...stored].find(([, { type }]) => type === "mentions")!;
+
+  it("goes onto the page with it: the description, the pale party and the article", async () => {
+    const row = untied();
+    row.tie!.party = "PSL";
+
+    expect(await publish([row], false)).toMatchObject({
+      done: [1],
+      relations: 2,
+    });
+    expect(console.log).toHaveBeenCalledWith(
+      expect.stringContaining("tie: Była wojewoda; PSL pale"),
+    );
+    expect(await publish([row])).toMatchObject({ done: [1], relations: 2 });
+
+    expect(read("nodes/anna")).toMatchObject({
+      published: true,
+      content: "Była wojewoda",
+      connectedParties: ["PSL"],
+      parties: [],
+    });
+    const [[path, article]] = made("nodes");
+    expect(article).toMatchObject({
+      type: "article",
+      name: ARTICLE.name,
+      sourceURL: ARTICLE.url,
+      published: true,
+    });
+    const [edge, data] = mention();
+    expect(data).toMatchObject({
+      source: path.slice("nodes/".length),
+      target: "anna",
+      published: true,
+    });
+    // The receipt has the page as it was left, the new relation included.
+    const { revision, edges } = receipt[0]!;
+    expect(read("nodes/anna")?.revision_id).toMatchObject({ id: revision });
+    const id = edge.slice("edges/".length);
+    expect(edges).toEqual({
+      "anna-post": "rev-anna-post",
+      [id]: (data.revision_id as Ref).id,
+    });
+    const audit = [...stored].filter(
+      ([, row]) => row.action === "publish" && row.target_id === id,
+    );
+    expect(audit).toMatchObject([[expect.anything(), { user: "owner" }]]);
+  });
+
+  it("joins a relative's page and cites the article there, with nothing on the page itself", async () => {
+    stored.set("nodes/jan", {
+      type: "person",
+      name: "Jan Lis",
+      published: true,
+    });
+    stored.set("nodes/press", {
+      type: "article",
+      name: "Żona wójta",
+      sourceURL: "http://www.gazeta.example/nowa-prezeska/",
+      published: true,
+    });
+    const row = untied({
+      tie: { relative: { page: "jan", is: "żona" }, articles: [ARTICLE] },
+    });
+
+    expect(await publish([row])).toMatchObject({ done: [1], relations: 3 });
+
+    expect(made("nodes")).toEqual([]);
+    expect(mention()[1]).toMatchObject({ source: "press", target: "anna" });
+    const related = [...stored.values()].find(
+      ({ type }) => type === "connection",
+    );
+    expect(related).toMatchObject({
+      source: "anna",
+      target: "jan",
+      name: "żona",
+      references: ["press"],
+      published: true,
+    });
+    expect(read("nodes/anna")?.revision_id).toMatchObject({ id: "rev-anna" });
+  });
+
+  it("rests on the page's own Wikipedia article where no press says it", async () => {
+    const row = untied({ tie: { description: "Była posłanka", articles: [] } });
+    draft("nodes", "anna", {
+      ...read("nodes/anna"),
+      wikipedia: "https://pl.wikipedia.org/wiki/Anna_Kowalska",
+    });
+
+    expect(await publish([row])).toMatchObject({ done: [1], relations: 1 });
+    expect(read("nodes/anna")?.content).toBe("Była posłanka");
+  });
+
+  it("takes the relation somebody has typed already, and makes no second one", async () => {
+    stored.set("nodes/jan", {
+      type: "person",
+      name: "Jan Lis",
+      published: true,
+    });
+    const row = untied({
+      tie: { relative: { page: "jan", is: "żona" }, articles: [ARTICLE] },
+    });
+    draft("edges", "typed", {
+      type: "connection",
+      name: "małżonka",
+      source: "jan",
+      target: "anna",
+    });
+
+    expect(await publish([row])).toMatchObject({ done: [1], relations: 3 });
+    expect(isUp("edges/typed")).toBe(true);
+    const related = [...stored.values()].filter(
+      ({ type }) => type === "connection",
+    );
+    expect(related).toHaveLength(1);
+  });
+
+  it("goes down with the page, and up again as the same documents", async () => {
+    stored.set("nodes/jan", {
+      type: "person",
+      name: "Jan Lis",
+      published: true,
+    });
+    const row = untied({
+      tie: {
+        description: "Była wojewoda",
+        relative: { page: "jan", is: "żona" },
+        articles: [ARTICLE],
+      },
+    });
+    await publish([row]);
+    const paths = () =>
+      [...stored.keys()].filter((path) => /^(nodes|edges)\//.test(path));
+    const before = paths();
+
+    expect(await undo()).toMatchObject({ done: [1], relations: 3 });
+    for (const [id] of Object.entries(receipt[0]!.edges)) {
+      expect(isUp(`edges/${id}`)).toBe(false);
+    }
+    expect(isUp("nodes/anna")).toBe(false);
+    expect(isUp("nodes/jan")).toBe(true);
+
+    expect(await publish([row], true, new Set([1]))).toMatchObject({
+      done: [1],
+      relations: 3,
+    });
+    expect(paths()).toEqual(before);
+    expect(receipt[1]).toEqual(receipt[0]);
+    expect(mention()[1].published).toBe(true);
+  });
+
+  it("goes up under the name with its hyphen", async () => {
+    const row = untied({ rename: "Anna Kowalska-Lis" });
+
+    await publish([row]);
+    expect(read("nodes/anna")).toMatchObject({
+      name: "Anna Kowalska-Lis",
+      published: true,
+    });
+    await undo();
+    expect(await publish([row], true, new Set([1]))).toMatchObject({
+      done: [1],
+    });
+  });
+});
+
 describe("a row the list no longer describes", () => {
   /** What went wrong, as a change of the database or of the row. */
   const cases: [why: string, wrong: () => unknown][] = [
@@ -489,17 +687,42 @@ describe("a row the list no longer describes", () => {
     ],
     ["no paid public post would show", () => ({ edges: ["anna-run"] })],
     [
-      "no party, and no candidacy would show",
+      "no party, candidacy or tie would show",
+      () => ({ ...untied(), tie: undefined }),
+    ],
+    [
+      "no source for its tie",
+      () => untied({ tie: { description: "Była wojewoda", articles: [] } }),
+    ],
+    [
+      "its description is „Prezeska wodociągów” now",
       () => {
+        const row = untied();
         draft("nodes", "anna", {
-          type: "person",
-          name: "Anna Kowalska",
-          parties: [],
+          ...read("nodes/anna"),
+          content: "Prezeska wodociągów",
         });
-        return {
-          edges: ["anna-post"],
-          expect: { name: "Anna Kowalska", parties: [] },
-        };
+        return row;
+      },
+    ],
+    [
+      "its tie leads to Jan Lis, not public",
+      () => {
+        draft("nodes", "jan", { type: "person", name: "Jan Lis" });
+        return untied({
+          tie: { relative: { page: "jan", is: "żona" }, articles: [ARTICLE] },
+        });
+      },
+    ],
+    [
+      "its tie leads to Nowa prezeska, not public",
+      () => {
+        draft("nodes", "press", {
+          type: "article",
+          name: ARTICLE.name,
+          sourceURL: ARTICLE.url,
+        });
+        return untied();
       },
     ],
     [
@@ -686,6 +909,14 @@ describe("the list and the rows of it", () => {
     );
     expect(() => parseList(text({ ...row, warnings: undefined }))).toThrow(
       "0.warnings",
+    );
+    const tie = { articles: [ARTICLE], kind: "for the reader" };
+    expect(() => parseList(text({ ...row, tie }))).toThrow(
+      "a tie says something or names somebody",
+    );
+    const party = { ...tie, description: "Była wojewoda", party: "KO" };
+    expect(() => parseList(text({ ...row, tie: party }))).toThrow(
+      "no such party",
     );
   });
 });
