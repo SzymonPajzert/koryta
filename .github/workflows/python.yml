@@ -1,6 +1,16 @@
 name: Python
 
 on:
+  # Says when main is red, stops nothing (decision on 2026-12-23). The paths
+  # are the pull request's, below.
+  push:
+    branches:
+      - main
+    paths:
+      - "data/pipelines/src/**"
+      - "data/pipelines/pyproject.toml"
+      - "data/pipelines/uv.lock"
+      - ".github/workflows/**"
   pull_request:
     paths:
       - "data/pipelines/src/**"
