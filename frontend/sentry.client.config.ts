@@ -4,11 +4,11 @@ import { withoutTypedText } from "./shared/sentry";
 /** Which origins report, and as what.
  *
  * The Sentry module loads this file directly rather than through
- * nuxt.config.ts, so the `isLocal` that gates vuefire and app check there
- * cannot reach it. Until this guard existed every `npm run dev`, every e2e run
- * and every local production build reported into the same project: over the 30
- * days to 2026-08-31, ~1,400 events, of which 30 came from the real site. The
- * rest buried it.
+ * nuxt.config.ts, so the `isLocal` that gates vuefire there cannot reach it.
+ * Until this guard existed every `npm run dev`, every e2e run and every local
+ * production build reported into the same project: over the 30 days to
+ * 2026-08-31, ~1,400 events, of which 30 came from the real site. The rest
+ * buried it.
  *
  * An allowlist rather than a check for localhost, because the noisiest source
  * was `nuxt preview` on 127.0.0.1:3000 calling itself production - `dev:build`
