@@ -1,11 +1,8 @@
--- 05_detale_niedostepne.sql — migracja: oznaczanie umów o trwale nieudanym
--- pobraniu detali (po wyczerpaniu wszystkich prób), aby ich nie ponawiać.
+-- 05_detale_niedostepne.sql: a migration for databases older than these
+-- columns, which 02_schema.sql now makes itself. They mark a contract whose
+-- details failed on every attempt, so that no run asks for them again.
 --
--- Uruchamiać w bazie rejestr_umow (idempotentne — ADD COLUMN IF NOT EXISTS):
 --     psql -d rejestr_umow -f sql/05_detale_niedostepne.sql
---
--- Dla nowo tworzonych baz kolumny są już w 02_schema.sql; ten skrypt służy do
--- aktualizacji istniejących instalacji.
 
 ALTER TABLE wynik_wyszukiwania
     ADD COLUMN IF NOT EXISTS detale_niedostepne     boolean     NOT NULL DEFAULT false,
@@ -13,4 +10,4 @@ ALTER TABLE wynik_wyszukiwania
     ADD COLUMN IF NOT EXISTS detale_niedostepne_od  timestamptz;
 
 COMMENT ON COLUMN wynik_wyszukiwania.detale_niedostepne IS
-    'true = pobranie detali trwale nieudane (po wyczerpaniu prób); pomijane w etapie detali.';
+    'True where every attempt at the details failed; the details step skips it.';

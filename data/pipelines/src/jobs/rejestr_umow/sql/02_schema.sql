@@ -1,13 +1,12 @@
--- 02_schema.sql — tabele w bazie rejestr_umow.
+-- 02_schema.sql: the tables of the rejestr_umow database.
 --
--- Uruchamiać będąc połączonym z bazą `rejestr_umow`:
 --     psql -d rejestr_umow -f sql/02_schema.sql
 --
--- Nazwy kolumn zachowują polskie nazewnictwo z modeli `scraper/models.py`
--- (odpowiedniki pól JSON API), aby przyszłe `SqlAgreementRepository` mapowało 1:1.
+-- The columns keep the Polish names of the API's fields, as the models in
+-- `scraper/models.py` do.
 
 -- ---------------------------------------------------------------------------
--- Wyniki wyszukiwania  (model AgreementSearchResult)
+-- Search results (the model AgreementSearchResult)
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS wynik_wyszukiwania (
@@ -21,15 +20,15 @@ CREATE TABLE IF NOT EXISTS wynik_wyszukiwania (
     status_umowy              text,                                -- statusUmowy
     zaimportowano             timestamptz    NOT NULL DEFAULT now(),
 
-    -- Etap detali: gdy pobranie detali trwale się nie powiodło (po wyczerpaniu
-    -- wszystkich prób), oznaczamy pozycję, aby nie ponawiać jej w nieskończoność.
+    -- Set where every attempt at the contract's details failed, so that no
+    -- later run asks for them again.
     detale_niedostepne        boolean        NOT NULL DEFAULT false,
-    detale_blad               text,                                -- ostatni komunikat błędu
-    detale_niedostepne_od     timestamptz                          -- kiedy oznaczono
+    detale_blad               text,                                -- the last error
+    detale_niedostepne_od     timestamptz                          -- since when
 );
 
 COMMENT ON TABLE wynik_wyszukiwania IS
-    'Pojedyncze pozycje z listy wyszukiwania (content[]).';
+    'The contracts of the search''s list (content[]).';
 
 CREATE INDEX IF NOT EXISTS ix_wynik_regon
     ON wynik_wyszukiwania (regon);
@@ -39,8 +38,8 @@ CREATE INDEX IF NOT EXISTS ix_wynik_data_zawarcia
     ON wynik_wyszukiwania (data_zawarcia_umowy);
 
 -- ---------------------------------------------------------------------------
--- Detale umowy  (model AgreementDetails: podstawoweDane, okresObowiazywania,
---                szczegolyUmowy spłaszczone do kolumn)
+-- A contract's details (the model AgreementDetails, with podstawoweDane,
+-- okresObowiazywania and szczegolyUmowy flattened into columns)
 -- ---------------------------------------------------------------------------
 
 CREATE TABLE IF NOT EXISTS umowa (
@@ -72,9 +71,9 @@ CREATE TABLE IF NOT EXISTS umowa (
 );
 
 COMMENT ON TABLE umowa IS
-    'Detale umowy z endpointu /api-dp/v1/agreement/{idUmowy}.';
+    'A contract''s details, from /api-dp/v1/agreement/{idUmowy}.';
 
--- strony umowy (stronyUmowy[]) z wbudowanym daneAdresowe
+-- the parties of a contract (stronyUmowy[]), each with its daneAdresowe
 CREATE TABLE IF NOT EXISTS strona_umowy (
     id                       bigint        GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     id_umowy                 uuid          NOT NULL
@@ -90,7 +89,7 @@ CREATE TABLE IF NOT EXISTS strona_umowy (
     czy_konsorcjum           boolean,                              -- czyKonsorcjum
     niejawnosc_strony        jsonb,                                -- niejawnoscStrony
 
-    -- daneAdresowe (spłaszczone)
+    -- daneAdresowe, flattened
     ulica                    text,                                 -- ulica
     numer_nieruchomosci      text,                                 -- numerNieruchomosci
     numer_lokalu             text,                                 -- numerLokalu
@@ -102,7 +101,7 @@ CREATE TABLE IF NOT EXISTS strona_umowy (
 );
 
 COMMENT ON TABLE strona_umowy IS
-    'Strony umowy (stronyUmowy[]) wraz z danymi adresowymi.';
+    'The parties of a contract (stronyUmowy[]), with their addresses.';
 
 CREATE INDEX IF NOT EXISTS ix_strona_umowy_id_umowy
     ON strona_umowy (id_umowy);

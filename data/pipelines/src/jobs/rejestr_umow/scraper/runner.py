@@ -1,4 +1,5 @@
-"""Orkiestracja: wyszukiwanie → detale → zapis, z obsługą wznawiania."""
+"""A run: the search, then the details, stored as they come, so that the next
+run carries on where this one stopped."""
 from __future__ import annotations
 
 import itertools
@@ -26,15 +27,13 @@ def run_search(
     stop_on_existing: bool = False,
     batch_size: int = config.SEARCH_BATCH_SIZE,
 ) -> int:
-    """Etap A: pobierz i zapisz listę umów. Zwraca liczbę zapisanych pozycji.
+    """Step A: fetch and store the list of contracts. Returns how many it stored.
 
-    Pozycje zapisywane są wsadowo (`save_search_results`) paczkami po `batch_size`
-    — dla backendu bazodanowego to jeden INSERT na paczkę zamiast N zapytań.
+    They are written `batch_size` at a time (`save_search_results`), which for
+    the database is one INSERT a batch.
 
-    `stop_on_existing` (tryb inkrementalny): przerywa pobieranie po natrafieniu
-    na pierwszą umowę, która jest już w repozytorium. Zakłada sortowanie od
-    najnowszych — wtedy pierwsza znana pozycja oznacza, że reszta też już jest,
-    więc nie ma potrzeby pobierać kolejnych stron.
+    `stop_on_existing` (--incremental) stops at the first contract the
+    repository has already: with the newest first, it has the rest too.
     """
     count = 0
     batch: list = []
@@ -46,7 +45,7 @@ def run_search(
         repo.save_search_results(batch)
         count += len(batch)
         batch.clear()
-        log.info("Wyszukiwanie: zapisano %d pozycji", count)
+        log.info("Search: %d contracts stored", count)
 
     for result in iter_search_results(
         client,
@@ -59,8 +58,8 @@ def run_search(
         if stop_on_existing and repo.exists_search_result(result.id_umowy):
             flush()
             log.info(
-                "Napotkano znaną umowę %s — przerywam wyszukiwanie "
-                "(tryb inkrementalny, zapisano %d nowych)",
+                "Contract %s is stored already: ending the search "
+                "(--incremental, %d new ones stored)",
                 result.id_umowy, count,
             )
             break
@@ -68,9 +67,9 @@ def run_search(
         if len(batch) >= batch_size:
             flush()
     else:
-        flush()  # zapisz resztę, gdy pętla zakończyła się bez przerwania
+        flush()  # what is left, where nothing broke the loop
 
-    log.info("Wyszukiwanie zakończone: %d pozycji", count)
+    log.info("Search done: %d contracts", count)
     return count
 
 
@@ -81,22 +80,19 @@ def run_details(
     batch_size: int = config.DETAILS_BATCH_SIZE,
     max_details: Optional[int] = None,
 ) -> int:
-    """Etap B: dla umów bez detali pobierz i zapisz detale.
+    """Step B: fetch and store the details of the contracts that have none yet.
+    Returns how many it fetched.
 
-    Detale zapisywane są wsadowo (`save_details_many`) paczkami po `batch_size`
-    — dla backendu bazodanowego to jedna transakcja na paczkę zamiast N.
-
-    Wznawialny — pomija umowy, których detale już są w repozytorium.
-    `max_details` (opcjonalny) ogranicza liczbę przetwarzanych umów w jednym
-    przebiegu — kolejne umowy zostaną pobrane przy następnym uruchomieniu.
-    Zwraca liczbę nowo pobranych detali.
+    They are written `batch_size` at a time (`save_details_many`), which for the
+    database is one transaction a batch. With `max_details` the contracts past
+    it wait for the next run.
     """
     pending_iter = repo.iter_pending_ids()
     if max_details is not None:
         pending_iter = itertools.islice(pending_iter, max_details)
     pending = list(pending_iter)
     total = len(pending)
-    log.info("Detale: %d umów do pobrania", total)
+    log.info("Details: %d contracts to fetch", total)
 
     fetched = 0
     batch: list = []
@@ -113,10 +109,9 @@ def run_details(
         try:
             details = fetch_details(client, id_umowy)
         except ApiError as e:
-            # Wyczerpano wszystkie próby — oznacz umowę jako trwale niepobieralną,
-            # aby nie ponawiać jej detali przy kolejnych przebiegach.
+            # Every attempt failed: marked, so that no later run asks again.
             log.error(
-                "Błąd pobierania detali umowy %s: %s — oznaczam jako niedostępną",
+                "Contract %s: no details, marking it unavailable: %s",
                 id_umowy, e,
             )
             repo.mark_details_failed(id_umowy, str(e))
@@ -127,11 +122,11 @@ def run_details(
                 flush()
         if i % 100 == 0 or i == total:
             log.info(
-                "Detale: %d/%d (pobrano %d, w buforze %d)",
+                "Details: %d/%d (%d stored, %d waiting for their batch)",
                 i, total, fetched, len(batch),
             )
-    flush()  # zapisz resztę paczki
-    log.info("Detale zakończone: pobrano %d", fetched)
+    flush()  # the last batch
+    log.info("Details done: %d fetched", fetched)
     return fetched
 
 
