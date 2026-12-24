@@ -1,0 +1,15 @@
+rules_version = '2';
+
+// The project's default bucket, which Firebase Storage hands to any browser
+// these rules let in. The app keeps nothing here: pages are in Firestore, and
+// what the jobs and the site store goes to buckets of their own. An address
+// that carries a file's download token opens it whatever these rules say.
+//
+// Deployed on its own: `firebase deploy --only storage`.
+service firebase.storage {
+  match /b/{bucket}/o {
+    match /{file=**} {
+      allow read, write: if false;
+    }
+  }
+}

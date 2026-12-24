@@ -1,21 +1,28 @@
 {
   "_comment": [
-    "Emulator config for the Firestore rules tests only.",
+    "Emulator config for the rules tests only, Firestore's and Storage's.",
     "It exists so that `npm run test:rules` does not contend with the dev",
     "stack: firebase.json puts Firestore on 8080, which npm run dev:local, the",
     "e2e suites and every parallel agent workspace all want. The rules tests",
-    "need nothing but an empty Firestore for a few seconds, so they get their",
-    "own port and no dev lock.",
-    "The tests upload firestore.rules themselves, per test project; the",
-    "entry below is what makes the emulator start at all."
+    "need nothing but an empty Firestore and bucket for a few seconds, so they",
+    "get ports of their own and no dev lock.",
+    "The tests upload firestore.rules themselves, per test project; the entry",
+    "below is what makes the emulator start at all. storage.rules is read from",
+    "here, by the Storage emulator as it starts."
   ],
   "firestore": {
     "rules": "firestore.rules"
+  },
+  "storage": {
+    "rules": "storage.rules"
   },
   "emulators": {
     "singleProjectMode": true,
     "firestore": {
       "port": 8081
+    },
+    "storage": {
+      "port": 9198
     },
     "ui": {
       "enabled": false
