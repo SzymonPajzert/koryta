@@ -6,6 +6,7 @@ from datetime import date
 import pandas as pd
 
 from analysis.payloads.site import (
+    CORRECTED_END,
     ENDED_EMPLOYMENT,
     MISSING_COMPANY,
     NEW_CANDIDACY,
@@ -92,6 +93,23 @@ def test_the_end_of_a_stored_job_dates_from_the_day_it_ended():
     )
 
     assert site.dated_changes(payload) == [(ENDED_EMPLOYMENT, "2026-08-25")]
+
+
+def test_an_end_the_register_corrects_dates_from_that_end():
+    stored = employed("p1", "place-public", "2015-02-13") | {"end_date": "2024-06-30"}
+    site = snapshot(
+        stored_person("p1", "Jan Kowalski", "https://rejestr.io/osoby/1"),
+        edges=(stored,),
+    )
+    payload = asdict(
+        person(
+            "Jan Kowalski",
+            "https://rejestr.io/osoby/1",
+            Company(krs=PUBLIC, role="Prezes", start="2015-02-13", end="2018-09-01"),
+        )
+    )
+
+    assert site.dated_changes(payload) == [(CORRECTED_END, "2018-09-01")]
 
 
 def test_a_company_the_site_lacks_dates_from_the_post_too():

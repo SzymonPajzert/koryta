@@ -21,6 +21,7 @@ from analysis.payloads.person import (
     one_register_entry,
 )
 from analysis.payloads.site import (
+    CORRECTED_END,
     ENDED_EMPLOYMENT,
     ENRICHED_CANDIDACY,
     MISSING_COMPANY,
@@ -557,10 +558,22 @@ def test_an_end_the_site_already_holds_is_dropped():
     assert snapshot.changes(payload(companies=[closed])) == []
 
 
-def test_another_end_than_the_stored_one_is_dropped():
-    """The ingest fills a blank end and never rewrites one."""
+def test_another_end_than_the_stored_one_is_kept():
+    """The ingest writes the register's over one only an import wrote."""
     stored = dict(STORED_EMPLOYMENT, end_date="2024-01-31")
     snapshot = SiteSnapshot(nodes(), edges(stored))
+    closed = dict(EMPLOYMENT, end="2024-03-01")
+
+    assert snapshot.changes(payload(companies=[closed])) == [CORRECTED_END]
+
+
+def test_a_spare_copy_with_an_end_of_its_own_is_left_alone():
+    """The ingest ends the open copies of a job stored twice, no others."""
+    stored_twice = edges(
+        dict(STORED_EMPLOYMENT, end_date="2024-03-01"),
+        dict(STORED_EMPLOYMENT, id="edge-employed-2", end_date="2024-06-30"),
+    )
+    snapshot = SiteSnapshot(nodes(), stored_twice)
     closed = dict(EMPLOYMENT, end="2024-03-01")
 
     assert snapshot.changes(payload(companies=[closed])) == []
