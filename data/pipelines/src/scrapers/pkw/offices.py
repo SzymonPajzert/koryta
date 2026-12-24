@@ -15,9 +15,9 @@ column (`Urząd`): a letter in 2002, 2014 and 2018, a word in 2006 and 2010,
 the whole title with the place in 2024 ("Wójt Gminy Czarna"). A council file
 does not, but its TERYT is the unit the council belongs to, and every year's
 code says at what depth: `XX0000` a województwo, `XXYY00` a powiat, anything
-else a gmina - checked over every local file from 1998 to 2024. 2024's
-separate sejmik and dzielnica lists also name their council in a column of
-their own.
+else a gmina - checked over every local file from 1998 to 2024, where only
+Warszawa in 1998 breaks it (`OLD_UNITS`). 2024's separate sejmik and dzielnica
+lists also name their council in a column of their own.
 
 What a gmina's council is called depends on the gmina: a town's is a „Rada
 miasta”, and the rest are „Rada gminy” - a miejsko-wiejska gmina's council
@@ -79,6 +79,36 @@ _GMINA_COUNCILS = {
 }
 
 
+#: The codes of PKW's 1998 and 2002 files that TERYT has dropped since: the
+#: same place's code today, and the council stood for there (decision on
+#: 2026-12-23). Wałbrzych was not a city powiat from 2003 to 2012, and came back
+#: with a new code. Warszawa had a council over a powiat of eleven gminas, one of
+#: them, gmina Centrum, of seven dzielnice; it is the city itself here.
+OLD_UNITS: dict[str, tuple[str, str]] = {
+    "026301": ("026501", RADA_MIASTA),  # Wałbrzych
+    "149900": ("146501", RADA_MIASTA),  # miasto stołeczne Warszawa
+    "143100": ("146500", RADA_POWIATU),  # powiat warszawski
+    "143101": ("146502", RADA_GMINY),  # Bemowo
+    "143102": ("146503", RADA_GMINY),  # Białołęka
+    "143103": ("146504", RADA_GMINY),  # Bielany
+    "143104": ("146501", RADA_GMINY),  # Centrum
+    "143105": ("146505", RADA_DZIELNICY),  # Mokotów
+    "143106": ("146506", RADA_DZIELNICY),  # Ochota
+    "143107": ("146507", RADA_DZIELNICY),  # Praga-Południe
+    "143108": ("146508", RADA_DZIELNICY),  # Praga-Północ
+    "143109": ("146510", RADA_DZIELNICY),  # Śródmieście
+    "143110": ("146518", RADA_DZIELNICY),  # Wola
+    "143111": ("146519", RADA_DZIELNICY),  # Żoliborz
+    "143112": ("146509", RADA_GMINY),  # Rembertów
+    "143113": ("146511", RADA_GMINY),  # Targówek
+    "143114": ("146512", RADA_GMINY),  # Ursus
+    "143115": ("146513", RADA_GMINY),  # Ursynów
+    "143116": ("146514", RADA_GMINY),  # Wawer
+    "143117": ("146516", RADA_GMINY),  # Wilanów
+    "143118": ("146517", RADA_GMINY),  # Włochy
+}
+
+
 def local_office(
     position: typing.Any,
     teryt_candidacy: typing.Any,
@@ -98,6 +128,8 @@ def local_office(
     code = teryt_code(teryt_candidacy)
     if code is None or len(code) != 6 or not code.isdigit():
         return None
+    if code in OLD_UNITS:
+        return OLD_UNITS[code][1]
     if code.endswith("0000"):
         return SEJMIK
     if code.endswith("00"):
