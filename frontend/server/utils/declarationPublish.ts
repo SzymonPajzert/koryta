@@ -106,7 +106,7 @@ import {
   settledEdgeRefusal,
   waitingEdgeRefusal,
 } from "./edgePublication";
-import { unnamedLocal } from "./edges";
+import { edgeRelation, unnamedLocal } from "./edges";
 import { peopleImportRunning } from "./jobs";
 import { resolveMergedNode } from "./merge";
 import { requeueQuietly } from "./readingQueue";
@@ -1854,11 +1854,27 @@ async function publicNodes(
 
 type StoredEdge = { id: string; data: Edge };
 
+/** The one of a unit's candidacies that names its office, where nothing the
+ * others say is against it: each is a bare local one, on no other committee's
+ * list and with no win it lacks. Whichever run such a copy stands for, the
+ * declaration's is the one of its office. All of them otherwise. */
+function namedOverBare(matches: readonly StoredEdge[]): readonly StoredEdge[] {
+  const named = matches.filter(({ data }) => !unnamedLocal(data));
+  const run = named[0]?.data;
+  if (named.length !== 1 || !run) return matches;
+  const contradicts = ({ data }: StoredEdge) =>
+    edgeRelation(data, run) === "conflict" || (!!data.elected && !run.elected);
+  return matches.some((match) => match.data !== run && contradicts(match))
+    ? matches
+    : named;
+}
+
 /** The page's candidacies the declaration was filed for: for each unit, the
  * one election edge of its year in its region, for its office or a bare local
  * one („Samorząd”, or none in a year of local elections only). A by-election
  * is a contest of its own and never one of them. Two edges for one election
- * leave the automation unable to say which is the declaration's. */
+ * leave the automation unable to say which is the declaration's, unless only
+ * one of them names the office (`namedOverBare`). */
 function chooseCandidacies(
   elections: readonly StoredEdge[],
   units: readonly Unit[],
@@ -1870,12 +1886,14 @@ function chooseCandidacies(
   const byElection = new Map<string, Set<string>>();
   for (const unit of units) {
     const region = regionOf(unit);
-    const matches = elections.filter(
-      ({ data }) =>
-        data.by_election !== true &&
-        String(data.start_date ?? "").slice(0, 4) === String(unit.year) &&
-        data.target === region &&
-        (data.position === unit.office || unnamedLocal(data)),
+    const matches = namedOverBare(
+      elections.filter(
+        ({ data }) =>
+          data.by_election !== true &&
+          String(data.start_date ?? "").slice(0, 4) === String(unit.year) &&
+          data.target === region &&
+          (data.position === unit.office || unnamedLocal(data)),
+      ),
     );
     if (matches.length > 1) return { reason: "ambiguous_candidacy" };
     // A relation cannot go up while one of its ends is a draft.

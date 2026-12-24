@@ -1295,6 +1295,21 @@ describe("publishing a queued page", () => {
     });
   });
 
+  it("publishes the candidacy that names its office, not a bare copy of it", async () => {
+    await queued();
+    // Of an upload that named no office, with nothing else to say.
+    candidacy("kowalska-copy", "kowalska", {
+      position: "Samorząd",
+      elected: undefined,
+    });
+
+    await drain();
+
+    expect(read("nodes/kowalska")!.published).toBe(true);
+    expect(read("edges/kowalska-run")!.published).toBe(true);
+    expect(read("edges/kowalska-copy")!.published).toBe(false);
+  });
+
   it("leaves a job the import's rule would leave, and says why", async () => {
     await queued();
     job("kowalska-hand-job", "kowalska", "wodociagi", {
@@ -1656,9 +1671,23 @@ describe("publishing a queued page", () => {
       await holds("no_candidacy_on_page");
     });
 
-    it("with two candidacies that could be it", async () => {
+    it.each([
+      ["both of the office", {}],
+      ["the bare one on another list", { position: "Samorząd" }],
+      [
+        "the bare one alone won",
+        { position: "Samorząd", committee: "KWW Gmina" },
+      ],
+    ])("with two candidacies that could be it, %s", async (_, second) => {
       await queued();
-      candidacy("kowalska-run-2", "kowalska", { position: "Samorząd" });
+      edit("edges/kowalska-run", {
+        committee: "KWW Gmina",
+        elected: undefined,
+      });
+      candidacy("kowalska-run-2", "kowalska", {
+        committee: "KWW Powiat",
+        ...second,
+      });
       await holds("ambiguous_candidacy");
     });
 
