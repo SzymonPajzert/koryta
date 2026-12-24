@@ -160,9 +160,8 @@ def posts_held(item: dict, unknown: typing.Counter[str] | None = None) -> list[P
 
 class PeopleKRS(Pipeline):
     filename = "person_krs"
-    # `id` is rejestr.io's person id and `employed_for` a formatted number;
-    # both are all digits, so a restore from the shared cache re-infers them
-    # as int64 and float64 unless pinned.
+    # `id` is rejestr.io's person id and `employed_for` a formatted number:
+    # all digits both, and read as numbers unless pinned.
     dtype = {
         "employed_krs": str,
         "id": str,

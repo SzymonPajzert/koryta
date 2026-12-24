@@ -786,43 +786,25 @@ class Pipeline(typing.Generic[Output]):
                 _tree.reset(token)
 
     def read(self, ctx: Context):
-        """Attempts to read the output of the pipeline from storage (local or bucket).
+        """The pipeline's output: off the disk, or restored to it from the
+        shared cache first (`restore_output_from_shared_cache`).
 
-        Raises FileNotFoundError if not found."""
-        assert self.filename
-        filenotfound: Exception | None = None
-        local = LocalFile(self.output_path(), "versioned")
+        Raises FileNotFoundError if it is in neither."""
         try:
-            return ctx.io.read_data(local).read_dataframe(self.format, dtype=self.dtype)
+            return self._read_local(ctx)
         except FileNotFoundError as e:
             print("File doesn't exist, continuing: ", e)
-            filenotfound = e
+            if not (
+                self.backup_to_shared_cache
+                and self.restore_output_from_shared_cache(ctx)
+            ):
+                raise
+        return self._read_local(ctx)
 
-        if self.backup_to_shared_cache and not backup_disabled():
-            # Put on disk byte for byte, then read as a local output is. Read
-            # into memory instead, it was gone after the run: the next one
-            # downloaded it again, and of a pipeline it had declined to run -
-            # ProcessWiki - asked again, and rebuilt what reads it as if the
-            # missing output had been refreshed.
-            if self.restore_output_from_shared_cache(ctx):
-                try:
-                    return ctx.io.read_data(local).read_dataframe(
-                        self.format, dtype=self.dtype
-                    )
-                except FileNotFoundError as e:
-                    print("Restored output not found, continuing: ", e)
-            try:
-                return ctx.io.read_data(VersionedBackup(self.filename)).read_dataframe(
-                    self.format, dtype=self.dtype
-                )
-            except Exception as e:
-                print("Versioned backup read failed, continuing: ", e)
-                filenotfound = e
-
-        # If there was any exception, raise the last one
-        if filenotfound is not None:
-            raise filenotfound
-        return None
+    def _read_local(self, ctx: Context) -> pd.DataFrame:
+        assert self.filename
+        local = LocalFile(self.output_path(), "versioned")
+        return ctx.io.read_data(local).read_dataframe(self.format, dtype=self.dtype)
 
     def output_time(self, ctx: Context):
         self_ref = LocalFile(self.output_path(), "versioned") if self.filename else None
@@ -901,21 +883,11 @@ Should I run it? (y/n) [n]",
             if (
                 decision
                 and decision[1] == "missing output"
-                and self._shared_cache_active(ctx, force_download=True)
+                and self.restore_output_from_shared_cache(ctx)
             ):
                 try:
-                    df = ctx.io.read_data(
-                        VersionedBackup(self.filename)
-                    ).read_dataframe(self.format, dtype=self.dtype)
-                    if df is not None:
-                        self._cached_result = df
-                        # Save locally so the next run finds the file on disk.
-                        print(
-                            f"Restored {self.pipeline_name} from versioned backup, "
-                            f"saving to {self.output_path()}"
-                        )
-                        self.write_dataframe(ctx, df, local_only=True)
-                        return df
+                    self._cached_result = self._read_local(ctx)
+                    return self._cached_result
                 except Exception as e:
                     print(
                         f"Backup read failed for {self.pipeline_name}, "
@@ -940,14 +912,9 @@ Should I run it? (y/n) [n]",
         df: pd.DataFrame,
         filename: str | None = None,
         format: Formats | None = None,
-        local_only: bool = False,
     ):
-        """Writes a DataFrame to storage.
-
-        Args:
-            local_only: If True, only writes to the local versioned path
-                and skips the GCS backup upload.
-        """
+        """Writes a DataFrame to the local versioned path and, where the
+        pipeline shares its output, to the shared cache."""
         if filename is None:
             filename = self.filename
         if format is None:
@@ -968,7 +935,7 @@ Should I run it? (y/n) [n]",
         ctx.io.write_file(
             LocalFile(self.output_path(filename, format), "versioned"), writer
         )
-        if not local_only and self._shared_cache_active(ctx, force_upload=True):
+        if self._shared_cache_active(ctx, force_upload=True):
             ctx.io.write_file(VersionedBackup(filename), writer)
 
     def _shared_cache_active(
@@ -994,9 +961,12 @@ Should I run it? (y/n) [n]",
     def restore_output_from_shared_cache(self, ctx: Context) -> bool:
         """Restore this pipeline's local output from the shared GCS cache.
 
-        Streams the latest backup for ``filename`` to the local output path, so
-        it is safe for multi-GB outputs. Returns True when a restore happened,
-        False otherwise (flag disabled, backup missing, or failure).
+        Streams the latest backup for ``filename`` to the local output path,
+        byte for byte: safe for multi-GB outputs, there for the next run too,
+        and read as any local output is. Read into memory instead, pandas takes
+        a column of digits for numbers where nothing pins it, and "02" is 2
+        (decision on 2026-12-23). Returns True when a restore happened, False
+        otherwise (flag disabled, backup missing, or failure).
 
         The incremental article pipelines reuse this hook on their read path --
         it is what lets them pick up cached outputs instead of re-processing.
