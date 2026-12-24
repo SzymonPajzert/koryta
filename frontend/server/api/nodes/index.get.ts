@@ -4,11 +4,11 @@
 import { z } from "zod";
 import { FieldPath, getFirestore } from "firebase-admin/firestore";
 import {
-  dropDraftStats,
   dropSearchIndex,
   fetchNodes,
   fetchOptionsValidator,
   paginate,
+  publicCopy,
 } from "~~/server/utils/fetch";
 import {
   buildStructuralFilterOps,
@@ -116,7 +116,7 @@ function publicNodes<N extends { visibility?: boolean }>(
   return Object.fromEntries(
     Object.entries(nodes)
       .filter(([, node]) => node.visibility === true)
-      .map(([id, node]) => [id, dropDraftStats(node)]),
+      .map(([id, node]) => [id, publicCopy(node)]),
   );
 }
 
@@ -523,9 +523,9 @@ export default defineEventHandler(async (event) => {
 
     const nodesRecord: Record<string, unknown> = {};
     for (const node of nodesArray) {
-      // Published pages only, by the filter above, and still not their
-      // unpublished relations - see `dropDraftStats`.
-      nodesRecord[node.id] = user ? node : dropDraftStats(node);
+      // Published pages only, by the filter above, and still not all that is
+      // stored of them - see `publicCopy`.
+      nodesRecord[node.id] = user ? node : publicCopy(node);
     }
 
     // Only beside a company or region filter, and only for the page being

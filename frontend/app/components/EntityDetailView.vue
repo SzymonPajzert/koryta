@@ -556,10 +556,15 @@ const {
   node: Person | Company | Article | Region;
 }>(sourcePath);
 
+// The server renders the page as nobody, who is refused a draft and not told who
+// marked a page as two people, or why.
 watch(
   user,
   (newUser) => {
-    if (newUser && status.value === "error") {
+    if (
+      newUser &&
+      (status.value === "error" || response.value?.node.needs_split)
+    ) {
       refreshNode();
     }
   },

@@ -12,6 +12,7 @@ import type { Edge, Person, Company, Region } from "~~/shared/model";
 import {
   fetchNodesByIds,
   fetchEdgesClose,
+  publicCopy,
   type NodeDataUnion,
 } from "~~/server/utils/fetch";
 
@@ -158,7 +159,9 @@ export async function getLocalGraph(
     ...(await fetchNodesByIds(
       Array.from(neededNodeIds).filter((id) => !alreadyFetched.has(id)),
     )),
-  ].filter((node) => neededNodeIds.has(node.id!));
+  ]
+    .filter((node) => neededNodeIds.has(node.id!))
+    .map((node) => (showUnapproved ? node : publicCopy(node)));
 
   const peopleRaw: Record<string, Person> = {};
   const placesRaw: Record<string, Company> = {};

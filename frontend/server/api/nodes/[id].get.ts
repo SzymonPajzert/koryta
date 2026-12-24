@@ -8,7 +8,7 @@ import {
 } from "~~/server/utils/handlers";
 import { getOptionalUser } from "~~/server/utils/auth";
 import { resolveMergedNode } from "~~/server/utils/merge";
-import { dropDraftStats, dropSearchIndex } from "~~/server/utils/fetch";
+import { dropSearchIndex, publicCopy } from "~~/server/utils/fetch";
 import { z } from "zod";
 import type { Node } from "~~/shared/model";
 
@@ -84,7 +84,7 @@ export default editorFreshCachedEventHandler(async (event) => {
   // TODO how to check the response has a correct shape
   responseValidator.parse(named);
 
-  return { node: latest ? named : dropDraftStats(named) };
+  return { node: latest ? named : publicCopy(named) };
 }, WITHOUT_SWR);
 
 async function getLatestRevision(db: FirebaseFirestore.Firestore, id: string) {
@@ -109,12 +109,14 @@ async function getLatestRevision(db: FirebaseFirestore.Firestore, id: string) {
   // here. Without this line every signed in reader - which is every reader who
   // reaches this branch, `authFetch` asking for `latest` on their behalf - was
   // handed `published: undefined` for a live page, and anything drawing a
-  // "szkic" badge off it marked the whole site a draft. `deleted` likewise.
+  // "szkic" badge off it marked the whole site a draft. `deleted` likewise, and
+  // the mark an administrator reads above a page that is two people.
   return {
     id: pageId,
     ...revisionDoc.data().data,
     published: stored?.published === true,
     deleted: stored?.deleted,
+    needs_split: stored?.needs_split,
   };
 }
 

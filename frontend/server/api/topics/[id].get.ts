@@ -5,6 +5,7 @@ import {
   wantsLatest,
   WITHOUT_SWR,
 } from "~~/server/utils/handlers";
+import { dropSearchIndex, publicCopy } from "~~/server/utils/fetch";
 import { articleIdsForTopic } from "~~/server/utils/topics";
 import { pageIsPublic } from "~~/shared/model";
 import type { Topic } from "~~/shared/model";
@@ -84,8 +85,12 @@ export default editorFreshCachedEventHandler(async (event) => {
       (b.publishedDate ?? "").localeCompare(a.publishedDate ?? ""),
     );
 
+  const topic = dropSearchIndex(topicData);
   return {
-    topic: { id: topicSnap.id, ...topicData } as Topic & { id: string },
+    topic: {
+      id: topicSnap.id,
+      ...(includeDrafts ? topic : publicCopy(topic)),
+    } as Topic & { id: string },
     articles,
   } satisfies TopicDetail;
 }, WITHOUT_SWR);

@@ -7,7 +7,11 @@ import {
   getNodesNoStats,
   type GraphLayout,
 } from "~~/shared/graph/util";
-import { fetchEdgesClose, fetchNodesByIds } from "~~/server/utils/fetch";
+import {
+  fetchEdgesClose,
+  fetchNodesByIds,
+  publicCopy,
+} from "~~/server/utils/fetch";
 import {
   edgesCitingArticles,
   nodesMentionedByArticles,
@@ -126,11 +130,12 @@ export async function graphForArticles(
   const people: Record<string, Person> = {};
   const places: Record<string, Company> = {};
   const regions: Record<string, Region> = {};
-  for (const node of nodesRaw) {
-    if (!node.id) continue;
+  for (const stored of nodesRaw) {
     // A draft endpoint is only drawn for someone who may see drafts, or a story
     // would advertise the existence of pages they cannot open.
-    if (!includeDrafts && !node.visibility) continue;
+    if (!includeDrafts && !stored.visibility) continue;
+    const node = includeDrafts ? stored : publicCopy(stored);
+    if (!node.id) continue;
     if (node.type === "person") people[node.id] = node;
     else if (node.type === "place") places[node.id] = node;
     else if (node.type === "region") regions[node.id] = node;

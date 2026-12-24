@@ -156,6 +156,31 @@ export function dropDraftStats<T extends FirebaseFirestore.DocumentData>(
   return { ...data, stats };
 }
 
+/** A page's document as somebody who may not see drafts is answered with it:
+ * without its unpublished relations (`dropDraftStats`), and without the
+ * accounts that worked on it, whose ids go to admins alone (see
+ * `ActivityContributor`). The revisions go too: a proposal's is named after
+ * the account that filed it. That a page is marked as two people stays, as it
+ * then gets no card of its own, without who marked it and why. Returns a
+ * copy. */
+export function publicCopy<T extends FirebaseFirestore.DocumentData>(
+  data: T,
+): T {
+  const {
+    user: _user,
+    update_user: _updateUser,
+    votes: _votes,
+    revision_id: _revisionId,
+    revisions: _revisions,
+    needs_split: split,
+    ...page
+  } = dropDraftStats(data);
+  return {
+    ...page,
+    ...(split ? { needs_split: { at: split.at } } : {}),
+  } as unknown as T;
+}
+
 export function parseNodeDoc<T extends { id?: string; visibility?: boolean }>(
   doc: FirebaseFirestore.QueryDocumentSnapshot,
 ): T {

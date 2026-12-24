@@ -4,10 +4,13 @@ import { getLocalGraph } from "~~/server/utils/localGraph";
 const { mockFetchNodesByIds, mockFetchEdgesClose } = vi.hoisted(() => {
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   globalThis.createError = (err: any) => err;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  globalThis.defineCachedFunction = (fn: any) => fn;
   return { mockFetchNodesByIds: vi.fn(), mockFetchEdgesClose: vi.fn() };
 });
 
-vi.mock("~~/server/utils/fetch", () => ({
+vi.mock("~~/server/utils/fetch", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~~/server/utils/fetch")>()),
   fetchNodesByIds: mockFetchNodesByIds,
   fetchEdgesClose: mockFetchEdgesClose,
 }));
@@ -255,5 +258,16 @@ describe("getLocalGraph", () => {
     const layout = await getLocalGraph("p1", false, 2, []);
 
     expect(layout.nodes.p2).toBeUndefined();
+  });
+
+  it("does not tell a logged out reader whose work a page is", async () => {
+    const written = { ...node("p1", "person"), user: "uid-1" };
+    world([written, node("c1", "place")], [edge("p1", "c1", "employed")]);
+
+    const draw = (showUnapproved: boolean) =>
+      getLocalGraph("p1", showUnapproved, 1, []);
+
+    expect((await draw(true)).nodes.p1).toHaveProperty("user", "uid-1");
+    expect((await draw(false)).nodes.p1).not.toHaveProperty("user");
   });
 });

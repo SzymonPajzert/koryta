@@ -4,12 +4,14 @@ import { graphForArticles } from "../../../server/utils/articleGraph";
 
 type Doc = Record<string, unknown>;
 
-const { mockFetchNodesByIds, mockFetchEdgesClose } = vi.hoisted(() => ({
-  mockFetchNodesByIds: vi.fn(),
-  mockFetchEdgesClose: vi.fn(),
-}));
+const { mockFetchNodesByIds, mockFetchEdgesClose } = vi.hoisted(() => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  globalThis.defineCachedFunction = (fn: any) => fn;
+  return { mockFetchNodesByIds: vi.fn(), mockFetchEdgesClose: vi.fn() };
+});
 
-vi.mock("~~/server/utils/fetch", () => ({
+vi.mock("~~/server/utils/fetch", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("~~/server/utils/fetch")>()),
   fetchNodesByIds: mockFetchNodesByIds,
   fetchEdgesClose: mockFetchEdgesClose,
 }));
@@ -134,6 +136,16 @@ describe("graphForArticles", () => {
 
     expect(graph.edges).toEqual([]);
     expect(Object.keys(graph.nodes)).not.toContain("c1");
+  });
+
+  it("does not tell a logged out reader whose work a page is", async () => {
+    mockFetchNodesByIds.mockResolvedValue([{ ...nodes.p1, user: "uid-1" }]);
+
+    const draw = (includeDrafts: boolean) =>
+      graphForArticles(fakeDb(mentionEdges), ["a1"], includeDrafts);
+
+    expect((await draw(true)).nodes.p1).toHaveProperty("user", "uid-1");
+    expect((await draw(false)).nodes.p1).not.toHaveProperty("user");
   });
 });
 
