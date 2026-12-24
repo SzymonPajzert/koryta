@@ -447,6 +447,9 @@ export default defineNuxtConfig({
     "/oswiadczenia/znalezione": { robots: false },
     "/qa": { robots: false },
     "/rozszerzenie": { robots: false },
+    // Draws nothing without the `?miejsce=` it is opened with (decision on
+    // 2026-12-23).
+    "/graf": { robots: false },
     // The social cards, which robots.txt leaves open for the link-preview bots.
     "/_og/**": { robots: false },
 

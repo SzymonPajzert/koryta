@@ -333,8 +333,6 @@ import {
  */
 
 definePageMeta({
-  // A task page: nothing in it is for a search result.
-  robots: false,
   // A column of its own, centred like every page narrower than the layout's:
   // 880 px of work, and the layout's 16 px of padding on each side.
   maxWidth: 912,
