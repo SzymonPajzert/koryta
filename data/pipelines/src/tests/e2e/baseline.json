@@ -41,11 +41,6 @@
       "non_null": {},
       "rows": null
     },
-    "people_parties": {
-      "format": "jsonl",
-      "non_null": {},
-      "rows": null
-    },
     "people_scores": {
       "format": "jsonl",
       "non_null": {},

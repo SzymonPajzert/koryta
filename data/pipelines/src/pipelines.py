@@ -3,7 +3,6 @@ from analysis.bip_documents_parsed import BipDocumentsParsed
 from analysis.bip_people_of_interest import BipPeopleOfInterest
 from analysis.bip_urls_classified import BipUrlsClassified
 from analysis.extract import Extract
-from analysis.graph import CommitteeParties, PeopleParties
 from analysis.interesting import Companies
 from analysis.likely_public import CompaniesLikelyPublic
 from analysis.payloads import CompaniesPayloads, PeoplePayloads, RegionPayloads
@@ -68,7 +67,6 @@ from scrapers.wiki.process_articles import ProcessWiki
 from scrapers.wiki.process_articles_ner import ProcessWikiNer
 
 PIPELINES = [
-    CommitteeParties,
     ArticleDoneUrls,
     ArticleDomainSelectors,
     ArticleParsed,
@@ -130,7 +128,6 @@ PIPELINES = [
     PeopleKRS,
     PeopleKRSCombined,
     PeopleMerged,
-    PeopleParties,
     PeoplePayloads,
     PeoplePKW,
     PeopleKMGP,
