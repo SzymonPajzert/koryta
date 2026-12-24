@@ -80,10 +80,14 @@ export default editorFreshCachedEventHandler(async (event) => {
   const typeOf = (nodeId: string) =>
     (nodes.get(nodeId)?.type as NodeType | undefined) ?? null;
 
-  // A relation of a removed page goes with it, for every reader.
-  const isRemoved = (nodeId: string) => nodes.get(nodeId)?.deleted === true;
+  // A relation of a removed page goes with it, for every reader, and one of a
+  // draft for whoever may not see drafts: it can be live before its pages are.
+  const mayName = (nodeId: string) => {
+    const page = nodes.get(nodeId) ?? {};
+    return page.deleted !== true && (includeDrafts || pageIsPublic(page));
+  };
   const shown = edges.filter(
-    (edge) => !isRemoved(edge.source) && !isRemoved(edge.target),
+    (edge) => mayName(edge.source) && mayName(edge.target),
   );
 
   const sourced: SourcedEdge[] = shown.map((edge) => ({
