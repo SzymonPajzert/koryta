@@ -294,9 +294,6 @@ export default defineNuxtConfig({
     auth: {
       enabled: true,
     },
-    appCheck: {
-      enabled: !isLocal,
-    },
     config: {
       apiKey: "AIzaSyD54RK-k0TIcJtVbZerx2947XiduteqvaM",
       authDomain:
