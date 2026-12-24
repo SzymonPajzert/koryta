@@ -390,8 +390,12 @@ A failed step does not end the night; the steps that depend on it are held:
   and goes into the summary's `warnings` and onto the night's run. One that
   counts fewer than its budget passes too, and goes into the summary's `slack`
   and one log line ("3 budgets to lower: ..."), not onto the run.
-- `scores` needs the same, but not the people: however they went, the scores
-  go up, with whatever pages the people step did create.
+- `scores` needs the export, the reprocess, and `tests` and `outputs` with
+  nothing new failing. Not the invariants, which check the site's own documents
+  (decision on 2026-12-23): the models read its pages, votes and facts too, but
+  a score only orders the queue and is written again the next night. Nor the
+  people: however they went, the scores go up, with whatever pages the people
+  step did create.
 - `companies` runs only when `people` may - skipped, not held, when it may
   not, so that a held night still names the people as what it held - and holds
   nothing back: the people go up however it went. `company_updates` the same,
