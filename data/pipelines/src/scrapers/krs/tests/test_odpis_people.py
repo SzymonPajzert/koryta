@@ -5,7 +5,8 @@ companies both sources cover -- a hyphen against a space, a maiden name, an
 early entry without its Polish letters.
 """
 
-import io
+import tempfile
+from pathlib import Path
 from types import SimpleNamespace
 
 import duckdb
@@ -24,7 +25,7 @@ from scrapers.krs.odpis_people import (
     posts_from_seats,
     with_identities,
 )
-from stores.file import FromBytesIO
+from stores.file import FromPath
 from util.polish import adds_middle_names, names_agree
 
 A, B, C, D = "0000000029", "0000000031", "0000000041", "0000000043"
@@ -506,13 +507,11 @@ def test_the_sources_read_before_the_run_leave_the_odpisy_to_it():
 
 # ------------------------------------------------------ what reads them
 def restored(df: pd.DataFrame) -> pd.DataFrame:
-    """The frame as a restore from the shared cache gives it back."""
-    buffer = io.BytesIO()
-    df.to_json(buffer, orient="records", lines=True)
-    buffer.seek(0)
-    return FromBytesIO(buffer, PeopleKRSCombined.filename).read_dataframe(
-        "jsonl", dtype=PeopleKRSCombined.dtype
-    )
+    """The frame as a later run reads the output back."""
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder, "output.jsonl")
+        df.to_json(path, orient="records", lines=True)
+        return FromPath(path).read_dataframe("jsonl", dtype=PeopleKRSCombined.dtype)
 
 
 @pytest.fixture

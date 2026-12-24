@@ -336,10 +336,8 @@ def todays_units(codes: pd.Series) -> pd.Series:
 
 class PeoplePKW(Pipeline[Person]):
     filename = "person_pkw"
-    # Written zero-padded and only meaningful zero-padded. Without the pin a
-    # restore from the shared cache re-infers the column as an integer and the
-    # leading zeros are gone -- see scrapers/krs/columns.py for the two read
-    # paths and why they disagree.
+    # Zero-padded text, which pandas would take for numbers - see
+    # analysis/tests/test_pipeline_identifier_dtypes.py.
     dtype = {"teryt_candidacy": str, "teryt_living": str}
     teryt: Teryt
 

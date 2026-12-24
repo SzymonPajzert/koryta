@@ -68,6 +68,27 @@ class TestProcessPolicy(unittest.TestCase):
         self.assertFalse(policy.should_refresh("B"))
 
 
+def restorable(io: Mock, frame: pd.DataFrame, only: str | None = None) -> None:
+    """Nothing on disk; a restore puts `frame` there, of the pipeline `only`
+    names or of any."""
+    on_disk: set[str] = set()
+
+    def restore(filename, dest_path):
+        if only not in (None, filename):
+            raise FileNotFoundError(f"No backup for {filename}")
+        on_disk.add(filename)
+
+    def read_data(ref):
+        if ref.filename.split("/")[0] not in on_disk:
+            raise FileNotFoundError(ref.filename)
+        local = Mock()
+        local.read_dataframe.return_value = frame
+        return local
+
+    io.restore_backup_to_path.side_effect = restore
+    io.read_data.side_effect = read_data
+
+
 # Dummy Pipelines for testing
 class DummyDep(Pipeline):
     filename = "dep_file"
@@ -114,6 +135,9 @@ class TestPipeline(unittest.TestCase):
         self.mock_ctx.io = Mock()
         self.mock_ctx.io.dumper = Mock()
         self.mock_ctx.io.get_mtime.return_value = None  # Default: unknown/missing
+        self.mock_ctx.io.restore_backup_to_path.side_effect = FileNotFoundError(
+            "No backup"
+        )
         self.mock_ctx.refresh_policy = ProcessPolicy.with_default()
         self.dummy_df = pd.DataFrame({"col": [1, 2]})
 
@@ -157,15 +181,9 @@ class TestPipeline(unittest.TestCase):
         pipeline.filename = "dummy"
 
         # Mock existing file (though we shouldn't read it if refreshing)
-        # VersionedBackup reads should fail (no GCS in tests)
-        def read_data_se(ref):
-            if isinstance(ref, VersionedBackup):
-                raise FileNotFoundError(f"No backup for {ref.filename}")
-            m = Mock()
-            m.read_dataframe.return_value = self.dummy_df
-            return m
-
-        self.mock_ctx.io.read_data.side_effect = read_data_se
+        self.mock_ctx.io.read_data.return_value.read_dataframe.return_value = (
+            self.dummy_df
+        )
 
         # Mock dependency instance that will be replaced in params
         # Note: Pipeline constructor initializes dep. We need to spy on it or mock it.
@@ -227,15 +245,7 @@ class TestPipeline(unittest.TestCase):
         """
         pipeline = self._missing_output_pipeline()
         stale_df = pd.DataFrame({"col": [9, 9]})
-
-        def read_data_se(ref):
-            if isinstance(ref, VersionedBackup):
-                m = Mock()
-                m.read_dataframe.return_value = stale_df
-                return m
-            raise FileNotFoundError("no local output")
-
-        self.mock_ctx.io.read_data.side_effect = read_data_se
+        restorable(self.mock_ctx.io, stale_df)
 
         with patch.object(
             pipeline, "process", return_value=self.dummy_df
@@ -253,18 +263,7 @@ class TestPipeline(unittest.TestCase):
         source rather than restored from the shared backup (stale data).
         """
         pipeline = self._missing_output_pipeline()
-        stale_df = pd.DataFrame({"col": [9, 9]})
-        backup_reads = []
-
-        def read_data_se(ref):
-            if isinstance(ref, VersionedBackup):
-                backup_reads.append(ref)
-                m = Mock()
-                m.read_dataframe.return_value = stale_df
-                return m
-            raise FileNotFoundError("no local output")
-
-        self.mock_ctx.io.read_data.side_effect = read_data_se
+        restorable(self.mock_ctx.io, pd.DataFrame({"col": [9, 9]}))
 
         with patch.object(
             pipeline, "process", return_value=self.dummy_df
@@ -272,7 +271,7 @@ class TestPipeline(unittest.TestCase):
             result = pipeline.read_or_process(self.mock_ctx)
 
         # Backup must never be read, and the pipeline is reprocessed.
-        self.assertEqual(backup_reads, [])
+        self.mock_ctx.io.restore_backup_to_path.assert_not_called()
         mock_process.assert_called_once()
         pd.testing.assert_frame_equal(result, self.dummy_df)
 
@@ -287,8 +286,6 @@ class TestPipeline(unittest.TestCase):
         written_files: dict[str, Any] = {}
 
         def read_data_se(ref):
-            if isinstance(ref, VersionedBackup):
-                raise FileNotFoundError(f"No backup for {ref.filename}")
             # We assume ref is LocalFile and has .filename
             # The pipeline writes to filename.jsonl
             fname = ref.filename
@@ -740,19 +737,7 @@ class TestOneInstancePerTree(unittest.TestCase):
         ctx.utils.input_with_timeout.return_value = "n"
         ctx.refresh_policy = ProcessPolicy.with_default()
         ctx.io.get_mtime.return_value = None
-
-        backup_reads = []
-
-        def read_data(ref):
-            # Nothing on disk; only the long one has a backup to restore.
-            if isinstance(ref, VersionedBackup) and ref.filename == "long_shared":
-                backup_reads.append(ref.filename)
-                restored = Mock()
-                restored.read_dataframe.return_value = pd.DataFrame({"s": [1]})
-                return restored
-            raise FileNotFoundError(ref.filename)
-
-        ctx.io.read_data.side_effect = read_data
+        restorable(ctx.io, pd.DataFrame({"s": [1]}), only="long_shared")
 
         with (
             patch("scrapers.stores.backup_disabled", return_value=False),
@@ -762,7 +747,8 @@ class TestOneInstancePerTree(unittest.TestCase):
 
         long_process.assert_not_called()
         self.assertEqual(ctx.utils.input_with_timeout.call_count, 1)
-        self.assertEqual(backup_reads.count("long_shared"), 1)
+        restores = [c.args[0] for c in ctx.io.restore_backup_to_path.call_args_list]
+        self.assertEqual(restores.count("long_shared"), 1)
 
 
 class TestReadKeepsTheRestore(unittest.TestCase):
@@ -774,20 +760,7 @@ class TestReadKeepsTheRestore(unittest.TestCase):
         self.ctx = Mock(spec=Context)
         self.ctx.io = Mock()
         self.ctx.refresh_policy = ProcessPolicy.with_default()
-        self.on_disk = False
-
-        def restore(filename, dest_path):
-            self.on_disk = True
-
-        def read_data(ref):
-            if isinstance(ref, LocalFile) and self.on_disk:
-                local = Mock()
-                local.read_dataframe.return_value = pd.DataFrame({"s": [1]})
-                return local
-            raise FileNotFoundError(getattr(ref, "filename", ref))
-
-        self.ctx.io.restore_backup_to_path.side_effect = restore
-        self.ctx.io.read_data.side_effect = read_data
+        restorable(self.ctx.io, pd.DataFrame({"s": [1]}))
 
     @patch("scrapers.stores.backup_disabled", return_value=False)
     def test_the_backup_is_put_on_disk_and_read_from_there(self, _enabled):
@@ -805,6 +778,13 @@ class TestReadKeepsTheRestore(unittest.TestCase):
             if isinstance(c.args[0], VersionedBackup)
         ]
         self.assertEqual(backups, [], "read through the restored file only")
+
+    @patch("scrapers.stores.backup_disabled", return_value=False)
+    def test_a_restore_that_fails_leaves_the_output_missing(self, _enabled):
+        self.ctx.io.restore_backup_to_path.side_effect = OSError("No space left")
+
+        with self.assertRaises(FileNotFoundError):
+            LongShared().read(self.ctx)
 
     @patch("scrapers.stores.backup_disabled", return_value=True)
     def test_no_backup_means_no_restore(self, _disabled):
@@ -839,15 +819,7 @@ class TestVersionedBackupRestore(unittest.TestCase):
         dep_mock.volatile = False
         pipeline.dep = dep_mock
         pipeline.dependencies["dep"] = dep_mock
-
-        def read_data_se(ref):
-            if isinstance(ref, VersionedBackup):
-                m = Mock()
-                m.read_dataframe.return_value = self.backup_df
-                return m
-            raise FileNotFoundError(f"No local file: {ref.filename}")
-
-        self.mock_ctx.io.read_data.side_effect = read_data_se
+        restorable(self.mock_ctx.io, self.backup_df)
 
         with patch.object(
             pipeline, "process", return_value=pd.DataFrame()
@@ -860,11 +832,9 @@ class TestVersionedBackupRestore(unittest.TestCase):
             # Should return the backup data
             pd.testing.assert_frame_equal(result, self.backup_df)
 
-    def test_missing_output_restores_and_saves_locally(self):
-        """
-        When restoring from backup, the data should be written to the
-        local versioned path (local_only=True) so next run finds it on disk.
-        """
+    def test_the_restored_file_is_left_as_the_cache_holds_it(self):
+        """The backup's own bytes stay on disk for the next run, not what
+        pandas made of them, and nothing goes back to the cache."""
         pipeline = DummyPipeline()
         pipeline.filename = "dummy"
 
@@ -875,31 +845,15 @@ class TestVersionedBackupRestore(unittest.TestCase):
         pipeline.dep = dep_mock
         pipeline.dependencies["dep"] = dep_mock
 
-        def read_data_se(ref):
-            if isinstance(ref, VersionedBackup):
-                m = Mock()
-                m.read_dataframe.return_value = self.backup_df
-                return m
-            raise FileNotFoundError(f"No local file: {ref.filename}")
+        restorable(self.mock_ctx.io, self.backup_df)
 
-        self.mock_ctx.io.read_data.side_effect = read_data_se
+        with patch("scrapers.stores.VERSIONED_DIR", "/versioned"):
+            pipeline.read_or_process(self.mock_ctx)
 
-        pipeline.read_or_process(self.mock_ctx)
-
-        # write_file should have been called with a LocalFile (local save)
-        # but NOT with a VersionedBackup (no re-upload)
-        write_calls = self.mock_ctx.io.write_file.call_args_list
-        local_writes = [
-            c for c in write_calls if isinstance(c[0][0], LocalFile)
-        ]
-        backup_writes = [
-            c for c in write_calls if isinstance(c[0][0], VersionedBackup)
-        ]
-
-        self.assertGreater(len(local_writes), 0, "Should write locally")
-        self.assertEqual(
-            len(backup_writes), 0, "Should NOT re-upload to backup"
+        self.mock_ctx.io.restore_backup_to_path.assert_called_once_with(
+            "dummy", "/versioned/dummy/dummy.jsonl"
         )
+        self.mock_ctx.io.write_file.assert_not_called()
 
     def test_missing_output_backup_fails_falls_through_to_process(self):
         """
@@ -918,9 +872,12 @@ class TestVersionedBackupRestore(unittest.TestCase):
         pipeline.dep = dep_mock
         pipeline.dependencies["dep"] = dep_mock
 
-        # Both local and backup reads fail
+        # Neither a local output nor a backup
         self.mock_ctx.io.read_data.side_effect = FileNotFoundError(
             "Nothing exists"
+        )
+        self.mock_ctx.io.restore_backup_to_path.side_effect = FileNotFoundError(
+            "No backup"
         )
 
         processed_df = pd.DataFrame({"processed": [42]})
@@ -955,15 +912,7 @@ class TestVersionedBackupRestore(unittest.TestCase):
             refresh=["DummyPipeline"]
         )
 
-        def read_data_se(ref):
-            if isinstance(ref, VersionedBackup):
-                # This should NOT be reached
-                m = Mock()
-                m.read_dataframe.return_value = self.backup_df
-                return m
-            raise FileNotFoundError("No local file")
-
-        self.mock_ctx.io.read_data.side_effect = read_data_se
+        restorable(self.mock_ctx.io, self.backup_df)
 
         processed_df = pd.DataFrame({"fresh": [99]})
         with patch.object(
@@ -972,6 +921,7 @@ class TestVersionedBackupRestore(unittest.TestCase):
             result = pipeline.read_or_process(self.mock_ctx)
 
             # Should process, NOT restore from backup
+            self.mock_ctx.io.restore_backup_to_path.assert_not_called()
             mock_process.assert_called_once()
             pd.testing.assert_frame_equal(result, processed_df)
 

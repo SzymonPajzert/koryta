@@ -4,9 +4,8 @@ from scrapers.stores import Context, Pipeline
 
 class PeopleKorytaMerged(Pipeline):
     filename = "people_koryta_merged"
-    # Kept as text, as `PeopleMerged` compares them: restored from the shared
-    # cache, `rejestrio_id` could otherwise come back as integers, and
-    # `list_contains` refuses a number against the KRS side's text ids.
+    # Kept as text, as `PeopleMerged` compares them: `list_contains` refuses
+    # a number against the KRS side's text ids.
     dtype = {"rejestrio_id": str, "koryta_id": str, "birth_date": str}
     koryta_pipeline: KorytaPeople
 

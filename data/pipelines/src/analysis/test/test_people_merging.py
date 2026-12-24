@@ -2,6 +2,7 @@
 
 import io
 import itertools
+from pathlib import Path
 from types import SimpleNamespace
 
 import duckdb
@@ -19,9 +20,8 @@ from analysis.people_pkw_merged import people_pkw_merged
 from analysis.people_wiki_merged import people_wiki_merged
 from scrapers.koryta.download import CURRENT_DATE
 from scrapers.stores import Context, ProcessPolicy
-from scrapers.stores.file import VersionedBackup
 from scrapers.test_tree import MockIO, MockNLP, MockRejestrIO, MockUtils, MockWeb
-from stores.file import FromBytesIO
+from stores.file import FromPath
 
 
 @pytest.fixture
@@ -1482,31 +1482,31 @@ class SharedCacheOnly(MockIO):
     """A checkout with nothing on disk and every output in the shared cache.
 
     Where a fresh workspace, CI or a Cloud Run container starts. A backup is
-    read through `FromBytesIO`, as a real restore reads it, and whatever the
-    run would write - locally or back to the cache - is kept here instead.
+    put in `versioned` and read from there, as a real restore is, and whatever
+    the run would write - locally or back to the cache - is dropped.
     """
 
-    def __init__(self, backups: dict[str, pd.DataFrame]):
+    def __init__(self, versioned: Path, backups: dict[str, pd.DataFrame]):
+        self.versioned = versioned
         self.backups = {}
         for filename, frame in backups.items():
             buffer = io.BytesIO()
             frame.to_json(buffer, orient="records", lines=True)
             self.backups[filename] = buffer.getvalue()
-        self.written: dict[str, str] = {}
         self.dumper = SimpleNamespace(dump_pandas=lambda: None)
 
     def read_data(self, fs):
-        if isinstance(fs, VersionedBackup) and fs.filename in self.backups:
-            return FromBytesIO(io.BytesIO(self.backups[fs.filename]), fs.filename)
-        raise FileNotFoundError(fs)
+        return FromPath(self.versioned / fs.filename)
 
     def get_mtime(self, fs):
         return None
 
-    def write_file(self, fs, content):
-        buffer = io.BytesIO()
-        content(buffer)
-        self.written[fs.filename] = buffer.getvalue().decode()
+    def restore_backup_to_path(self, filename, dest_path):
+        if filename not in self.backups:
+            raise FileNotFoundError(filename)
+        dest = Path(dest_path)
+        dest.parent.mkdir(parents=True)
+        dest.write_bytes(self.backups[filename])
 
 
 LINKED = koryta_person("Anna Maria Kowalska", "node-1", rejestrio_id="11")
@@ -1529,7 +1529,7 @@ UNLINKED = koryta_person("Halina Czapla", "node-2")
     ],
 )
 def test_a_cold_run_restores_what_the_merge_reads_and_still_merges(
-    ctx, monkeypatch, pages
+    ctx, monkeypatch, tmp_path, pages
 ):
     """`koryta_scrape_krs_free`'s crash, end to end.
 
@@ -1540,9 +1540,11 @@ def test_a_cold_run_restores_what_the_merge_reads_and_still_merges(
     page is linked they would have come back as integers too.
     """
     monkeypatch.setenv("DISABLE_BACKUP", "0")
+    monkeypatch.setattr("scrapers.stores.VERSIONED_DIR", str(tmp_path))
     kowalska = krs_person("anna", "kowalska", "1962-01-01", second="maria")
     kucza = krs_person("jan", "kucza", "1950-05-01")
     shared = SharedCacheOnly(
+        tmp_path,
         {
             "people_krs_merged": pd.DataFrame(
                 [
@@ -1579,7 +1581,7 @@ def test_a_cold_run_restores_what_the_merge_reads_and_still_merges(
             f"removed_candidacies_{CURRENT_DATE}": pd.DataFrame(
                 [removed("another-page", "0401", "2024")]
             ),
-        }
+        },
     )
     cold = Context(
         io=shared,
@@ -1600,9 +1602,9 @@ def test_a_cold_run_restores_what_the_merge_reads_and_still_merges(
     assert merged.loc["jan kucza", "unique_chance"] == pytest.approx(
         unique_probability(0.01, None, False, None)
     )
-    # The restore writes the counts back to disk as the cache holds them.
-    restored = shared.written["names_count_by_region/names_count_by_region.jsonl"]
-    assert '"teryt":"02"' in restored
+    # The counts stay on disk as the cache holds them.
+    counts = tmp_path / "names_count_by_region/names_count_by_region.jsonl"
+    assert counts.read_bytes() == shared.backups["names_count_by_region"]
 
 
 def pkw_in(

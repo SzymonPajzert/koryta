@@ -1,19 +1,21 @@
 """Reading a KRS pipeline's own jsonl output back without losing the types."""
 
-import io
+import tempfile
+from pathlib import Path
+from typing import Any
 
 import pandas as pd
 
 from scrapers.krs.columns import iso_dates, normalise, padded_krs
-from stores.file import FromBytesIO
+from stores.file import FromPath
 
 
-def roundtrip(rows) -> pd.DataFrame:
+def roundtrip(rows, dtype: dict[str, Any] | None = None) -> pd.DataFrame:
     """Through the write and read a Pipeline actually performs."""
-    buffer = io.BytesIO()
-    pd.DataFrame(rows).to_json(buffer, orient="records", lines=True)
-    buffer.seek(0)
-    return FromBytesIO(buffer, "test").read_dataframe("jsonl", dtype={"krs": str})
+    with tempfile.TemporaryDirectory() as folder:
+        path = Path(folder, "output.jsonl")
+        pd.DataFrame(rows).to_json(path, orient="records", lines=True)
+        return FromPath(path).read_dataframe("jsonl", dtype=dtype or {"krs": str})
 
 
 ROW = {
@@ -24,12 +26,9 @@ ROW = {
 }
 
 
-def test_a_zero_padded_krs_comes_back_as_a_number_without_a_dtype():
+def test_a_zero_padded_krs_comes_back_as_a_number_beside_another_pin():
     """The bug this guards: the join in KRSNeedsRefresh then matches nothing."""
-    buffer = io.BytesIO()
-    pd.DataFrame([ROW]).to_json(buffer, orient="records", lines=True)
-    buffer.seek(0)
-    raw = FromBytesIO(buffer, "test").read_dataframe("jsonl")
+    raw = roundtrip([ROW], dtype={"method": str})
 
     assert raw.iloc[0]["krs"] != "0000000110"
 
