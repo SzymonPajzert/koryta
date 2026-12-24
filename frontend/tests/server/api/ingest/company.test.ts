@@ -1391,9 +1391,9 @@ describe("api/ingest/company", () => {
   });
 
   it("falls back to the powiat when the exact teryt has no node", async () => {
-    // A seat TERYT comes from geonames and is six digits, WOJ+POW+GMI with no
-    // RODZ, so it matches no node - `Regions` mints gminy with the RODZ on the
-    // end. The powiat above it is where the site records a seat anyway.
+    // A seat TERYT is a gmina's in six digits, WOJ+POW+GMI with no RODZ, so it
+    // matches no node - `Regions` mints gminy with the RODZ on the end. The
+    // powiat above it is where the site records a seat anyway.
     mockReadBody.mockResolvedValue({
       krs: "123456",
       name: "Regional Company",

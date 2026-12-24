@@ -591,8 +591,8 @@ class TestTheSeat:
         assert changes(payload(teryt_code="2262"), edge_rows=[stored]) == [NEW_SEAT]
 
     def test_a_seat_code_finer_than_a_powiat_falls_back_to_one(self):
-        # `get_teryt` reads geonames and returns six digits, which matches no
-        # region node - the site records a seat at powiat level.
+        # `get_teryt` returns a gmina's six digits without its kind, which match
+        # no region node - the site records a seat at powiat level.
         assert changes(payload(teryt_code="226201")) == [NEW_SEAT]
 
     def test_a_seat_the_ingest_cannot_place_writes_nothing(self):

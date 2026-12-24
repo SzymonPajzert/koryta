@@ -83,7 +83,7 @@ EXPECTED_COMPANIES = {
         krs="0000156806",
         name="C.HARTWIG - TARGI",
         city="Siedlce",
-        teryt_code="1464",
+        teryt_code="146401",
         nip="5260251517",
         # Leading zero, and the reason `dtype` pins these as strings.
         regon="010053589",
@@ -106,7 +106,7 @@ EXPECTED_COMPANIES = {
         krs="0000459347",
         name="ODOLANOWSKI ZAKŁAD KOMUNALNY",
         city="Odolanów",
-        teryt_code="3017",
+        teryt_code="301703",
         nip="6222783193",
         regon="302409617",
         activity=[

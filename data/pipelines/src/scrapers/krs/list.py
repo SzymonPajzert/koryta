@@ -798,7 +798,7 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         #: KRS numbers whose odpis says who owns them - see `names_an_owner`.
         self.owner_on_record: set[str] = set()
         #: KRS numbers asked about in one register or the other, as every query
-        #: has been since June 2026 - see `take_odpis_name`.
+        #: has been since June 2026 - see `take_from_odpis`.
         self.asked_by_register: set[str] = set()
         #: Each struck-off company rejestr.io has described, with the day of its
         #: last entry before the strike-off - see `struck_off_after`.
@@ -1583,7 +1583,7 @@ class CompaniesKRS(Pipeline[KrsCompany]):
             self.public_owner_regons,
             self.public_owner_names,
         )
-        self.take_odpis_name(blob_name, c)
+        self.take_from_odpis(blob_name, c)
         if c is None:
             return
         self.add_company(c)
@@ -1594,12 +1594,13 @@ class CompaniesKRS(Pipeline[KrsCompany]):
             self.wholly_listed.add(c.krs)
         self.owner_regons.extend((regon, c.krs) for regon in unplaced_owners(data))
 
-    def take_odpis_name(self, blob_name: str, c: KrsCompany | None) -> None:
-        """Give a company rejestr.io described the name and town of its odpis.
+    def take_from_odpis(self, blob_name: str, c: KrsCompany | None) -> None:
+        """Give a company rejestr.io described the name, town and seat of its odpis.
 
         `add_company` keeps the first answer, and rejestr.io's feeds are read
         first. Their copy of the register is as old as the feed, and misspells
-        some of it: "Łoszczowa" for Włoszczowa, "BIELSKU- BIAŁEJ".
+        some of it: "Łoszczowa" for Włoszczowa, "BIELSKU- BIAŁEJ". Their code of
+        the place is their own, and put Bank Pekao (0000014843) in Olsztyn.
 
         No query named the register until June 2026. An answer to one of those,
         `<krs>/date=`, is read after `<krs>/?rejestr=` and has no say where the
@@ -1614,6 +1615,9 @@ class CompaniesKRS(Pipeline[KrsCompany]):
         if c is not None and (known := self.companies.get(c.krs)) is not None:
             known.name = c.name or known.name
             known.city = c.city or known.city
+            # A seat that names no gmina there is now says less than the feed's.
+            if len(c.teryt_code or "") >= GMINA_CODE_LENGTH:
+                known.teryt_code = c.teryt_code
 
     def compute_public_krss(self, hardcoded) -> set[str]:
         """Base case: companies explicitly public or hardcoded as public.
@@ -1843,21 +1847,22 @@ def company_from_rejestrio(data: dict, pcs: DataFrame | None = None) -> KrsCompa
     nazwy = data["nazwy"]
     legal_form = (data.get("stan") or {}).get("forma_prawna")
     name = short_name(nazwy.get("pelna"), legal_form) or nazwy.get("skrocona")
-    city = data.get("adres", {}).get("miejscowosc", "")
-    teryt_code = None
-    if "adres" in data and "teryt" in data["adres"] and data["adres"]["teryt"]:
-        t = data["adres"]["teryt"]
-        # Prefer powiat (4 digits) if available
-        teryt_code = t.get("powiat") or t.get("wojewodztwo")
+    adres = data.get("adres") or {}
+    city = adres.get("miejscowosc") or ""
+    # Prefer powiat (4 digits) if available
+    codes = adres.get("teryt") or {}
+    teryt_code = codes.get("powiat") or codes.get("wojewodztwo") or ""
 
-    if not teryt_code and pcs is not None:
-        # rejestr.io calls it `kod`; `kodPocztowy` is what api-krs calls it, and
-        # reading only that name here meant every company this branch had to
-        # handle - the ones rejestr.io gave no `teryt` for - was looked up on
-        # its city alone.
-        adres = data.get("adres", {})
+    if pcs is not None:
+        # rejestr.io calls it `kod`; `kodPocztowy` is what api-krs calls it.
         postal_code = adres.get("kod") or adres.get("kodPocztowy")
-        teryt_code = get_teryt(pcs, city, postal_code)
+        # The address is the register's and the code rejestr.io's own: it files
+        # Warszawa's 00-1xx and 01-0xx under Olsztyn. Within a województwo the
+        # code stands: the table has 25-558 Kielce in Kazimierza Wielka.
+        place = gmina_at(pcs, city, postal_code)
+        if place and (len(teryt_code) < 4 or place[:2] != teryt_code[:2]):
+            teryt_code = place
+        teryt_code = teryt_code or get_teryt(pcs, city, postal_code)
 
     nip = data.get("numery", {}).get("nip")
     regon = data.get("numery", {}).get("regon")
@@ -1900,35 +1905,47 @@ def _dominant(candidates: DataFrame) -> str | None:
     return None
 
 
-#: How long a TERYT code that names a gmina is. `fallback` only outranks the
-#: postal code table when it got this far: a register entry that resolves to a
-#: gmina is one whose three names agree with each other and with TERYT, and one
-#: that stopped at the powiat or the województwo is an entry that contradicted
-#: itself somewhere - the old powiat "warszawski", or a gmina in the wrong
-#: powiat - which is no reason to prefer it over a table.
+#: How long a TERYT code that names a gmina is.
 GMINA_CODE_LENGTH = 6
 
 
-def get_teryt(pcs: DataFrame, city: str, code: str | None, fallback: str = ""):
-    """Where a company sits, as a TERYT code, from its address.
+def _spellings(city: str) -> list[str]:
+    """A town as given and as the postal code table would spell it."""
+    return [n for n in dict.fromkeys([city.lower(), normalize_city(city)]) if n]
 
-    Tried in order of how much each answer is worth: the whole address agreeing
-    on one row, then the division the register itself names, then the two keys
-    that only guess - the city name as it always did, and the postal code,
-    which places the addresses no name in the table matches.
-    """
-    code = (code or "").replace(" ", "")
-    names = [n for n in dict.fromkeys([city.lower(), normalize_city(city)]) if n]
 
-    for name in names:
-        exact = pcs[(pcs["city"] == name) & (pcs["postal_code"] == code)]
+def gmina_at(pcs: DataFrame, city: str, code: str | None) -> str | None:
+    """The gmina of the row a town and its postal code name together, if any."""
+    rows = pcs[pcs["postal_code"] == (code or "").replace(" ", "")]
+    for name in _spellings(city):
+        exact = rows[rows["city"] == name]
         if not exact.empty:
             return exact.iloc[0]["teryt"]
+    return None
 
-    if len(fallback) >= GMINA_CODE_LENGTH:
-        return fallback
 
-    for name in names:
+def get_teryt(pcs: DataFrame, city: str, code: str | None, seat: str = ""):
+    """Where a company sits, as a TERYT code: `seat`, what the register's
+    „siedziba” says (`Teryt.parse_siedziba`), and its address for the rest.
+
+    A seat that names a gmina is the answer. One that stops above it is where
+    the address is looked for, and nowhere else: a town the table lacks may be
+    a village's name far away, as Czarnków is near Legnica. Tried in order of
+    how much each answer is worth: the whole address agreeing on one row, then
+    the two keys that only guess - the city name, and the postal code, which
+    places the addresses no name in the table matches.
+    """
+    if len(seat) >= GMINA_CODE_LENGTH:
+        return seat
+    if seat:
+        pcs = pcs[pcs["teryt"].str.startswith(seat)]
+    code = (code or "").replace(" ", "")
+
+    exact = gmina_at(pcs, city, code)
+    if exact is not None:
+        return exact
+
+    for name in _spellings(city):
         by_city = _dominant(pcs[pcs["city"] == name])
         if by_city is not None:
             return by_city
@@ -1940,10 +1957,10 @@ def get_teryt(pcs: DataFrame, city: str, code: str | None, fallback: str = ""):
         if by_code is not None:
             return by_code
 
-    if fallback:
+    if seat:
         # A powiat or a województwo, which every consumer reads as a prefix of
         # the code it wanted, and which beats having no region at all.
-        return fallback
+        return seat
 
     if (city, code) not in _UNPLACED:
         # Once per address: the same few towns came back 67 times a run.
@@ -2004,16 +2021,17 @@ def company_from_api_krs(  # noqa: PLR0915
         supervisory_organ = supervision_kind(dane.get("dzial2", {}))
 
         # `siedziba` is the register's own answer to which województwo,
-        # powiat and gmina this company is in - three names rather than a code,
-        # but three names the postal code table never has to be guessed from.
+        # powiat, gmina and locality this company is in - names rather than a
+        # code, but names the postal code table seldom has to be asked about.
         teryt_code = get_teryt(
             pcs,
             miejscowosc,
             postal_code,
-            fallback=teryt.parse_siedziba(
+            seat=teryt.parse_siedziba(
                 siedziba.get("wojewodztwo", ""),
                 siedziba.get("powiat", ""),
                 siedziba.get("gmina", ""),
+                siedziba.get("miejscowosc", ""),
             ),
         )
         owners: list[Owner] = []

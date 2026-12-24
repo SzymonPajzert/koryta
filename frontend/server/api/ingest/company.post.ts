@@ -675,10 +675,10 @@ async function findRegionByTeryt(
   //     shareholder under its powiat and collapse the co-owners of a company
   //     back into one, which is the bug the resolver exists to fix.
   //
-  //   a seat TERYT comes from `get_teryt`, which reads geonames, and that
-  //     column is six digits: WOJ+POW+GMI with no RODZ. It therefore matches no
-  //     node at all - `Regions` mints gminy as WOJ+POW+GMI+RODZ - and falls
-  //     through to the powiat, which is where the site records a seat anyway.
+  //   a seat TERYT comes from `get_teryt`, and is a gmina's in six digits:
+  //     WOJ+POW+GMI with no RODZ. It therefore matches no node at all -
+  //     `Regions` mints gminy as WOJ+POW+GMI+RODZ - and falls through to the
+  //     powiat, which is where the site records a seat anyway.
   const candidates =
     terytArg.length > 4 ? [terytArg, terytArg.slice(0, 4)] : [terytArg];
   for (const teryt of candidates) {

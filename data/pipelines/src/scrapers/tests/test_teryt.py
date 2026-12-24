@@ -23,19 +23,47 @@ FAKE_TERYT_CSV = """WOJ;POW;GMI;RODZ;NAZWA;NAZWA_DOD;STAN_NA
 06;61;;;Biała Podlaska;miasto na prawach powiatu;2025-11-15
 10;;;;ŁÓDZKIE;województwo;2025-11-15
 12;;;;MAŁOPOLSKIE;województwo;2025-11-15
+12;06;;;krakowski;powiat;2025-11-15
+12;06;11;3;Skawina;gmina miejsko-wiejska;2025-11-15
+12;06;11;4;Skawina;miasto;2025-11-15
+12;06;11;5;Skawina;obszar wiejski;2025-11-15
+12;16;;;tarnowski;powiat;2025-11-15
+12;16;09;2;Tarnów;gmina wiejska;2025-11-15
+12;61;;;Kraków;miasto na prawach powiatu;2025-11-15
+12;61;01;1;Kraków;gmina miejska;2025-11-15
+12;61;02;9;Kraków-Krowodrza;delegatura;2025-11-15
 12;62;;;Nowy Sącz;miasto na prawach powiatu;2025-11-15
 12;62;01;1;Nowy Sącz;gmina miejska;2025-11-15
+12;63;;;Tarnów;miasto na prawach powiatu;2025-11-15
+12;63;01;1;Tarnów;gmina miejska;2025-11-15
 14;;;;MAZOWIECKIE;województwo;2025-11-15
 14;01;;;białobrzeski;powiat;2025-11-15
+14;17;;;otwocki;powiat;2025-11-15
+14;17;02;1;Otwock;gmina miejska;2025-11-15
 14;65;;;Warszawa;miasto na prawach powiatu;2025-11-15
 14;65;01;1;Warszawa;gmina miejska;2025-11-15
+14;65;02;8;Bemowo;dzielnica;2025-11-15
+22;;;;POMORSKIE;województwo;2025-11-15
+22;12;;;słupski;powiat;2025-11-15
+22;12;08;2;Redzikowo;gmina wiejska;2025-11-15
+22;63;;;Słupsk;miasto na prawach powiatu;2025-11-15
+22;63;01;1;Słupsk;gmina miejska;2025-11-15
+28;;;;WARMIŃSKO-MAZURSKIE;województwo;2025-11-15
+28;12;;;nowomiejski;powiat;2025-11-15
+28;12;02;2;Biskupiec;gmina wiejska;2025-11-15
+28;14;;;olsztyński;powiat;2025-11-15
+28;14;02;3;Biskupiec;gmina miejsko-wiejska;2025-11-15
 30;;;;WIELKOPOLSKIE;województwo;2025-11-15
 32;;;;ZACHODNIOPOMORSKIE;województwo;2025-11-15
+32;01;;;białogardzki;powiat;2025-11-15
+32;01;01;1;Białogard;gmina miejska;2025-11-15
+32;01;02;2;Białogard;gmina wiejska;2025-11-15
 """
 
 
 class TestTeryt(unittest.TestCase):
     """Test cases for the Teryt class."""
+
     teryt: Teryt
 
     @classmethod
@@ -98,37 +126,57 @@ class TestTeryt(unittest.TestCase):
         self.assertEqual(self.teryt.voj_lower_to_teryt["małopolskie"], "12")
         self.assertEqual(self.teryt.voj_lower_to_teryt["lubelskie"], "06")
 
+    def seats(self, *entries: tuple[str, str]):
+        """Each entry's four names, with commas between, and the code of its seat."""
+        for names, code in entries:
+            with self.subTest(names):
+                self.assertEqual(self.teryt.parse_siedziba(*names.split(", ")), code)
+
     def test_parse_siedziba(self):
-        """The three names a KRS entry carries, as one code."""
-        self.assertEqual(
-            self.teryt.parse_siedziba("LUBELSKIE", "ŚWIDNICKI", "ŚWIDNIK"), "061701"
+        """The four names a KRS entry carries, as one code."""
+        self.seats(
+            ("LUBELSKIE, ŚWIDNICKI, ŚWIDNIK, ŚWIDNIK", "061701"),
+            # The same powiat name in another województwo is another powiat.
+            ("DOLNOŚLĄSKIE, ŚWIDNICKI, ŚWIDNICA, ŚWIDNICA", "021901"),
+            # A city that is its own powiat, however the register writes it.
+            ("MAZOWIECKIE, M.ST.WARSZAWA, M.ST.WARSZAWA, WARSZAWA", "146501"),
+            ("MAŁOPOLSKIE, M. NOWY SĄCZ, NOWY SĄCZ, NOWY SĄCZ", "126201"),
         )
-        # The same powiat name in another województwo is another powiat.
-        self.assertEqual(
-            self.teryt.parse_siedziba("DOLNOŚLĄSKIE", "ŚWIDNICKI", "ŚWIDNICA"), "021901"
+
+    def test_parse_siedziba_tells_a_town_from_the_villages_of_its_name(self):
+        self.seats(
+            ("ZACHODNIOPOMORSKIE, BIAŁOGARDZKI, BIAŁOGARD, BIAŁOGARD", "320101"),
+            ("ZACHODNIOPOMORSKIE, BIAŁOGARDZKI, BIAŁOGARD, POMIANOWO", "320102"),
+            # A city that is its own powiat, and the powiat around it.
+            ("MAŁOPOLSKIE, TARNOWSKI, TARNÓW, TARNÓW", "126301"),
+            ("MAŁOPOLSKIE, TARNOWSKI, TARNÓW, WOLA RZĘDZIŃSKA", "121609"),
+            ("MAŁOPOLSKIE, M. TARNÓW, M. TARNÓW, ZGŁOBICE", "121609"),
+            # Two gminy of one name far apart, and a village that has it too.
+            ("WARMIŃSKO-MAZURSKIE, NOWOMIEJSKI, BISKUPIEC, BISKUPIEC", "281202"),
+            # A part of a town with no villages of its name around it.
+            ("MAZOWIECKIE, OTWOCKI, OTWOCK, OTWOCK-ŚWIERK", "141702"),
         )
-        # A city that is its own powiat, however the register writes it.
-        self.assertEqual(
-            self.teryt.parse_siedziba("MAZOWIECKIE", "M.ST.WARSZAWA", "M.ST.WARSZAWA"),
-            "146501",
-        )
-        self.assertEqual(
-            self.teryt.parse_siedziba("MAŁOPOLSKIE", "M. NOWY SĄCZ", "NOWY SĄCZ"),
-            "126201",
+
+    def test_parse_siedziba_finds_a_gmina_the_powiat_named_does_not_have(self):
+        self.seats(
+            ("MAŁOPOLSKIE, KRAKÓW, SKAWINA, SKAWINA", "120611"),
+            ("MAŁOPOLSKIE, KRAKOWSKI, KRAKÓW, KRAKÓW", "126101"),
+            # A powiat dissolved in 2002, and what is no gmina: a district.
+            ("MAZOWIECKIE, WARSZAWSKI, WARSZAWA-CENTRUM, WARSZAWA", "146501"),
+            ("MAZOWIECKIE, WARSZAWA, BEMOWO, WARSZAWA", "146501"),
+            ("MAŁOPOLSKIE, KRAKÓW, KRAKÓW-KROWODRZA, KRAKÓW", "126101"),
         )
 
     def test_parse_siedziba_stops_where_the_names_stop_matching(self):
         """A name that is not one of TERYT's leaves the code it did resolve."""
-        # "warszawski" was dissolved in 2002 and entries still name it; the
-        # województwo is still right.
-        self.assertEqual(
-            self.teryt.parse_siedziba("MAZOWIECKIE", "WARSZAWSKI", "WARSZAWA"), "14"
+        self.seats(
+            ("LUBELSKIE, ŚWIDNICKI, KRAKÓW, KRAKÓW", "0617"),
+            # The villages around Słupsk are gmina Redzikowo since 2025, so the
+            # one gmina of the name is the city, where the entry is not.
+            ("POMORSKIE, SŁUPSKI, SŁUPSK, GŁOBINO", "2212"),
+            ("MAZOWIECKIE, WARSZAWSKI, GDZIEŚ, TAM", "14"),
+            ("BAWARIA, , , ", ""),
         )
-        # A gmina the register puts in the wrong powiat leaves the powiat.
-        self.assertEqual(
-            self.teryt.parse_siedziba("LUBELSKIE", "ŚWIDNICKI", "KRAKÓW"), "0617"
-        )
-        self.assertEqual(self.teryt.parse_siedziba("BAWARIA", "", ""), "")
 
     def test_parse_teryt(self):
         """Tests the parse_teryt function."""

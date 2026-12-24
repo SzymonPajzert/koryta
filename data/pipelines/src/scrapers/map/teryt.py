@@ -9,7 +9,7 @@ import re
 
 import pandas as pd
 
-from scrapers.map.jst import JstIndex
+from scrapers.map.jst import REAL_GMINA_RODZ, RODZ_MIEJSKA, JstIndex
 from scrapers.stores import Context, Pipeline
 from scrapers.stores.file import DownloadableFile
 
@@ -140,50 +140,71 @@ class Teryt(Pipeline):
             if str(row.RODZ) in GMINA_KINDS
         }
 
-        codes_by_name: dict[tuple[str, str], set[str]] = {}
+        #: The gminy of each name in a województwo, less the dzielnice of
+        #: Warszawa: a company there is seated in the city.
+        self.gminy_by_name: dict[tuple[str, str], list[str]] = {}
         for row in gminy_df.itertuples():
-            powiat = str(row.WOJ) + str(row.POW)
-            # A miejsko-wiejska gmina is three rows - the gmina, its town and
-            # its rural part - sharing one GMI, so this set stays a single
-            # element and the gmina resolves.
-            codes_by_name.setdefault(
-                (powiat, normalize_unit_name(row.NAZWA)), set()
-            ).add(powiat + str(row.GMI))
-
-        # 143 of the 2,373 gmina names are a town and the rural gmina around it
-        # under one name and two codes - Białogard 320101 and 320102. A KRS
-        # entry names the gmina and not which of the two, so there is no
-        # answer at this level and the powiat above them is as far as the entry
-        # goes.
-        self.gmina_by_powiat = {
-            key: next(iter(codes))
-            for key, codes in codes_by_name.items()
-            if len(codes) == 1
-        }
+            if str(row.RODZ) in REAL_GMINA_RODZ:
+                self.gminy_by_name.setdefault(
+                    (str(row.WOJ), normalize_unit_name(row.NAZWA)), []
+                ).append(str(row.WOJ) + str(row.POW) + str(row.GMI))
 
         return pd.DataFrame([{"col": "empty"}])
 
-    def parse_siedziba(self, wojewodztwo: str, powiat: str, gmina: str) -> str:
+    def parse_siedziba(
+        self, wojewodztwo: str, powiat: str, gmina: str, miejscowosc: str
+    ) -> str:
         """The TERYT code for the division a KRS entry says it sits in.
 
-        As precise as the three names allow and no more: the gmina if it is
-        one of that powiat's, else the powiat, else the województwo, else "".
-        Stopping early is the point - a company whose entry names a powiat that
-        was dissolved (the old "warszawski") still belongs to its województwo,
-        and 4 or 2 digits of a code every consumer reads as a prefix is worth
-        more than nothing.
+        As precise as its four names allow and no more: the gmina, else the
+        powiat, else the województwo, else "". 4 or 2 digits of a code every
+        consumer reads as a prefix are worth more than nothing.
+
+        An entry that names no gmina there is may still name one by its
+        locality: WARSZAWSKI, WARSZAWA-CENTRUM, WARSZAWA.
         """
         woj_code = self.voj_lower_to_teryt.get(str(wojewodztwo).lower())
         if not woj_code:
             return ""
 
-        powiat_code = self.powiat_by_woj.get((woj_code, normalize_unit_name(powiat)))
-        if not powiat_code:
-            return woj_code
-
-        return self.gmina_by_powiat.get(
-            (powiat_code, normalize_unit_name(gmina)), powiat_code
+        powiat_code = self.powiat_by_woj.get(
+            (woj_code, normalize_unit_name(powiat)), ""
         )
+        place = normalize_unit_name(miejscowosc)
+        area = powiat_code or woj_code
+        return (
+            self._gmina(area, normalize_unit_name(gmina), place)
+            or self._gmina(area, place, place)
+            or area
+        )
+
+    def _gmina(self, area: str, name: str, place: str) -> str | None:
+        """The gmina called `name`, in an entry that names `area`, a powiat or
+        only a województwo, and the locality `place`.
+
+        A town and the villages around it are often two gminy of one name: 143
+        times in one powiat (Białogard, 320101 and 320102), and 12 times the
+        town is a city with a powiat of its own, which entries mix up with the
+        other (TARNOWSKI, TARNÓW, TARNÓW). The locality tells them apart. Where
+        only a town has the name, another locality is a part of it: OTWOCK,
+        OTWOCK-ŚWIERK.
+
+        Some powiaty have been divided since (NOWOSOLSKI, WSCHOWA), so villages
+        the powiat lacks are looked for in the whole województwo.
+        """
+        codes = self.gminy_by_name.get((area[:2], name), [])
+        towns = [code for code in codes if self.gmina_kinds[code] == RODZ_MIEJSKA]
+        if towns and place == name:
+            return towns[0]
+        villages = [code for code in codes if code not in towns]
+        for found in (
+            [code for code in villages if code.startswith(area)],
+            villages,
+            [code for code in towns if code.startswith(area)],
+        ):
+            if len(found) == 1:
+                return found[0]
+        return None
 
     def parse_teryt(self, voj: str, pow: str, gmin: str, city: str) -> str:
         """

@@ -29,11 +29,15 @@ class StubTeryt:
 
     The real `Teryt` is a `Pipeline` that downloads the TERC register, and
     what these tests are about is which fields an odpis yields - the seat is
-    settled by `test_teryt.py` and by the `get_teryt` cases below.
+    settled by `test_teryt.py` and by the `get_teryt` cases below. `seats` are
+    the codes of the localities a test is about.
     """
 
-    def parse_siedziba(self, wojewodztwo: str, powiat: str, gmina: str) -> str:
-        return ""
+    def __init__(self, seats: dict[str, str] | None = None) -> None:
+        self.seats = seats or {}
+
+    def parse_siedziba(self, *names: str) -> str:
+        return self.seats.get(names[-1], "")
 
 
 NO_TERYT = StubTeryt()
@@ -303,6 +307,8 @@ POSTAL_CODES = pd.DataFrame(
         {"postal_code": "21-047", "city": "świdnik", "teryt": "061701"},
         {"postal_code": "58-410", "city": "świdnik", "teryt": "020704"},
         {"postal_code": "34-606", "city": "świdnik", "teryt": "120708"},
+        # The town of Czarnków is missing, and a village of the name is not.
+        {"postal_code": "59-241", "city": "czarnków", "teryt": "020905"},
     ]
 )
 
@@ -324,30 +330,38 @@ def test_normalize_city_settles_the_hyphen():
 
 def test_get_teryt_prefers_the_exact_row():
     assert get_teryt(POSTAL_CODES, "warszawa", "02-412") == "146501"
-    # Even against a `fallback`, which is coarser here.
-    assert get_teryt(POSTAL_CODES, "warszawa", "02-412", fallback="1465") == "146501"
+    # Even against a `seat`, which is coarser here.
+    assert get_teryt(POSTAL_CODES, "warszawa", "02-412", seat="1465") == "146501"
+
+
+def test_get_teryt_takes_the_seat_that_names_a_gmina():
+    assert get_teryt(POSTAL_CODES, "świdnik", None, seat="061701") == "061701"
+    # Whatever the address says.
+    assert get_teryt(POSTAL_CODES, "warszawa", "02-412", seat="061701") == "061701"
+
+
+def test_get_teryt_looks_for_the_address_inside_the_seat():
+    assert get_teryt(POSTAL_CODES, "czarnków", "64-700") == "020905"
+    assert get_teryt(POSTAL_CODES, "czarnków", "64-700", seat="3002") == "3002"
+    # Of the towns of that name one lies in the województwo.
+    assert get_teryt(POSTAL_CODES, "świdnik", None, seat="06") == "061701"
 
 
 def test_get_teryt_matches_on_the_normalized_name():
     assert get_teryt(POSTAL_CODES, "KUDOWA ZDRÓJ", "57-350") == "020803"
 
 
-def test_get_teryt_falls_back_to_the_registered_seat():
-    # Świdnik with no postal code is unresolvable from the table alone: five
-    # towns of that name, none of them dominant.
+def test_get_teryt_guesses_no_town_the_table_has_several_of():
+    # Świdnik with no postal code: three towns of that name, none dominant.
     assert get_teryt(POSTAL_CODES, "świdnik", None) == ""
-    assert get_teryt(POSTAL_CODES, "świdnik", None, fallback="061701") == "061701"
 
 
 def test_get_teryt_takes_a_coarse_seat_only_once_the_table_is_out():
-    """An entry that named a powiat TERYT has never had, or none at all.
-
-    The register contradicted itself, so it loses to the table wherever the
-    table has an answer - and is still worth returning where it does not.
-    """
+    """An entry that named a powiat TERYT has never had, or none at all: worth
+    returning where the table has no answer inside it."""
     # The table places Kudowa-Zdrój exactly; a bare województwo does not.
-    assert get_teryt(POSTAL_CODES, "kudowa-zdrój", "99-999", fallback="02") == "020803"
-    assert get_teryt(POSTAL_CODES, "gdzieś", "99-999", fallback="02") == "02"
+    assert get_teryt(POSTAL_CODES, "kudowa-zdrój", "99-999", seat="02") == "020803"
+    assert get_teryt(POSTAL_CODES, "gdzieś", "99-999", seat="02") == "02"
 
 
 def test_get_teryt_falls_back_to_the_postal_code_alone():
@@ -377,6 +391,40 @@ def test_company_from_rejestrio_reads_the_postal_code_it_is_given():
         POSTAL_CODES,
     )
     assert company.teryt_code == "061701"
+
+
+#: The company these are about, whose odpis `read` asks for.
+RENAMED = "0000057160"
+
+
+def fed(town, postal_code, **codes):
+    """A company as rejestr.io gives it: its address, and codes of its own."""
+    return {
+        "typ": "organizacja",
+        "numery": {"krs": RENAMED},
+        "nazwy": {"pelna": "SPÓŁKA"},
+        "adres": {"miejscowosc": town, "kod": postal_code, "teryt": codes},
+    }
+
+
+def test_the_address_outranks_rejestrio_s_code_of_another_wojewodztwo():
+    """It files some of Warszawa's postal codes under Olsztyn."""
+    olsztyn = fed("Warszawa", "02-412", powiat="2862", wojewodztwo="28")
+    assert company_from_rejestrio(olsztyn, POSTAL_CODES).teryt_code == "146501"
+    # A code of the same województwo stands, as the table errs there too.
+    wroclaw = fed("Świdnik", "58-410", powiat="0264", wojewodztwo="02")
+    assert company_from_rejestrio(wroclaw, POSTAL_CODES).teryt_code == "0264"
+    # One that stops at the województwo says less than the address.
+    wide = fed("Świdnik", "58-410", wojewodztwo="02")
+    assert company_from_rejestrio(wide, POSTAL_CODES).teryt_code == "020704"
+    # And an address the table lacks says nothing.
+    lacking = fed("Czarnków", "64-700", powiat="3002")
+    assert company_from_rejestrio(lacking, POSTAL_CODES).teryt_code == "3002"
+
+
+def test_company_from_rejestrio_takes_an_entry_with_no_town():
+    company = company_from_rejestrio(fed(None, None), POSTAL_CODES)
+    assert company.teryt_code == ""
 
 
 def test_company_from_rejestrio_shortens_the_full_name_itself():
@@ -424,10 +472,6 @@ def test_company_from_api_krs_shortens_the_name_the_same_way():
     assert company.name == "PKP INTERCITY"
 
 
-#: The company these are about, whose odpis `read` asks for.
-RENAMED = "0000057160"
-
-
 def named(krs, name, town, forma="SAMODZIELNY PUBLICZNY ZAKŁAD OPIEKI ZDROWOTNEJ"):
     """The same company as a rejestr.io feed lists it and as its odpis does."""
     feed = {
@@ -444,11 +488,11 @@ def named(krs, name, town, forma="SAMODZIELNY PUBLICZNY ZAKŁAD OPIEKI ZDROWOTNE
     return feed, extract
 
 
-def read(feeds=(), odpisy=(), old=()) -> dict[str, KrsCompany]:
+def read(feeds=(), odpisy=(), old=(), teryt=NO_TERYT) -> dict[str, KrsCompany]:
     """The companies `CompaniesKRS` makes of these blobs, read in this order.
     `old` are the odpisy of the queries that did not name the register."""
     pipeline = CompaniesKRS()
-    pipeline.teryt = NO_TERYT  # type: ignore[assignment]
+    pipeline.teryt = teryt  # type: ignore[assignment]
     pipeline.jst_index = None
     for item in feeds:
         pipeline.process_rejestrio_blob(
@@ -508,6 +552,38 @@ def test_a_company_with_no_odpis_keeps_what_the_feed_says():
     assert (company.name, company.city) == ("STOWARZYSZENIE W BIELSKU", "Bielsko-Biała")
 
 
+def seated(town):
+    """The odpis of a company seated in `town`."""
+    _, extract = named(RENAMED, "SPÓŁKA", town)
+    dzial1 = extract["odpis"]["dane"]["dzial1"]
+    dzial1["siedzibaIAdres"]["siedziba"] = {"miejscowosc": town.upper()}
+    return extract
+
+
+#: „Siedziba” of the odpis `seated` makes: Jany lie in no gmina of the powiat.
+SEATS = StubTeryt({"WARSZAWA": "146501", "GDYNIA": "226201", "JANY": "0809"})
+
+
+def test_the_odpis_says_where_a_company_sits():
+    olsztyn = fed("Warszawa", "01-066", powiat="2862")
+    company = read([olsztyn], [seated("Warszawa")], teryt=SEATS)[RENAMED]
+    assert company.teryt_code == "146501"
+
+    # Whichever is read first, and not an older one of it.
+    warszawa, gdynia = seated("Warszawa"), seated("Gdynia")
+    company = read(odpisy=[warszawa], old=[gdynia], teryt=SEATS)[RENAMED]
+    assert company.teryt_code == "146501"
+
+
+def test_an_odpis_that_names_no_gmina_leaves_the_seat_of_the_feed():
+    zielona_gora = fed("Jany", "66-001", powiat="0862")
+    company = read([zielona_gora], [seated("Jany")], teryt=SEATS)[RENAMED]
+    assert company.teryt_code == "0862"
+
+    # Which is what there is to say where no feed describes the company.
+    assert read(odpisy=[seated("Jany")], teryt=SEATS)[RENAMED].teryt_code == "0809"
+
+
 def test_a_union_keeps_the_form_of_the_company_it_is_named_after():
     name = 'ZWIĄZEK ZAWODOWY PRACOWNIKÓW ZAKŁADÓW AZOTOWYCH "PUŁAWY" S.A.'
     feed, extract = named("0000054372", name, "Puławy", forma="ZWIĄZEK ZAWODOWY")
@@ -526,7 +602,7 @@ def test_a_union_keeps_the_form_of_the_company_it_is_named_after():
 
 # No postal codes: this exercises the fields the odpis carries, and get_teryt
 # answers "" for a town it cannot place, which is not what is under test.
-NO_POSTAL_CODES = DataFrame({"city": [], "postal_code": [], "teryt": []})
+NO_POSTAL_CODES = DataFrame(columns=["city", "postal_code", "teryt"], dtype=str)
 
 
 # 86.10 Działalność szpitali - the code the site categorises hospitals by, and
