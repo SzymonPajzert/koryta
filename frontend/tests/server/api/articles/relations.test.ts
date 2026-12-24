@@ -152,6 +152,27 @@ describe("GET /api/articles/[id]/relations", () => {
     expect((await call()).mentions).toMatchObject([{ nodeId: "person-1" }]);
   });
 
+  it("names a draft post to nobody who asks about somebody it names", async () => {
+    const post = { type: "article", name: "Wpis", blog: { slug: "wpis" } };
+    vi.mocked(globalThis.getRouterParam).mockReturnValue("person-1");
+    edges.m1 = {
+      source: "post-1",
+      target: "person-1",
+      type: "mentions",
+      published: true,
+    };
+    latest = true;
+
+    nodes["post-1"] = { ...post, published: false };
+    const before = await call();
+    nodes["post-1"] = { ...post, published: true };
+    const after = await call();
+    vi.mocked(globalThis.getRouterParam).mockReturnValue("article-1");
+
+    expect(before.mentions).toEqual([]);
+    expect(after.mentions).toMatchObject([{ name: "Wpis" }]);
+  });
+
   it("names nobody to the public whose page is not public", async () => {
     // Taking a page down leaves its relations as they were, so a published
     // mention of a removed person still names them.
