@@ -1,17 +1,12 @@
-"""Identifiers have to survive a pipeline's own cache, whichever one serves it.
+"""Identifiers have to survive a pipeline's own cache.
 
-A pipeline writes jsonl and is read back two different ways, which do not
-agree. `FromPath` (the local ``versioned/`` file) turns ``dtype=None`` into
-``dtype={}``, and an empty dict tells `pandas.read_json` to convert nothing, so
-everything arrives as written. `FromBytesIO` (a restore from the shared GCS
-cache) passes ``None`` straight through, so every all-digit column is re-typed
-as an integer and its leading zeros are gone.
-
-Which path a run takes depends only on whether ``versioned/`` happened to be on
-disk - a laptop mid-session takes the first, a fresh checkout and CI take the
-second. So the failure is the worst kind: it never appears where the code was
-written, and it is silent when it does, because a TERYT of ``'020102'`` that
-became ``20102`` is still a perfectly good-looking value.
+A pipeline writes jsonl and reads it back off the disk, where a restore from
+the shared cache is put first. With no ``dtype`` at all everything arrives as
+written, but once a pipeline pins one column `pandas.read_json` infers the rest,
+and one whose every value is digits comes back as integers, its leading zeros
+gone. That is silent: a TERYT of ``'020102'`` that became ``20102`` is still a
+perfectly good-looking value. So a pipeline that pins anything pins every
+identifier it holds.
 
 Each case below is a real row, and the assertion is that it comes back
 unchanged. See `scrapers.krs.columns` for the KRS pipelines, which need more
@@ -19,7 +14,7 @@ than a dtype: a column literally named ``date`` is parsed into a Timestamp
 whatever ``dtype`` asks for.
 """
 
-import io
+from pathlib import Path
 
 import pandas as pd
 import pytest
@@ -32,7 +27,7 @@ from scrapers.krs.odpis_people import PeopleKRSCombined
 from scrapers.map.postal_codes import PostalCodes
 from scrapers.map.teryt import Regions
 from scrapers.pkw.process import PeoplePKW
-from stores.file import FromBytesIO
+from stores.file import FromPath
 
 #: (pipeline, a real row, the columns that must come back identical).
 CASES = [
@@ -106,21 +101,18 @@ CASES = [
 ]
 
 
-def restored(pipeline, rows) -> pd.DataFrame:
-    """The frame as a restore from the shared cache produces it."""
-    buffer = io.BytesIO()
-    pd.DataFrame(rows).to_json(buffer, orient="records", lines=True)
-    buffer.seek(0)
-    return FromBytesIO(buffer, pipeline.filename).read_dataframe(
-        "jsonl", dtype=pipeline.dtype
-    )
+def read_back(folder: Path, rows, dtype) -> pd.DataFrame:
+    """The frame as a later run reads it, restored first or not."""
+    path = folder / "output.jsonl"
+    pd.DataFrame(rows).to_json(path, orient="records", lines=True)
+    return FromPath(path).read_dataframe("jsonl", dtype=dtype)
 
 
 @pytest.mark.parametrize("pipeline, row, identifiers", CASES)
-def test_an_identifier_survives_a_restore_from_the_shared_cache(
-    pipeline, row, identifiers
+def test_an_identifier_survives_the_pipelines_own_output(
+    pipeline, row, identifiers, tmp_path
 ):
-    back = restored(pipeline, [row])
+    back = read_back(tmp_path, [row], pipeline.dtype)
 
     for column in identifiers:
         assert back.iloc[0][column] == row[column], (
@@ -142,17 +134,19 @@ def test_the_pin_is_declared_rather_than_relied_on_by_accident(
     )
 
 
-def test_without_the_pin_the_zeros_really_do_go():
+def test_a_pin_on_one_column_takes_the_zeros_off_the_rest(tmp_path):
     """The failure this file exists for, shown once."""
-    buffer = io.BytesIO()
-    pd.DataFrame([{"teryt": "020102"}]).to_json(buffer, orient="records", lines=True)
-    buffer.seek(0)
+    row = {"name": "Bolesławiec", "teryt": "020102"}
 
-    assert FromBytesIO(buffer, "x").read_dataframe("jsonl").iloc[0]["teryt"] == 20102
+    assert read_back(tmp_path, [row], None).iloc[0]["teryt"] == "020102"
+    assert read_back(tmp_path, [row], {"name": str}).iloc[0]["teryt"] == 20102
 
 
-def test_a_region_with_no_parent_stays_empty_rather_than_becoming_nan_the_string():
+def test_a_region_with_no_parent_stays_empty_rather_than_becoming_nan_the_string(
+    tmp_path,
+):
     """`analysis/payloads/region.py:75` guards on the string "nan" for a reason."""
-    back = restored(Regions, [{"id": "02", "parent_id": None, "name": "Dolnośląskie"}])
+    row = {"id": "02", "parent_id": None, "name": "Dolnośląskie"}
+    back = read_back(tmp_path, [row], Regions.dtype)
 
     assert pd.isna(back.iloc[0]["parent_id"])

@@ -4,9 +4,9 @@ Every pipeline here writes jsonl and reads it back with `pandas.read_json`,
 which re-infers types from the text. Two of those inferences bite the KRS
 pipelines in particular:
 
-* a zero-padded KRS is all digits, so ``"0000000110"`` comes back as the
-  integer ``110`` - and joining a re-read frame against a freshly built one
-  matches nothing, silently;
+* a zero-padded KRS is all digits, so where a pipeline pins only other columns
+  ``"0000000110"`` comes back as the integer ``110`` - and joining a re-read
+  frame against a freshly built one matches nothing, silently;
 * a column literally named ``date`` is parsed into a Timestamp whatever
   ``dtype`` asks for, so string comparisons against it raise.
 
