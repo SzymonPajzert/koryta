@@ -1,12 +1,12 @@
 /** Reading a fetched web page's bytes as text, in the encoding the page is
  * written in.
  *
- * `getPageMeta` (functions/src/index.ts) used to take the body as axios hands
- * it over, and axios decodes every body as UTF-8 whatever the page says. A fair
- * part of the Polish web is not UTF-8 - local news portals and the PKW's older
- * election sites still serve ISO-8859-2 - and in those every Polish letter is a
- * byte UTF-8 cannot read. Each came out as U+FFFD, and the title went into the
- * database like that, as the name of the article: "�winouj�cie -
+ * `getPageMeta` (functions/src/getPageMeta.ts) used to take the body as axios
+ * hands it over, and axios decodes every body as UTF-8 whatever the page says.
+ * A fair part of the Polish web is not UTF-8 - local news portals and the PKW's
+ * older election sites still serve ISO-8859-2 - and in those every Polish letter
+ * is a byte UTF-8 cannot read. Each came out as U+FFFD, and the title went into
+ * the database like that, as the name of the article: "�winouj�cie -
  * iswinoujscie.pl » Dariusz Bielski dzi�kuje wszystkim wyborcom"
  * (https://koryta.pl/admin/opinie#fb-3qIISyfU0iXo0Sus5bgJ).
  *
