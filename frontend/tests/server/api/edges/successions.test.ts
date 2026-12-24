@@ -449,6 +449,45 @@ describe("api/edges/successions unpublished holders", () => {
     expect(names).not.toContain("Eva Sprawdzona");
   });
 
+  it("leaves out a post somebody added by hand to a published person", async () => {
+    // From the company's board, its handovers and the person's own page alike.
+    nodes.gal = { name: "Gal Dopisane", type: "person", published: true };
+    edges = {
+      "e-ala": job("ala", {
+        published: true,
+        start_date: "2020-01-01",
+        end_date: "2024-04-29",
+      }),
+      "e-gal": job("gal"),
+    };
+    revisions = { r1: firstRevision("e-gal", false) };
+    const told = async () => {
+      const company = await call<CompanySuccessions>({
+        companyId: "wodociagi",
+      });
+      const person = await call<PersonSuccessions>({ personId: "gal" });
+      return {
+        board: company.current.map((post) => post.personName),
+        handovers: company.successions.length,
+        own: person.posts.length,
+      };
+    };
+
+    expect(await told()).toEqual({ board: [], handovers: 0, own: 0 });
+
+    // Not where an import wrote it or a reviewer approved it, nor for whoever
+    // is signed in.
+    const everything = { board: ["Gal Dopisane"], handovers: 1, own: 1 };
+    revisions = { r1: firstRevision("e-gal", true) };
+    expect(await told()).toEqual(everything);
+    revisions = { r1: firstRevision("e-gal", false) };
+    edges["e-gal"] = job("gal", { revision_id: "approved" });
+    expect(await told()).toEqual(everything);
+    edges["e-gal"] = job("gal");
+    reader.signedIn = true;
+    expect(await told()).toEqual(everything);
+  });
+
   it("leaves out a removed page and a post that ended", async () => {
     edges["e-cyd"] = job("cyd", { end_date: "2025-12-31" });
 

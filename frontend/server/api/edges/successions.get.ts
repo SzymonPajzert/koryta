@@ -235,6 +235,22 @@ function spellsByCompany(edges: (Edge & { id: string })[]) {
   return { byCompany, edgeById };
 }
 
+/** `edges` without the posts of published people that somebody added by hand and
+ * no reviewer has read, for a logged out reader: the rule an unpublished
+ * holder's post is held to (`unpublishedHolders`). */
+async function withoutSaySo(
+  db: FirebaseFirestore.Firestore,
+  edges: (Edge & { id: string })[],
+  nodes: Map<string, Person | Company>,
+): Promise<(Edge & { id: string })[]> {
+  const drafts = edges.filter(
+    (edge) => !pageIsPublic(edge) && pageIsPublic(nodes.get(edge.source) ?? {}),
+  );
+  const shown = await importedOrReviewed(db, drafts);
+  const saySo = new Set(drafts.filter(({ id }) => !shown.has(id)));
+  return edges.filter((edge) => !saySo.has(edge));
+}
+
 /** The holders of today's posts that a logged out reader may not open the page
  * of, as „Obecny skład” lists them for that reader: a name, the post, the day
  * it began - and of the party only whether there is one.
@@ -297,7 +313,9 @@ async function companySuccessions(
     return { successions: [], current: [], hidden: 0 };
   }
 
-  const { byCompany, edgeById } = spellsByCompany(edges);
+  const { byCompany, edgeById } = spellsByCompany(
+    showUnapproved ? edges : await withoutSaySo(db, edges, nodes),
+  );
   const pairs = successionsAtCompany(byCompany.get(companyId) ?? []);
   const successions: Succession[] = [];
   let hidden = 0;
@@ -409,7 +427,9 @@ async function personSuccessions(
     ...edges.map((edge) => edge.source),
   ]);
 
-  const { byCompany, edgeById } = spellsByCompany(edges);
+  const { byCompany, edgeById } = spellsByCompany(
+    showUnapproved ? edges : await withoutSaySo(db, edges, nodes),
+  );
   const posts: PersonSuccession[] = [];
   let hidden = 0;
 

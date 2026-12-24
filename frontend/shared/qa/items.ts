@@ -164,6 +164,7 @@ export { default as opublikuj_z_kolejki_w_aktywnosci } from "./items/opublikuj-z
 export { default as osoba_fakty_z_artykulow } from "./items/osoba-fakty-z-artykulow";
 export { default as osoba_oswiadczenia_majatkowe } from "./items/osoba-oswiadczenia-majatkowe";
 export { default as osoba_rozpoznawana_po_rejestrze } from "./items/osoba-rozpoznawana-po-rejestrze";
+export { default as osoba_stanowisko_dodane_recznie } from "./items/osoba-stanowisko-dodane-recznie";
 export { default as osoba_wspomniana_w_artykulach } from "./items/osoba-wspomniana-w-artykulach";
 export { default as oswiadczenia_czerwone_zaloguj_sie } from "./items/oswiadczenia-czerwone-zaloguj-sie";
 export { default as oswiadczenia_data_osiem_cyfr } from "./items/oswiadczenia-data-osiem-cyfr";
