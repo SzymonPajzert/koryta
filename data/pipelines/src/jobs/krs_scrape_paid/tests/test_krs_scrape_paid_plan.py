@@ -8,6 +8,7 @@ from scrapers.krs.scrape import (
     PEOPLE_QUERIES,
     REASON_HARDCODED,
     REASON_INTERESTING_PERSON,
+    REASON_PUBLISHED_EARLIER,
     REASON_PUBLISHED_PERSON,
     QueryType,
     RejestrIOQuery,
@@ -124,6 +125,27 @@ def test_nobody_counted_under_the_floor_is_bought_unless_somebody_named_them():
         "0000000001",
     ]
     assert subjects(under) == ["low"]
+
+
+def test_somebody_only_an_earlier_page_asks_for_needs_ten_connections():
+    queue = [
+        person("nine", reason=REASON_PUBLISHED_EARLIER),
+        person("ten", reason=REASON_PUBLISHED_EARLIER),
+        # Nothing says they are connected at all.
+        person("uncounted", reason=REASON_PUBLISHED_EARLIER),
+        RejestrIOQuery(
+            person=RejestrIOKey("both"),
+            queries=list(PEOPLE_QUERIES),
+            reasons=[REASON_PUBLISHED_EARLIER, REASON_PUBLISHED_PERSON],
+        ),
+    ]
+    stated = counts(nine=(4, 5), ten=(1, 9), both=(3, 0))
+
+    kept, under = plan.above_the_floor(queue, stated)
+
+    assert plan.EARLIER_FLOOR == 10
+    assert subjects(kept) == ["ten", "both"]
+    assert subjects(under) == ["nine", "uncounted"]
 
 
 def test_a_feed_counted_empty_is_not_bought_and_is_said_to_be_left():

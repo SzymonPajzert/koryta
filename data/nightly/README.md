@@ -63,7 +63,9 @@ the new hires:
   site, a page published since `PUBLISHED_SINCE` (2026-07-11, moved back a step
   at a time; `scrapers/krs/scrape.py`), or the hardcoded list - which no
   register says. A vote or a publication buys the entry the page links; a page
-  without a link is matched by name, namesakes and all;
+  without a link is matched by name, namesakes and all. A page public before
+  that day buys by its link alone, and only for a person rejestr.io counts 10 or
+  more connections of (`krs_scrape_paid/plan.py`, `EARLIER_FLOOR`);
 - the connections of a company whose odpis pełny `krs_odpis` asked for and did
   not get: the gateway or the network ate it twice, or the service answered
   with something the job could not take (`KrsOdpisAttempts`, the fold of the

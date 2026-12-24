@@ -362,8 +362,9 @@ def test_the_night_buys_people_by_rejestr_ios_own_count_of_them(
     # Left out by the counts is not left for the next day: the run is whole.
     assert paid.run["state"] == "succeeded"
     assert (
-        "rejestr.io counts 5 of the queue's 6 people; under 3 connections: 1 "
-        "(2 calls); feeds counted empty: 1. Neither is bought."
+        "rejestr.io counts 5 of the queue's 6 people; under 3 connections, 10 "
+        "for a page public earlier: 1 (2 calls); feeds counted empty: 1. "
+        "Neither is bought."
     ) in capsys.readouterr().out
 
 

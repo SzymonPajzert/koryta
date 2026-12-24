@@ -21,9 +21,10 @@ less. Within the cap the people come first, then the public companies.
 The people go by rejestr.io's own count of their connections, read free off
 the company feeds we hold (`RejestrIOPersonCounts`): those somebody named - a
 vote, the hardcoded list - first and whole, then the rest, highest count
-first. Nobody else is bought under `plan.FLOOR` connections, and no feed the
-count says is empty. The queue still owes what that leaves out, and the run
-summary counts it (`under_floor`, `counted_empty`).
+first. Nobody else is bought under `plan.FLOOR` connections - under
+`plan.EARLIER_FLOOR` where only a page public before `PUBLISHED_SINCE` asks for
+them - and no feed the count says is empty. The queue still owes what that
+leaves out, and the run summary counts it (`under_floor`, `counted_empty`).
 
 In either scope a company's connections are left out where its people already
 come from a current odpis pełny (`ScrapeRejestrIO.companies_told_by_the_odpis`),
@@ -114,7 +115,8 @@ class RunSummary:
     planned: int = 0
     deferred: int = 0
     #: Calls the queue owes that rejestr.io's own counts say are not worth
-    #: buying: the people under `plan.FLOOR`, and the feeds counted empty.
+    #: buying: the people under `plan.FLOOR` (or `plan.EARLIER_FLOOR`), and the
+    #: feeds counted empty.
     #: Neither is left for the next day: they wait for a count that says
     #: otherwise.
     under_floor: int = 0
@@ -253,7 +255,8 @@ def held_back(
     counted = sum(1 for person in people if person in counts)
     return (
         f"rejestr.io counts {counted} of the queue's {len(people)} people; "
-        f"under {plan.FLOOR} connections: {len(under)} "
+        f"under {plan.FLOOR} connections, {plan.EARLIER_FLOOR} for a page "
+        f"public earlier: {len(under)} "
         f"({plan.calls(under)} calls); feeds counted empty: "
         f"{plan.calls(empty)}. Neither is bought."
     )

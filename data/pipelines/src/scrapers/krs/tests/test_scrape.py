@@ -15,6 +15,7 @@ from scrapers.krs.scrape import (
     REASON_OWNED,
     REASON_PERSON_FEED,
     REASON_PUBLIC_OWNER,
+    REASON_PUBLISHED_EARLIER,
     REASON_PUBLISHED_PERSON,
     REASON_REFRESH,
     REASON_UNRECORDED,
@@ -767,7 +768,7 @@ def test_a_published_page_without_a_link_is_matched_by_name_as_a_voted_one_is():
     }
 
 
-def test_a_page_public_on_the_day_already_waits_for_the_day_to_move_back():
+def test_a_page_public_on_the_day_already_buys_the_one_entry_it_links():
     _, queued = _people(
         pages=[("page", "Krzysztof Owczarek", "https://rejestr.io/osoby/270186")],
         votes=[],
@@ -776,7 +777,7 @@ def test_a_page_public_on_the_day_already_waits_for_the_day_to_move_back():
         public_before=["page"],
     )
 
-    assert queued == set()
+    assert len(queued) == 1
 
 
 def test_a_page_voted_and_published_is_billed_as_voted():
@@ -822,6 +823,36 @@ def test_without_a_day_every_published_page_counts(monkeypatch):
     monkeypatch.setattr(scrape, "PUBLISHED_SINCE", None)
 
     assert ScrapeRejestrIO().public_before(None) is None  # type: ignore[arg-type]
+
+
+def test_an_earlier_page_without_a_link_asks_for_nobody():
+    """By its name it would buy every namesake."""
+    scraper, queued = _people(
+        pages=[
+            ("linked", "Jan Wzorowy", "https://rejestr.io/osoby/9000401"),
+            ("unlinked", "Adam Wzorowy", None),
+        ],
+        votes=[],
+        krs_people=[("9000401", "Jan Wzorowy"), ("9000402", "Adam Wzorowy")],
+        merged=[("Adam Wzorowy", ["9000402"])],
+        published=["linked", "unlinked"],
+        public_before=["linked", "unlinked"],
+    )
+
+    assert queued == {"9000401"}
+    assert scraper.person_reasons == {"9000401": {REASON_PUBLISHED_EARLIER}}
+
+
+def test_an_earlier_page_somebody_voted_for_is_asked_for_by_name_too():
+    _, queued = _people(
+        pages=[("page", "Adam Wzorowy", None)],
+        votes=[("page", 1)],
+        krs_people=[("9000402", "Adam Wzorowy"), ("9000403", "Adam Wzorowy")],
+        published=["page"],
+        public_before=["page"],
+    )
+
+    assert queued == {"9000402", "9000403"}
 
 
 @pytest.mark.parametrize(

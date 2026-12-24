@@ -73,6 +73,9 @@ REASON_INTERESTING_PERSON = "interesting_person"
 #: The page was published since `PUBLISHED_SINCE`. Its own row rather than
 #: `interesting_person`'s, so the bill says what moving the day back costs.
 REASON_PUBLISHED_PERSON = "published_person"
+#: The page was public on `PUBLISHED_SINCE` already. The paid job asks more
+#: connections of these (`jobs.krs_scrape_paid.plan.EARLIER_FLOOR`).
+REASON_PUBLISHED_EARLIER = "published_earlier"
 #: A query whose caller recorded nothing. Reported rather than dropped, so the
 #: rows of the breakdown always add up to what is about to be spent.
 REASON_UNRECORDED = "unrecorded"
@@ -91,6 +94,7 @@ REASON_PRECEDENCE = (
     # A vote first: what publishing adds is the people nobody voted for.
     REASON_INTERESTING_PERSON,
     REASON_PUBLISHED_PERSON,
+    REASON_PUBLISHED_EARLIER,
     REASON_UNRECORDED,
 )
 
@@ -892,7 +896,8 @@ def linked_entry(link: typing.Any) -> str | None:
 #: published page was 1,093 people and 109.30 PLN that day: 420 by a page's
 #: link, 673 by the name of one of the 668 pages without one. None counts
 #: every published page, as 2025-12-11 would - the first export, when no page
-#: was public yet; an earlier day has no export to read.
+#: was public yet; an earlier day has no export to read. A page public before it
+#: is asked for by its link alone (`REASON_PUBLISHED_EARLIER`).
 PUBLISHED_SINCE: str | None = "2026-07-11"
 
 
@@ -924,6 +929,13 @@ def published_since(
     if public_before is None or public_before.empty:
         return published
     return published - set(public_before["id"].astype(str))
+
+
+def published_earlier(
+    pages: pd.DataFrame, public_before: pd.DataFrame | None
+) -> set[str]:
+    """The pages published now that were public on `PUBLISHED_SINCE` already."""
+    return published_since(pages, None) - published_since(pages, public_before)
 
 
 def interesting_pages(
@@ -1417,13 +1429,17 @@ class ScrapeRejestrIO(Pipeline[RejestrIOQuery]):
 
     def people_to_scrape(self, ctx: Context) -> set[RejestrIOKey]:
         """The people whose rejestr.io feeds are owed: the hardcoded list,
-        whoever a reader marked interesting, and whoever's page was published
-        since `PUBLISHED_SINCE`.
+        whoever a reader marked interesting, and whoever's page is published.
 
         Publishing a page says what a vote for it says - this person matters -
         so the two buy alike. Until 2026-10-09 only a vote bought anything: of
         the 360 pages published since 2026-07-11, 224 had none, and none of the
         218 people only they ask for had a feed.
+
+        A page public before `PUBLISHED_SINCE` asks by its link alone: on
+        2026-12-24 that was 624 people, where the 231 such pages without a link
+        would have added their namesakes. The paid job buys the well connected
+        of them (`plan.EARLIER_FLOOR`).
 
         A vote is on a page, and a page carrying a rejestr.io link says which
         entry it is - one entry is one person - so that entry alone is bought.
@@ -1457,6 +1473,7 @@ class ScrapeRejestrIO(Pipeline[RejestrIOQuery]):
         osoba_names, without_pesel_names = names_by_entry(people_krs_df)
         pages = self.koryta_people.read_or_process(ctx)
         window = f"since {PUBLISHED_SINCE}" if PUBLISHED_SINCE else "at any time"
+        public_before = self.public_before(ctx)
         asked = [
             (
                 REASON_INTERESTING_PERSON,
@@ -1466,7 +1483,12 @@ class ScrapeRejestrIO(Pipeline[RejestrIOQuery]):
             (
                 REASON_PUBLISHED_PERSON,
                 f"published {window}",
-                sorted(published_since(pages, self.public_before(ctx))),
+                sorted(published_since(pages, public_before)),
+            ),
+            (
+                REASON_PUBLISHED_EARLIER,
+                "published earlier, by their link alone",
+                sorted(published_earlier(pages, public_before)),
             ),
         ]
         # The entries the pages link, each with the first page linking it, and
@@ -1490,6 +1512,8 @@ class ScrapeRejestrIO(Pipeline[RejestrIOQuery]):
                     continue
                 linked.setdefault(entry, page)
                 self.person_reasons.setdefault(entry, set()).add(reason)
+            if reason == REASON_PUBLISHED_EARLIER:
+                continue
             for name in reason_names:
                 interesting_names.setdefault(name, set()).add(reason)
         for entry in linked:

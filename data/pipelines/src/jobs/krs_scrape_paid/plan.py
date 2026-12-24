@@ -14,6 +14,7 @@ from scrapers.krs.person_counts import PersonCount
 from scrapers.krs.scrape import (
     REASON_HARDCODED,
     REASON_INTERESTING_PERSON,
+    REASON_PUBLISHED_EARLIER,
     QueryType,
     RejestrIOQuery,
 )
@@ -31,6 +32,11 @@ SCOPES = (SCOPE_ALL, SCOPE_FALLBACK)
 #: and all 154 people of interest, at 92% of the spend. Szymon's decision of
 #: 11-12 (decide-how-the-paid-night-picks-person-feeds).
 FLOOR = 3
+
+#: The fewest for somebody only a page public before `PUBLISHED_SINCE` asks for:
+#: 230 people, 432 calls (21.60 PLN) on 2026-12-24, when nobody the later pages
+#: still ask for was counted above 8 (decision on 2026-12-23).
+EARLIER_FLOOR = 10
 
 #: Why a person is bought whatever rejestr.io counts: somebody asked for them
 #: by name - a reader's vote, or the hardcoded list. A page put live is not
@@ -55,9 +61,9 @@ def fallback(
     """The person feeds, and the company feeds of the companies in `failed`.
 
     A person is in the queue only when somebody marked them interesting - a
-    human's vote on the site, a page put live since `PUBLISHED_SINCE`, or the
-    hardcoded list (`ScrapeRejestrIO.people_to_scrape`) - and which other
-    companies a person sits in is nothing a free source says.
+    human's vote on the site, a published page, or the hardcoded list
+    (`ScrapeRejestrIO.people_to_scrape`) - and which other companies a person
+    sits in is nothing a free source says.
 
     A company is left out unless the free odpis was asked for and did not come
     (`failed`, from `KrsOdpisAttempts`). One the odpis job has not asked about
@@ -87,10 +93,20 @@ def counted(
     return counts.get(str(query.person.id))
 
 
+def under_its_floor(query: RejestrIOQuery, counts: Mapping[str, PersonCount]) -> bool:
+    """Whether rejestr.io counts too few connections for this person. Somebody
+    only an earlier page asks for has to be counted at all."""
+    count = counted(query, counts)
+    if set(query.reasons) == {REASON_PUBLISHED_EARLIER}:
+        return count is None or count.stated < EARLIER_FLOOR
+    return count is not None and count.stated < FLOOR
+
+
 def above_the_floor(
     queries: Iterable[RejestrIOQuery], counts: Mapping[str, PersonCount]
 ) -> tuple[list[RejestrIOQuery], list[RejestrIOQuery]]:
-    """The queries less the people counted under `FLOOR`, and those people.
+    """The queries less the people under their floor (`FLOOR`, `EARLIER_FLOOR`),
+    and those people.
 
     Nobody is left out for good: the queue owes them still. The count is as
     old as the newest company feed that lists the person - the median in the
@@ -102,8 +118,7 @@ def above_the_floor(
     kept: list[RejestrIOQuery] = []
     under: list[RejestrIOQuery] = []
     for query in queries:
-        count = counted(query, counts)
-        (under if count is not None and count.stated < FLOOR else kept).append(query)
+        (under if under_its_floor(query, counts) else kept).append(query)
     return kept, under
 
 
