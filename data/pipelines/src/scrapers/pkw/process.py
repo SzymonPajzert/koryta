@@ -13,7 +13,7 @@ from scrapers.map.teryt import Teryt
 from scrapers.pkw.affiliations import membership_and_backing
 from scrapers.pkw.elections import ElectionType
 from scrapers.pkw.headers import CSV_HEADERS, ElectionContext, SetField
-from scrapers.pkw.offices import local_office, teryt_code
+from scrapers.pkw.offices import OLD_UNITS, local_office, teryt_code
 from scrapers.pkw.sources import InputSource, sources
 from scrapers.stores import Context, Pipeline
 from util.polish import PkwFormat, parse_name
@@ -328,6 +328,12 @@ def local_offices(rows: pd.DataFrame, gmina_kinds: typing.Mapping[str, str]) -> 
     ]
 
 
+def todays_units(codes: pd.Series) -> pd.Series:
+    """The `teryt_candidacy` column with the codes TERYT has for the same places
+    now (`OLD_UNITS`), which are the ones the site's regions go by."""
+    return codes.replace({old: today for old, (today, _) in OLD_UNITS.items()})
+
+
 class PeoplePKW(Pipeline[Person]):
     filename = "person_pkw"
     # Written zero-padded and only meaningful zero-padded. Without the pin a
@@ -370,6 +376,10 @@ def main(ctx: Context, teryt: Teryt):
 
     res = process_pkw(ctx, csv_headers, args.limit, args.year)
     res["office"] = local_offices(res, teryt.gmina_kinds)
+    if not res.empty:
+        # After the offices, which go by the unit of the day: a gmina of 1998
+        # may be a dzielnica now.
+        res["teryt_candidacy"] = todays_units(res["teryt_candidacy"])
 
     print("\n\n")
 

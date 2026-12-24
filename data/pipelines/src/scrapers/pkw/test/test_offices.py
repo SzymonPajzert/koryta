@@ -5,8 +5,8 @@ import pytest
 
 from scrapers.pkw.elections import ElectionType
 from scrapers.pkw.headers import CSV_HEADERS
-from scrapers.pkw.offices import local_office
-from scrapers.pkw.process import local_offices, process_csv
+from scrapers.pkw.offices import OLD_UNITS, local_office
+from scrapers.pkw.process import local_offices, process_csv, todays_units
 from scrapers.pkw.sources import CsvExtractor, InputSource
 from scrapers.stores.file import DownloadableFile
 from stores.file import read_xls
@@ -65,6 +65,33 @@ def test_an_office_the_file_names(position, office):
 )
 def test_a_council_by_the_unit_it_sits_in(teryt, office):
     assert local_office(None, teryt, KINDS) == office
+
+
+@pytest.mark.parametrize(
+    ("position", "teryt", "office"),
+    [
+        (None, "149900", "Rada miasta"),  # „Rada m. st. Warszawy”
+        (None, "143100", "Rada powiatu"),
+        (None, "143101", "Rada gminy"),  # Bemowo, a gmina then
+        (None, "143105", "Rada dzielnicy"),  # Mokotów, a dzielnica then
+        (None, "026301", "Rada miasta"),
+        ("P", "026301", "Prezydent"),  # Wałbrzych's in 2002
+    ],
+)
+def test_a_council_of_1998_by_the_unit_it_was(position, teryt, office):
+    assert local_office(position, teryt, KINDS) == office
+
+
+def test_every_unit_of_1998_is_filed_in_its_city_of_today():
+    cities = {old[:4]: today[:4] for old, (today, _) in OLD_UNITS.items()}
+    assert cities == {"0263": "0265", "1431": "1465", "1499": "1465"}
+    # One dzielnica each; gmina Centrum was seven of them.
+    parts = [today for today, _ in OLD_UNITS.values() if today[:4] == "1465"]
+    assert len(set(parts)) == len(parts) - 1
+
+    # 1994's code of seven digits is another numbering's.
+    codes = pd.Series(["143101", "026301", "101601", "1431010"])
+    assert [*todays_units(codes)] == ["146502", "026501", "101601", "1431010"]
 
 
 @pytest.mark.parametrize(
