@@ -1,6 +1,7 @@
 import { AsyncResource } from "node:async_hooks";
 import type { Readable } from "node:stream";
 import { logger } from "firebase-functions/logger";
+import { withoutTypedText } from "../../shared/sentry";
 
 // Firestore access used to be logged by hand, from the two helpers in
 // server/utils/fetch.ts. Every endpoint written since then talks to the SDK
@@ -111,11 +112,12 @@ function getEventSafe() {
   try {
     const event = useEvent();
     const result = {
-      path: event.path,
+      // What a reader searched for is not the log's to keep.
+      path: withoutTypedText("path", event.path) as string,
       route: event.context.matchedRoute?.path,
     };
     if (result.path && result.route) {
-      const queryStr = event.path.split("?", 2)[1];
+      const queryStr = result.path.split("?", 2)[1];
       if (queryStr) {
         let safeQueryStr = queryStr;
         const paramsToSanitize = ["place", "center", "nodeId", "teryt", "id"];

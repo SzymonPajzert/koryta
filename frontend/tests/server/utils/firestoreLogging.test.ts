@@ -12,7 +12,7 @@ const request = new AsyncLocalStorage<string>();
 vi.stubGlobal("useEvent", () => {
   const path = request.getStore();
   if (!path) throw new Error("no request");
-  return { path, context: { matchedRoute: { path } } };
+  return { path, context: { matchedRoute: { path: path.split("?")[0] } } };
 });
 
 const at = { seconds: 0, nanos: 0 };
@@ -94,6 +94,17 @@ describe("firestoreLogging", () => {
     expect(await logged()).toEqual([
       expect.objectContaining({ eventPath: "/api/stats/computeNodes" }),
     ]);
+  });
+
+  it("keeps what a reader searched for out of the line", async () => {
+    await request.run("/api/search?q=kowalski&limit=5", async () => {
+      for await (const doc of people().stream()) void doc;
+    });
+
+    await logged();
+    const line = JSON.stringify(info.mock.calls);
+    expect(line).toContain("/api/search?q=[Filtered]&limit=5");
+    expect(line).not.toContain("kowalski");
   });
 
   it("leaves the documents nobody has read yet on the server", async () => {
