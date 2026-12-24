@@ -18,6 +18,9 @@
   },
   "emulators": {
     "singleProjectMode": true,
+    "auth": {
+      "port": 9098
+    },
     "firestore": {
       "port": 8081
     },

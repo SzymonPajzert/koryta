@@ -12,14 +12,22 @@ on:
     paths:
       - "firestore.rules"
       - "storage.rules"
+      - "firestore.ops.rules"
       - "firebase.rules-test.json"
+      # What the table of who reads what asks (frontend/tests/rules/access).
+      - "frontend/server/**"
+      - "frontend/shared/**"
       - "frontend/tests/rules/**"
       - "frontend/vitest.rules.config.ts"
   pull_request:
     paths:
       - "firestore.rules"
       - "storage.rules"
+      - "firestore.ops.rules"
       - "firebase.rules-test.json"
+      # What the table of who reads what asks (frontend/tests/rules/access).
+      - "frontend/server/**"
+      - "frontend/shared/**"
       - "frontend/tests/rules/**"
       - "frontend/vitest.rules.config.ts"
 
