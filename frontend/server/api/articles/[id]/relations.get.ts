@@ -75,10 +75,15 @@ export default editorFreshCachedEventHandler(async (event) => {
     return { topics: [], mentions: [] } satisfies ArticleRelations;
   }
   // A relation can stay published after the page it names was taken down, and a
-  // removed page is named to nobody, signed in or not.
+  // removed page is named to nobody, signed in or not. Neither is a draft post,
+  // to whoever asks from the end of somebody it names.
   const shown = edges.filter((edge) => {
     const page = nodes.get(farId(edge)) ?? {};
-    return page.deleted !== true && (includeDrafts || pageIsPublic(page));
+    return (
+      page.deleted !== true &&
+      !isDraftBlogPost(page) &&
+      (includeDrafts || pageIsPublic(page))
+    );
   });
 
   const toRelation = (edge: (typeof edges)[number]): ArticleRelation => {
