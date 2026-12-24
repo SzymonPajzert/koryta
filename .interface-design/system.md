@@ -123,6 +123,25 @@ Colour values never go here. They live in `frontend/shared/colors.ts`.
   holds its screen until the first rows land: the query bar and one loading
   row as tall as the screen, with what sits under the table, the footer
   included, appearing with the rows. Approved as rendered.
+- **A region's page** (approved 2026-12-24 from a rendered sheet). The regions
+  above it as links under its name, up to ten people with a post there, its
+  companies, then the places inside it. Every city has this page, Kraków too,
+  whose own was typed by hand. A gmina we have nothing on points to its powiat.
+  Two gminy of one name carry their powiat in brackets. A town picked in the
+  search box still opens the table (2026-12-23), and its page only where the
+  table would be empty.
+- **Owners on a company's page**: „Właściciele” over 10%, „Udział” at 10% or
+  less (2026-12-23), and a former owner last, with „do 2023” under its name.
+  The short words were picked over „w KRS do 2023” knowing that the register's
+  year can be one too late (2026-12-24).
+- **Who runs a hospital and who only sits there** (2026-12-24): the switch on
+  /eksploruj/szpitale says it under each name, „Zarządy - kierują”, „Rady
+  nadzorcze - nadzorują”, „Rady społeczne - tylko opiniują”.
+- **The graph of a company where nobody is known** shows the company, its
+  owners, its subsidiaries and its seat, not an empty frame (2026-12-24).
+- **On a phone** a table's row starts with the name, and /zrodla with an
+  article's title (2026-12-24). A page shorter than the window starts at the
+  top (2026-10-31).
 
 ## How UI changes are made
 
