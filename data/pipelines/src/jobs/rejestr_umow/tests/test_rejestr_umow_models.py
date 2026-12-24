@@ -1,4 +1,4 @@
-"""Testy parsowania modeli na realnych odpowiedziach API (round-trip)."""
+"""The models over real answers of the API, there and back."""
 
 from jobs.rejestr_umow.scraper.models import (
     AgreementDetails,

@@ -1,10 +1,9 @@
-"""CLI scrapera rejestrumow.gov.pl.
+"""The command line of the rejestrumow.gov.pl scraper.
 
-Przykłady:
-    python main.py --max-records 20          # szybki smoke test
-    python main.py                           # pełny scrape (search + detale)
-    python main.py --search-only             # tylko lista umów
-    python main.py --details-only            # tylko detale (dla już pobranej listy)
+    python -m jobs.rejestr_umow.main --max-records 20   # a quick smoke test
+    python -m jobs.rejestr_umow.main                    # the search, then the details
+    python -m jobs.rejestr_umow.main --search-only      # the list of contracts alone
+    python -m jobs.rejestr_umow.main --details-only     # details of those listed
 """
 from __future__ import annotations
 
@@ -23,35 +22,29 @@ from jobs.rejestr_umow.scraper.storage import (
     SqlAgreementRepository,
 )
 
-# Format daty wymagany przez API w ciele zapytania (np. "2026.07.01").
+# How the API takes a date in the request body, e.g. "2026.07.01".
 API_DATE_FORMAT = "%Y.%m.%d"
 
 
 def _api_date(value: str) -> str:
-    """Znormalizuj datę wejściową do formatu API (RRRR.MM.DD).
-
-    Akceptuje RRRR-MM-DD, RRRR.MM.DD oraz DD.MM.RRRR.
-    """
+    """The date as the API takes it, from YYYY-MM-DD, YYYY.MM.DD or DD.MM.YYYY."""
     for fmt in ("%Y-%m-%d", "%Y.%m.%d", "%d.%m.%Y"):
         try:
             return datetime.strptime(value, fmt).strftime(API_DATE_FORMAT)
         except ValueError:
             continue
-    raise argparse.ArgumentTypeError(
-        f"Nieprawidłowa data: {value!r} (użyj RRRR-MM-DD)"
-    )
+    raise argparse.ArgumentTypeError(f"Not a date: {value!r} (use YYYY-MM-DD)")
 
 
 def build_filters(args: argparse.Namespace) -> Optional[dict[str, Any]]:
-    """Zbuduj ciało filtrów wyszukiwania z zakresu dat i województwa.
+    """The search's filters, from the publication dates and the województwo:
 
-    Zwraca np. {"menuGlowne": {"dataPublikacjiOd": "2026.07.01",
-                               "dataPublikacjiDo": "2026.07.02"},
-                "jsfp": {"wojewodztwo": "MAZOWIECKIE"}}
-    albo None, gdy nie podano żadnego filtra.
+        {"menuGlowne": {"dataPublikacjiOd": "2026.07.01",
+                        "dataPublikacjiDo": "2026.07.02"},
+         "jsfp": {"wojewodztwo": "MAZOWIECKIE"}}
 
-    Flagi --today / --yesterday ustawiają oba ograniczenia na, odpowiednio,
-    dzisiejszą lub wczorajszą datę (umowy zawarte danego dnia).
+    or None where no filter was given. --today and --yesterday set both dates
+    to that day.
     """
     date_from = args.date_from
     date_to = args.date_to
@@ -80,64 +73,63 @@ def build_filters(args: argparse.Namespace) -> Optional[dict[str, Any]]:
 
 def parse_args() -> argparse.Namespace:
     p = argparse.ArgumentParser(
-        description="Scraper Rejestru Umów (rejestrumow.gov.pl)"
+        description="Scraper of Rejestr Umów (rejestrumow.gov.pl)"
     )
     p.add_argument("--page-size", type=int, default=config.PAGE_SIZE,
-                   help=f"Rozmiar strony wyszukiwania (domyślnie {config.PAGE_SIZE})")
+                   help="Contracts on a page of the search "
+                        f"(default {config.PAGE_SIZE})")
     p.add_argument("--max-records", type=int, default=None,
-                   help="Limit pobieranych pozycji wyszukiwania (do testów)")
+                   help="Stop the search after this many contracts (for tests)")
     p.add_argument("--max-details", type=int, default=None,
-                   help="Limit umów przetwarzanych w etapie detali (jeden przebieg)")
+                   help="Fetch the details of at most this many contracts a run")
     p.add_argument("--offset", type=int, default=0,
-                   help="Offset początkowy wyszukiwania (wznawianie)")
+                   help="Where in the search to start, to resume one")
     p.add_argument("--incremental", action="store_true",
-                   help="Tryb inkrementalny: przerwij wyszukiwanie po napotkaniu "
-                        "umowy już obecnej w repozytorium (zakłada sortowanie od "
-                        "najnowszych)")
+                   help="Stop the search at the first contract already stored "
+                        "(takes the newest to come first)")
     p.add_argument("--from", dest="date_from", type=_api_date, default=None,
-                   metavar="RRRR-MM-DD",
-                   help="Filtr: data zawarcia umowy OD (opcjonalny)")
+                   metavar="YYYY-MM-DD",
+                   help="Only contracts published on this day or later")
     p.add_argument("--to", dest="date_to", type=_api_date, default=None,
-                   metavar="RRRR-MM-DD",
-                   help="Filtr: data zawarcia umowy DO (opcjonalny)")
+                   metavar="YYYY-MM-DD",
+                   help="Only contracts published on this day or earlier")
     p.add_argument("--today", action="store_true",
-                   help="Filtr: tylko umowy zawarte dziś (ustawia OD i DO na "
-                        "dzisiejszą datę; nie łączyć z --from/--to)")
+                   help="Only contracts published today (not with --from/--to)")
     p.add_argument("--yesterday", action="store_true",
-                   help="Filtr: tylko umowy zawarte wczoraj (ustawia OD i DO na "
-                        "wczorajszą datę; nie łączyć z --from/--to/--today)")
+                   help="Only contracts published yesterday "
+                        "(not with --from/--to/--today)")
     p.add_argument("--wojewodztwo", type=str, default=None,
                    metavar="WOJEWODZTWO",
-                   help="Filtr: województwo (ścieżka jsfp->wojewodztwo w zapytaniu, "
-                        "np. MAZOWIECKIE)")
+                   help="Only contracts of this województwo, e.g. MAZOWIECKIE "
+                        "(jsfp.wojewodztwo in the request)")
     p.add_argument("--sort-key", type=str, default=None,
-                   help="Klucz sortowania przekazywany do API")
+                   help="Sort key passed to the API")
     p.add_argument("--data-dir", type=Path, default=config.DATA_DIR,
-                   help="Katalog na dane wyjściowe JSON (backend json)")
+                   help="Folder of the JSON output (the json backend)")
     p.add_argument("--storage", choices=("json", "db"), default="db",
-                   help="Backend zapisu: baza danych (domyślnie) lub pliki JSON")
+                   help="Where to write: the database (default) or JSON files")
     p.add_argument("--dsn", type=str, default=config.DATABASE_URL,
-                   help="DSN połączenia z bazą (backend db)")
+                   help="DSN of the database (the db backend)")
     p.add_argument("--throttle", type=float, default=config.THROTTLE_SECONDS,
-                   help="Opóźnienie między żądaniami w sekundach")
+                   help="Pause between requests, in seconds")
 
     mode = p.add_mutually_exclusive_group()
     mode.add_argument("--search-only", action="store_true",
-                      help="Wykonaj tylko etap wyszukiwania")
+                      help="Only the search")
     mode.add_argument("--details-only", action="store_true",
-                      help="Wykonaj tylko etap pobierania detali")
+                      help="Only the details")
 
-    p.add_argument("-v", "--verbose", action="store_true", help="Logowanie DEBUG")
+    p.add_argument("-v", "--verbose", action="store_true", help="Log at DEBUG")
     args = p.parse_args()
     if args.today and args.yesterday:
-        p.error("--today i --yesterday wykluczają się wzajemnie")
+        p.error("--today and --yesterday exclude each other")
     if (args.today or args.yesterday) and (args.date_from or args.date_to):
-        p.error("--today/--yesterday nie można łączyć z --from/--to")
+        p.error("--today/--yesterday cannot go with --from/--to")
     return args
 
 
 def make_repository(args: argparse.Namespace) -> AgreementRepository:
-    """Zbuduj repozytorium wskazanego backendu (json | db)."""
+    """The repository of the chosen backend (json | db)."""
     if args.storage == "db":
         return SqlAgreementRepository(dsn=args.dsn)
     return JsonAgreementRepository(data_dir=args.data_dir)

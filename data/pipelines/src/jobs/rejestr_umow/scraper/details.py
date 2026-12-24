@@ -1,4 +1,4 @@
-"""Pobieranie detali pojedynczej umowy."""
+"""One contract's details."""
 from __future__ import annotations
 
 import logging
@@ -13,14 +13,14 @@ log = logging.getLogger(__name__)
 
 
 def fetch_details(client: ApiClient, id_umowy: str) -> Optional[AgreementDetails]:
-    """Pobiera detale umowy. Zwraca None, jeśli umowa nie istnieje (404)."""
+    """The contract's details, or None where there is no such contract (404)."""
     try:
         raw = client.get_details(id_umowy)
     except requests.HTTPError as exc:
         status = exc.response.status_code if exc.response is not None else None
         if status == 404:
-            log.warning("Umowa %s nie istnieje (404) — pomijam", id_umowy)
+            log.warning("Contract %s does not exist (404), skipping it", id_umowy)
             return None
         raise
-    log.info("Umowa %s: pobrano detale", id_umowy)
+    log.info("Contract %s: details fetched", id_umowy)
     return AgreementDetails.from_dict(raw)

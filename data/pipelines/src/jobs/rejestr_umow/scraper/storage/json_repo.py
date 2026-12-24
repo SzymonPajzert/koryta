@@ -25,7 +25,7 @@ class JsonAgreementRepository(AgreementRepository):
         self._known_search_ids: set[str] = set(self._load_search_ids())
         self._failed_details_ids: set[str] = set(self._load_failed_details_ids())
 
-    # -- Wyszukiwanie ---------------------------------------------------------
+    # -- Search ---------------------------------------------------------------
 
     def save_search_result(self, result: AgreementSearchResult) -> None:
         if result.id_umowy in self._known_search_ids:
@@ -58,8 +58,8 @@ class JsonAgreementRepository(AgreementRepository):
             return
         record = {
             "idUmowy": id_umowy,
-            "blad": error,
-            "kiedy": datetime.now(timezone.utc).isoformat(),
+            "error": error,
+            "failedAt": datetime.now(timezone.utc).isoformat(),
         }
         with self.details_failed_path.open("a", encoding="utf-8") as fh:
             fh.write(json.dumps(record, ensure_ascii=False) + "\n")
@@ -86,9 +86,7 @@ class JsonAgreementRepository(AgreementRepository):
                 try:
                     yield json.loads(line)["idUmowy"]
                 except (json.JSONDecodeError, KeyError):
-                    log.warning(
-                        "Pominięto uszkodzoną linię w %s", self.search_index_path
-                    )
+                    log.warning("Skipped a broken line in %s", self.search_index_path)
 
     def _load_failed_details_ids(self) -> Iterable[str]:
         if not self.details_failed_path.exists():
@@ -102,5 +100,5 @@ class JsonAgreementRepository(AgreementRepository):
                     yield json.loads(line)["idUmowy"]
                 except (json.JSONDecodeError, KeyError):
                     log.warning(
-                        "Pominięto uszkodzoną linię w %s", self.details_failed_path
+                        "Skipped a broken line in %s", self.details_failed_path
                     )

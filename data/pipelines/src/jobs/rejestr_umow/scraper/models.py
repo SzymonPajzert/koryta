@@ -1,23 +1,19 @@
-"""Modele danych dla wyników wyszukiwania i detali umowy.
+"""The search results and a contract's details.
 
-Oparte o `dataclasses` z biblioteki standardowej (bez zależności zewnętrznych).
-Każdy model ma:
-- `from_dict()` — budowa z surowego JSON-a zwróconego przez API,
-- `to_dict()`   — serializacja z powrotem do JSON-a (do zapisu w repozytorium).
-
-Klucze w `to_dict()` celowo zachowują oryginalne (polskie) nazwy pól API,
-dzięki czemu zapisany JSON jest wierny źródłu i łatwy do porównania.
+Each model has `from_dict()`, from the API's own JSON, and `to_dict()`, back to
+it for storing. Both keep the API's Polish names, so that what is stored can be
+held against the source.
 """
 from __future__ import annotations
 
 from dataclasses import dataclass, field
 from typing import Any, Optional
 
-# --- Wyniki wyszukiwania -----------------------------------------------------
+# --- Search results ----------------------------------------------------------
 
 @dataclass
 class AgreementSearchResult:
-    """Pojedyncza pozycja z listy wyszukiwania (`content[]`)."""
+    """One contract of the search's list (`content[]`)."""
 
     id_umowy: str
     nazwa: Optional[str] = None
@@ -56,7 +52,7 @@ class AgreementSearchResult:
 
 @dataclass
 class SearchPage:
-    """Opakowanie odpowiedzi endpointu wyszukiwania."""
+    """A page of the search's answer."""
 
     content: list[AgreementSearchResult]
     total_elements: int
@@ -78,7 +74,7 @@ class SearchPage:
         )
 
 
-# --- Detale umowy ------------------------------------------------------------
+# --- A contract's details ----------------------------------------------------
 
 @dataclass
 class PodstawoweDane:
@@ -243,7 +239,7 @@ class StronaUmowy:
 
 @dataclass
 class AgreementDetails:
-    """Pełne detale umowy z endpointu `/api-dp/v1/agreement/{id}`."""
+    """A contract's full details, from `/api-dp/v1/agreement/{id}`."""
 
     id_umowy: str
     podstawowe_dane: PodstawoweDane = field(default_factory=PodstawoweDane)

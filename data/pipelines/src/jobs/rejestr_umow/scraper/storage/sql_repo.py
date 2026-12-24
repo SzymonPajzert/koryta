@@ -21,7 +21,7 @@ def _parse_date(value: Optional[str]) -> Optional[date]:
     try:
         return datetime.strptime(value, "%d.%m.%Y").date()
     except (ValueError, TypeError):
-        log.warning("Nierozpoznany format daty: %r — zapisuję NULL", value)
+        log.warning("Not a date we know: %r, storing NULL", value)
         return None
 
 
@@ -96,7 +96,7 @@ _UMOWA_COLUMNS = (
 
 
 def _umowa_row(d: AgreementDetails) -> tuple:
-    """Krotka wartości dla jednego wiersza `umowa` (kolejność = _UMOWA_COLUMNS)."""
+    """The values of an `umowa` row, in the order of _UMOWA_COLUMNS."""
     pd = d.podstawowe_dane
     oo = d.okres_obowiazywania
     su = d.szczegoly_umowy
@@ -124,7 +124,7 @@ _STRONA_COLUMNS = (
 
 
 def _strona_row(id_umowy: str, s: Any) -> tuple:
-    """Krotka wartości dla wiersza `strona_umowy` (kolejność = _STRONA_COLUMNS)."""
+    """The values of a `strona_umowy` row, in the order of _STRONA_COLUMNS."""
     a = s.dane_adresowe
     return (
         id_umowy,
@@ -173,7 +173,7 @@ class SqlAgreementRepository(AgreementRepository):
             for (id_umowy,) in cur:
                 yield str(id_umowy)
 
-    # -- Detale ---------------------------------------------------------------
+    # -- Details --------------------------------------------------------------
 
     def save_details(self, details: AgreementDetails) -> None:
         self.save_details_many([details])

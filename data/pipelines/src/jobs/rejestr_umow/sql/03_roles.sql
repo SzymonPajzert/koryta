@@ -1,10 +1,7 @@
--- 03_roles.sql — role uprawnień.
+-- 03_roles.sql: the two roles, for the whole cluster.
 --
--- Role są obiektami klastra (globalne), więc tworzone są raz. Są to role
--- „grupowe" (NOLOGIN) opisujące kontrakt uprawnień — właściwe loginy aplikacyjne
--- można później utworzyć i przypisać do nich (GRANT rejestr_rw TO <login>).
---
--- Tworzone idempotentnie, aby ponowne uruchomienie nie kończyło się błędem.
+-- Nobody logs in as either: a login is given one (GRANT rejestr_rw TO <login>).
+-- Run again, the script changes nothing.
 
 DO $$
 BEGIN
@@ -18,5 +15,5 @@ BEGIN
 END
 $$;
 
-COMMENT ON ROLE rejestr_rw IS 'Odczyt i zapis w tabelach rejestru umów.';
-COMMENT ON ROLE rejestr_ro IS 'Tylko odczyt w tabelach rejestru umów.';
+COMMENT ON ROLE rejestr_rw IS 'Reads and writes the tables of rejestr_umow.';
+COMMENT ON ROLE rejestr_ro IS 'Only reads the tables of rejestr_umow.';
