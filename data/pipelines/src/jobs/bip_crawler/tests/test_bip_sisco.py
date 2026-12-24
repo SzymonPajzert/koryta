@@ -74,8 +74,8 @@ def answer(*files: tuple[str, str, str | None]) -> bytes:
 
 
 ROWS = answer(
-    ("e7552c96bad2d725.pdf", "Andrzej Witkowski", None),
-    ("f05175e3f6c77985.pdf", "Bożena Szczęsna", "Oświadczenie majątkowe za 2023 r."),
+    ("0a1b2c3d4e5f6071.pdf", "Andrzej Witkowski", None),
+    ("1827364554637281.pdf", "Bożena Szczęsna", "Oświadczenie majątkowe za 2023 r."),
 )
 
 
@@ -135,7 +135,7 @@ def test_a_declarations_pages_rows_become_its_files() -> None:
     ((url, sent),) = engine.calls
     assert url == HOST + ENGINE and sent == form("fileList-1569", CONFIG)
     first, second = links
-    assert first.url == f"{FILES}/e7552c96bad2d725.pdf"
+    assert first.url == f"{FILES}/0a1b2c3d4e5f6071.pdf"
     assert (first.anchor, first.row) == ("Andrzej Witkowski", "Andrzej Witkowski")
     assert second.row == "Bożena Szczęsna Oświadczenie majątkowe za 2023 r."
     assert first.heading == (
@@ -170,7 +170,7 @@ def test_a_call_that_gives_no_rows_gives_no_files() -> None:
 )
 def test_the_walk_reads_a_declarations_pages_attachments(tmp_path, served) -> None:
     file = (
-        f"{HOST}/uploaded_files/serwis_files/attachments/bip/1569/e7552c96bad2d725.pdf"
+        f"{HOST}/uploaded_files/serwis_files/attachments/bip/1569/0a1b2c3d4e5f6071.pdf"
     )
     sites = {
         HOST: html(TITLE, '<a href="/dokumenty,5_1569">Rok 2024</a>'),
