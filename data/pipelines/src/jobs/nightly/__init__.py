@@ -112,8 +112,11 @@ night; only the steps that depend on it are held:
   it as a budget to lower - `slack` in its summary and one line in its log,
   not on its run: it holds nothing and is not a warning. A lag allowance
   (`allowance=True`) is never listed.
-- `scores` needs the same, and not the people: their outcome only decides
-  which new pages there are to rate as well.
+- `scores` needs the export, the reprocess and `tests` and `outputs` with
+  nothing new failing. Not `invariants`, which check the site's own documents
+  (decision on 2026-12-23): the models read its pages, votes and facts too,
+  but a score only orders the queue and is written again the next night. Nor
+  the people: their outcome only decides which new pages there are to rate.
 - `companies` writes to the site too, so it runs only when the people may go
   up - skipped, not held, when they may not, so that a held night still names
   the people as what it held - and holds nothing back itself: the people go
@@ -599,6 +602,9 @@ STEP_NAMES = tuple(step.name for step in STEPS)
 #: The checks whose failures the night compares, each with the last run that
 #: ran it.
 CHECKS = ("tests", "outputs", "invariants")
+#: The ones the scores wait for: the checks of the pipelines' outputs, with the
+#: two of `tests` that hold the site's pages against them (test_people_pages).
+SCORE_CHECKS = ("tests", "outputs")
 
 
 def bin_path(name: str) -> str:
@@ -1219,8 +1225,9 @@ class Night:
             and not self.summary.export
         ):
             return "wstrzymane: brak kopii bazy"
-        if step.name == "invariants" and reads_hand_export():
-            # They read every collection; a hand export holds a few.
+        if step.name in ("invariants", "scores") and reads_hand_export():
+            # The invariants read every collection, and the scores the votes
+            # and the facts; a hand export holds a few.
             return (
                 f"wstrzymane: ręczna kopia bazy ({export_prefix()}/) "
                 "ma tylko część kolekcji"
@@ -1232,8 +1239,10 @@ class Night:
         ):
             # Skipped, not held: what the night held is the people.
             return f"pominięte - osoby {held}"
-        if step.name in ("people", "scores"):
+        if step.name == "people":
             return self.why_not_upload()
+        if step.name == "scores":
+            return self.why_not_upload(SCORE_CHECKS)
         return ""
 
     def needs(self, name: str) -> bool:
@@ -1245,20 +1254,23 @@ class Night:
         """Whether a step this run includes succeeded; true for one left out."""
         return not self.needs(name) or self.succeeded(name)
 
-    def why_not_upload(self) -> str:
-        """Why nothing goes up to the site tonight, or "" when it may."""
+    def why_not_upload(self, checks: Sequence[str] = CHECKS) -> str:
+        """Why nothing that waits for `checks` goes up to the site tonight, or
+        "" when it may."""
         if self.needs("export") and not self.summary.export_fresh:
             return "wstrzymane: nie ma dzisiejszej kopii bazy"
         if not self.came_through("reprocess"):
             return "wstrzymane: potoki się nie przeliczyły"
-        for check in CHECKS:
+        for check in checks:
             result = self.results.get(check)
             if result is not None and result.state not in (SUCCEEDED, PARTIAL):
                 return f"wstrzymane: sprawdzenie {check} nie dało wyniku"
         self.compare_failures()
-        if self.summary.new_failures:
-            shown = ", ".join(self.summary.new_failures[:5])
-            more = len(self.summary.new_failures) - 5
+        tonight = {c: f for c, f in self.summary.failures.items() if c in checks}
+        found = new_failures(tonight, self.last_failures())
+        if found:
+            shown = ", ".join(found[:5])
+            more = len(found) - 5
             return f"wstrzymane: nowe błędy testów: {shown}" + (
                 f" i {more} innych" if more > 0 else ""
             )
