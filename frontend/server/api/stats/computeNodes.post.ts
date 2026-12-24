@@ -169,6 +169,7 @@ function buildNodeUpdateData(
       node.data as Person,
       nodeEdges,
       publicPlaceIds,
+      unpaidSeats,
       nodeFactTypes,
     );
     // Left off a person with no line in any scope: `stats` is written whole,
