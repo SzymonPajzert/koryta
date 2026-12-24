@@ -32,9 +32,15 @@ const client = Sentry.init({
   // dsn: useRuntimeConfig().public.sentry.dsn,
   dsn: "https://bd99c377832328230cfd5519914b9984@o4510028768870400.ingest.de.sentry.io/4510028773392464",
 
-  // We recommend adjusting this value in production, or using tracesSampler
-  // for finer control
-  tracesSampleRate: 1.0,
+  /** Every page load is kept (decision on 2026-12-23), also where the server did
+   * not keep its half: the browser goes on with the server's trace, and that is
+   * kept one time in twenty. Anything else is kept with its trace.
+   *
+   * Known by its origin: the sampler is not given a span's `op`. */
+  tracesSampler: ({ attributes, inheritOrSampleWith }) =>
+    attributes?.["sentry.origin"] === "auto.pageload.browser"
+      ? 1
+      : inheritOrSampleWith(1),
 
   // This sets the sample rate to be 10%. You may want this to be 100% while
   // in development and sample at a lower rate in production

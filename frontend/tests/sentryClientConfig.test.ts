@@ -1,5 +1,15 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { Scope, type BrowserClient, type Event } from "@sentry/browser";
+import {
+  Scope,
+  browserTracingIntegration,
+  continueTrace,
+  getActiveSpan,
+  setCurrentClient,
+  startInactiveSpan,
+  startNewTrace,
+  type BrowserClient,
+  type Event,
+} from "@sentry/browser";
 import "../sentry.client.config";
 
 const sentry = vi.hoisted(() => ({
@@ -60,11 +70,45 @@ const transaction = (event: Event): Event => ({
   ...event,
 });
 
+/** What a server-rendered page says of its request, kept by the server or not. */
+const trace = (kept: boolean) => ({
+  sentryTrace: `${"a".repeat(32)}-${"b".repeat(16)}-${Number(kept)}`,
+  baggage: `sentry-sampled=${kept},sentry-sample_rate=0.05,sentry-sample_rand=${kept ? 0.01 : 0.5}`,
+});
+
 beforeEach(() => {
   sentry.sent.length = 0;
 });
 
 describe("sentry.client.config", () => {
+  it("keeps a page load whose request the server did not", async () => {
+    const { sentryTrace, baggage } = trace(false);
+    document.head.insertAdjacentHTML(
+      "beforeend",
+      `<meta name="sentry-trace" content="${sentryTrace}">
+       <meta name="baggage" content="${baggage}">`,
+    );
+    setCurrentClient(sentry.client!);
+    // Starts the page load by itself.
+    sentry.client!.addIntegration(browserTracingIntegration());
+    getActiveSpan()!.end();
+    await sentry.client!.flush();
+
+    expect(sentry.sent).toMatchObject([
+      { contexts: { trace: { op: "pageload", trace_id: "a".repeat(32) } } },
+    ]);
+  });
+
+  it("keeps anything else with its trace, and where it starts one", () => {
+    setCurrentClient(sentry.client!);
+    const kept = () =>
+      startInactiveSpan({ name: "/", op: "navigation" }).isRecording();
+
+    expect(continueTrace(trace(false), kept)).toBe(false);
+    expect(continueTrace(trace(true), kept)).toBe(true);
+    expect(startNewTrace(kept)).toBe(true);
+  });
+
   it("sends a page load without the files it loaded, and with its web vitals", async () => {
     const measurements = {
       lcp: { value: 1800, unit: "millisecond" },
