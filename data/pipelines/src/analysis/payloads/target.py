@@ -34,9 +34,15 @@ from dataclasses import asdict, dataclass, field, replace
 import numpy as np
 
 from analysis.payloads.priority import ON_SITE
-from analysis.payloads.site import HELD_ENTRY, INFORMATIONAL_REASONS, SiteSnapshot
+from analysis.payloads.site import (
+    HELD_ENTRY,
+    HELD_UNDATED,
+    INFORMATIONAL_REASONS,
+    SiteSnapshot,
+)
 from analysis.payloads.site import field as stated
 from entities.composite import Person
+from util.polish import names_agree
 
 #: The tier of a person a company's run, or a list's, creates a page for. Any
 #: other tier landing as "created" is the identity lookup missing somebody.
@@ -75,7 +81,8 @@ class Targeted:
     #: On the site already, with nothing to add.
     up_to_date: int = 0
     #: Left out: namesakes the payloads cannot tell apart, or - a person -
-    #: data the site files on another page.
+    #: data the site files on another page, or data held because the page
+    #: stores no birth date.
     left_out: int = 0
     #: Why the run sends nothing, when that is not simply "nothing new".
     reason: str = ""
@@ -250,12 +257,22 @@ def for_person(
         )
         return result
     if not here:
-        result.left_out = len(elsewhere)
-        result.reason = (
-            f"dane tej osoby są na innej stronie ({', '.join(elsewhere)})"
-            if elsewhere
-            else "w danych nie ma nikogo, kogo dałoby się przypisać do tej strony"
-        )
+        undated = held_for_a_birth_date(payloads, snapshot, page)
+        result.matched += len(undated)
+        result.left_out = len(elsewhere) + len(undated)
+        if elsewhere:
+            result.reason = (
+                f"dane tej osoby są na innej stronie ({', '.join(elsewhere)})"
+            )
+        elif undated:
+            result.reason = (
+                "w kopii z 02:00 strona nie ma zatwierdzonej daty urodzenia - "
+                "dodaj ją i wyślij jutro"
+            )
+        else:
+            result.reason = (
+                "w danych nie ma nikogo, kogo dałoby się przypisać do tej strony"
+            )
         return result
 
     person = replace(here[0], korytaId=target.node_id)
@@ -264,6 +281,23 @@ def for_person(
     else:
         result.up_to_date = 1
     return result
+
+
+def held_for_a_birth_date(
+    payloads: list[Person],
+    snapshot: SiteSnapshot,
+    page: typing.Mapping[str, typing.Any] | None,
+) -> list[Person]:
+    """The payloads of the page's name held back only because the page, in
+    the export's copy of it, stores no birth date to tell its person by."""
+    if page is None or stated(page, "birthDate") is not None:
+        return []
+    return [
+        person
+        for person in payloads
+        if snapshot.resolve(asdict(person)).how == HELD_UNDATED
+        and names_agree(page.get("name"), person.name)
+    ]
 
 
 def _names_this_page(person: Person, target: PageTarget) -> bool:
