@@ -2932,7 +2932,8 @@ def test_a_later_revision_never_drops_a_field(revisions, within_budget):
         page = None
         for revision in replay(history):
             if page is not None:
-                unknown = stamped_later if page.get("status") == "pending" else set()
+                waited = page.get("status") in ("pending", "rejected")
+                unknown = stamped_later if waited else set()
                 lost = {
                     field
                     for field, value in page["data"].items()
