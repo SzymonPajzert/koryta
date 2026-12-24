@@ -77,14 +77,14 @@ When several rules fire, precedence is **incorrect > insufficient > correct**
 ## 2. Subject must be a real, full name
 
 - **Valid:**
-  - `Imię Nazwisko` — full first + last name (Błażej Spychalski), or
+  - `Imię Nazwisko` — full first + last name (Tomasz Papierowicz), or
   - `Imię N.` — first name + surname initial when the source anonymizes
     (Konrad R., Michał O.).
 - **Invalid → incorrect:**
   - bare initial only: `M.`, `X.`
   - a role/title in the name slot: `prezes`, `wiceprezes`, `adwokat`
-  - a relational description: `jego ojciec`, `córka Grzegorza Stankiewicza`,
-    `żona Marcina Liberackiego`, `syn X`
+  - a relational description: `jego ojciec`, `córka Tomasza Papierowicza`,
+    `żona Jana Spinaczyka`, `syn X`
 - The subject's **name must appear in the justification span** (strict). If the
   span refers to them only by pronoun/relation and never names them
   (span: *"został powołany…"*) → **insufficient**.
