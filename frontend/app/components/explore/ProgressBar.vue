@@ -234,6 +234,7 @@ import { mdiHandHeartOutline } from "@mdi/js";
 import { computed } from "vue";
 import type { Query } from "~~/server/api/nodes/index.get";
 import type { ProgressStats } from "~~/server/api/stats/progress.get";
+import { authRequest } from "~/composables/auth";
 import { useMyContributions } from "~/composables/stats/useMyContributions";
 import { polishCountingGenitive, polishNumber } from "~/composables/polish";
 import { categorical, ink, status } from "~/utils/chartTheme";
@@ -275,9 +276,11 @@ const progressQuery = computed(() => ({
 
 const { data: stats } = await useAsyncData(
   "explore-progress",
+  // With the token: the counts behind a filter are for signed-in readers.
   () =>
-    $fetch<ProgressStats>("/api/stats/progress", {
-      query: progressQuery.value,
+    authRequest<ProgressStats>("/api/stats/progress", {
+      method: "GET",
+      query: { ...progressQuery.value, latest: true },
     }),
   { watch: [progressQuery] },
 );
