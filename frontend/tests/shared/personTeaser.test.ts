@@ -68,6 +68,19 @@ describe("mostRecentPost", () => {
     expect(mostRecentPost([held, ending], TODAY)).toBe(ending);
   });
 
+  it("counts a post whose end is a year or a month alone as over", () => {
+    const held = post("held", { start_date: "2015-03-01" });
+    const left2026 = post("a", { start_date: "2024", end_date: "2026" });
+    const leftMay = post("b", { start_date: "2024", end_date: "2026-05" });
+    const left2019 = post("c", {
+      start_date: "2016-01-01",
+      end_date: "2019-12-31",
+    });
+    expect(mostRecentPost([left2026, held], TODAY)).toBe(held);
+    expect(mostRecentPost([left2019, left2026], TODAY)).toBe(left2026);
+    expect(mostRecentPost([left2026, leftMay], TODAY)).toBe(leftMay);
+  });
+
   it("breaks a tie towards the post with a role, then by id", () => {
     const roleless = post("a", { start_date: "2023-02-01" });
     const named = post("b", { start_date: "2023-02-01", name: "Prokurent" });

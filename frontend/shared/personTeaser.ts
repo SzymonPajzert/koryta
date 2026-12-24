@@ -110,6 +110,21 @@ function spellOf(edge: TeaserEdge): RoleSpell {
   };
 }
 
+/** Whether a post with this end is still held. An end that names a year or a
+ * month alone has no day to compare, and is an end all the same. */
+export function stillHeld(
+  end: string | null | undefined,
+  today: number,
+): boolean {
+  const day = spellDate(end);
+  return day === null ? !end : day >= today;
+}
+
+/** The day an end is ordered by: the first of a year or a month alone. */
+export function endedAt(end: string | null | undefined): number {
+  return Date.parse(end ?? "") || 0;
+}
+
 /** Which of the posts is the most recent.
  *
  * One still held beats one that ended, whatever the dates: a seat taken in
@@ -128,12 +143,11 @@ export function mostRecentPost<T extends TeaserEdge>(
 ): T | undefined {
   const rank = (edge: T) => {
     const start = spellDate(edge.start_date);
-    const end = spellDate(edge.end_date);
-    const held = end === null || end >= today;
+    const held = stillHeld(edge.end_date, today);
     return {
       group: held ? (start !== null ? 0 : 1) : 2,
       // Larger is more recent, within the group.
-      when: held ? (start ?? 0) : end,
+      when: held ? (start ?? 0) : endedAt(edge.end_date),
       start: start ?? 0,
       hasRole: edge.name ? 1 : 0,
     };

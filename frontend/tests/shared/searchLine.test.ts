@@ -206,6 +206,17 @@ describe("personSearchLine", () => {
     });
   });
 
+  it("says when a post ended whose end is a year or a month alone", () => {
+    const lineOf = (end_date: string) =>
+      personSearchLine(
+        [post("ended", { target: "wodnik", end_date })],
+        targets,
+        TODAY,
+      );
+    expect(lineOf("2026")).toMatchObject({ what: "„WODNIK”", when: "do 2026" });
+    expect(lineOf("2025-11")).toMatchObject({ when: "do 2025" });
+  });
+
   it("never calls a run that won nothing by its office", () => {
     // „Prezydent” over a lost race would read as the job.
     const line = personSearchLine(

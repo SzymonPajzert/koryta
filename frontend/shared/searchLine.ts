@@ -32,7 +32,7 @@ import {
 } from "./model";
 import { OTHER_PARTY } from "./misc";
 import { listedChips } from "./mainParty";
-import { mostRecentPost } from "./personTeaser";
+import { endedAt, mostRecentPost, stillHeld } from "./personTeaser";
 import { splitQualifier } from "./search";
 import { spellDate } from "./succession";
 import {
@@ -264,15 +264,12 @@ export function personSearchLine(
 
   // Every tie, latest first: posts still held, then by when each ended or
   // was run, for the town of a tie that names none (`lineTown`).
-  const held = (edge: LineEdge) => {
-    const end = spellDate(edge.end_date);
-    return end === null || end >= today;
-  };
+  const held = (edge: LineEdge) => stillHeld(edge.end_date, today);
   const lastSeen = (edge: LineEdge) =>
     edge.type === "employed"
       ? held(edge)
         ? Number.MAX_SAFE_INTEGER
-        : (spellDate(edge.end_date) ?? 0)
+        : endedAt(edge.end_date)
       : Date.parse(`${yearOf(edge.start_date)}-12-31`);
   const byRecency = [...posts, ...runs].sort(
     (a, b) => lastSeen(b) - lastSeen(a) || a.id.localeCompare(b.id),
