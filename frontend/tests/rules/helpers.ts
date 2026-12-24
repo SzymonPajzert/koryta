@@ -16,10 +16,6 @@ import {
  * before each test, so the files share nothing but the emulator - and
  * vitest.rules.config.ts runs them one at a time, since they share that.
  */
-const RULES = readFileSync(
-  fileURLToPath(new URL("../../../firestore.rules", import.meta.url)),
-  "utf8",
-);
 const PROJECT = "demo-koryta-rules";
 const DATABASE = "koryta-pl";
 const [HOST, PORT] = (process.env.FIRESTORE_EMULATOR_HOST ?? "127.0.0.1:8081")
@@ -36,13 +32,14 @@ let owner: Firestore | undefined;
 export function firestoreAs(
   who:
     "owner" | "anonymous" | { uid: string; claims?: Record<string, unknown> },
+  database = DATABASE,
 ): Firestore {
   const app = initializeApp(
     { projectId: PROJECT, apiKey: "fake-api-key" },
     `rules-${apps.length}`,
   );
   apps.push(app);
-  const db = getFirestore(app, DATABASE);
+  const db = getFirestore(app, database);
   connectFirestoreEmulator(
     db,
     HOST!,
@@ -62,15 +59,18 @@ export function firestoreAs(
 /** What a refused read or write looks like from the client. */
 export const denied = { code: "permission-denied" };
 
-/** Puts the repo's firestore.rules in front of the emulator. */
-export async function loadRules() {
+/** Puts one of the repo's rules files in front of a database. The address is
+ * the database's: the project's own sets the rules of the default one alone. */
+export async function loadRules(name = "firestore.rules", database = DATABASE) {
+  const content = readFileSync(
+    fileURLToPath(new URL(`../../../${name}`, import.meta.url)),
+    "utf8",
+  );
   const response = await fetch(
-    `${EMULATOR}/emulator/v1/projects/${PROJECT}:securityRules`,
+    `${EMULATOR}/emulator/v1/projects/${PROJECT}/databases/${database}:securityRules`,
     {
       method: "PUT",
-      body: JSON.stringify({
-        rules: { files: [{ name: "firestore.rules", content: RULES }] },
-      }),
+      body: JSON.stringify({ rules: { files: [{ name, content }] } }),
     },
   );
   if (!response.ok) {
@@ -79,9 +79,9 @@ export async function loadRules() {
 }
 
 /** Empties the database, so that every test starts from its own fixtures. */
-export async function clearDatabase() {
+export async function clearDatabase(database = DATABASE) {
   await fetch(
-    `${EMULATOR}/emulator/v1/projects/${PROJECT}/databases/${DATABASE}/documents`,
+    `${EMULATOR}/emulator/v1/projects/${PROJECT}/databases/${database}/documents`,
     { method: "DELETE" },
   );
 }
