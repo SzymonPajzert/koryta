@@ -5,11 +5,10 @@ import {
 } from "firebase-admin/firestore";
 import { defineEventHandler, getValidatedQuery, setResponseHeader } from "h3";
 import { getUser } from "~~/server/utils/auth";
-import { refuseRemovedPage } from "~~/server/utils/removedPages";
+import { refuseHiddenPage } from "~~/server/utils/removedPages";
 import { describeRevisions } from "~~/server/utils/revisionQueue";
 import {
   approvedRevisionId,
-  isBlogPostNode,
   pageIsPublic,
   revisionCollection,
 } from "~~/shared/model";
@@ -62,17 +61,13 @@ export default defineEventHandler(
 
     // Uids, emails and display names for an admin. Never cached, never shared.
     setResponseHeader(event, "Cache-Control", "private, no-store");
-    await refuseRemovedPage(db, nodeId, caller);
+    await refuseHiddenPage(db, nodeId, caller);
 
     const [byUnderscore, byCamel, node] = await Promise.all([
       db.collection("revisions").where("node_id", "==", nodeId).get(),
       db.collection("revisions").where("nodeId", "==", nodeId).get(),
       db.collection("nodes").doc(nodeId).get(),
     ]);
-    // A post's revisions hold every draft of it, which only its editors see.
-    if (isBlogPostNode(node.data()) && caller.admin !== true) {
-      throw createError({ statusCode: 404, message: "Nie ma takiej strony." });
-    }
 
     const docs = new Map<string, QueryDocumentSnapshot>();
     for (const doc of [...byUnderscore.docs, ...byCamel.docs]) {
