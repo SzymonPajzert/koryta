@@ -1228,8 +1228,30 @@ def test_a_test_failing_tonight_that_passed_last_night_holds_the_people(world):
     assert night.main([]) == night.EXIT_TRY_LATER
 
     assert world.steps()["people"] == ("held", "wstrzymane: nowe błędy testów: b::new")
-    assert world.steps()["scores"] == ("held", "wstrzymane: nowe błędy testów: b::new")
     assert world.summary()["new_failures"] == ["b::new"]
+
+
+def test_a_new_failure_on_the_sites_pages_leaves_the_scores_alone(world):
+    world.last = {"tests": [], "outputs": [], "invariants": []}
+    world.failures["invariants"] = ["i::new"]
+
+    assert night.main([]) == night.EXIT_TRY_LATER
+
+    assert world.steps()["people"][0] == "held"
+    assert world.steps()["scores"] == ("succeeded", "")
+
+
+@pytest.mark.parametrize("check", night.SCORE_CHECKS)
+def test_a_new_failure_on_our_own_data_holds_the_scores_too(world, check):
+    world.last = {"tests": [], "outputs": [], "invariants": []}
+    world.failures["invariants"] = ["i::new"]
+    world.failures[check] = ["o::new"]
+
+    assert night.main([]) == night.EXIT_TRY_LATER
+
+    assert world.steps()["people"][0] == "held"
+    # The failure it was held for, and not the site's beside it.
+    assert world.steps()["scores"] == ("held", "wstrzymane: nowe błędy testów: o::new")
 
 
 def test_failures_known_from_last_night_do_not_hold_the_people(world):
@@ -1395,6 +1417,17 @@ def test_a_check_that_gives_no_verdict_holds_the_people(world):
         "held",
         "wstrzymane: sprawdzenie outputs nie dało wyniku",
     )
+    assert world.steps()["scores"] == world.steps()["people"]
+
+
+def test_invariants_that_give_no_verdict_leave_the_scores_alone(world):
+    world.failures["invariants"] = None
+    world.pytest_codes["invariants"] = 4
+
+    assert night.main([]) == night.EXIT_FAILED
+
+    assert world.steps()["people"][0] == "held"
+    assert world.steps()["scores"] == ("succeeded", "")
 
 
 def test_the_scores_do_not_wait_on_how_the_people_went(world):
@@ -1520,7 +1553,6 @@ def test_the_reason_reported_is_the_step_that_decided_the_night(world):
         "krs_free: partial - zostało na następny raz",
         "invariants: partial - 2 nie przechodzi",
         "people: held - wstrzymane: nowe błędy testów: b::new",
-        "scores: held - wstrzymane: nowe błędy testów: b::new",
     ]
 
     world.commands.clear()
@@ -1612,7 +1644,7 @@ def test_an_older_export_counts_when_the_night_is_told_how_old(world, monkeypatc
     assert world.steps()["export"] == ("succeeded", STALE)
 
 
-def test_under_a_hand_export_the_invariants_are_held_and_the_people_with_them(
+def test_under_a_hand_export_the_invariants_are_held_and_the_uploads_with_them(
     world, monkeypatch
 ):
     monkeypatch.setenv("KORYTA_EXPORT_PREFIX", "hand-exports")
@@ -1628,6 +1660,8 @@ def test_under_a_hand_export_the_invariants_are_held_and_the_people_with_them(
         "held",
         "wstrzymane: sprawdzenie invariants nie dało wyniku",
     )
+    # The scores read the votes, which a hand export does not hold.
+    assert steps["scores"] == steps["invariants"]
     assert "pytest invariants" not in world.ran()
     assert "koryta_people_import" not in world.ran()
 
