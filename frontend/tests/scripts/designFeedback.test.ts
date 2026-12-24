@@ -179,6 +179,32 @@ describe("foldRound", () => {
     ]);
     expect(state.lastAck).toBe(T(6));
   });
+
+  it("keeps why a round was closed, until Szymon sends it", () => {
+    const close = (m: number, reason: string): FeedbackEvent => ({
+      type: "close",
+      at: T(m),
+      by: AGENT,
+      reason,
+    });
+    const settled = [close(1, "merged"), close(2, "picked b in chat")];
+    expect(foldRound("r1", settled).closed).toEqual({
+      at: T(2),
+      reason: "picked b in chat",
+    });
+    expect(
+      foldRound("r1", [
+        ...settled,
+        {
+          type: "submit",
+          at: T(3),
+          by: "szymon",
+          verdict: "iterate",
+          text: "",
+        },
+      ]).closed,
+    ).toBeNull();
+  });
 });
 
 describe("agentActor", () => {
@@ -644,6 +670,36 @@ describe("the board's API", () => {
       (await send({ type: "submit", verdict: "iterate" }, "no-such-round"))
         .status,
     ).toBe(404);
+  });
+
+  it("tells the page which rounds an agent closed, and takes no close from it", async () => {
+    await publish(
+      {
+        ...baseOptions(),
+        id: "settled-r1",
+        shots: collectShots([join(shots, "a")]),
+      },
+      home,
+    );
+    expect(
+      (await send({ type: "close", reason: "mine" }, "settled-r1")).status,
+    ).toBe(400);
+    appendEvent(
+      "settled-r1",
+      { type: "close", at: T(9), by: AGENT, reason: "merged" },
+      home,
+    );
+    const { rounds } = (await (await fetch(`${base}/api/rounds`)).json()) as {
+      rounds: { id: string; closed: unknown }[];
+    };
+    expect(rounds.find((r) => r.id === "settled-r1")?.closed).toEqual({
+      at: T(9),
+      reason: "merged",
+    });
+    expect(rounds.find((r) => r.id === "b-r1")?.closed).toBeNull();
+    expect(
+      (await digest("settled-r1", home, { since: null })).markdown,
+    ).toContain(`**Closed** ${T(9)}: merged`);
   });
 
   it("only answers to its own name, and only JSON writes", async () => {

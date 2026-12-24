@@ -290,7 +290,9 @@ export async function digest(
   out.push("");
   out.push(`Board: ${roundUrl(round.id)} · files: ${dir}`);
   const last = state.submits.at(-1);
-  if (!last) {
+  if (state.closed) {
+    out.push(`**Closed** ${state.closed.at}: ${state.closed.reason}`);
+  } else if (!last) {
     out.push(
       `Not sent yet: Szymon has not pressed send on this round (${state.comments.length} comments so far).`,
     );

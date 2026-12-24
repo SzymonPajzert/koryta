@@ -15,6 +15,8 @@
  * read <round> [--all] [--peek]       the digest now; --all counts nothing as
  *                                     read before, --peek does not mark it read
  * reply <comment> <text> [--addressed --in <round> | --declined]
+ * close <round> <reason>              a round settled elsewhere (in chat, merged,
+ *                                     dropped) stops waiting for Szymon
  * list                                rounds, newest first
  * serve [--detach] | stop | status    the board itself
  *
@@ -49,6 +51,7 @@ import {
   appendEvent,
   boardPort,
   boardUrl,
+  carriedComments,
   checkRoundId,
   findComment,
   lastRead,
@@ -280,6 +283,10 @@ async function cmdWait(args: string[]) {
         await printDigest(round.id, lastRead(round, home), true);
         return;
       }
+      if (state.closed) {
+        console.log(`${round.id} was closed: ${state.closed.reason}`);
+        return;
+      }
       if (Date.now() > deadline) {
         console.log(
           `No feedback on ${round.id} after ${minutes} minutes. Wait again, or read what is there with read --peek.`,
@@ -344,6 +351,25 @@ function cmdReply(args: string[]) {
   console.log(`Replied to ${commentId} in ${found.round.id}.`);
 }
 
+function cmdClose(args: string[]) {
+  const [id, ...words] = args;
+  const round = needRound(id);
+  const reason = words.join(" ").trim();
+  if (!reason) throw new Error('close <round> "<what settled it>"');
+  appendEvent(
+    round.id,
+    { type: "close", at: new Date().toISOString(), by: agentActor(), reason },
+    home,
+  );
+  console.log(`Closed ${round.id}: ${reason}`);
+  const notes = [
+    ...roundState(round.id, home).comments,
+    ...carriedComments(round, home),
+  ];
+  for (const c of notes.filter((n) => waitingOn(n) === "agent"))
+    console.log(`Szymon's note ${c.id} has no answer: ${c.text}`);
+}
+
 function cmdList() {
   const rounds = listRounds(home);
   if (!rounds.length) {
@@ -363,9 +389,11 @@ function cmdList() {
         `${String(r.images.length).padStart(3)} shots`,
         `${String(state.comments.length).padStart(3)} comments`,
         `${forAgent} to do`,
-        sent
-          ? `${sent.verdict === "approve" ? "approved" : "sent back"} ${sent.at.slice(5, 16).replace("T", " ")}`
-          : "not sent",
+        state.closed
+          ? `closed: ${state.closed.reason}`
+          : sent
+            ? `${sent.verdict === "approve" ? "approved" : "sent back"} ${sent.at.slice(5, 16).replace("T", " ")}`
+            : "not sent",
         r.title,
       ].join("  "),
     );
@@ -412,6 +440,7 @@ const COMMANDS: Record<string, (args: string[]) => unknown> = {
   wait: cmdWait,
   read: cmdRead,
   reply: cmdReply,
+  close: cmdClose,
   list: cmdList,
   serve: cmdServe,
   stop: cmdStop,

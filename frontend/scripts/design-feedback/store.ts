@@ -128,6 +128,9 @@ export type FeedbackEvent = { at: string; by: string } & (
   | { type: "submit"; verdict: Verdict; text: string }
   /** An agent has read everything up to `at`: what came later is new. */
   | { type: "ack" }
+  /** The round was settled elsewhere - in chat, by a merge, by dropping it -
+   * and waits on nobody. Szymon sending it back opens it again. */
+  | { type: "close"; reason: string }
 );
 export type EventType = FeedbackEvent["type"];
 
@@ -207,6 +210,7 @@ export type RoundState = {
   answers: Record<string, { option: string | null; text: string; at: string }>;
   submits: { at: string; verdict: Verdict; text: string }[];
   lastAck: string | null;
+  closed: { at: string; reason: string } | null;
 };
 
 export const OWNER = "szymon";
@@ -311,6 +315,7 @@ export function foldRound(
     answers: {},
     submits: [],
     lastAck: null,
+    closed: null,
   };
   for (const e of events) {
     switch (e.type) {
@@ -397,9 +402,13 @@ export function foldRound(
         break;
       case "submit":
         state.submits.push({ at: e.at, verdict: e.verdict, text: e.text });
+        state.closed = null;
         break;
       case "ack":
         if (!state.lastAck || e.at > state.lastAck) state.lastAck = e.at;
+        break;
+      case "close":
+        state.closed = { at: e.at, reason: e.reason };
         break;
     }
   }
