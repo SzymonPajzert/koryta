@@ -84,6 +84,11 @@ namespace the board's port is the namespace's own loopback.
 
 ## Good to know
 
+- **Close a round settled elsewhere** (decision on 2026-12-23): he answered it
+  in chat, or its change was merged, parked or dropped.
+  `close <round> "<what settled it>"` takes it off his „Waiting for you” list,
+  which nothing else does. Only his sending it opens it again: new screenshots
+  go out with `--next`.
 - `list` shows every round. `read <round> --peek` shows the digest without
   marking it read. `status` says whether the board is up.
 - `publish` and `wait` start the board if it is down. It runs detached, logs

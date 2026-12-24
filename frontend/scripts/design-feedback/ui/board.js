@@ -316,6 +316,7 @@ function anchorOf(census, e) {
 function statusOf(r) {
   if (r.children.length) return "done";
   if (r.lastSubmit && r.lastSubmit.verdict === "approve") return "done";
+  if (r.closed) return "done";
   if (!r.lastSubmit || r.lastSubmit.at < r.updatedAt) return "yours";
   return "agent";
 }
@@ -384,20 +385,23 @@ function paintList() {
             ? h("span", null, `followed by ${r.children.join(", ")}`)
             : null,
         ),
+        r.closed ? h("div", { class: "why" }, r.closed.reason) : null,
       ),
       h(
         "div",
         { class: "state" },
         tallies(r.forAgent, r.forOwner),
-        sent
-          ? h(
-              "span",
-              null,
-              sent.verdict === "approve"
-                ? `OK'd ${ago(sent.at)}`
-                : `sent back ${ago(sent.at)}`,
-            )
-          : null,
+        r.closed
+          ? h("span", null, `closed ${ago(r.closed.at)}`)
+          : sent
+            ? h(
+                "span",
+                null,
+                sent.verdict === "approve"
+                  ? `OK'd ${ago(sent.at)}`
+                  : `sent back ${ago(sent.at)}`,
+              )
+            : null,
         live
           ? h(
               "span",
@@ -1797,6 +1801,7 @@ function paintSend() {
   const n = sinceSent();
   const live = S.detail.waiters.length > 0;
   const ack = S.detail.state.lastAck;
+  const closed = S.detail.state.closed;
   const parts = [
     n.marks
       ? [h("b", null, n.marks), n.marks === 1 ? " note" : " notes"]
@@ -1862,6 +1867,13 @@ function paintSend() {
       { class: "send" },
       h("span", { class: "what" }, what),
       read,
+      closed
+        ? h(
+            "span",
+            { class: "after", title: closed.reason },
+            `· closed ${ago(closed.at)}`,
+          )
+        : null,
       S.detail.children.length
         ? h(
             "a",

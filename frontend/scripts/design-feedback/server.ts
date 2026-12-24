@@ -151,6 +151,7 @@ function summary(round: Round, rounds: Round[], home: string) {
     forAgent: count("agent"),
     forOwner: count("owner"),
     lastSubmit: state.submits.at(-1) ?? null,
+    closed: state.closed,
     waiters: liveWaiters(round.id, home),
   };
 }

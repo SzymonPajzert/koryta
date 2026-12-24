@@ -39,6 +39,9 @@ only. An agent that publishes a round starts it. To start it yourself, run
 The top bar says whether an agent is waiting on the round. If none is, the
 send bar gives you the command to paste into its session.
 
+A round you settled in chat, or whose change merged or was dropped, an agent
+closes: it moves to Done with the reason. Send it back to open it again.
+
 Keys: ← → for the previous and next screenshot, z to zoom, v for side by side,
 p to pick, n for a note on the whole screenshot, Esc to go back, ? for the
 list.

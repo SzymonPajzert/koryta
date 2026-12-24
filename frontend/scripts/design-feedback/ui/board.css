@@ -369,6 +369,10 @@ kbd {
   color: var(--graphite-3);
   font-size: var(--t-meta);
 }
+.row .why {
+  color: var(--graphite-3);
+  font-size: var(--t-meta);
+}
 .row .state {
   display: flex;
   align-items: center;
