@@ -227,9 +227,10 @@ function changeOf(
  * A page or a relation goes back with its revisions, all of them or none, so
  * that it never points at one saying something else: a revision the commit
  * wrote is deleted, one it approved gets its earlier verdict. Left alone is
- * what says anything but what the commit wrote. An audit row goes with the
- * revision it names, as the night's check (test_audit.py) allows none that
- * names a revision that is gone; the others stay.
+ * what says anything but what the commit wrote, and a page it made that a
+ * relation which stays leads to or cites. An audit row goes with the revision
+ * it names, as the night's check (test_audit.py) allows none that names a
+ * revision that is gone; the others stay.
  *
  * A merge goes back whole or not at all, and while it stands so does what was
  * done before to the page that went: its runs would come back on either page.
@@ -273,7 +274,10 @@ export async function undoing(
   let back = 0;
   let already = 0;
   const kept: { path: string; why: string }[] = [];
-  for (const [path, changes] of groups) {
+  const isPage = (path: string) => Number(path.startsWith("nodes/"));
+  // The pages last: whether one goes depends on the relations that stay.
+  const inTurn = [...groups].sort(([a], [b]) => isPage(a) - isPage(b));
+  for (const [path, changes] of inTurn) {
     const each = await Promise.all(
       changes.map(async ({ path: own, before, after }) => {
         const ref = documentAt(db, own);
@@ -294,7 +298,9 @@ export async function undoing(
       continue;
     }
     const made = changes.some((own) => own.path === path && !own.before);
-    if (made && (await hasOtherRelations(db, path, documents))) {
+    const going = new Set(documents.map((change) => change.path));
+    for (const left of kept) going.delete(left.path);
+    if (made && (await hasOtherRelations(db, path, going))) {
       kept.push({ path, why: "made by the run, and has relations since" });
       continue;
     }
@@ -340,17 +346,21 @@ function putBack(batch: WriteBatch, { ref, now, before, after }: Standing) {
   }
 }
 
-/** Whether a page the commit made has a relation the commit did not make. */
+/** Whether a relation that is not `going` leads to a page or cites it. */
 async function hasOtherRelations(
   db: Firestore,
   path: string,
-  documents: readonly DocumentChange[],
+  going: ReadonlySet<string>,
 ): Promise<boolean> {
   const [collection, id] = path.split("/") as [string, string];
   if (collection !== "nodes") return false;
-  const own = new Set(documents.map((change) => change.path));
-  const relations = await edgesTouching(db, id);
-  return relations.some((edge) => !own.has(`edges/${edge.id}`));
+  const [touching, citing] = await Promise.all([
+    edgesTouching(db, id),
+    db.collection("edges").where("references", "array-contains", id).get(),
+  ]);
+  return [...touching, ...citing.docs].some(
+    (edge) => !going.has(`edges/${edge.id}`),
+  );
 }
 
 const FILTERS: Record<string, (held: unknown, value: unknown) => boolean> = {

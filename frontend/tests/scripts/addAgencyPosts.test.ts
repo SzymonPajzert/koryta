@@ -67,8 +67,14 @@ class Ref {
 type Fits = (data: Doc) => boolean;
 
 const query = (name: string, filters: Fits[]) => ({
-  where: (field: string, _op: string, value: unknown) =>
-    query(name, [...filters, (data) => data[field] === value]),
+  where: (field: string, op: string, value: unknown) =>
+    query(name, [
+      ...filters,
+      (data) =>
+        op === "array-contains"
+          ? ((data[field] ?? []) as unknown[]).includes(value)
+          : data[field] === value,
+    ]),
   get: async () => ({
     docs: await Promise.all(
       [...stored]
@@ -514,6 +520,35 @@ describe("--undo", () => {
     expect(await undo("--commit")).toContain("has relations since");
     expect(stored.has(`edges/${JANS}`)).toBe(false);
     expect(stored.has("nodes/north")).toBe(true);
+  });
+
+  it("leaves an article another relation cites since", async () => {
+    await migrate(listOf(JAN), "--commit");
+    const [[path]] = articles() as [[string, Doc]];
+    stored.set("edges/by-hand", {
+      source: "ewa",
+      target: "ministry",
+      type: "employed",
+      name: "rzecznik",
+      references: [path.split("/")[1]],
+    });
+
+    expect(await undo("--commit")).toContain(`${path} made by the run`);
+    expect(stored.has(`edges/${JANS}`)).toBe(false);
+    expect(stored.has("nodes/north")).toBe(false);
+    expect(articles()).toHaveLength(1);
+  });
+
+  it("leaves a post changed since whole, with its office and its article", async () => {
+    await migrate(listOf(JAN), "--commit");
+    const revision_id = new Ref("revisions", "by-hand");
+    const changed = { ...edge(JANS), end_date: "2026-11", revision_id };
+    stored.set(`edges/${JANS}`, changed);
+
+    expect(await undo("--commit")).toContain("changed since");
+    expect(edge(JANS)).toEqual(changed);
+    expect(stored.has("nodes/north")).toBe(true);
+    expect(articles()).toHaveLength(1);
   });
 
   it("refuses the receipt of another database", async () => {
