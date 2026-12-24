@@ -1786,7 +1786,7 @@ def test_a_state_edge_is_not_stored_twice(edges, within_budget):
     # derived id (UUfXaWU5JeZ8ZOpXAX9S, edge_teryt2461_CJ7iv0ZAQ6eYBmDq41Pr_seat).
     # The other is an `owns` pair in the region tree (xCI1ADtvW9UF7jvlpPD5,
     # OsHePx3pZCQjCbKuwurs). Only goes down, and to zero once
-    # scripts/migrate/dedupe-edges.ts has been run against production. A
+    # scripts/migrate/remove-twin-ties.ts has been run against production. A
     # removed copy is the repair rather than one more duplicate, so it is not
     # counted.
     DUPLICATED_STATE_EDGES = 66
