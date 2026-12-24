@@ -9,8 +9,8 @@ import { expectFitsThePhone } from "./phoneWidth";
 /** The graph of an article that names more than fifty people, as approved on
  * the design board (article-freeze-r1, 2026-12-23): behind „Pokaż graf
  * powiązań” on every screen, then its frame with a spinner in the middle, then
- * the whole of it. That one is the only graph in the suite that can be
- * photographed: past 200 nodes the canvas is laid out once, not animated. */
+ * the whole of it. Past 200 nodes the canvas is laid out once, not animated, so
+ * that one does not wait for the nodes as ./graph-panel.spec.ts does. */
 
 const ARTICLE = { tag: pageTag("[seoType]/[slug]") };
 

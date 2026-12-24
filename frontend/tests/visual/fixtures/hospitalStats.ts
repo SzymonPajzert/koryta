@@ -123,7 +123,9 @@ function managementGroup(): SeatGroup {
     endedSeats: 21,
     seatsWithParty: 140,
     unreviewed: 482,
-    byParty: byParty(1),
+    // A hospital to each, and more than the 140 seats in all: somebody of two
+    // parties counts in both.
+    byParty: byParty(2).map((row) => ({ ...row, hospitals: row.people })),
     rows: HOSPITALS.map(([id, name], i) => {
       const parties = PARTIES.slice(i % 3, (i % 3) + (i < 2 ? 2 : 1)).map(
         (party) => ({ party, seats: 1, people: 1, hospitals: 1 }),
@@ -132,8 +134,9 @@ function managementGroup(): SeatGroup {
         id: `${id}-zarzad`,
         name,
         supervisoryOrgan: null,
+        // Gorzów and Kutno are spółki, with a zarząd; the rest have a dyrektor.
         legalForm:
-          i % 2
+          i % 4
             ? "Samodzielny publiczny zakład opieki zdrowotnej"
             : "Spółka z ograniczoną odpowiedzialnością",
         seats: parties.length,
