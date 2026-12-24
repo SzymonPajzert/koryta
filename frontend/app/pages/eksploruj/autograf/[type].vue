@@ -25,11 +25,7 @@
             />
           </v-btn>
           <v-spacer />
-          <div class="mr-8">
-            Wesprzyj projekt na zrzutce, by przygotować podsumowania dla innych
-            miast, podobie jak to dla
-            <NuxtLink to="/entity/region/teryt1261">Krakowa</NuxtLink>
-          </div>
+          <div class="mr-8">Wesprzyj projekt na zrzutce.</div>
           <v-spacer />
         </div>
       </v-alert>

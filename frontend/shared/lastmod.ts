@@ -31,9 +31,9 @@ import { normalizeUpdateTime } from "./revisions";
 
 /** Node types whose entity page renders a page of its own.
  *
- * `region` was absent until December 2026, while every one but Kraków was the
- * table filtered to it. Of the 2,894 there are, `inSitemap` lists those with
- * something to show.
+ * `region` was absent until December 2026, while its page was the table filtered
+ * to it. Of the 2,894 there are, `inSitemap` lists those with something to
+ * show.
  *
  * `place` was absent for the same reason until 2026-08-26, when companies got
  * their page back, and then stayed absent because putting the URLs in was a

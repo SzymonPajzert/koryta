@@ -27,8 +27,6 @@ function isAllowedPath(path: string): boolean {
     path == "/graf" ||
     path.startsWith("/eksploruj/tabela") ||
     path.startsWith("/entity/person/") ||
-    path.startsWith("/entity/region/teryt1261") ||
-    path.startsWith("/region/krakow-teryt1261") ||
     path.startsWith("/osoba/") ||
     path.startsWith("/instytucja/") ||
     path.startsWith("/region/") ||

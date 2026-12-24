@@ -147,20 +147,14 @@ export const choroplethShare: Record<
   [OTHER_PARTY]: ["#ecebe8", "#c3c2b7", "#9d9c92", "#797870"],
 };
 
-/** The greys two older party charts - the people bars on a region's page and
- * the company bars on /eksploruj - give the people no party colour accounts
- * for. They predate `ink` above and keep their own values, so that moving them
- * here changes nothing on either chart. */
+/** The greys the company bars on /eksploruj give the people no party colour
+ * accounts for. They predate `ink` above and keep their own values. */
 export const partyRemainder = {
-  /** Employed, but in no party the site has a colour for. */
-  otherParty: "#888888",
-  /** Not employed, on the region chart; no party, on the company bars. */
+  /** No party. */
   none: "#e0e0e0",
-  /** A region chart label nothing above names. */
-  fallback: "#cccccc",
-  /** A party with no colour of its own, on the company bars. */
+  /** A party with no colour of its own. */
   unknownParty: "#999999",
-  /** The empty track behind the company bars. */
+  /** The empty track behind the bars. */
   track: "#f5f5f5",
 } as const;
 

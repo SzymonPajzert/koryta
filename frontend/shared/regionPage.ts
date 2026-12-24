@@ -9,11 +9,6 @@ import type { PartyFields } from "./mainParty";
  * listed whole however long it is: 26 companies at most (2026-12-23). */
 export const REGION_ROWS = 10;
 
-/** The one region whose page is still drawn by hand, from lists typed into
- * `composables/stats/useRegionStatistics.ts`. Without this id it gets the page
- * every other region has. */
-export const HAND_DRAWN_REGION = "teryt1261";
-
 /** The runs for a gmina's offices, and the companies only seated in it, are
  * filed under its powiat, so a gmina's page says where to look for them. False
  * once they stand on their gmina. */

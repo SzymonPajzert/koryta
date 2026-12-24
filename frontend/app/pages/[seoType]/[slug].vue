@@ -11,11 +11,7 @@
   <!-- A region's local graph is every candidacy in it and every company seated
        there, so its page reads lists made for it instead. One that did not
        load gets the wall below. -->
-  <RegionDetailView
-    v-else-if="region && id !== HAND_DRAWN_REGION"
-    :key="id"
-    :region="region"
-  />
+  <RegionDetailView v-else-if="region" :key="id" :region="region" />
   <EntityDetailView v-else :key="id" :node="id" :type="type" />
 </template>
 
@@ -29,7 +25,6 @@ import {
   type SeoType,
 } from "~~/shared/slugs";
 import { nodeUrlLocation, redirectToNodeUrl } from "~/composables/slugRedirect";
-import { HAND_DRAWN_REGION } from "~~/shared/regionPage";
 import type { NodeType, Node, Region } from "~~/shared/model";
 import { authFetch } from "@/composables/auth";
 

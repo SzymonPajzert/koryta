@@ -91,8 +91,8 @@ test.describe("Entity page", () => {
     page,
     request,
   }) => {
-    // Until December 2026 every region but Kraków was a 404 here, and a browser
-    // was moved on to the table filtered to it.
+    // Until December 2026 a region was a 404 here, and a browser was moved on to
+    // the table filtered to it.
     const moved = await request.get("/entity/region/teryt22", {
       maxRedirects: 0,
     });
