@@ -109,6 +109,10 @@ line with the rule the site keeps as relations are settled
 party only runs taken off as somebody else's named is not. Run it once the
 release that keeps lists so is live; a second run finds nothing.
 
+`fix-stale-seats.ts` moves the seats of the companies on a list to the region
+the list has for each. The company ingest leaves a seat stored elsewhere as it
+is, so the next company that moves needs the script again.
+
 `reject-superseded-revision-snapshots.ts` rejects the pipelines' pending
 snapshots of a page that a newer revision has replaced. The people import files
 a snapshot of a draft each time it learns something and leaves the last one
