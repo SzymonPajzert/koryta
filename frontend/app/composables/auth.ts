@@ -206,14 +206,14 @@ export async function authRequest<T>(
     );
   }
 
-  return await $fetch<T>(url, {
+  return (await $fetch<T>(url, {
     method: (options.method || "POST") as "POST",
     body: options.body as Record<string, unknown>,
     query: options.query as Record<string, unknown>,
     headers,
     timeout: options.timeout,
     retryStatusCodes: options.retryStatusCodes,
-  });
+  })) as T;
 }
 
 /** The `Authorization` header for `user`, or no headers when nobody is signed
@@ -248,11 +248,11 @@ export async function anonymousRequest<T>(
   url: string,
   options: { method?: string; body?: unknown; query?: unknown } = {},
 ): Promise<T> {
-  return await $fetch<T>(url, {
+  return (await $fetch<T>(url, {
     method: (options.method || "POST") as "POST",
     body: options.body as Record<string, unknown>,
     query: options.query as Record<string, unknown>,
-  });
+  })) as T;
 }
 
 export const authFetch = createUseFetch({
