@@ -2,7 +2,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { setResponseHeader } from "h3";
 import { getUser } from "~~/server/utils/auth";
-import { refuseRemovedPage } from "~~/server/utils/removedPages";
+import { refuseHiddenPage } from "~~/server/utils/removedPages";
 import { targetIdOf } from "~~/server/utils/revisionQueue";
 import { revisionCollection } from "~~/shared/model";
 
@@ -38,7 +38,7 @@ export default defineEventHandler(async (event) => {
 
   const pageId = targetIdOf(docSnap);
   if (pageId && revisionCollection(docSnap.data() ?? {}) === "nodes") {
-    await refuseRemovedPage(db, pageId, user);
+    await refuseHiddenPage(db, pageId, user);
   }
   return docSnap.data();
 });

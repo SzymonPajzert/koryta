@@ -47,7 +47,11 @@ function fakeQuery(): unknown {
       get: async () => {
         state.reads += 1;
         const [doc] = state.docs;
-        return { exists: !!doc, data: () => doc?.data() };
+        return {
+          exists: !!doc,
+          data: () => doc?.data(),
+          get: (field: string) => doc?.data()[field],
+        };
       },
     }),
   };
@@ -108,7 +112,9 @@ describe("a draft blog post", () => {
     state.docs = [
       {
         id: "post-1",
+        // Read as the page and as its revision alike.
         data: () => ({
+          node_id: "post-1",
           type: "article",
           name: "Wzór grupy",
           content: "Tajny szkic.",
@@ -124,12 +130,14 @@ describe("a draft blog post", () => {
   });
 
   it("shows its revisions to an admin alone", async () => {
-    await expect(call(revisionsByNode, true)).rejects.toMatchObject({
-      statusCode: 404,
-    });
-    expect((await call(revisionsByNode, true, "admin")).revisions).toHaveLength(
-      1,
-    );
+    for (const route of [revisionsByNode, revisionById]) {
+      await expect(call(route, true)).rejects.toMatchObject({
+        statusCode: 404,
+      });
+      expect(JSON.stringify(await call(route, true, "admin"))).toContain(
+        "Tajny szkic.",
+      );
+    }
   });
 });
 

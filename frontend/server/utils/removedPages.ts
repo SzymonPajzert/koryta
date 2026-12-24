@@ -1,18 +1,21 @@
 import type { DecodedIdToken } from "firebase-admin/auth";
 import type { Firestore } from "firebase-admin/firestore";
 import { resolveMergedNode } from "~~/server/utils/merge";
+import { isBlogPostNode } from "~~/shared/model";
 
 /** Answers 404 to everybody but an admin who asks for the revisions of a
- * removed page: each is a copy of the page, name and all. A page merged into
- * another is judged by the one it went into. */
-export async function refuseRemovedPage(
+ * removed page, each a copy of the page, name and all, or of a blog post, which
+ * hold every draft of it. A page merged into another is judged by the one it
+ * went into. */
+export async function refuseHiddenPage(
   db: Firestore,
   nodeId: string,
   user: DecodedIdToken,
 ): Promise<void> {
   if (user.admin === true) return;
   const { snapshot } = await resolveMergedNode(db, nodeId);
-  if (snapshot?.data()?.deleted === true) {
+  const page = snapshot?.data();
+  if (page?.deleted === true || isBlogPostNode(page)) {
     throw createError({ statusCode: 404, message: "Nie ma takiej strony." });
   }
 }

@@ -2,12 +2,8 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { setResponseHeader } from "h3";
 import { getUser } from "~~/server/utils/auth";
-import { refuseRemovedPage } from "~~/server/utils/removedPages";
-import {
-  approvedRevisionId,
-  isBlogPostNode,
-  pageIsPublic,
-} from "~~/shared/model";
+import { refuseHiddenPage } from "~~/server/utils/removedPages";
+import { approvedRevisionId, pageIsPublic } from "~~/shared/model";
 
 /** Every revision of one page, as raw documents - for a signed in reader only,
  * for the reason `/api/revisions/[id]` gives. */
@@ -24,7 +20,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const db = getFirestore(getApp(), "koryta-pl");
-  await refuseRemovedPage(db, nodeId, user);
+  await refuseHiddenPage(db, nodeId, user);
 
   // Query with both field name variants (node_id and nodeId)
   const [byUnderscore, byCamel, nodeDoc] = await Promise.all([
@@ -32,11 +28,6 @@ export default defineEventHandler(async (event) => {
     db.collection("revisions").where("nodeId", "==", nodeId).get(),
     db.collection("nodes").doc(nodeId).get(),
   ]);
-
-  // A post's revisions hold every draft of it, which only its editors see.
-  if (isBlogPostNode(nodeDoc.data()) && user.admin !== true) {
-    throw createError({ statusCode: 404, message: "Nie ma takiej strony." });
-  }
 
   // Deduplicate by document ID
   const map = new Map<string, Record<string, unknown>>();
