@@ -491,6 +491,11 @@ accounts: the pilot first, then everybody else. The rules are in
 
 ## Agent tools
 
+Data in bulk comes from the daily export (`npm run db:pull`), never from
+koryta.pl, which is opened only to check single pages (decision on 2026-12-23).
+Speed is measured on autopush.koryta.pl, which reads the same paid database, so
+nothing is counted there either.
+
 Claude sessions in this repo can read production data through an MCP server,
 `scripts/mcp/server.ts`, which `/.mcp.json` registers as `koryta`. It has the
 feedback queue from `/admin/opinie`:

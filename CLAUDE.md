@@ -16,6 +16,12 @@
    - If you're modifying pipeline code, follow data/pipelines/CLAUDE.md and the skills in data/pipelines/.claude/skills
    - Claude Code loads both on its own once you work on a file in that directory.
 
+1. Leave koryta.pl to its readers
+   Never copy it in bulk or time its lists (decision on 2026-12-23). Copy and
+   count on the daily export (`npm run db:pull` in frontend/), time pages on
+   autopush.koryta.pl, and open koryta.pl only to check single pages. Traffic
+   reports leave out user agents with `koryta` in them: those are agents.
+
 1. **Failure Protocol**:
 
    - If the checks fail, do NOT ask for review. Analyze the error, fix the code, and re-run the tests.
