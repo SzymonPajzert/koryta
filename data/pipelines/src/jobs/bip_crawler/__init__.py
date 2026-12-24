@@ -25,6 +25,7 @@ from tqdm import tqdm
 from jobs.bip_crawler import (
     backup,
     found,
+    hand_back,
     inspect,
     reset,
     robots_exceptions,
@@ -800,6 +801,7 @@ def build_parser() -> argparse.ArgumentParser:
     signers.add_parser(sub)
 
     add_walk_parsers(sub)
+    hand_back.add_parser(sub)
     add_reset_parser(sub)
     add_sent_parser(sub)
     add_backup_parser(sub)

@@ -250,6 +250,40 @@ koryta_scrape_bip page https://bip.x.pl/oswiadczenia --unit 021203 --led --grep 
   credit X" in one call. `--led` reads it as a page a declarations link led
   to, `--render` draws it in Chromium where the walk would.
 
+### `hand-back`: a walk run on somebody else's machine
+
+A team member can walk units from their own network and give what they find
+back. With the repository cloned and `uv sync --group render` run in
+`data/pipelines`, they sign in once with `gcloud auth application-default
+login`, walk the units off the list they were given, and hand the walk back:
+
+```bash
+koryta_scrape_bip walk 021203 --list people.jsonl --out ~/walk --json ~/walk/report.json
+koryta_scrape_bip hand-back ~/walk/report.json --from anna --dry-run   # count; upload nothing
+koryta_scrape_bip hand-back ~/walk/report.json --from anna
+```
+
+It uploads the report and the bundles with the files the report credits
+somebody with to `jobs/bip_crawler/walks/anna/<UTC stamp>/` in the shared
+cache, the report last. These are asset declarations, public by law and full of
+personal data: no other way, and `~/walk` is deleted afterwards.
+
+The project owner lets the person add files there, once. They can neither read
+nor replace anything:
+
+```bash
+gcloud storage buckets add-iam-policy-binding gs://koryta-pl-sharedcache \
+  --member=user:ADDRESS --role=roles/storage.objectCreator \
+  --condition='title=bip-walks,expression=resource.name.startsWith("projects/_/buckets/koryta-pl-sharedcache/objects/jobs/bip_crawler/walks/")'
+```
+
+Once the walk is imported, the owner empties the folder, as the agents' account
+cannot delete:
+
+```bash
+gcloud storage rm -r gs://koryta-pl-sharedcache/jobs/bip_crawler/walks/anna/
+```
+
 ### `found`
 
 Write the candidacies the people mode found a declaration for (status found,
