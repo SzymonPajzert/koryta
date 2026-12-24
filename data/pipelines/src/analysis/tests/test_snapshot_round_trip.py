@@ -19,6 +19,7 @@ from analysis.payloads.company import CompaniesPayloads
 from analysis.payloads.site import (
     COMPANY_FIELDS,
     COMPANY_UNAPPROVED,
+    CORRECTED_END,
     EDGE_SEMANTICS,
     ENDED_EMPLOYMENT,
     ENRICHED_CANDIDACY,
@@ -259,8 +260,11 @@ ENDED = {
         ({}, [ENDED_EMPLOYMENT]),
         # Stored with that end: nothing to write.
         ({"end_date": "2026-08-25"}, []),
+        # Another day, which the ingest replaces where an import wrote it.
+        ({"end_date": "2026-11-30"}, [CORRECTED_END]),
         # Removed: the ingest leaves it as it is, and `deleted` reads back 1.0.
         ({"deleted": True}, []),
+        ({"deleted": True, "end_date": "2026-11-30"}, []),
     ],
 )
 def test_a_stored_end_is_read_as_the_ingest_reads_it(tmp_path, stored, expected):
