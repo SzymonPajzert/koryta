@@ -1,7 +1,7 @@
-"""Klient HTTP do API rejestrumow.gov.pl.
+"""HTTP client of the rejestrumow.gov.pl API.
 
-Opakowuje `requests.Session`, dodaje domyślne nagłówki, throttling oraz retry
-z wykładniczym backoffem na 429/5xx i błędy sieci.
+A `requests.Session` with our headers, a pause between requests and an
+exponential backoff on 429, 5xx and network errors.
 """
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ log = logging.getLogger(__name__)
 
 
 class ApiError(RuntimeError):
-    """Błąd komunikacji z API, którego nie udało się obejść ponawianiem."""
+    """The API failed on every attempt."""
 
 
 class ApiClient:
@@ -44,7 +44,7 @@ class ApiClient:
             }
         )
 
-    # -- API publiczne --------------------------------------------------------
+    # -- Requests -------------------------------------------------------------
 
     def post_search(
         self,
@@ -75,7 +75,7 @@ class ApiClient:
     def __exit__(self, *_exc: object) -> None:
         self.close()
 
-    # -- Warstwa niższa -------------------------------------------------------
+    # -- Underneath -----------------------------------------------------------
 
     def _request(
         self,
@@ -98,7 +98,7 @@ class ApiClient:
             except requests.RequestException as exc:
                 last_error = exc
                 log.warning(
-                    "Błąd sieci (%s %s), próba %d/%d: %s",
+                    "Network error (%s %s), attempt %d/%d: %s",
                     method, path, attempt, self.max_retries, exc,
                 )
                 self._sleep_backoff(attempt)
@@ -106,10 +106,10 @@ class ApiClient:
 
             if resp.status_code == 429 or resp.status_code >= 500:
                 last_error = ApiError(
-                    f"HTTP {resp.status_code} dla {method} {path}"
+                    f"HTTP {resp.status_code} for {method} {path}"
                 )
                 log.warning(
-                    "HTTP %d (%s %s), próba %d/%d",
+                    "HTTP %d (%s %s), attempt %d/%d",
                     resp.status_code, method, path, attempt, self.max_retries,
                 )
                 self._sleep_backoff(attempt, resp)
@@ -119,13 +119,13 @@ class ApiClient:
             return resp.json()
 
         raise ApiError(
-            f"Nie udało się wykonać {method} {path} po {self.max_retries} próbach"
+            f"{method} {path} failed on all {self.max_retries} attempts"
         ) from last_error
 
     def _sleep_backoff(
         self, attempt: int, resp: Optional[requests.Response] = None
     ) -> None:
-        """Wykładniczy backoff; respektuje nagłówek Retry-After, jeśli jest."""
+        """An exponential pause, no shorter than Retry-After asks."""
         delay = self.backoff_base * (2 ** (attempt - 1))
         if resp is not None:
             retry_after = resp.headers.get("Retry-After")

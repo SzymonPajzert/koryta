@@ -200,6 +200,23 @@ Runs nightly as the step after the people on the koryta-nightly VM, so a new hir
 Started at every boot of the koryta-nightly VM, which the site starts for a request - see [data/nightly/README.md](../../../nightly/README.md).
 By hand, against the emulator or wherever there are outputs to read: `koryta_job_requests --once`.
 
+## rejestr_umow
+1. Reads the public API of [rejestrumow.gov.pl](https://rejestrumow.gov.pl/): the list of contracts, then the details of each, stored as they come, so that a run that was stopped carries on
+1. Writes them to a PostgreSQL of its own, or to JSON files; `CruDump` dumps a mirror of that database
+
+Not part of the nightly, and no row on /admin/procesy until we run it. By hand: `python -m jobs.rejestr_umow.main`, as [its README](rejestr_umow/README.md) says.
+
+## custom_scrapers
+1. Reads the front lists of Fakt, TVN24, Gazeta, WP, Onet and Nasze Miasto's cities, up to five pages of each, ending at the first page with an article the url store has
+1. Sends the articles' addresses to the url store (`URL_STORE_BASE_URL`, `URL_STORE_API_KEY`; TVN24 through `PROXY_URL`)
+
+Not part of the nightly, and no row on /admin/procesy until we run it. By hand: `python -m jobs.custom_scrapers.main`.
+
+# Language
+
+A job's code, logs and docs are in English, whoever writes it. Polish stays for what the site shows and for the
+register's own words, such as umowa or strona_umowy (decision on 2026-12-23).
+
 # Reporting a run
 
 The jobs report their runs to [koryta.pl/admin/procesy](https://koryta.pl/admin/procesy)

@@ -1,4 +1,4 @@
-"""Prawdziwe odpowiedzi API rejestrumow.gov.pl, wspólne dla testów scrapera."""
+"""Real answers of the rejestrumow.gov.pl API, shared by the scraper's tests."""
 
 import copy
 from typing import Any
@@ -73,11 +73,11 @@ DETAILS_RESPONSE: dict[str, Any] = {
 
 @pytest.fixture
 def search_response() -> dict[str, Any]:
-    """Strona wyników wyszukiwania (`POST /api-dp/v1/agreements/search`)."""
+    """A page of the search (`POST /api-dp/v1/agreements/search`)."""
     return copy.deepcopy(SEARCH_RESPONSE)
 
 
 @pytest.fixture
 def details_response() -> dict[str, Any]:
-    """Detale umowy z tej strony (`GET /api-dp/v1/agreement/{idUmowy}`)."""
+    """That contract's details (`GET /api-dp/v1/agreement/{idUmowy}`)."""
     return copy.deepcopy(DETAILS_RESPONSE)

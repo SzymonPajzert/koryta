@@ -79,10 +79,10 @@ uv run koryta CruUmowy --refresh CruUmowy                     # ~16s, 149k lines
 ```
 
 Only `CruDump` needs credentials, and it takes them from `~/.pgpass` -- never
-from a flag or the repo. $CRU_POSTRGRES comes from the .env file.
+from a flag or the repo. $CRU_POSTGRES comes from the .env file.
 
 ```
-$CRU_POSTRGRES:<password>
+$CRU_POSTGRES:<password>
 ```
 
 It also needs a `pg_dump` at least as new as the server (15.10 today; Ubuntu

@@ -1,7 +1,4 @@
-"""Konfiguracja scrapera rejestrumow.gov.pl.
-
-Wszystkie stałe w jednym miejscu, aby łatwo je zmieniać bez grzebania w logice.
-"""
+"""The settings of the rejestrumow.gov.pl scraper, all in one place."""
 from __future__ import annotations
 
 import os
@@ -12,26 +9,26 @@ BASE_URL = "https://rejestrumow.gov.pl"
 SEARCH_PATH = "/api-dp/v1/agreements/search"      # POST
 DETAILS_PATH = "/api-dp/v1/agreement"             # GET /{idUmowy}
 
-# --- Zachowanie klienta HTTP -------------------------------------------------
+# --- HTTP client -------------------------------------------------------------
 USER_AGENT = (
     "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
     "AppleWebKit/537.36 (KHTML, like Gecko) "
     "Chrome/125.0.0.0 Safari/537.36 rejestrumow-scraper/1.0"
 )
-PAGE_SIZE = 50            # rozmiar strony wyszukiwania
-SEARCH_BATCH_SIZE = 500   # ile pozycji wyszukiwania zapisywać jednym zapytaniem
-DETAILS_BATCH_SIZE = 100  # ile detali umów zapisywać jedną transakcją wsadową
-THROTTLE_SECONDS = 0.3    # opóźnienie między żądaniami (grzeczność wobec CDN)
-MAX_RETRIES = 5           # liczba prób przy 429/5xx/błędach sieci
-BACKOFF_BASE = 1.0        # bazowe opóźnienie backoffu (sekundy)
-REQUEST_TIMEOUT = 30      # timeout pojedynczego żądania (sekundy)
+PAGE_SIZE = 50            # contracts on a page of the search
+SEARCH_BATCH_SIZE = 500   # search results written in one query
+DETAILS_BATCH_SIZE = 100  # contracts whose details go in one transaction
+THROTTLE_SECONDS = 0.3    # pause between requests, out of courtesy to the CDN
+MAX_RETRIES = 5           # attempts on a 429, a 5xx or a network error
+BACKOFF_BASE = 1.0        # first pause of the backoff, in seconds
+REQUEST_TIMEOUT = 30      # timeout of one request, in seconds
 
-# --- Zapis -------------------------------------------------------------------
+# --- Output ------------------------------------------------------------------
 DATA_DIR = Path(__file__).resolve().parent / "data"
 
-# --- Baza danych (backend SQL) -----------------------------------------------
-# DSN do PostgreSQL. Domyślnie łączy się lokalnie z bazą `rejestr_umow`
-# (utworzoną skryptami z katalogu `sql/`). Host i użytkownika podawaj przez
-# zmienne środowiskowe (DATABASE_URL lub standardowe PGHOST/PGUSER/...),
-# hasło w ~/.pgpass; nie trzymaj ich w repozytorium.
+# --- Database (the SQL backend) ----------------------------------------------
+# A PostgreSQL DSN, by default the local `rejestr_umow` database the scripts in
+# `sql/` make. Host and user come from the environment (DATABASE_URL, or the
+# standard PGHOST, PGUSER...) and the password from ~/.pgpass; none of them
+# belongs in the repository.
 DATABASE_URL = os.getenv("DATABASE_URL", "postgresql:///rejestr_umow")

@@ -1,239 +1,87 @@
-# Scraper Rejestru Umów (rejestrumow.gov.pl)
+# Rejestr Umów scraper
 
-Pobiera dane o umowach z [rejestrumow.gov.pl](https://rejestrumow.gov.pl/):
-listę umów oraz szczegóły każdej z nich. Wyniki można zapisywać do bazy
-**PostgreSQL** (domyślnie) albo do plików **JSON** — warstwa zapisu jest
-odseparowana wspólnym interfejsem (`AgreementRepository`), więc backend wybiera
-się flagą `--storage` bez zmian w reszcie kodu.
+Collects public contracts from [rejestrumow.gov.pl](https://rejestrumow.gov.pl/):
+the list of contracts, then the details of each. It writes to **PostgreSQL**, or
+to **JSON** files with `--storage json`. `CruDump` (`scrapers/cru`) dumps a
+mirror of the database it fills.
 
-## Instalacja
+Not part of the nightly: run it by hand.
 
-Scraper jest pakietem `jobs.rejestr_umow` w `data/pipelines` i działa w jego
-środowisku: wszystkie zależności są w `pyproject.toml`. Z katalogu `data/pipelines`:
+## Running it
 
-```bash
-uv sync
-source .venv/bin/activate
-```
-
-## Uruchomienie
-
-> Domyślnym backendem zapisu jest baza **PostgreSQL** (`--storage db`). Przed
-> pierwszym uruchomieniem przygotuj bazę i połączenie — patrz sekcja
-> [Backend bazodanowy (PostgreSQL)](#backend-bazodanowy-postgresql). Aby szybko
-> przetestować bez bazy, dodaj `--storage json`.
+From `data/pipelines`, in its environment (`uv sync`, then
+`source .venv/bin/activate`):
 
 ```bash
-python -m jobs.rejestr_umow.main --max-records 20     # szybki smoke test (20 umów, do bazy)
-python -m jobs.rejestr_umow.main                      # pełny scrape: lista + detale wszystkich umów
-python -m jobs.rejestr_umow.main --search-only        # tylko lista umów
-python -m jobs.rejestr_umow.main --details-only       # tylko detale dla już pobranej listy
-python -m jobs.rejestr_umow.main --details-only --max-details 500   # detale, ale najwyżej 500 umów na przebieg
-python -m jobs.rejestr_umow.main --from 2026-07-01 --to 2026-07-02   # zakres dat zawarcia umowy
-python -m jobs.rejestr_umow.main --storage json --max-records 20     # test bez bazy (pliki JSON)
+python -m jobs.rejestr_umow.main --storage json --max-records 20    # a test with no database
+python -m jobs.rejestr_umow.main --max-records 20                   # the same, into the database
+python -m jobs.rejestr_umow.main                                    # the whole list, then the details
+python -m jobs.rejestr_umow.main --incremental                      # only contracts newer than those stored
+python -m jobs.rejestr_umow.main --details-only --max-details 500   # 500 of the details still missing
+python -m jobs.rejestr_umow.main --from 2026-07-01 --to 2026-07-02  # those published on these days
 ```
 
-Najważniejsze opcje CLI:
+`--help` lists every option. A run that was stopped can be started again: it
+fetches only the details still missing. `--incremental` takes the API to give
+the newest contracts first, so mind it beside `--sort-key`.
 
-| Opcja            | Opis                                             |
-|------------------|--------------------------------------------------|
-| `--page-size N`  | rozmiar strony wyszukiwania (domyślnie 50)       |
-| `--max-records N`| limit pobieranych pozycji (do testów)            |
-| `--max-details N`| limit umów przetwarzanych w etapie detali (jeden przebieg) |
-| `--offset N`     | offset początkowy wyszukiwania (wznawianie)      |
-| `--from RRRR-MM-DD` | filtr: data zawarcia umowy OD (opcjonalny)    |
-| `--to RRRR-MM-DD`   | filtr: data zawarcia umowy DO (opcjonalny)    |
-| `--sort-key K`   | klucz sortowania przekazywany do API             |
-| `--incremental`  | pobieraj strony tylko do pierwszej umowy już obecnej w bazie |
-| `--throttle S`   | opóźnienie między żądaniami w sekundach           |
-| `--storage {json,db}` | backend zapisu (domyślnie `db`)             |
-| `--data-dir DIR` | katalog wyjściowy dla backendu `json` (domyślnie `data/`) |
-| `--dsn DSN`      | DSN połączenia dla backendu `db`                 |
-| `-v`             | logowanie DEBUG                                  |
-
-Backend bazodanowy — patrz sekcja [Backend bazodanowy (PostgreSQL)](#backend-bazodanowy-postgresql).
-
-## Źródła danych (API)
-
-Ustalone przez zbadanie działającego serwisu:
-
-- **Wyszukiwanie** — `POST /api-dp/v1/agreements/search?offset=&limit=&sortKey=`,
-  ciało JSON z filtrami (pusty obiekt `{}` też działa). Zwraca stronę wyników
-  z `content[]`, `totalElements` itd. Zakres dat zawarcia umowy przekazuje się
-  w ciele jako `menuGlowne` (patrz opcje `--from` / `--to`):
-
-  ```json
-  {"menuGlowne": {"dataZawarciaOd": "2026.07.01", "dataZawarciaDo": "2026.07.02"}}
-  ```
-- **Detale umowy** — `GET /api-dp/v1/agreement/{idUmowy}`. Zwraca zagnieżdżoną
-  strukturę (dane podstawowe, okres, szczegóły, strony umowy z adresami, ...).
-
-Serwis stoi za CDN Imperva — klient wysyła nagłówek `User-Agent`, stosuje
-throttling i ponawia żądania z wykładniczym backoffem na `429`/`5xx`/błędy sieci.
-
-## Format wyników (backend JSON)
-
-Dotyczy backendu `--storage json`. Układ danych w bazie opisuje sekcja
-[Backend bazodanowy (PostgreSQL)](#backend-bazodanowy-postgresql).
-
-```
-data/
-├── search_index.jsonl        # jedna pozycja wyszukiwania na linię (JSON Lines)
-└── details/
-    └── {id_umowy}.json       # pełne detale pojedynczej umowy
-```
-
-Detale zapisywane są per plik — sama ich obecność oznacza „już pobrane", dzięki
-czemu scrape jest **wznawialny** i idempotentny (przerwany proces dokańcza tylko
-brakujące umowy).
-
-## Architektura
-
-```
-config.py              # stałe (URL-e, limity, throttling, ścieżki) + DATABASE_URL
-main.py                # CLI, wybór backendu zapisu
-scraper/
-├── models.py          # modele danych (dataclasses) + from_dict/to_dict
-├── client.py          # klient HTTP (sesja, retry, backoff, throttle)
-├── search.py          # stronicowanie wyszukiwania
-├── details.py         # pobieranie detali
-├── runner.py          # orkiestracja: search → detale → zapis (+ resume)
-└── storage/
-    ├── base.py        # AgreementRepository (ABC) — kontrakt zapisu
-    ├── json_repo.py   # JsonAgreementRepository — implementacja JSON
-    └── sql_repo.py    # SqlAgreementRepository — implementacja PostgreSQL
-sql/                   # skrypty: baza, tabele, role, granty (patrz sql/README.md)
-tests/
-├── conftest.py                    # realne odpowiedzi API jako fixture'y
-├── test_rejestr_umow_models.py    # round-trip parsowania na realnych odpowiedziach
-└── test_rejestr_umow_sql_repo.py  # testy backendu SQL (jednostkowe + integracyjne)
-```
-
-### Backend bazodanowy (PostgreSQL)
-
-Cała logika zależy wyłącznie od abstrakcyjnego `AgreementRepository`
-(`scraper/storage/base.py`). Oprócz backendu JSON dostępny jest
-`SqlAgreementRepository` (`scraper/storage/sql_repo.py`) zapisujący do PostgreSQL —
-`runner`, `search` i `details` pozostają bez zmian.
-
-Wyniki wyszukiwania zapisywane są **wsadowo** (`save_search_results`) — jedna
-paczka to jeden wielowierszowy `INSERT ... ON CONFLICT` zamiast N osobnych zapytań.
-Rozmiar paczki ustawia `config.SEARCH_BATCH_SIZE` (domyślnie 500).
+## The database
 
 ```bash
-# 1. Utwórz bazę, tabele i role (patrz sql/README.md)
-psql -f sql/01_database.sql
-psql -d rejestr_umow -f sql/02_schema.sql
-psql -d rejestr_umow -f sql/03_roles.sql
+psql -f sql/01_database.sql                  # once: CREATE DATABASE has no IF NOT EXISTS
+psql -d rejestr_umow -f sql/02_schema.sql    # wynik_wyszukiwania, umowa, strona_umowy
+psql -d rejestr_umow -f sql/03_roles.sql     # rejestr_rw reads and writes, rejestr_ro only reads
 psql -d rejestr_umow -f sql/04_grants.sql
-
-# 2. Wskaż bazę zmienną DATABASE_URL: DSN bez hasła, hasło w ~/.pgpass
-export DATABASE_URL=postgresql://user@host/rejestr_umow
-python -m jobs.rejestr_umow.main --storage db --max-records 20
-```
-
-Wybór backendu: `--storage db` (domyślnie) lub `--storage json`. DSN można podać
-przez `--dsn` albo zmienną `DATABASE_URL`. Schemat bazy tworzą skrypty z `sql/` —
-repozytorium zakłada, że tabele już istnieją.
-
-Skrypty z `sql/` zakładają też dwie role: `rejestr_rw` (odczyt+zapis, dla scrapera)
-i `rejestr_ro` (tylko odczyt). Szczegóły i kolejność uruchomienia — `sql/README.md`.
-
-> Hasło nie trafia do DSN, flagi ani repozytorium: trzymaj je w `~/.pgpass`, jak
-> hasło do lustra CRU (patrz `data/pipelines/README.md`).
-
-#### Przykład: pełny przepływ z bazą danych
-
-```bash
-# 0. Zależności (z katalogu data/pipelines)
-uv sync && source .venv/bin/activate
-
-# 1. Baza, tabele, role i granty (PostgreSQL musi działać)
-psql -f sql/01_database.sql
-psql -d rejestr_umow -f sql/02_schema.sql
-psql -d rejestr_umow -f sql/03_roles.sql
-psql -d rejestr_umow -f sql/04_grants.sql
-
-# 2. Login aplikacyjny dziedziczący z roli zapisu (jednorazowo); hasło ustaw
-#    w psql poleceniem \password scraper i wpisz do ~/.pgpass
-psql -d rejestr_umow -c "CREATE ROLE scraper LOGIN;" \
-                     -c "GRANT rejestr_rw TO scraper;"
-
-# 3. Połączenie: DSN bez hasła
+psql -d rejestr_umow -c "CREATE ROLE scraper LOGIN;" -c "GRANT rejestr_rw TO scraper;"
 export DATABASE_URL=postgresql://scraper@localhost:5432/rejestr_umow
-
-# 4. Scrape do bazy — najpierw smoke test, potem pełny przebieg
-python -m jobs.rejestr_umow.main --storage db --max-records 20
-python -m jobs.rejestr_umow.main --storage db
 ```
 
-Alternatywnie DSN można podać wprost:
+The other scripts can be run again. `05_detale_niedostepne.sql` is a migration
+for a database made before its columns were in `02_schema.sql`.
 
-```bash
-python -m jobs.rejestr_umow.main --storage db --dsn "postgresql://scraper@localhost:5432/rejestr_umow"
-```
-
-Scrape jest **wznawialny** — po przerwaniu ponowne uruchomienie dokańcza tylko
-umowy bez detali (`iter_pending_ids`). Etap detali można też ograniczyć flagą
-`--max-details N` — przetworzy najwyżej `N` umów w jednym przebiegu, a pozostałe
-zostaną doczytane przy kolejnym uruchomieniu (dzięki wznawialności). Przydatne do
-rozłożenia dużego backlogu detali na mniejsze porcje:
-
-```bash
-python -m jobs.rejestr_umow.main --storage db --details-only --max-details 500
-```
-
-##### Aktualizacja inkrementalna (`--incremental`)
-
-Do cyklicznego doczytywania tylko nowych umów użyj `--incremental`. Wyszukiwanie
-przerywa się na pierwszej pozycji, która jest już w bazie — zakładając sortowanie
-od najnowszych oznacza to, że kolejne strony też już mamy, więc nie są pobierane:
-
-```bash
-# pierwszy, pełny import
-python -m jobs.rejestr_umow.main --storage db
-
-# kolejne uruchomienia (np. z crona) — pobiera tylko nowości i ich detale
-python -m jobs.rejestr_umow.main --storage db --incremental
-```
-
-> Tryb zakłada, że API zwraca wyniki od najnowszych. Jeśli zmieniasz kolejność
-> przez `--sort-key`, zadbaj, by nowe umowy trafiały na początek listy.
-
-Podgląd zebranych danych:
+Set the login's password in psql (`\password scraper`) and keep it in
+`~/.pgpass`, as the CRU mirror's is (`data/pipelines/README.md`): never in the
+DSN, a flag or the repository. `--dsn` takes the DSN too.
 
 ```sql
--- ile umów i pozycji wyszukiwania mamy w bazie
-SELECT
-    (SELECT count(*) FROM wynik_wyszukiwania) AS pozycje_wyszukiwania,
-    (SELECT count(*) FROM umowa)              AS umowy_z_detalami;
+-- how many contracts are listed, and how many have their details
+SELECT (SELECT count(*) FROM wynik_wyszukiwania) AS listed,
+       (SELECT count(*) FROM umowa) AS with_details;
 
--- umowa wraz z jej stronami
-SELECT u.numer_umowy, u.status_umowy, u.wartosc_przedmiotu,
-       s.nazwa, s.nip, s.wojewodztwo
+-- the newest contracts with their parties
+SELECT u.numer_umowy, u.status_umowy, u.wartosc_przedmiotu, s.nazwa, s.nip, s.wojewodztwo
 FROM umowa u
-JOIN strona_umowy s ON s.id_umowy = u.id_umowy
+JOIN strona_umowy s USING (id_umowy)
 ORDER BY u.data_zawarcia_umowy DESC
 LIMIT 20;
 ```
 
-Do samego odczytu (raporty, analizy) używaj roli tylko-do-odczytu `rejestr_ro`:
+## The JSON files
 
-```bash
-psql -d rejestr_umow -c "CREATE ROLE analityk LOGIN;" \
-                     -c "GRANT rejestr_ro TO analityk;"
-# hasło: \password analityk w psql
-```
+`data/search_index.jsonl` has a contract a line, `data/details/{id_umowy}.json`
+the details of one, and `data/details_failed.jsonl` those that could not be
+fetched. `--data-dir` puts them elsewhere.
 
-## Testy
+## The API
 
-Z katalogu `data/pipelines`:
+Read off the site as it works:
 
-```bash
-.venv/bin/pytest src/jobs/rejestr_umow
-```
+- `POST /api-dp/v1/agreements/search?offset=&limit=&sortKey=` takes the filters
+  as JSON (`{}` for none) and answers with a page: `content[]`, `totalElements`
+  and so on. Publication dates go in as
+  `{"menuGlowne": {"dataPublikacjiOd": "2026.07.01", "dataPublikacjiDo": "2026.07.02"}}`.
+- `GET /api-dp/v1/agreement/{idUmowy}` answers with one contract: its basic
+  data, period, subject and value, and its parties with their addresses.
 
-Testy **integracyjne** backendu SQL stawiają tymczasowy PostgreSQL
-(pytest-postgresql, jak testy kolejki crawlera artykułów) i każdy dostaje świeżą
-bazę ze schematem z `sql/02_schema.sql`. Potrzebne są tylko binarki PostgreSQL
-(`pg_ctl`); żadnej istniejącej bazy nie dotykają.
+The site is behind Imperva's CDN: the client sends a `User-Agent`, pauses
+between requests and backs off on a 429, a 5xx or a network error.
+
+## The code
+
+`main.py` is the command line, `config.py` the constants and
+`scraper/runner.py` the run. A run knows only `AgreementRepository`
+(`scraper/storage/base.py`), which the two backends implement.
+
+`.venv/bin/pytest src/jobs/rejestr_umow` runs the tests. Those of the database
+start a PostgreSQL of their own (pytest-postgresql) and need only its binaries
+(`pg_ctl`).
