@@ -66,40 +66,24 @@ beforeEach(async () => {
 });
 
 describe("nodes", () => {
-  it("lets anybody read a published page", async () => {
-    await expect(
-      getDoc(doc(anonymous, "nodes/published")),
-    ).resolves.toBeDefined();
-    await expect(
-      getDoc(doc(anonymous, "nodes/company")),
-    ).resolves.toBeDefined();
-  });
-
-  it("does not let anybody read a draft, signed in or not", async () => {
-    // Nothing in the app reads a node through the client SDK; the drafts a
-    // signed in reader sees come from /api.
-    await expect(getDoc(doc(anonymous, "nodes/draft"))).rejects.toMatchObject(
-      denied,
-    );
-    await expect(getDoc(doc(reader, "nodes/draft"))).rejects.toMatchObject(
-      denied,
-    );
-  });
-
-  it("does not let anybody read a page merged away", async () => {
-    await expect(getDoc(doc(anonymous, "nodes/merged"))).rejects.toMatchObject(
-      denied,
-    );
-  });
-
-  it("does not let anybody list the people", async () => {
-    // A list is allowed only if every document it could return is, and most
-    // people are drafts.
-    await expect(
-      getDocs(
-        query(collection(anonymous, "nodes"), where("type", "==", "person")),
-      ),
-    ).rejects.toMatchObject(denied);
+  it("are read by nobody through the client, published or not", async () => {
+    // Nothing in the app reads a node this way: every page comes from /api.
+    for (const db of [anonymous, reader]) {
+      for (const id of ["published", "company", "draft", "merged"]) {
+        await expect(getDoc(doc(db, "nodes", id)), id).rejects.toMatchObject(
+          denied,
+        );
+      }
+      await expect(
+        getDocs(
+          query(
+            collection(db, "nodes"),
+            where("type", "==", "place"),
+            where("published", "==", true),
+          ),
+        ),
+      ).rejects.toMatchObject(denied);
+    }
   });
 });
 

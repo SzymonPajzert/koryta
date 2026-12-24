@@ -2,15 +2,10 @@ rules_version = '2';
 
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Published pages only. Nothing in the app reads a node through the
-    // client SDK - every page comes from /api, with the admin SDK these rules
-    // do not apply to - so this is all a browser could ever be handed, and it
-    // was every person in the base: published or not, party and all, one REST
-    // call away (checked on production on 2026-10-01).
+    // Read by nobody through the client: every page comes from /api, with the
+    // admin SDK these rules do not apply to.
     match /nodes/{nodeId} {
-      allow read: if (resource.data.type == "article" || resource.data.type == "person" || resource.data.type == "place" || resource.data.type == "topic")
-          && resource.data.published == true
-          && resource.data.get("deleted", false) != true;
+      allow read: if false;
       // Nodes are written by the server through the admin SDK, which these
       // rules do not apply to, and whatever a reader contributes goes through
       // a revision. The create rule that stood here read `resource`, which a
