@@ -16,9 +16,9 @@ import { OPS_DATABASE } from "~~/shared/tasks";
 
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-/** The most searches one answer reads. A few hundred a week is the traffic
- * today; past this the page says it is showing the newest ones only. */
-const MAX_SEARCHES = 5000;
+/** The most searches one answer reads, a Firestore read each (decision on
+ * 2026-12-23). Past this the page says it is showing the newest ones only. */
+const MAX_SEARCHES = 40_000;
 
 const querySchema = z.object({
   days: z.coerce.number().int().min(1).max(RETENTION_DAYS).default(30),

@@ -288,7 +288,7 @@ describe("GET /api/admin/searches", () => {
 
   it("leaves the oldest day off the chart when it read only part of it", async () => {
     stored.push(
-      ...Array.from({ length: 4999 }, () => doc("2026-10-14T09:00:00Z")),
+      ...Array.from({ length: 39_999 }, () => doc("2026-10-14T09:00:00Z")),
       doc("2026-10-13T23:00:00Z"),
     );
 

@@ -51,13 +51,13 @@
       <v-spacer />
       <div v-if="summary" class="text-caption text-medium-emphasis">
         {{
-          polishCounting(
+          polishCountingGrouped(
             summary.total,
             "wyszukiwanie",
             "wyszukiwania",
             "wyszukiwań",
           )
-        }}, w tym {{ summary.signedOut }} przez niezalogowanych
+        }}, w tym {{ polishNumber(summary.signedOut) }} przez niezalogowanych
         <span v-if="summary.truncated"> · liczone tylko najnowsze</span>
       </div>
     </div>
@@ -87,7 +87,8 @@
         v-if="rows.length > shownRows.length"
         class="text-caption text-medium-emphasis"
       >
-        {{ shownRows.length }} najczęstszych z {{ rows.length }} zapytań
+        {{ shownRows.length }} najczęstszych z
+        {{ polishNumber(rows.length) }} zapytań
       </div>
     </div>
 
@@ -116,7 +117,7 @@
 import { computed, ref, watch } from "vue";
 import { mdiArrowLeft } from "@mdi/js";
 import { authRequest } from "~/composables/auth";
-import { polishCounting } from "~/composables/polish";
+import { polishCountingGrouped, polishNumber } from "~/composables/polish";
 import { shortDate } from "~~/shared/dates";
 import { RETENTION_DAYS } from "~~/shared/searchLog";
 import type { SearchesSummary } from "~~/server/api/admin/searches.get";
