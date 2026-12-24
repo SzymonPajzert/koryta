@@ -129,6 +129,11 @@ leaves a page alone until that gmina is an owner there, so the same list is run
 again after the next night. Without `--input` or `--undo` it has nothing to say,
 so it stays here as well.
 
+`add-agency-posts.ts` takes a list of posts at offices outside KRS, each with
+its source, and makes a page for each office that has none. It writes nothing
+of a person whose page is a draft: run the same list again once it is published.
+It stays here for the same reason.
+
 Everything above still applies to these: the dry run reports, a clean run
 writes nothing, and it takes `--prod --commit` to touch production.
 
