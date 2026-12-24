@@ -1,10 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { getLocalGraph } from "~~/server/utils/localGraph";
 
-const { mockFetchNodesByIds, mockFetchEdgesClose } = vi.hoisted(() => ({
-  mockFetchNodesByIds: vi.fn(),
-  mockFetchEdgesClose: vi.fn(),
-}));
+const { mockFetchNodesByIds, mockFetchEdgesClose } = vi.hoisted(() => {
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  globalThis.createError = (err: any) => err;
+  return { mockFetchNodesByIds: vi.fn(), mockFetchEdgesClose: vi.fn() };
+});
 
 vi.mock("~~/server/utils/fetch", () => ({
   fetchNodesByIds: mockFetchNodesByIds,
@@ -190,6 +191,45 @@ describe("getLocalGraph", () => {
     expect(layout.nodes.p2?.depth).toBe(0);
     expect(layout.nodes.c2?.depth).toBe(1);
     expect(layout.omitted).toBe(0);
+  });
+
+  it("walks three hops at most, however far the request asks", async () => {
+    // One chain of people and companies, five relations long.
+    const chain = ["p1", "c1", "p2", "c2", "p3", "c3"];
+    world(
+      chain.map((id) => node(id, id.startsWith("p") ? "person" : "place")),
+      chain.slice(1).map((id, i) => edge(chain[i]!, id, "employed")),
+    );
+
+    const layout = await getLocalGraph("p1", false, 1000, []);
+
+    expect(edgeCalls()).toHaveLength(3);
+    expect(Object.keys(layout.nodes).sort()).toEqual(["c1", "c2", "p1", "p2"]);
+
+    // One hop where the request says none, or nothing that is a number.
+    for (const distance of [NaN, 0, -1]) {
+      mockFetchEdgesClose.mockClear();
+      await getLocalGraph("p1", false, distance, []);
+      expect(edgeCalls()).toHaveLength(1);
+    }
+  });
+
+  it("refuses to be asked about more than two hundred pages, before reading anything", async () => {
+    world(NODES, EDGES);
+    const others = Array.from({ length: 200 }, (_, i) => `another${i}`);
+
+    await expect(
+      getLocalGraph("p1", false, 1, [], others),
+    ).rejects.toMatchObject({ statusCode: 400 });
+    await expect(getLocalGraph("p1", false, 1, others)).rejects.toMatchObject({
+      statusCode: 400,
+    });
+    expect(mockFetchEdgesClose).not.toHaveBeenCalled();
+    expect(mockFetchNodesByIds).not.toHaveBeenCalled();
+
+    // What /eksploruj/autograf asks: two hundred people, the first among them.
+    await getLocalGraph("p1", false, 1, [], others.slice(1));
+    expect(edgeCalls()[0]).toHaveLength(200);
   });
 
   it("shows what a reader expanded, at the one hop the canvas asks for", async () => {

@@ -7,15 +7,6 @@ import { getQuery, getRouterParam, type H3Event } from "h3";
 
 async function localGraph(event: H3Event) {
   const query = getQuery(event);
-  // Clamped: the url is the reader's to type, and every hop past the second
-  // multiplies both the fetch and what lands on the canvas.
-  const distance = Math.min(
-    Math.max(
-      query.distance ? parseInt(query.distance as string, 10) || 1 : 1,
-      1,
-    ),
-    3,
-  );
   const focusNodeId = getRouterParam(event, "id");
 
   if (!focusNodeId) {
@@ -30,7 +21,7 @@ async function localGraph(event: H3Event) {
   return getLocalGraph(
     focusNodeId,
     await wantsLatest(event),
-    distance,
+    parseInt(query.distance as string, 10),
     expansions,
   );
 }

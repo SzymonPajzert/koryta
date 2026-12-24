@@ -8,7 +8,6 @@ export default defineEventHandler(async (event) => {
   // `latest: true` for every reader until 2026-10-14, and this took it at its
   // word, so the flag by itself is no sign of anybody signed in.
   const latest = await bodyWantsLatest(event, body);
-  const distance = body.distance ? parseInt(body.distance as string, 10) : 1;
   const focusNodeId = getRouterParam(event, "id");
 
   if (!focusNodeId) {
@@ -30,7 +29,7 @@ export default defineEventHandler(async (event) => {
   return getLocalGraph(
     focusNodeId,
     latest,
-    distance,
+    parseInt(body.distance as string, 10),
     list(body.expand),
     list(body.subjects),
   );

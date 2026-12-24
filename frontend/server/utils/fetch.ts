@@ -261,9 +261,11 @@ function edgeFromDB(doc: FirebaseFirestore.QueryDocumentSnapshot): Edge {
   } as Edge;
 }
 
-/** Fetches edges connected to specific nodes */
+/** Fetches edges connected to specific nodes, thirty nodes at a time, and
+ * refuses with a 400 once it holds more than `most` of them. */
 export async function fetchEdgesClose(
   centerNodeIds: string | string[],
+  most = Infinity,
 ): Promise<Edge[]> {
   const ids = Array.isArray(centerNodeIds) ? centerNodeIds : [centerNodeIds];
   if (ids.length === 0) return [];
@@ -303,6 +305,13 @@ export async function fetchEdgesClose(
       if (!edgesMap.has(doc.id)) {
         edgesMap.set(doc.id, edgeFromDB(doc));
       }
+    }
+
+    if (edgesMap.size > most) {
+      throw createError({
+        statusCode: 400,
+        message: "Za dużo powiązań naraz.",
+      });
     }
   }
 

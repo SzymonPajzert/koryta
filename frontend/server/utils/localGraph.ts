@@ -78,7 +78,7 @@ async function fetchNeighbourhood(
   let frontier = focusIds;
 
   for (let hop = 0; hop < distance && frontier.length > 0; hop++) {
-    const found = await fetchEdgesClose(frontier);
+    const found = await fetchEdgesClose(frontier, MOST_RELATIONS);
     const discovered: string[] = [];
     for (const edge of found) {
       edges.set(edge.id ?? `${edge.source}|${edge.target}|${edge.type}`, edge);
@@ -104,6 +104,16 @@ async function fetchNeighbourhood(
   return { edges: Array.from(edges.values()), nodes };
 }
 
+/** The most one request may ask for: its url and its body are anybody's to type.
+ * Every hop past the second multiplies the fetch and what lands on the canvas,
+ * and no page asks about more at once than /eksploruj/autograf, about 200
+ * people. */
+const MOST_HOPS = 3;
+const MOST_ASKED = 200;
+/** The most relations one hop may read. In December 2026 the 200 best connected
+ * people have 6,792 together, and the largest region 3,552. */
+const MOST_RELATIONS = 10_000;
+
 /** `peers` are further nodes the layout is *about*, alongside `focusNodeId`.
  *
  * The table is the caller: a page of it is ten people who happen to share a
@@ -120,16 +130,20 @@ export async function getLocalGraph(
   expansions: string[],
   peers: string[] = [],
 ) {
-  const subjectIds = [focusNodeId, ...peers.filter((id) => !!id)].filter(
-    (id, at, all) => all.indexOf(id) === at,
+  const subjectIds = Array.from(
+    new Set([focusNodeId, ...peers.filter((id) => !!id)]),
   );
   const focusIds = new Set(subjectIds);
   for (const id of expansions) {
     if (id) focusIds.add(id);
   }
 
+  if (focusIds.size > MOST_ASKED) {
+    throw createError({ statusCode: 400, message: "Za dużo stron naraz." });
+  }
+  const hops = Math.min(Math.max(distance || 1, 1), MOST_HOPS);
   const { edges: edgesFromDBRaw, nodes: alreadyFetched } =
-    await fetchNeighbourhood(Array.from(focusIds), distance);
+    await fetchNeighbourhood(Array.from(focusIds), hops);
 
   const neededNodeIds = new Set<string>(focusIds);
   for (const edge of edgesFromDBRaw) {
@@ -205,7 +219,7 @@ export async function getLocalGraph(
   const reachable = getGraphBFS(
     subjectIds,
     expansions.filter((id) => id && !subjectIds.includes(id)),
-    distance,
+    hops,
     edges,
     nodesAll,
   );
