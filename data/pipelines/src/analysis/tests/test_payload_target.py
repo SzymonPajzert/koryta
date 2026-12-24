@@ -218,6 +218,53 @@ def test_a_link_typed_in_since_the_export_is_the_pages_link():
     assert "(7)" in result.reason and "(1)" in result.reason
 
 
+UNLINKED = PageTarget(kind="person", node_id="p-1", name="Anna Nowak")
+#: Somebody only an odpis names: no register entry, a name and a birth date.
+ONLY_AN_ODPIS = person("Anna Maria Nowak", None, AT_KRS, birthDate="1983-06-20")
+
+
+def test_a_page_with_no_birth_date_says_that_is_why_nothing_goes():
+    site = snapshot(page("p-1", "Anna Nowak"))
+
+    result = for_person([ONLY_AN_ODPIS], site, UNLINKED)
+
+    assert result.changed == []
+    assert (result.matched, result.left_out) == (1, 1)
+    assert result.reason == (
+        "w kopii z 02:00 strona nie ma zatwierdzonej daty urodzenia - "
+        "dodaj ją i wyślij jutro"
+    )
+
+
+def test_with_the_birth_date_in_the_copy_the_data_goes():
+    site = snapshot(page("p-1", "Anna Nowak") | {"birthDate": "1983-06-20"})
+
+    result = for_person([ONLY_AN_ODPIS], site, UNLINKED)
+
+    assert [p.korytaId for p in result.changed] == ["p-1"]
+    assert result.reason == ""
+
+
+def test_a_page_born_another_day_has_nobody_in_the_data():
+    site = snapshot(page("p-1", "Anna Nowak") | {"birthDate": "1970-01-01"})
+
+    result = for_person([ONLY_AN_ODPIS], site, UNLINKED)
+
+    assert (result.matched, result.left_out) == (0, 0)
+    assert result.reason.startswith("w danych nie ma nikogo")
+
+
+def test_a_namesakes_undated_page_is_not_this_pages_reason():
+    site = snapshot(
+        page("p-1", "Anna Nowak") | {"birthDate": "1970-01-01"},
+        page("p-2", "Anna Maria Nowak"),
+    )
+
+    result = for_person([ONLY_AN_ODPIS], site, UNLINKED)
+
+    assert result.reason.startswith("w danych nie ma nikogo")
+
+
 def test_a_page_newer_than_the_export_is_matched_by_its_register_link_alone():
     site = snapshot()  # The page was made after this morning's export.
     payloads = [person("Anna Nowak", "1", AT_KRS), person("Anna Nowak", "7", AT_KRS)]

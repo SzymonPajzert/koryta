@@ -329,6 +329,7 @@ export { default as wykres_oswiadczen_do_30_listopada } from "./items/wykres-osw
 export { default as wykres_stanowisk_szybki_po_zalogowaniu } from "./items/wykres-stanowisk-szybki-po-zalogowaniu";
 export { default as wyksztalcenie_osoby } from "./items/wyksztalcenie-osoby";
 export { default as wynik_modeli_to_szansa_publikacji } from "./items/wynik-modeli-to-szansa-publikacji";
+export { default as wyslij_dane_mowi_o_braku_daty } from "./items/wyslij-dane-mowi-o-braku-daty";
 export { default as wyslij_dane_na_zadanie } from "./items/wyslij-dane-na-zadanie";
 export { default as wyszukiwania_czytelnikow } from "./items/wyszukiwania-czytelnikow";
 export { default as wyszukiwania_jak_sie_koncza } from "./items/wyszukiwania-jak-sie-koncza";
