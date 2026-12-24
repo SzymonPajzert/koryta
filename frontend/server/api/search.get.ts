@@ -20,7 +20,8 @@ import { hitLine, type SearchLineNode } from "~~/shared/searchLine";
 
 const queryValidator = z.object({
   q: z.string().optional().default(""),
-  limit: z.coerce.number().optional().default(20),
+  // As many as the box shows, and no more.
+  limit: z.coerce.number().int().min(1).max(20).default(20),
 });
 
 type node = {
@@ -177,7 +178,14 @@ export default editorFreshCachedEventHandler(async (event) => {
       // Not `importedOrReviewed`, which the teaser asks before it shows a
       // post: in front of the box it hid every page added by hand, the people
       // added because readers had searched for them among them.
-      if (!includeDrafts && !node.visibility && node.type !== "person") {
+      //
+      // Where nothing is typed there is nobody they came for, and the top of
+      // the collection is its published pages alone.
+      if (
+        !includeDrafts &&
+        !node.visibility &&
+        (node.type !== "person" || tokens.length === 0)
+      ) {
         continue;
       }
       if (!nameMatchesTokens(node.name, tokens)) continue;

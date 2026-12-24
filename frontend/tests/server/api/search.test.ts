@@ -427,9 +427,19 @@ describe("/api/search", () => {
   });
 
   it("asks for the top of the collection when nothing is typed", async () => {
-    respondWith({ "": [doc("a1", "Anna Nowak")] });
+    // Its published pages alone, for a logged out reader: they are offered an
+    // unpublished person by the name they type.
+    respondWith({
+      "": [
+        doc("draft", "Ewa Nowak", { published: false }),
+        doc("live", "Anna Nowak"),
+      ],
+    });
 
-    expect(await search("")).toHaveLength(1);
+    const ids = async (hits: Promise<any[]>) => (await hits).map((r) => r.id);
+    expect(await ids(search(""))).toEqual(["live"]);
+    expect(await ids(search(" . "))).toEqual(["live"]);
+    expect(await ids(searchSignedIn(""))).toEqual(["draft", "live"]);
   });
 
   it("does not offer a page that was merged away as a duplicate", async () => {
@@ -516,6 +526,29 @@ describe("/api/search", () => {
     expect((await search("Energa")).map((r: any) => r.id)).toEqual([
       "live-company",
     ]);
+  });
+
+  it("answers with twenty hits at most, and refuses to be asked for more", async () => {
+    const ask = (limit?: string) =>
+      handler({
+        query: { q: "kowal", limit },
+        context: {},
+        responseHeaders: {},
+      } as any);
+    respondWith({
+      kowal: Array.from({ length: 30 }, (_, n) =>
+        doc(`k${n}`, `Jan Kowal ${n}`),
+      ),
+    });
+
+    expect(await ask()).toHaveLength(20);
+    expect(await ask("5")).toHaveLength(5);
+
+    mockCollection.mockClear();
+    for (const limit of ["21", "100000", "0", "-1", "wszystkie"]) {
+      await expect(ask(limit), limit).rejects.toThrow();
+    }
+    expect(mockCollection).not.toHaveBeenCalled();
   });
 
   it("keeps a signed in reader's hits in the index's order", async () => {
