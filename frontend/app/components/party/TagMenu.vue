@@ -71,10 +71,10 @@ const emit = defineEmits<{
 }>();
 
 const choices = computed(() => [
-  { key: "own", tie: undefined, says: "własna partia", picked: !tie },
+  { key: "own", tie: undefined, says: "bezpośrednie powiązanie", picked: !tie },
   {
     key: "tie",
-    tie: tie ?? ("connected" as const),
+    tie: tie ?? ("poparcie, relacja" as const),
     says: "tylko powiązanie",
     picked: !!tie,
   },
