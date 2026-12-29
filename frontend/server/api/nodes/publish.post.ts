@@ -2,6 +2,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import type { DocumentReference } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { requireAdmin } from "~~/server/utils/auth";
+import { refuseOwnOnTrial } from "~~/server/utils/trialAdmins";
 import { recordAudit } from "~~/server/utils/audit";
 import { afterHandPublication } from "~~/server/utils/declarationDecisions";
 import { cascadeUnpublishEdges } from "~~/server/utils/edgePublication";
@@ -56,6 +57,7 @@ export default defineEventHandler(async (event) => {
           "Nie można opublikować strony: nie ma żadnej rewizji, którą dałoby się zatwierdzić.",
       });
     }
+    await refuseOwnOnTrial(user, [approvedRevision.revision.update_user]);
     await applyRevision(
       db,
       approvedRevision.ref,

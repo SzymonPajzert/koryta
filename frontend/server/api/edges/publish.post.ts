@@ -1,9 +1,11 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { requireAdmin } from "~~/server/utils/auth";
+import { refuseOwnOnTrial } from "~~/server/utils/trialAdmins";
 import {
   EDGE_PUBLISH_CHUNK,
   edgeRevisionsForMany,
+  publishCandidateRevision,
   publishEdgeInBatch,
   resolveEdgeEndpoints,
   unpublishEdgeInBatch,
@@ -106,6 +108,18 @@ export default defineEventHandler(async (event) => {
   const revisions = await edgeRevisionsForMany(
     db,
     edges.map((edge) => edge.id),
+  );
+  // Publishing a relation nobody has approved yet approves what it says.
+  await refuseOwnOnTrial(
+    user,
+    edges.map((edge) =>
+      edge.revision_id
+        ? undefined
+        : publishCandidateRevision(
+            revisions.get(edge.id) ?? [],
+            edge as unknown as Record<string, unknown>,
+          )?.update_user,
+    ),
   );
 
   const batch = db.batch();

@@ -1,6 +1,7 @@
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { getUser } from "~~/server/utils/auth";
+import { mayApproveOwnChange } from "~~/server/utils/trialAdmins";
 import {
   baseNodeFields,
   createRevisionTransaction,
@@ -28,8 +29,8 @@ export type RevisionCreated = {
    * is the one waiting. */
   duplicate: boolean;
   /** Written approved and put on the page, rather than left for a reviewer.
-   * Only ever true where the caller asked with `apply` and holds the admin
-   * claim. */
+   * Only ever true where the caller asked with `apply` and is an administrator
+   * past their trial. */
   applied: boolean;
 };
 
@@ -54,7 +55,7 @@ export default defineEventHandler(async (event): Promise<RevisionCreated> => {
   // before anything is read, because that path needs the whole stored
   // document and not only the layering base, and one read serves both.
   const wantsApply =
-    rawBody.apply === true && !isNewNode && user.admin === true;
+    rawBody.apply === true && !isNewNode && (await mayApproveOwnChange(user));
   const storedSnapshot = wantsApply ? await nodeRef.get() : undefined;
 
   // Fetch the existing node to use as a base layer so that the revision
