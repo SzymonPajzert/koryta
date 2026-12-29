@@ -108,7 +108,7 @@ describe("DialogProposeEditNode on a person", () => {
 
     expect(shows("Partia główna")).toBe(true);
     expect(select("Partia główna").textContent).toContain("PSL");
-    expect(shows("Powiązania z partiami")).toBe(true);
+    expect(shows("Partie: poparcie, relacja")).toBe(true);
   });
 
   it("offers no main party for somebody with one party", async () => {
@@ -141,8 +141,10 @@ describe("DialogProposeEditNode on a person", () => {
     );
     await open(wrapper);
 
-    expect(select("Przynależność partyjna").textContent).not.toContain("PSL");
-    expect(select("Powiązania z partiami").textContent).toContain("PSL");
+    expect(select("Partie: bezpośrednie powiązanie").textContent).not.toContain(
+      "PSL",
+    );
+    expect(select("Partie: poparcie, relacja").textContent).toContain("PSL");
     await submit();
 
     // Nobody moved it, so it stays where it was.
