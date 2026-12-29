@@ -41,3 +41,10 @@ pnpm-debug.log*
 **/.claude/*
 !**/.claude/skills/
 !**/.claude/rules/
+
+# Notes to self and personal scratch - never committed, anywhere in the tree.
+_*.md
+personal/
+
+# Editor and agent tooling - local only, never shared.
+.continue/

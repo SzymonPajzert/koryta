@@ -16,6 +16,22 @@
 
 downloaded*
 versioned*
+
+# Whole Firestore exports, kept locally for the frozen benchmark. Every file in
+# them is .jsonl, already ignored above; the directory rule keeps the name out
+# of sight too, so an empty snapshot never sneaks in.
+snapshot-*/
+snapshots/
+
+# Local scratch: notebook outputs and the data files the pipelines leave here.
+# Kept on disk, not committed - some of it may still be wanted.
+Untitled.ipynb
+load_explained.ipynb
+load_pipelines.ipynb
+koryta.duckdb
+parquet/
+polityk_public_employee_paths.parquet
+TODO_analysis.md
 nightly-logs
 nightly-state
 models
