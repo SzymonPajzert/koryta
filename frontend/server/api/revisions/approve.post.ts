@@ -2,6 +2,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import type { DocumentReference, Firestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { requireAdmin } from "~~/server/utils/auth";
+import { refuseOwnOnTrial } from "~~/server/utils/trialAdmins";
 import { afterHandPublication } from "~~/server/utils/declarationDecisions";
 import {
   applyRevision,
@@ -94,6 +95,7 @@ export default defineEventHandler(async (event) => {
       message: `Rewizja ${body.revision_id} nie ma danych do zatwierdzenia.`,
     });
   }
+  await refuseOwnOnTrial(user, [revision.update_user]);
 
   // Approving an edge revision can leave it published two ways: because the
   // caller asked, or because the edge was already live and `applyRevision`

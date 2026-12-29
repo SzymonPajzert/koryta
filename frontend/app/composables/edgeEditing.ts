@@ -25,12 +25,14 @@ export function useEdgeEditing(options: {
   subjectName: () => string | undefined;
   refresh: () => unknown;
 }) {
-  const { user, isAdmin } = useAuthState();
+  const { user, isAdmin, isTrialAdmin } = useAuthState();
 
   /** Whether the pencil is on the rows at all. */
   const canEdit = computed(() => !!user.value);
   /** Whether this reader's correction is live at once or joins the queue. */
-  const canApply = computed(() => isAdmin.value === true);
+  const canApply = computed(
+    () => isAdmin.value === true && isTrialAdmin?.value !== true,
+  );
 
   const editOpen = ref(false);
   const editEdge = ref<EdgeNode | undefined>(undefined);

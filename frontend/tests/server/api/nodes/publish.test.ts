@@ -64,6 +64,17 @@ vi.mock("firebase-admin/firestore", () => ({
 
 vi.mock("firebase-admin/app", () => ({ getApp: vi.fn() }));
 
+const { mockEstablished } = vi.hoisted(() => ({
+  /** Whether the caller is an administrator past their trial. */
+  mockEstablished: vi.fn(async () => true),
+}));
+vi.mock("../../../../server/utils/contributors", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../../../server/utils/contributors")
+  >()),
+  isEstablishedAdmin: mockEstablished,
+}));
+
 vi.mock("../../../../server/utils/auth", () => ({
   requireAdmin: vi.fn().mockResolvedValue({ uid: "admin-uid", admin: true }),
 }));
@@ -393,6 +404,22 @@ describe("api/nodes/publish", () => {
         reviewerUid: "admin-uid",
       }),
     );
+  });
+
+  it("refuses an administrator on trial a page only they have written", async () => {
+    stored["nodes/node-1"] = { name: "X" };
+    stored["revisions/rev-1"] = {
+      node_id: "node-1",
+      data: { name: "X" },
+      update_user: "admin-uid",
+      update_time: "2026-07-09T10:00:00Z",
+    };
+    mockEstablished.mockResolvedValueOnce(false);
+
+    await expect(handler({} as never)).rejects.toMatchObject({
+      statusCode: 403,
+    });
+    expect(mockCommit).not.toHaveBeenCalled();
   });
 
   it("leaves an approved page's revision alone", async () => {

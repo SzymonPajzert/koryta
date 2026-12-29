@@ -71,6 +71,17 @@ vi.mock("firebase-admin/firestore", () => ({
 
 vi.mock("firebase-admin/app", () => ({ getApp: vi.fn() }));
 
+const { mockEstablished } = vi.hoisted(() => ({
+  /** Whether the caller is an administrator past their trial. */
+  mockEstablished: vi.fn(async () => true),
+}));
+vi.mock("../../../../server/utils/contributors", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../../../server/utils/contributors")
+  >()),
+  isEstablishedAdmin: mockEstablished,
+}));
+
 vi.mock("../../../../server/utils/auth", () => ({
   requireAdmin: vi.fn().mockResolvedValue({ uid: "admin-uid", admin: true }),
 }));
@@ -137,6 +148,22 @@ describe("api/edges/delete", () => {
       stats: { count: 3 },
       revision_id: { path: "revisions/old" },
     };
+  });
+
+  it("leaves a live relation to somebody past their trial", async () => {
+    mockEstablished.mockResolvedValueOnce(false);
+
+    await expect(handler({} as never)).rejects.toMatchObject({
+      statusCode: 403,
+    });
+    expect(mockBatchSet).not.toHaveBeenCalled();
+
+    // A draft is nobody's but the reviewers', on trial or not.
+    stored["edges/e1"] = { ...stored["edges/e1"], published: false };
+    await expect(handler({} as never)).resolves.toMatchObject({
+      deleted: true,
+    });
+    expect(mockEstablished).toHaveBeenCalledTimes(1);
   });
 
   it("marks the relation deleted and takes it off the site", async () => {

@@ -61,11 +61,11 @@ export function useAuthState() {
   const db = getFirestore(useFirebaseApp(), "koryta-pl");
 
   const user = useCurrentUser();
-  /** The claims on the reader's ID token, for the three flags below:
+  /** The claims on the reader's ID token, for the flags below:
    * `undefined` while nobody is signed in, until the token has been read, and
    * while it needs a refresh there is no network for (`tokenRefresh.ts`).
    *
-   * One read for all three. Each flag used to read the token itself, and a
+   * One read for all of them. Each flag used to read the token itself, and a
    * page has many components that call this, so an expired token was sent to
    * be refreshed three times per component - and on a device woken with no
    * network, failed three times per component. */
@@ -75,6 +75,12 @@ export function useAuthState() {
     return (await idTokenResultIfReachable(current))?.claims;
   });
   const isAdmin = computed(() => claims.value && !!claims.value.admin);
+  /** An administrator on trial, whose own changes somebody else approves
+   * (decision on 2026-12-29). The server asks the account, see
+   * server/utils/trialAdmins.ts; this is for what the page offers them. */
+  const isTrialAdmin = computed(
+    () => claims.value && !!claims.value.admin && !!claims.value.newAdmin,
+  );
   /** The site's owner, whose task list (/admin/zadania) no other admin sees. */
   const isOwner = computed(() => claims.value && !!claims.value.owner);
   const isDatascience = computed(
@@ -126,6 +132,7 @@ export function useAuthState() {
   return {
     user,
     isAdmin,
+    isTrialAdmin,
     isOwner,
     isDatascience,
     idToken,

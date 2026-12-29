@@ -55,6 +55,17 @@ vi.mock("firebase-admin/firestore", () => ({
 
 vi.mock("firebase-admin/app", () => ({ getApp: vi.fn() }));
 
+const { mockEstablished } = vi.hoisted(() => ({
+  /** Whether the caller is an administrator past their trial. */
+  mockEstablished: vi.fn(async () => true),
+}));
+vi.mock("../../../../server/utils/contributors", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../../../server/utils/contributors")
+  >()),
+  isEstablishedAdmin: mockEstablished,
+}));
+
 vi.mock("../../../../server/utils/auth", () => ({
   getUser: vi.fn(async () => currentUser),
 }));
@@ -233,6 +244,16 @@ describe("api/edges/update", () => {
       expect(edgeWrite()).toMatchObject({ name: "prezes zarządu" });
       expect(revisionWrite()).toMatchObject({ status: "approved" });
       expect(mockCacheClear).toHaveBeenCalledWith("nitro:handlers");
+    });
+
+    it("on trial files a proposal, as a contributor does", async () => {
+      mockEstablished.mockResolvedValueOnce(false);
+
+      const result = await handler({} as never);
+
+      expect(result.applied).toBe(false);
+      expect(edgeWrite()).toBeUndefined();
+      expect(revisionWrite()).toMatchObject({ status: "pending" });
     });
 
     it("leaves the relation as visible as it found it", async () => {

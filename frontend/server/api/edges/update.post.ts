@@ -2,6 +2,7 @@ import { getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { z } from "zod";
 import { getUser } from "~~/server/utils/auth";
+import { mayApproveOwnChange } from "~~/server/utils/trialAdmins";
 import {
   createRevisionTransaction,
   proposeRevisionTransaction,
@@ -93,7 +94,8 @@ export default defineEventHandler(async (event): Promise<EdgeUpdated> => {
   if (edited.elected === false) edited.elected = null;
   const data = { ...withoutInternalFields(stored), ...edited };
 
-  const isAdmin = user.admin === true;
+  // An administrator on trial files a proposal, as a contributor does.
+  const isAdmin = await mayApproveOwnChange(user);
   const published = stored.published === true;
 
   // Nothing to record where the relation already says this. Worth checking on

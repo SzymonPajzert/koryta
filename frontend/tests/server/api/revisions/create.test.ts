@@ -24,6 +24,17 @@ vi.mock("firebase-admin/firestore", () => ({
 
 vi.mock("firebase-admin/app", () => ({ getApp: vi.fn() }));
 
+const { mockEstablished } = vi.hoisted(() => ({
+  /** Whether the caller is an administrator past their trial. */
+  mockEstablished: vi.fn(async () => true),
+}));
+vi.mock("../../../../server/utils/contributors", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../../../server/utils/contributors")
+  >()),
+  isEstablishedAdmin: mockEstablished,
+}));
+
 vi.mock("../../../../server/utils/auth", () => ({
   getUser: vi.fn().mockResolvedValue({ uid: "test-user-id" }),
 }));
@@ -1046,6 +1057,23 @@ describe("api/revisions/create, an admin's own edit", () => {
     vi.unstubAllGlobals();
     // Back to what the other blocks expect of it.
     vi.mocked(baseNodeFields).mockResolvedValue({});
+  });
+
+  it("files the edit of an administrator on trial for somebody else", async () => {
+    given(bielsko());
+    asAdmin();
+    mockEstablished.mockResolvedValueOnce(false);
+    mockReadBody.mockResolvedValue({ ...corrected, apply: true });
+
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const result = await handler({} as any);
+
+    expect(result).toMatchObject({ node_id: "bb", applied: false });
+    expect(writtenRevision()).toMatchObject({
+      status: "pending",
+      update_user: "admin-uid",
+    });
+    expect(nodeWrite()).toBeUndefined();
   });
 
   it("puts an admin's edit on the page at once, when asked", async () => {

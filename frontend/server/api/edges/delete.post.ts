@@ -1,6 +1,7 @@
 import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { requireAdmin } from "~~/server/utils/auth";
+import { refuseOnTrial } from "~~/server/utils/trialAdmins";
 import {
   createRevisionTransaction,
   withoutInternalFields,
@@ -61,6 +62,14 @@ export default defineEventHandler(async (event): Promise<EdgeDeleted> => {
   // removal revision would only add a duplicate to its history.
   if (data.deleted === true) {
     return { edge_id: body.edge_id, deleted: true, revision_id: null };
+  }
+  // No proposal says a relation should go, so an administrator on trial takes
+  // off drafts alone (decision on 2026-12-29).
+  if (data.published === true) {
+    await refuseOnTrial(
+      user,
+      "W okresie próbnym powiązanie widoczne na stronie usuwa inny administrator.",
+    );
   }
 
   // `deleted` and `delete_reason` are fields the document owns, so
