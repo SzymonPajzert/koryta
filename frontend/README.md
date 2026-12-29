@@ -29,6 +29,19 @@ npm run db:pull
 npm run dev:prod-data
 ```
 
+To show a branch on the live pages, from another machine too:
+
+```bash
+npm run preview:prod-data          # ~2 minutes, then prints the ssh -L command
+npm run preview:prod-data          # again after a change: a new build, same data
+npm run preview:prod-data -- stop
+```
+
+It builds the site instead of running `nuxt dev`, and loads only the live pages
+and what hangs on them, so a person's page opens in seconds rather than a
+minute. Drafts, votes and reports are missing. Sign in as `admin@koryta.pl` or,
+for the owner's own record, `szymon@koryta.local`, both with `password123`.
+
 ## Testing
 
 ### Unit tests (Vitest)

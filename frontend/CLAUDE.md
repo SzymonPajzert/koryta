@@ -17,6 +17,11 @@
      (`npm ls vuetify`, 3.13.0 in October 2026). Its feature and install guides
      are v4 docs, and its vuetify0 and upgrade tools are for other projects.
 
+1. **Showing a branch**: when Szymon wants to open the site on his laptop, run
+   `npm run preview:prod-data` and give him the `ssh` command it prints. It takes
+   about two minutes. Run it again after a change, and with `-- stop` when he is
+   done: it holds one of the two `devns` slots.
+
 1. **Self-Correction**: Before finishing the run perform the following steps:
    - `npm run quick-check` to identify any issues. If there are some, address them first.
    - After it passes run e2e tests using `npm run test:e2e`.
