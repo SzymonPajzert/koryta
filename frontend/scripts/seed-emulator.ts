@@ -39,7 +39,7 @@ async function seed() {
   if (!empty) {
     await seedDatabase();
   }
-  await seedAuth();
+  await seedAuth(empty);
   await seedRules();
 }
 
@@ -323,7 +323,7 @@ async function seedDatabase() {
   );
 }
 
-async function seedAuth() {
+async function seedAuth(onSiteData: boolean) {
   await waitOn({
     resources: ["tcp:127.0.0.1:9099"],
     timeout: undefined,
@@ -348,9 +348,21 @@ async function seedAuth() {
         password: "password123",
         displayName: "Normal User",
       },
+      // The owner under their own uid, so that on the site's data /profil and
+      // the lists of one's own work are not empty.
+      ...(onSiteData
+        ? [
+            {
+              uid: "of0BKlwqWLX21Cuml4NMHZ18xoC3",
+              email: "szymon@koryta.local",
+              password: "password123",
+              displayName: "Szymon",
+            },
+          ]
+        : []),
     ]) {
       await auth.createUser(user);
-      if (user.uid === "test-admin") {
+      if (user.uid !== "test-user") {
         // datascience: allows uploading extractions via /api/ingest/extraction
         // owner: opens the owner's task list, /admin/zadania
         await auth.setCustomUserClaims(user.uid, {
