@@ -14,8 +14,17 @@ the person and the precomputed `stats` that replaces `edges`, `extractions` and
 `notes`; `votes` is fetched in full because `stats` keeps only a boolean of the
 human votes.
 
-A day already on disk is skipped. The range spans five months and the download
-takes hours, so stopping and starting again must not lose the days already done.
+`audit` is read only on the last day of the range. It is the append-only log of
+moderator decisions, so the last export carries every decision ever made -
+including those from before `audit` joined the export's `collectionIds`, which
+is why the August and September exports have no `audit` at all. Taking it every
+day would re-read the same growing log 148 times.
+
+A day already accounted for is skipped: every collection asked for is either
+written as a file, or one the export never took. The two are told apart with
+`is_exported`, so a day is not fetched again just because the export had no
+`audit` - and a day that lost a collection to a failed download is fetched
+again, which a marker would have hidden.
 
     uv run python src/scripts/fetch_snapshots.py --from 2026-08-03 --to 2026-12-28
 
@@ -29,7 +38,12 @@ import json
 import pathlib
 
 from conductor import setup_context
-from scrapers.koryta.snapshot import export_dates, is_complete, load_snapshot
+from scrapers.koryta.snapshot import (
+    export_dates,
+    is_complete,
+    is_exported,
+    load_snapshot,
+)
 
 #: What the benchmark reads. `nodes` holds the person and the precomputed
 #: `stats`; `audit` holds the decision itself; `votes` holds the human votes
@@ -43,13 +57,19 @@ COLLECTIONS = [
     "declarationPublications",
 ]
 
+#: Written into a day's directory once the day is finished, holding one entry
+#: per requested collection: the document count, or null when the export never
+#: took that collection. Its presence - not the .jsonl files - is what makes a
+#: day count as done.
+DONE_MARKER = "done.json"
+
 
 def night_export(ctx, stamps: list[str], day: str) -> str | None:
     """The earliest complete export of `day`, or None when the day has none.
 
-    The site is exported twice a day, so the *night* export is taken rather than
-    the afternoon's - the same choice `fetch_snapshot.py` makes, so the two
-    scripts write comparable days.
+    The export runs at 02:00 Warsaw, and ran twice a day until 2026-11-20, so
+    the *night* export is taken rather than the afternoon's - the same choice
+    `fetch_snapshot.py` makes, so the two scripts write comparable days.
     """
     for stamp in sorted(stamp for stamp in stamps if stamp.startswith(day)):
         if is_complete(ctx, stamp):
@@ -63,6 +83,25 @@ def days(start: datetime.date, end: datetime.date, every: int):
     while day <= end:
         yield day
         day += datetime.timedelta(days=every)
+
+
+def day_is_done(out: pathlib.Path, collections: list[str], force: bool) -> bool:
+    """Whether `out` already holds an answer for each collection asked for.
+
+    Read from the marker, not from the files: a collection the export never took
+    leaves no file behind, and a day is finished even when the answer is "the
+    export does not have it".
+    """
+    if force:
+        return False
+    marker = out / DONE_MARKER
+    if not marker.is_file():
+        return False
+    try:
+        answered = json.loads(marker.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return False
+    return isinstance(answered, dict) and all(name in answered for name in collections)
 
 
 def main(argv=None) -> None:
@@ -93,7 +132,7 @@ def main(argv=None) -> None:
         name = day.isoformat()
         out = root / name
 
-        if not args.force and all((out / f"{c}.jsonl").is_file() for c in args.collections):
+        if day_is_done(out, args.collections, args.force):
             skipped += 1
             continue
 
@@ -105,12 +144,17 @@ def main(argv=None) -> None:
 
         out.mkdir(parents=True, exist_ok=True)
         snapshot = load_snapshot(ctx, stamp)
+        written: dict[str, int | None] = {}
         for collection in args.collections:
             documents = snapshot.collection(collection)
             if not documents:
                 # An empty collection and one the export never took look the
-                # same from here; say which it was.
-                print(f"{name}: {collection} empty (exported: {snapshot.exports(collection)})", flush=True)
+                # same from here; say which it was, and remember the answer.
+                written[collection] = 0 if snapshot.exports(collection) else None
+                print(
+                    f"{name}: {collection} empty (exported: {snapshot.exports(collection)})",
+                    flush=True,
+                )
                 continue
             path = out / f"{collection}.jsonl"
             with open(path, "w", encoding="utf-8") as handle:
@@ -118,8 +162,14 @@ def main(argv=None) -> None:
                     # Firestore timestamps, references and GeoPoints are not
                     # JSON; `default=str` writes them as their text form.
                     handle.write(json.dumps(document, default=str, ensure_ascii=False) + "\n")
+            written[collection] = len(documents)
             print(f"{name}: {collection} {len(documents)}", flush=True)
 
+        # Written last, so a run that dies halfway leaves no marker and the day
+        # is taken again rather than silently counting as done.
+        (out / DONE_MARKER).write_text(
+            json.dumps(written, indent=1, ensure_ascii=False), encoding="utf-8"
+        )
         fetched += 1
 
     print(
