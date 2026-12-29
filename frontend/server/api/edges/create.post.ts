@@ -2,6 +2,7 @@ import { FieldValue, getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { z } from "zod";
 import { getUser } from "~~/server/utils/auth";
+import { mayApproveOwnChange } from "~~/server/utils/trialAdmins";
 import {
   createRevisionTransaction,
   sameStoredValue,
@@ -165,7 +166,7 @@ export default defineEventHandler(async (event) => {
   // the admin typed a relation, and it waits with the page that is not live.
   const publish =
     body.publish === true &&
-    user.admin === true &&
+    (await mayApproveOwnChange(user)) &&
     (
       await resolveEdgeEndpoints(db, [
         { id: edgeRef.id, source: body.source, target: body.target },

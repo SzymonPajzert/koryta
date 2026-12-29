@@ -1,7 +1,7 @@
 <template>
   <v-card-actions class="flex-wrap">
     <v-switch
-      v-if="isAdmin"
+      v-if="isAdmin && !isTrialAdmin"
       v-model="publish"
       class="relation-publish ms-4 me-2"
       label="Opublikuj od razu"
@@ -20,7 +20,8 @@
 
 <script setup lang="ts">
 /** The foot of a dialog that adds a relation: its buttons, and for an admin
- * the switch that puts the relation on the site as it is added. */
+ * past their trial the switch that puts the relation on the site as it is
+ * added. */
 import { watch } from "vue";
 import { useAuthState } from "~/composables/auth";
 
@@ -32,7 +33,7 @@ const props = defineProps<{
 
 const publish = defineModel<boolean>({ required: true });
 
-const { isAdmin } = useAuthState();
+const { isAdmin, isTrialAdmin } = useAuthState();
 
 watch(
   () => props.publishable,

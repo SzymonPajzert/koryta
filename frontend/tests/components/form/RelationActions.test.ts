@@ -6,10 +6,16 @@ import RelationActions from "../../../app/components/form/RelationActions.vue";
 /** The foot of the two dialogs that add a relation, with an admin's switch to
  * put it on the site at once (decision on 2026-12-09). */
 
-const auth = vi.hoisted(() => ({ isAdmin: true as boolean | undefined }));
+const auth = vi.hoisted(() => ({
+  isAdmin: true as boolean | undefined,
+  isTrialAdmin: false,
+}));
 
 vi.mock("~/composables/auth", () => ({
-  useAuthState: () => ({ isAdmin: ref(auth.isAdmin) }),
+  useAuthState: () => ({
+    isAdmin: ref(auth.isAdmin),
+    isTrialAdmin: ref(auth.isTrialAdmin),
+  }),
 }));
 
 const mountActions = (props: Record<string, unknown> = {}) =>
@@ -23,6 +29,7 @@ const REASON = "Jedna ze stron to szkic.";
 describe("FormRelationActions", () => {
   beforeEach(() => {
     auth.isAdmin = true;
+    auth.isTrialAdmin = false;
   });
 
   it("offers the switch to an admin, and only the buttons to anybody else", async () => {
@@ -39,6 +46,13 @@ describe("FormRelationActions", () => {
       );
       expect(reader.text()).toBe("Dodaj powiązanie");
     }
+  });
+
+  it("does not offer it on trial", async () => {
+    auth.isTrialAdmin = true;
+    const wrapper = await mountActions();
+
+    expect(wrapper.text()).toBe("Dodaj powiązanie");
   });
 
   it("says what the admin turned it to", async () => {
