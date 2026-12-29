@@ -78,6 +78,17 @@ vi.mock("firebase-admin/firestore", () => ({
   },
 }));
 vi.mock("firebase-admin/app", () => ({ getApp: vi.fn() }));
+
+const { mockEstablished } = vi.hoisted(() => ({
+  /** Whether the caller is an administrator past their trial. */
+  mockEstablished: vi.fn(async () => true),
+}));
+vi.mock("../../../../server/utils/contributors", async (importOriginal) => ({
+  ...(await importOriginal<
+    typeof import("../../../../server/utils/contributors")
+  >()),
+  isEstablishedAdmin: mockEstablished,
+}));
 vi.mock("../../../../server/utils/auth", () => ({
   getUser: vi.fn().mockResolvedValue({ uid: "reader-uid" }),
 }));
@@ -461,12 +472,13 @@ describe("POST /api/edges/create", () => {
       expect(clearCache).toHaveBeenCalled();
     });
 
-    it("puts a trial admin's live too", async () => {
+    it("leaves a trial admin's a draft (decision on 2026-12-29)", async () => {
       asAdmin({ newAdmin: true });
+      mockEstablished.mockResolvedValueOnce(false);
       body = ask;
       await handler({} as never);
 
-      expect(edgeWrites()[0]!.data).toMatchObject({ published: true });
+      expectDraft();
     });
 
     it("brings a candidacy's parties onto the person's page", async () => {
