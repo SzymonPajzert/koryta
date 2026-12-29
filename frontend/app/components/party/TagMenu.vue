@@ -74,8 +74,8 @@ const choices = computed(() => [
   { key: "own", tie: undefined, says: "bezpośrednie powiązanie", picked: !tie },
   {
     key: "tie",
-    tie: tie ?? ("poparcie, relacja" as const),
-    says: "tylko powiązanie",
+    tie: tie ?? ("connected" as const),
+    says: "poparcie, relacja",
     picked: !!tie,
   },
 ]);
