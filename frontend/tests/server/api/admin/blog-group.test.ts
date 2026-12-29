@@ -36,6 +36,14 @@ vi.mock("h3", async (importOriginal) => {
 });
 
 vi.mock("firebase-admin/auth", () => ({ getAuth: () => ({ verifyIdToken }) }));
+
+const { established } = vi.hoisted(() => ({
+  /** Whether the caller is an administrator past their trial. */
+  established: vi.fn(async () => true),
+}));
+vi.mock("~~/server/utils/contributors", () => ({
+  isEstablishedAdmin: established,
+}));
 vi.mock("firebase-admin/app", () => ({ getApp: () => ({}) }));
 vi.mock("firebase-functions/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -250,6 +258,26 @@ describe("/api/admin/blog/group", () => {
       answer.group.view.members.map((m) => [m.person.id, m.label]),
     ).toEqual([["anna", "za"]]);
     expect(stored["edges/e1"]).toMatchObject({ deleted: true });
+  });
+
+  it("lets an administrator on trial change a draft's group, and no live one", async () => {
+    established.mockResolvedValue(false);
+    storePost(true);
+    storePerson("anna", "Anna Kowalska");
+    const change = { body: { id: "p1", add: [{ ref: "anna" }] } };
+
+    await expect(call(groupPostHandler, change)).rejects.toMatchObject({
+      statusCode: 403,
+    });
+    expect(Object.keys(stored).filter((k) => k.startsWith("edges/"))).toEqual(
+      [],
+    );
+
+    storePost(false);
+    await expect(call(groupPostHandler, change)).resolves.toMatchObject({
+      changed: { added: ["anna"] },
+    });
+    established.mockResolvedValue(true);
   });
 
   it.each([

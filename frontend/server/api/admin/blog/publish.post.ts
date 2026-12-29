@@ -6,6 +6,7 @@ import { CONTENT_CHANGED_AT } from "~~/shared/lastmod";
 import { pageIsPublic } from "~~/shared/model";
 import { recordAudit } from "~~/server/utils/audit";
 import { requireAdmin } from "~~/server/utils/auth";
+import { refuseOnTrial } from "~~/server/utils/trialAdmins";
 import { publishReadyBlogMembers } from "~~/server/utils/blogGroup";
 import { blogContentProblems } from "~~/server/utils/blogMarkdown";
 import { blogProblemsError, requireBlogPost } from "~~/server/utils/blogNodes";
@@ -36,6 +37,10 @@ export default defineEventHandler(async (event): Promise<BlogPublished> => {
   const user = await requireAdmin(event);
   const { id, published } = await readValidatedBody(event, (body) =>
     bodySchema.parse(body),
+  );
+  await refuseOnTrial(
+    user,
+    "W okresie próbnym wpis publikuje i wycofuje inny administrator.",
   );
   const db = getFirestore(getApp(), "koryta-pl");
   const { ref, data } = await requireBlogPost(db, id);

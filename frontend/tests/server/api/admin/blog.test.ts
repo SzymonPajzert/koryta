@@ -58,6 +58,14 @@ vi.mock("h3", async (importOriginal) => {
 });
 
 vi.mock("firebase-admin/auth", () => ({ getAuth: () => ({ verifyIdToken }) }));
+
+const { established } = vi.hoisted(() => ({
+  /** Whether the caller is an administrator past their trial. */
+  established: vi.fn(async () => true),
+}));
+vi.mock("~~/server/utils/contributors", () => ({
+  isEstablishedAdmin: established,
+}));
 vi.mock("firebase-admin/app", () => ({ getApp: () => ({}) }));
 vi.mock("firebase-functions/logger", () => ({
   logger: { info: vi.fn(), warn: vi.fn(), error: vi.fn() },
@@ -482,6 +490,19 @@ describe("POST /api/admin/blog/save", () => {
     });
   });
 
+  it("on trial changes a draft, and no live post", async () => {
+    established.mockResolvedValue(false);
+    storePost("p1", { published: true });
+    const change = { id: "p1", baseRevisionId: "rev-p1", content: "Nowy.\n" };
+
+    await expect(save(change)).rejects.toMatchObject({ statusCode: 403 });
+    expect(writes).toEqual([]);
+
+    storePost("p1");
+    await expect(save(change)).resolves.toMatchObject({ unchanged: false });
+    established.mockResolvedValue(true);
+  });
+
   it("does not date a change to a draft", async () => {
     storePost("p1");
 
@@ -568,6 +589,19 @@ describe("POST /api/admin/blog/publish", () => {
       "nitro:handlers:blog",
       "nitro:routes",
     );
+  });
+
+  it("leaves putting a post up and taking it down to somebody past their trial", async () => {
+    established.mockResolvedValue(false);
+    storePost("p1");
+
+    for (const published of [true, false]) {
+      await expect(
+        call(publishHandler, { body: { id: "p1", published } }),
+      ).rejects.toMatchObject({ statusCode: 403 });
+    }
+    expect(writes).toEqual([]);
+    established.mockResolvedValue(true);
   });
 
   it("takes a post down with every relation leaning on it", async () => {

@@ -16,6 +16,7 @@ import {
 } from "~~/shared/model";
 import { blogPostPath } from "~~/shared/slugs";
 import { requireAdmin } from "~~/server/utils/auth";
+import { refuseOnTrial } from "~~/server/utils/trialAdmins";
 import { blogPosts } from "~~/server/utils/blog";
 import { blogContentProblems } from "~~/server/utils/blogMarkdown";
 import {
@@ -57,7 +58,8 @@ const conflict = (field: "slug" | "base", message: string) =>
 
 /** Saves a post written on the site, new or not, as an approved revision: an
  * admin's save is the review, as on /api/edges/update, so it files no audit
- * row. A live post shows the change at once. */
+ * row. A live post shows the change at once, so on trial it is somebody
+ * else's to change. */
 export default defineEventHandler(async (event): Promise<BlogSaved> => {
   const user = await requireAdmin(event);
   const parsed = bodySchema.safeParse(await readBody(event));
@@ -71,6 +73,12 @@ export default defineEventHandler(async (event): Promise<BlogSaved> => {
   const existing = id === undefined ? null : await requireBlogPost(db, id);
   const stored = existing?.data;
   const live = stored !== undefined && pageIsPublic(stored);
+  if (live) {
+    await refuseOnTrial(
+      user,
+      "W okresie próbnym opublikowany wpis zmienia inny administrator.",
+    );
+  }
   if (stored) {
     if (
       (approvedRevisionId(stored.revision_id) ?? null) !==

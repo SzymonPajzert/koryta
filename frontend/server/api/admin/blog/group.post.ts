@@ -6,6 +6,7 @@ import { issueLines } from "~~/shared/blog";
 import { BLOG_GROUP_BATCH, blogMemberLabelSchema } from "~~/shared/blogMembers";
 import { pageIsPublic } from "~~/shared/model";
 import { requireAdmin } from "~~/server/utils/auth";
+import { refuseOnTrial } from "~~/server/utils/trialAdmins";
 import {
   blogGroupAdmin,
   changeBlogGroup,
@@ -61,6 +62,12 @@ export default defineEventHandler(
     const db = getFirestore(getApp(), "koryta-pl");
     const { data } = await requireBlogPost(db, id);
     const live = pageIsPublic(data);
+    if (live) {
+      await refuseOnTrial(
+        user,
+        "W okresie próbnym opublikowany wpis zmienia inny administrator.",
+      );
+    }
     const changed = await changeBlogGroup(
       db,
       user,
