@@ -5,7 +5,7 @@ back and prints, per collection, how many documents there are and the union of
 their top-level fields - so a benchmark can be built against what the export
 carries rather than against what the code hopes it carries.
 
-    uv run python src/scripts/snapshot_fields.py snapshot-2026-12-27
+    uv run koryta_snapshot_fields snapshots/2026-12-27
 
 `EXPECTED` names the fields a benchmark of the publication/rejection procedure
 needs, by collection. A plain string is required; a tuple is any-of, one of
@@ -127,7 +127,7 @@ def main(argv=None) -> None:
     for name in WANTED:
         path = present_files.get(name)
         if path is None:
-            print(f"\n=== {name} — BRAK PLIKU (zbiór nie wszedł do snapshotu) ===")
+            print(f"\n=== {name} — NO FILE (the export has no such collection) ===")
             problems += len(EXPECTED.get(name, [])) or 1
             continue
 
@@ -140,13 +140,13 @@ def main(argv=None) -> None:
         missing = gaps(name, fields)
         if missing:
             problems += len(missing)
-            print(f"  BRAKUJE: {', '.join(missing)}")
+            print(f"  MISSING: {', '.join(missing)}")
 
     extras = sorted(set(present_files) - set(WANTED))
     if extras:
-        print(f"\nPliki spoza listy: {', '.join(extras)}")
+        print(f"\nFiles outside the list: {', '.join(extras)}")
 
-    print(f"\nBrakujące pola łącznie: {problems}")
+    print(f"\nMissing fields in total: {problems}")
     if problems:
         raise SystemExit(1)
 

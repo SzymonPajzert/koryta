@@ -152,6 +152,13 @@ koryta_score_import = "jobs.score_import:main"
 koryta_nightly = "jobs.nightly:main"
 koryta_job_requests = "jobs.requests:main"
 set_auth_claims = "set_auth_claims:main"
+# The frozen benchmark's snapshots: `koryta_snapshot` reads one export,
+# `koryta_snapshot_range` walks a date range day by day, and the last two read
+# a fetched snapshot back without downloading anything.
+koryta_snapshot = "scripts.fetch_snapshot:main"
+koryta_snapshot_range = "scripts.fetch_snapshots:main"
+koryta_snapshot_fields = "scripts.snapshot_fields:main"
+koryta_snapshot_decisions = "scripts.snapshot_decisions:main"
 
 
 [build-system]
