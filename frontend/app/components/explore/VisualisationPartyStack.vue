@@ -298,8 +298,7 @@ const subtitle = computed(() => {
         )}`;
   return (
     "Ile osób z każdej partii było w danym miesiącu na stanowisku. " +
-    "Osobę z kilkoma partiami liczymy pod główną, " +
-    "a bez głównej dzielimy po równo. " +
+    "Osoby bez partii głównej dzielimy po równo. " +
     `${people(coverage.people)} i ${counted} na koryta.pl.`
   );
 });
