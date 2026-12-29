@@ -7,7 +7,7 @@ export default {
     "Osobie można teraz przypisać partię „Inne”, gdy znaleźliśmy jej powiązanie polityczne, ale nie z żadną z głównych partii. " +
     "Wszędzie, gdzie widać partię, „Inne” jest wyszarzone - bladoszary chip z szarym napisem, szara kropka na grafie - żeby nie wyglądało jak kolejna partia.",
   steps: [
-    "Na stronie dowolnej osoby kliknij „Zaproponuj zmianę” - na końcu listy „Przynależność partyjna” ma być „Inne”.",
+    "Na stronie dowolnej osoby kliknij „Zaproponuj zmianę” - na końcu listy „Partie: bezpośrednie powiązanie” ma być „Inne”.",
     "Otwórz tabelę z filtrem „Inne” - chip filtra nad tabelą ma być bladoszary z szarym napisem, a nie w kolorze którejś partii.",
   ],
   link: "/eksploruj/tabela?party=Inne",

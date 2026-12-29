@@ -85,7 +85,7 @@
               <v-select
                 v-model="editData.parties"
                 :items="parties"
-                label="Przynależność partyjna"
+                :label="`Partie: ${TAG_NAMES.own}`"
                 multiple
                 chips
                 clearable
@@ -94,7 +94,7 @@
               <v-select
                 v-model="editData.connectedParties"
                 :items="connectedOptions"
-                label="Powiązania z partiami"
+                :label="`Partie: ${TAG_NAMES.tie}`"
                 hint="Blade na stronie: przez rodzinę, szefa albo samo poparcie"
                 persistent-hint
                 multiple
@@ -290,6 +290,7 @@ import {
   partyFieldsFor,
   partyTags,
   statedPartyFields,
+  TAG_NAMES,
 } from "~~/shared/partyTags";
 import { companyCategories, isSector } from "~~/shared/companyCategories";
 import { isValidNip, isValidRegon } from "~~/shared/identifiers";

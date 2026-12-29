@@ -66,7 +66,7 @@ test.describe("Tabela side panel suggest changes", () => {
 
     // 6. Add a party: click the select, wait for the menu, then pick an item
     const partySelect = editDialog.locator(
-      '.v-select:has-text("Przynależność partyjna")',
+      '.v-select:has-text("Partie: bezpośrednie powiązanie")',
     );
     await partySelect.click();
 

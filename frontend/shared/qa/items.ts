@@ -136,6 +136,7 @@ export { default as model_ocenia_po_artykulach } from "./items/model-ocenia-po-a
 export { default as model_posada_w_miejscu_kandydowania } from "./items/model-posada-w-miejscu-kandydowania";
 export { default as my_contributions } from "./items/my-contributions";
 export { default as nazwisko_dwuczlonowe_z_lacznikiem } from "./items/nazwisko-dwuczlonowe-z-lacznikiem";
+export { default as nazwy_partii_w_formularzu } from "./items/nazwy-partii-w-formularzu";
 export { default as newsletter_bez_konta } from "./items/newsletter-bez-konta";
 export { default as newsletter_pytanie_przy_logowaniu } from "./items/newsletter-pytanie-przy-logowaniu";
 export { default as noc_dodaje_firmy_przed_osobami } from "./items/noc-dodaje-firmy-przed-osobami";

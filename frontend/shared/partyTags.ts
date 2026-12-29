@@ -8,6 +8,14 @@ export type TaggedPerson = PartyFields &
 /** What a pale tag somebody made by hand says of itself. */
 export const TIE_NOTE = "Powiązanie z partią, nie członkostwo";
 
+/** What the two kinds of tag are called, in the tag's menu and in the pencil's
+ * form (decision on 2026-12-29). A full one is a direct tie, a list the person
+ * stood on for one, and need not be a membership. */
+export const TAG_NAMES = {
+  own: "bezpośrednie powiązanie",
+  tie: "poparcie, relacja",
+};
+
 /** One party tag beside a person's name: full for a party of their own, pale
  * with a `tie` (decision on 2026-12-10). */
 export type PartyTag = { party: string; tie?: "backing" | "connected" };

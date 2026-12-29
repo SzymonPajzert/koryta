@@ -50,6 +50,7 @@
 
 <script setup lang="ts">
 import { mdiCheck } from "@mdi/js";
+import { TAG_NAMES } from "~~/shared/partyTags";
 
 const {
   party,
@@ -71,11 +72,11 @@ const emit = defineEmits<{
 }>();
 
 const choices = computed(() => [
-  { key: "own", tie: undefined, says: "bezpośrednie powiązanie", picked: !tie },
+  { key: "own", tie: undefined, says: TAG_NAMES.own, picked: !tie },
   {
     key: "tie",
     tie: tie ?? ("connected" as const),
-    says: "poparcie, relacja",
+    says: TAG_NAMES.tie,
     picked: !!tie,
   },
 ]);
