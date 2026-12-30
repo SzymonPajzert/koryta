@@ -49,15 +49,14 @@
           @click="trackGoal('cta:task', { task: 'kolejka', from: 'home-cta' })"
         />
         <v-btn
-          :prepend-icon="mdiMessageAlertOutline"
+          :prepend-icon="mdiAccountPlusOutline"
           variant="outlined"
           rounded="lg"
           height="44"
           class="text-none cta__btn cta__btn--quiet"
-          @click="openFeedback"
-        >
-          Zgłoś błąd<span class="cta__optional">&nbsp;albo pomysł</span>
-        </v-btn>
+          text="Dodaj osobę"
+          @click="addPerson"
+        />
         <v-btn
           :append-icon="mdiChevronRight"
           color="cta"
@@ -72,10 +71,8 @@
       </div>
     </div>
 
-    <!-- The account cost, said here rather than discovered at the other end
-         of the primary button: /eksploruj/nowe carries `middleware: "auth"`,
-         and this section used to sit under a page that promised the
-         opposite. -->
+    <!-- The account cost of both buttons above, said here rather than
+         discovered at the other end of them. -->
     <div class="cta__fine">
       <p class="cta__fine-item">
         <v-icon
@@ -84,8 +81,8 @@
           class="cta__fine-icon"
         />
         <span
-          >Sprawdzanie wymaga konta - założysz je w minutę. Błąd zgłosisz bez
-          konta.</span
+          >Sprawdzanie i dodawanie osób wymagają konta - założysz je w
+          minutę.</span
         >
       </p>
       <NuxtLink
@@ -159,22 +156,28 @@
     <div v-else class="cta__rail" aria-hidden="true">
       <v-icon :icon="mdiAccountSearchOutline" size="28" />
     </div>
+
+    <!-- Asks a signed-out reader to sign in before the form. -->
+    <DialogProposeEditNode
+      ref="proposeDialog"
+      create-type="person"
+      hide-activator
+    />
   </section>
 </template>
 
 <script setup lang="ts">
 import {
   mdiAccountCircleOutline,
+  mdiAccountPlusOutline,
   mdiAccountSearchOutline,
   mdiArrowRight,
   mdiChevronRight,
   mdiHeartOutline,
-  mdiMessageAlertOutline,
 } from "@mdi/js";
 import { useStats } from "~/composables/stats/useStats";
 import { useQueueTiers } from "~/composables/stats/useQueueTiers";
 import { queueTierLink } from "~~/shared/queueTiers";
-import { useFeedbackDialog } from "~/composables/feedbackDialog";
 import { trackGoal } from "~/composables/analytics";
 import { polishCountingGenitive, polishNumber } from "~/composables/polish";
 
@@ -300,10 +303,10 @@ const summary = computed(
     `do sprawdzenia: ${polishNumber(toCheck.value)}`,
 );
 
-const feedbackOpen = useFeedbackDialog();
-const openFeedback = () => {
-  trackGoal("cta:task", { task: "zglos", from: "home-cta" });
-  feedbackOpen.value = true;
+const proposeDialog = ref<{ open: () => void } | null>(null);
+const addPerson = () => {
+  trackGoal("cta:task", { task: "dodaj-osobe", from: "home-cta" });
+  proposeDialog.value?.open();
 };
 
 // Fires when the ask is scrolled into view, not on mount: on mount it would
@@ -752,12 +755,8 @@ onMounted(() => {
 }
 
 /* The tight width again: three buttons in 550px only fit at 14px, with the
-   second one saying just „Zgłoś błąd” and the third one's padding trimmed. */
+   third one's padding trimmed. */
 @media (min-width: 960px) and (max-width: 1279px) {
-  .cta__optional {
-    display: none;
-  }
-
   .cta__btn {
     font-size: 0.875rem;
   }

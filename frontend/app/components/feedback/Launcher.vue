@@ -25,8 +25,8 @@
 import { mdiMessageAlertOutline } from "@mdi/js";
 import { useFeedbackDialog } from "~/composables/feedbackDialog";
 
-// Shared, so „Zgłoś błąd albo pomysł” on the home call to action and
-// the card on /pomoc open this dialog rather than a second one of their own.
+// Shared, so the card on /pomoc opens this dialog rather than a second one of
+// its own.
 const open = useFeedbackDialog();
 </script>
 

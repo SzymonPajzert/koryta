@@ -12,9 +12,9 @@ export default {
     "do wyboru i przy każdej rzeczy pisze, czy trzeba konta.",
   steps: [
     "Otwórz stronę główną i przewiń do sekcji z paskiem postępu - nagłówek ma kończyć się słowami „do sprawdzenia”.",
-    "W sekcji ma być jeden wypełniony przycisk „Sprawdź pierwszą osobę”, a przy nim dwa mniej wyróżnione: „Zgłoś błąd albo pomysł” i „Inne sposoby pomocy”.",
+    "W sekcji ma być jeden wypełniony przycisk „Sprawdź pierwszą osobę”, a przy nim dwa mniej wyróżnione: „Dodaj osobę” i „Inne sposoby pomocy”.",
     "Kliknij „(i)” przy nagłówku - ma się pokazać wyjaśnienie, na czym polega sprawdzanie.",
-    "Kliknij „Zgłoś błąd albo pomysł” - ma się otworzyć to samo okno co po kliknięciu „Zgłoś” w prawym dolnym rogu.",
+    "Kliknij „Dodaj osobę” - ma się otworzyć okno dodawania osoby, a niezalogowanemu najpierw okno logowania.",
     "Kliknij „Inne sposoby pomocy” - na stronie „Jak możesz pomóc” sześć kafelków ma być widoczne bez przewijania.",
     "Kliknij kafelek „Mam minutę” - strona ma przewinąć się do sekcji, w której każda karta ma plakietkę „bez konta”.",
     "W sekcji „Wiesz coś, czego my nie wiemy” kliknij „Dopisz brakującą osobę albo spółkę” - ma się otworzyć okno dodawania osoby.",

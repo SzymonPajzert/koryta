@@ -1,4 +1,5 @@
-import { describe, it, expect } from "vitest";
+import type { SetupContext } from "vue";
+import { describe, it, expect, vi } from "vitest";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
 import CallToAction from "../../../app/components/card/CallToAction.vue";
@@ -168,15 +169,27 @@ describe("CardCallToAction", () => {
     }
   });
 
-  it("opens the dialog the „Zgłoś” button already mounted", async () => {
-    const wrapper = await mount();
+  it("opens the form for a new person", async () => {
+    const open = vi.fn();
+    const wrapper = await mountSuspended(CallToAction, {
+      global: {
+        stubs: {
+          DialogProposeEditNode: {
+            props: ["createType", "hideActivator"],
+            setup: (_: unknown, { expose }: SetupContext) => expose({ open }),
+            template: `<i data-propose :data-type="createType" />`,
+          },
+        },
+      },
+    });
 
-    const report = wrapper
+    expect(wrapper.get("[data-propose]").attributes("data-type")).toBe(
+      "person",
+    );
+    const add = wrapper
       .findAll("button")
-      .find((b) => b.text().includes("Zgłoś błąd"));
-    expect(report).toBeDefined();
-
-    // Not a link: it flips the shared state rather than navigating anywhere.
-    expect(report!.attributes("href")).toBeUndefined();
+      .find((b) => b.text() === "Dodaj osobę");
+    await add!.trigger("click");
+    expect(open).toHaveBeenCalledOnce();
   });
 });
