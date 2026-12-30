@@ -27,8 +27,10 @@ class Ended:
     name: str
     #: The last day of the mandate.
     day: str
-    #: Why it ended, worded as `scrapers.kbw.decisions.REASONS` words it.
-    reason: str
+    #: Why it ended, worded as `scrapers.kbw.decisions.REASONS` words it; None where
+    #: the source tells it by a point of the act, a judgement or a governor's order
+    #: alone, and what that means would speak against the holder.
+    reason: str | None
     source: str
     #: The code of the council or the town; a Sejm or Senate seat has none here.
     teryt: str | None = None
@@ -36,7 +38,6 @@ class Ended:
 
 RESIGNED = "zrzeczenie się mandatu"
 DEATH = "śmierć"
-INELIGIBLE = "utrata prawa wybieralności"
 RECALLED = "odwołanie w referendum"
 EUROPARL = "wybór na posła do Parlamentu Europejskiego"
 SENATE = "wybór na senatora"
@@ -74,7 +75,7 @@ ENDED_SEATS: dict[tuple[str, int], tuple[Ended, ...]] = {
         Ended("Witold Tomczak", "2004-06-16", EUROPARL, "M.P. 2004 nr 29 poz. 501"),
         Ended("Janusz Wojciechowski", "2004-06-16", EUROPARL, "M.P. 2004 nr 29 poz. 502"),
         Ended("Zbigniew Chrzanowski", "2004-09-13", RESIGNED, "M.P. 2004 nr 40 poz. 698"),
-        Ended("Ryszard Chodynicki", "2004-10-04", "złożenie niezgodnego z prawdą oświadczenia lustracyjnego", "M.P. 2004 nr 43 poz. 743"),
+        Ended("Ryszard Chodynicki", "2004-10-04", None, "M.P. 2004 nr 43 poz. 743"),
         Ended("Marek Olewiński", "2005-03-29", DEATH, "M.P. 2005 nr 21 poz. 312"),
     ),
     ("Sejm", 2005): (
@@ -98,8 +99,8 @@ ENDED_SEATS: dict[tuple[str, int], tuple[Ended, ...]] = {
         Ended("Barbara Bubula", "2007-09-26", "powołanie na członka Krajowej Rady Radiofonii i Telewizji", "M.P. 2007 nr 68 poz. 746"),
     ),
     ("Sejm", 2007): (
-        Ended("Adam Struzik", "2007-11-10", "niezłożenie oświadczenia o rezygnacji z zajmowanego stanowiska", "M.P. 2007 nr 86 poz. 926"),
-        Ended("Andrzej Łoś", "2007-11-10", "niezłożenie oświadczenia o rezygnacji z zajmowanego stanowiska", "M.P. 2007 nr 86 poz. 927"),
+        Ended("Adam Struzik", "2007-11-10", None, "M.P. 2007 nr 86 poz. 926"),
+        Ended("Andrzej Łoś", "2007-11-10", None, "M.P. 2007 nr 86 poz. 927"),
         Ended("Zyta Gilowska", "2008-01-14", RESIGNED, "M.P. 2008 nr 5 poz. 53"),
         Ended("Stanisław Zając", "2008-06-22", SENATE, "M.P. 2008 nr 51 poz. 456"),
         Ended("Aleksander Szczygło", "2009-01-15", RESIGNED, "M.P. 2009 nr 5 poz. 37"),
@@ -161,8 +162,8 @@ ENDED_SEATS: dict[tuple[str, int], tuple[Ended, ...]] = {
     ("Sejm", 2011): (
         Ended("Krzysztof Hetman", "2011-10-25", RESIGNED, "M.P. 2011 nr 100 poz. 1014"),
         Ended("Adam Jarubas", "2011-10-25", RESIGNED, "M.P. 2011 nr 100 poz. 1015"),
-        Ended("Dariusz Barski", "2011-10-27", "niezłożenie oświadczenia o rezygnacji z zajmowanego stanowiska", "M.P. 2011 nr 100 poz. 1016"),
-        Ended("Bogdan Święczkowski", "2011-10-27", "niezłożenie oświadczenia o rezygnacji z zajmowanego stanowiska", "M.P. 2011 nr 100 poz. 1017"),
+        Ended("Dariusz Barski", "2011-10-27", None, "M.P. 2011 nr 100 poz. 1016"),
+        Ended("Bogdan Święczkowski", "2011-10-27", None, "M.P. 2011 nr 100 poz. 1017"),
         Ended("Małgorzata Chomycz", "2011-12-12", "powołanie na wojewodę", "M.P. 2011 nr 115 poz. 1158"),
         Ended("Sławomir Rybicki", "2012-01-17", "powołanie na sekretarza stanu w Kancelarii Prezydenta RP", "M.P. 2012 poz. 33"),
         Ended("Aleksander Grad", "2012-06-30", RESIGNED, "M.P. 2012 poz. 502"),
@@ -284,8 +285,8 @@ ENDED_SEATS: dict[tuple[str, int], tuple[Ended, ...]] = {
     ),
     ("Sejm", 2023): (
         Ended("Artur Soboń", "2023-12-06", "powołanie na członka zarządu Narodowego Banku Polskiego", "M.P. 2023 poz. 1406"),
-        Ended("Mariusz Kamiński", "2023-12-20", INELIGIBLE, "M.P. 2024 poz. 15"),
-        Ended("Maciej Wąsik", "2023-12-20", INELIGIBLE, "M.P. 2024 poz. 526"),
+        Ended("Mariusz Kamiński", "2023-12-20", None, "M.P. 2024 poz. 15"),
+        Ended("Maciej Wąsik", "2023-12-20", None, "M.P. 2024 poz. 526"),
         Ended("Krzysztof Brejza", "2024-01-05", "objęcie mandatu posła do Parlamentu Europejskiego", "M.P. 2024 poz. 45"),
         Ended("Rajmund Miller", "2024-03-27", DEATH, "M.P. 2024 poz. 259"),
         Ended("Grzegorz Rusiecki", "2024-04-10", MAYOR_CITY, "M.P. 2024 poz. 300"),
@@ -366,7 +367,7 @@ ENDED_SEATS: dict[tuple[str, int], tuple[Ended, ...]] = {
     ),
     ("Burmistrz", 2018): (
         Ended("Jacek Graczyk", "2020-10-21", DEATH, "https://slupsk.kbw.gov.pl/uploaded_files/1603985032_stwierdzenie-wygasniecia-mandatu.pdf", "221201"),
-        Ended("Krzysztof Swat", "2022-04-28", INELIGIBLE, "https://gdansk.kbw.gov.pl/uploaded_files/1653982344_stwierdzenie-wygasniecia-mandatu.pdf", "221001"),
+        Ended("Krzysztof Swat", "2022-04-28", None, "https://gdansk.kbw.gov.pl/uploaded_files/1653982344_stwierdzenie-wygasniecia-mandatu.pdf", "221001"),
     ),
     ("Burmistrz", 2024): (
         Ended("Artur Ławniczak", "2025-12-31", RESIGNED, "https://sieradz.kbw.gov.pl/uploaded_files/1770099664_postanowienie-1-2026-kw-i-wygasniecie-burmistrz-szadek.pdf", "101902"),
@@ -376,7 +377,7 @@ ENDED_SEATS: dict[tuple[str, int], tuple[Ended, ...]] = {
     ),
     ("Wójt", 2018): (
         Ended("Szymon Łytek", "2020-06-06", DEATH, "https://edziennik.malopolska.uw.gov.pl/WDU_K/2020/4054/akt.pdf", "120601"),
-        Ended("Henryk Skwarło", "2020-11-26", INELIGIBLE, "https://slupsk.kbw.gov.pl/uploaded_files/1606956564_stwierdzenie-wygasniecia-mandatu-1.pdf", "221510"),
+        Ended("Henryk Skwarło", "2020-11-26", None, "https://slupsk.kbw.gov.pl/uploaded_files/1606956564_stwierdzenie-wygasniecia-mandatu-1.pdf", "221510"),
         Ended("Tomasz Hapunowicz", "2021-06-23", RESIGNED, "https://siedlce.kbw.gov.pl/uploaded_files/1627327805_1627390060_1624533853-1624489031-postan-wygaszenie-mandatu-wo.pdf", "142613"),
         Ended("Ryszard Wittke", "2021-06-25", DEATH, "https://slupsk.kbw.gov.pl/uploaded_files/1624923263_postanowienie-nr-129-2021-komisarza-wyborczego-w-slupsku-i-z-dn-28-czerwca-2021-r-w-sprawie-stwierdzenia-wygasniecia-mandatu-wojta.pdf", "220804"),
         Ended("Sylwester Ziemkiewicz", "2021-09-23", RESIGNED, "https://plock.kbw.gov.pl/uploaded_files/1632775255_1632726228postan-radzanowo-wygasn-wojta.pdf", "141910"),
@@ -393,9 +394,10 @@ ENDED_SEATS: dict[tuple[str, int], tuple[Ended, ...]] = {
         Ended("Janusz Oś", "2017-12-05", RESIGNED, "https://edziennik.lublin.uw.gov.pl/WDU_L/2017/5013/akt.pdf", "062000"),
     ),
     ("Rada powiatu", 2018): (
-        # The day the court's judgement on the governor's order was final.
-        Ended("Adam Pacholik", "2020-03-10", "zarządzenie zastępcze wojewody", "https://szczecin.kbw.gov.pl/wybory-i-referenda/wybory-samorzadowe-i-referenda-lokalne/wybory-i-referenda-w-toku-kadencji/kadencja-2018-2024/zmiany-w-skladach/zmiana-w-skladzie-osobowym-rady-powiatu-w-policach", "321100"),
+        # The first and the last of these: the day the court's judgement on the governor's order was final.
+        Ended("Adam Pacholik", "2020-03-10", None, "https://szczecin.kbw.gov.pl/wybory-i-referenda/wybory-samorzadowe-i-referenda-lokalne/wybory-i-referenda-w-toku-kadencji/kadencja-2018-2024/zmiany-w-skladach/zmiana-w-skladzie-osobowym-rady-powiatu-w-policach", "321100"),
         Ended("Adam Myrda", "2022-03-26", DEATH, "https://edzienniki.duw.pl/WDU_D/2022/1734/akt.pdf", "021100"),
+        Ended("Jarosław Ejsmont", "2023-01-31", None, "https://biala-podlaska.kbw.gov.pl/uploaded_files/1680748577_odpis-wyroku-nsa-9401765-9630925.pdf", "061500"),
     ),
     ("Rada miasta", 2014): (
         Ended("Tomasz Soliński", "2014-12-01", RESIGNED, "https://krosno.kbw.gov.pl/uploaded_files/1484813396_Postanowienie_Komisarza_Wyborczego_w_Krosnie_Nr_54_z_dnia_1-12-2014_rpdf.pdf", "186101"),

@@ -133,6 +133,12 @@ def test_an_end_read_by_hand_covers_both_rounds_and_comes_before_kbws():
     assert ends_after(rounds, seats, kbw) == [("2020-06-06", "śmierć")] * 2
 
 
+def test_an_end_read_by_hand_without_a_reason_has_its_day_alone():
+    seats = {("Sejm", 2019): (Ended("Jan Modrzew", "2020-11-27", None, "M.P."),)}
+    runs = [run("MODRZEW Jan Grzegorz", "sejmu", 2019)]
+    assert ends_after(runs, seats) == [("2020-11-27", None)]
+
+
 def test_an_end_read_by_hand_that_fits_no_one_seat_is_left_out(capsys):
     seats = {("Senat", 2023): (Ended("Jan Modrzew", "2024-04-22", "śmierć", "M.P."),)}
     namesakes = [

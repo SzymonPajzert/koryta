@@ -25,7 +25,8 @@ def test_every_end_has_its_source_and_a_day_of_its_term():
         )
         for end in ends:
             assert vote < date.fromisoformat(end.day) <= last_day, end
-            assert end.reason and end.source.startswith(("M.P. ", "https://")), end
+            assert end.reason != "", end
+            assert end.source.startswith(("M.P. ", "https://")), end
             assert (end.teryt is None) == (office in NATIONAL), end
 
 
