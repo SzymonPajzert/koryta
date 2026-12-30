@@ -105,6 +105,22 @@ def test_the_cap_defers_rather_than_drops_and_a_file_hint_wins():
     assert the_plan.deferred == 1
 
 
+def test_a_file_that_says_s_asks_it_for_a_body_held_from_p():
+    candidates = [plan.Candidate(k, "f", hint="S") for k in (A, B, C)]
+    held = {
+        A: stored(A, "2026-09-14"),  # P's, and nothing has changed since
+        B: stored(B, "2026-09-14", register="S"),
+        C: stored(C, TODAY),  # P's, fetched today
+    }
+
+    the_plan = plan.select(candidates, held, {}, {}, TODAY, limit=10)
+
+    assert [(a.krs, a.registers, a.refresh) for a in the_plan.asks] == [
+        (A, ("S", "P"), True)
+    ]
+    assert (the_plan.held, the_plan.fetched_today) == (1, 1)
+
+
 def test_the_graph_puts_its_public_companies_first():
     companies = pd.DataFrame(
         {"krs": ["31", A, C, "31"], "is_public": [False, True, None, False]}

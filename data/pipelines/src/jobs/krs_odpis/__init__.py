@@ -21,7 +21,8 @@ with the register entries that began and ended each seat, and
 
 - `search` is the signed client for the service behind the register's search
   page, which serves the odpis unmasked;
-- `store` files each document in the crawl bucket before anything parses it;
+- `store` files each document in the crawl bucket as it came, from the
+  register that has the body now;
 - `plan` decides which companies are asked, and in which register first;
 - `crawl` asks, politely, and stops when the service tires;
 - `log` keeps the run record in the shared cache.
@@ -33,7 +34,8 @@ job; or the KRS numbers in a file; or, with ``--graph``, every company in
 odpis. ``--changed-since`` keeps only those the bulletin names on or after a
 day, which is the weekly refresh: the register's entries are in the odpis the
 day they are made, where rejestr.io's lag them. An odpis already on file is
-asked for again only when the bulletin names the entry since. ``--overdue``
+asked for again only when the bulletin names the entry since, or when the file
+of KRS numbers says S of a body whose odpis is P's. ``--overdue``
 then adds up to so many of the companies an earlier run owes an answer, the
 longest waiting first: the last try got none, or no run asked while the entry
 was new, and the odpis on file is still the one from before it. ``--queue``
