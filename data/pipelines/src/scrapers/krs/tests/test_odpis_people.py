@@ -405,18 +405,60 @@ def test_an_odpis_of_a_company_struck_off_one_register_stands_in_for_nobody():
     ]
 
 
+LEFT_BUSINESS = "WYKREŚLENIE Z REJESTRU PRZEDSIĘBIORCÓW"
+IN_BUSINESS = "REJESTRACJA W REJESTRZE PRZEDSIĘBIORCÓW"
+CHANGED = "ZMIANA DANYCH W REJESTRZE"
+
+
+def listed(krs, register, *descriptions):
+    """The list of entries at the head of one odpis, as `KrsOdpisEntries` has it."""
+    return [
+        {"krs": krs, "register": register, "number": str(n), "description": what}
+        for n, what in enumerate(descriptions, 1)
+    ]
+
+
 def test_leaving_one_register_is_told_apart_from_leaving_the_krs():
     entries = pd.DataFrame(
-        {
-            "krs": [A, B, C],
-            "description": [
-                "WYKREŚLENIE Z REJESTRU PRZEDSIĘBIORCÓW",
-                "WYKREŚLENIE Z KRAJOWEGO REJESTRU SĄDOWEGO",
-                "ZMIANA DANYCH W REJESTRZE",
-            ],
-        }
+        [
+            *listed(A, "P", LEFT_BUSINESS),
+            *listed(B, "P", "WYKREŚLENIE Z KRAJOWEGO REJESTRU SĄDOWEGO"),
+            *listed(C, "P", CHANGED),
+        ]
     )
     assert odpis_people.struck_off_one_register(entries) == {A}
+
+
+def test_the_odpis_of_the_register_a_body_lives_on_in_counts():
+    # The register of associations lists the same entries, the strike-off from
+    # the other one among them, and its seats run on past it.
+    entries = pd.DataFrame(
+        [
+            *listed(A, "S", IN_BUSINESS, LEFT_BUSINESS, CHANGED),
+            *listed(B, "P", IN_BUSINESS, LEFT_BUSINESS, CHANGED),
+        ]
+    )
+    assert odpis_people.struck_off_one_register(entries) == {B}
+
+
+def test_a_body_struck_off_the_krs_since_is_not_set_aside():
+    # Its odpis runs on past the day it left the register, to the last one.
+    gone = "WYKREŚLENIE Z KRAJOWEGO REJESTRU SĄDOWEGO"
+    entries = pd.DataFrame(listed(A, "P", LEFT_BUSINESS, CHANGED, gone))
+    assert odpis_people.struck_off_one_register(entries) == set()
+
+
+def test_a_body_entered_among_the_entrepreneurs_again_is_not_set_aside():
+    twelve = [CHANGED] * 9 + [LEFT_BUSINESS, CHANGED, IN_BUSINESS]
+    entries = pd.DataFrame(
+        [
+            *listed(A, "P", *twelve),
+            *listed(B, "P", LEFT_BUSINESS, IN_BUSINESS, LEFT_BUSINESS),
+        ]
+    )
+    # By the entry's number, not by its text: 12 comes after 10.
+    shuffled = entries.sort_values("number", ascending=False)
+    assert odpis_people.struck_off_one_register(shuffled) == {B}
 
 
 def test_rows_written_before_the_crawl_day_was_recorded_lose_to_the_odpis():
