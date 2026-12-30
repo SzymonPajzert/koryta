@@ -1,9 +1,11 @@
 import { describe, it, expect, vi } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
+import { flushPromises } from "@vue/test-utils";
 import { nextTick, ref, type Ref } from "vue";
 import ArticleDetailView from "../../../app/components/article/DetailView.vue";
+import MentionChips from "../../../app/components/article/MentionChips.vue";
 import GraphSection from "../../../app/components/graph/Section.vue";
-import { authFetch } from "~/composables/auth";
+import { authFetch, authRequest, useAuthState } from "~/composables/auth";
 import type { ArticleRelation } from "../../../server/api/articles/[id]/relations.get";
 
 vi.mock("~/composables/auth", () => ({
@@ -126,5 +128,49 @@ describe("an article's graph", () => {
     await name(60);
     expect(section().exists()).toBe(true);
     expect(drawn()).toBe(false);
+  });
+});
+
+describe("taking a mention off", () => {
+  it("asks once for two quick clicks, and says that it waits", async () => {
+    vi.mocked(useAuthState).mockReturnValueOnce({
+      user: ref({ uid: "reader" }),
+      isAdmin: ref(false),
+    } as never);
+    const relations = ref({ topics: [], mentions: mentioned(1) });
+    vi.mocked(authFetch).mockImplementation(((url: string) => ({
+      data: url.includes("/relations")
+        ? relations
+        : ref(url.includes("byReference") ? { edges: [] } : { node: ARTICLE }),
+      status: ref("success"),
+      refresh: vi.fn(),
+    })) as never);
+    let answer = (_changed: unknown) => {};
+    vi.mocked(authRequest).mockImplementation(
+      () => new Promise((resolve) => (answer = resolve)) as never,
+    );
+    const page = await mountSuspended(ArticleDetailView, {
+      props: { nodeId: "a" },
+      shallow: true,
+      global: {
+        renderStubDefaultSlot: true,
+        stubs: {
+          ArticleMentionChips: MentionChips,
+          VChip: false,
+          VIcon: false,
+        },
+      },
+    });
+
+    const remove = page.get('[data-testid="article-mention-remove"]');
+    await remove.trigger("click");
+    await remove.trigger("click");
+    expect(authRequest).toHaveBeenCalledOnce();
+
+    answer({ mentions: [], awaitingRemoval: ["p0"] });
+    await flushPromises();
+    expect(page.get('[data-testid="article-mention-notice"]').text()).toBe(
+      "Usunięcie czeka na administratora.",
+    );
   });
 });

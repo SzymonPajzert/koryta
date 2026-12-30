@@ -139,6 +139,35 @@ describe("api/revisions/pendingEdges", () => {
     expect(item!.automatic).toBe(true);
   });
 
+  it("names the sources a proposal takes off, of those there now", async () => {
+    mockGet.mockResolvedValue({
+      empty: false,
+      docs: [
+        revisionDoc(
+          "proposal-1",
+          { ...storedEdge, references: [] },
+          { sources_off: ["article-1", "taken-off-since"] },
+        ),
+      ],
+    });
+    mockGetAll
+      .mockResolvedValueOnce([
+        docFor("edge-1", {
+          ...storedEdge,
+          references: ["article-1", "added-since"],
+        }),
+      ])
+      .mockResolvedValueOnce([
+        docFor("article-1", { name: "Nowy zarząd", type: "article" }),
+      ]);
+
+    const { revisions } = await handler({} as never);
+
+    expect(revisions[0]!.changes).toEqual([
+      { field: "references", from: ["Nowy zarząd"], to: null },
+    ]);
+  });
+
   it("drops a proposal whose edge has been deleted since", async () => {
     // Reviewing a change to a document that is gone is worse than not showing
     // it at all.

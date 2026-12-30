@@ -139,6 +139,16 @@
         >
           {{ topicError }}
         </v-alert>
+        <v-alert
+          v-if="topicNotice"
+          type="info"
+          variant="tonal"
+          density="compact"
+          class="mt-2"
+          data-testid="article-topic-notice"
+        >
+          {{ topicNotice }}
+        </v-alert>
 
         <!-- 3. What the extractor made of it -->
         <v-divider class="my-4" />
@@ -232,6 +242,16 @@
           >
             {{ mentionError }}
           </v-alert>
+          <v-alert
+            v-if="mentionNotice"
+            type="info"
+            variant="tonal"
+            density="compact"
+            class="mt-2"
+            data-testid="article-mention-notice"
+          >
+            {{ mentionNotice }}
+          </v-alert>
         </template>
 
         <!-- 5. What rests on it, and adding to that -->
@@ -275,6 +295,16 @@
             :removing="detaching"
             @detach="detachSource"
           />
+          <v-alert
+            v-if="sourceNotice"
+            type="info"
+            variant="tonal"
+            density="compact"
+            class="mt-2"
+            data-testid="article-source-notice"
+          >
+            {{ sourceNotice }}
+          </v-alert>
         </div>
 
         <ArticleAddSourcedEdgeDialog
@@ -383,6 +413,8 @@ import type {
   ArticleRelations,
 } from "~~/server/api/articles/[id]/relations.get";
 import type { SourcedEdge } from "~~/server/api/edges/byReference.get";
+import type { EdgeSourcesChanged } from "~~/server/api/edges/[id]/references.post";
+import { REMOVAL_AWAITS } from "~/utils/removalAwaits";
 import CommentsSection from "@/components/comment/CommentsSection.vue";
 
 const props = defineProps<{ nodeId: string }>();
@@ -599,15 +631,23 @@ const graphSettled = ref(false);
 
 const savingTopics = ref(false);
 const topicError = ref<string | null>(null);
+const topicNotice = ref<string | null>(null);
+
+/** What to say after a change that may have left a removal waiting. */
+const noticeOf = ({ awaitingRemoval }: { awaitingRemoval: string[] }) =>
+  awaitingRemoval.length ? REMOVAL_AWAITS : null;
 
 async function changeTopics(body: { add?: string[]; remove?: string[] }) {
   savingTopics.value = true;
   topicError.value = null;
+  topicNotice.value = null;
   try {
-    await authRequest(`/api/articles/${nodeId}/topics`, {
-      method: "POST",
-      body,
-    });
+    topicNotice.value = noticeOf(
+      await authRequest<{ awaitingRemoval: string[] }>(
+        `/api/articles/${nodeId}/topics`,
+        { method: "POST", body },
+      ),
+    );
     await refreshRelations();
   } catch (e: unknown) {
     const data = (e as { data?: { message?: string } } | null)?.data;
@@ -622,6 +662,7 @@ async function changeTopics(body: { add?: string[]; remove?: string[] }) {
 
 const savingMentions = ref(false);
 const mentionError = ref<string | null>(null);
+const mentionNotice = ref<string | null>(null);
 
 /** Records who the article names, or takes a name off it.
  *
@@ -631,11 +672,14 @@ const mentionError = ref<string | null>(null);
 async function changeMentions(body: { add?: string[]; remove?: string[] }) {
   savingMentions.value = true;
   mentionError.value = null;
+  mentionNotice.value = null;
   try {
-    await authRequest(`/api/articles/${nodeId}/mentions`, {
-      method: "POST",
-      body,
-    });
+    mentionNotice.value = noticeOf(
+      await authRequest<{ awaitingRemoval: string[] }>(
+        `/api/articles/${nodeId}/mentions`,
+        { method: "POST", body },
+      ),
+    );
     await refreshRelations();
   } catch (e: unknown) {
     const data = (e as { data?: { message?: string } } | null)?.data;
@@ -702,13 +746,17 @@ function openCiteExisting() {
 }
 
 const detaching = ref<string | null>(null);
+const sourceNotice = ref<string | null>(null);
 async function detachSource(edge: SourcedEdge) {
   detaching.value = edge.id;
+  sourceNotice.value = null;
   try {
-    await authRequest(`/api/edges/${edge.id}/references`, {
-      method: "POST",
-      body: { remove: [nodeId] },
-    });
+    sourceNotice.value = noticeOf(
+      await authRequest<EdgeSourcesChanged>(
+        `/api/edges/${edge.id}/references`,
+        { method: "POST", body: { remove: [nodeId] } },
+      ),
+    );
     await refreshSourced();
   } finally {
     detaching.value = null;

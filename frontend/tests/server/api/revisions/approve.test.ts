@@ -173,6 +173,19 @@ describe("api/revisions/approve", () => {
     expect(result).toMatchObject({ id: "node-1", collection: "nodes" });
   });
 
+  it("removes a relation whose other end is no longer published", async () => {
+    storeEdgeRevision(
+      { source: "a", target: "b", type: "mentions", deleted: true },
+      { source: "a", target: "b", type: "mentions", published: true },
+    );
+    stored["nodes/a"] = { name: "Artykuł", published: true };
+    stored["nodes/b"] = { name: "Osoba", published: false };
+
+    await handler({} as never);
+
+    expect(writtenTarget()).toMatchObject({ deleted: true });
+  });
+
   it("tells the author, and whether the page went live", async () => {
     // Approving does not publish, so "accepted" and "visible" are two different
     // answers and the message has to carry which one this was.

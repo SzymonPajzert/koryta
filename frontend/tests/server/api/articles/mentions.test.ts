@@ -71,6 +71,10 @@ const mockDb = {
       writes.push({ path: ref.path, data });
       stored[ref.path] = data;
     }),
+    create: vi.fn((ref: { path: string }, data: Record<string, unknown>) => {
+      writes.push({ path: ref.path, data });
+      stored[ref.path] = data;
+    }),
     commit: vi.fn(async () => {}),
   })),
 };
@@ -90,13 +94,21 @@ vi.mock("firebase-admin/firestore", () => ({
 
 vi.mock("firebase-admin/app", () => ({ getApp: vi.fn() }));
 
+/** Who calls: a reader, unless a case says otherwise. */
+let caller: { uid: string; admin?: boolean } = { uid: "reader-uid" };
+let onTrial = false;
 vi.mock("../../../../server/utils/auth", () => ({
-  getUser: vi.fn().mockResolvedValue({ uid: "reader-uid" }),
+  getUser: vi.fn(async () => caller),
+}));
+vi.mock("../../../../server/utils/contributors", () => ({
+  isEstablishedAdmin: vi.fn(async () => !onTrial),
 }));
 
 vi.mock("../../../../server/utils/audit", () => ({
   recordAudit: vi.fn(),
 }));
+
+const ADMIN = { uid: "admin-uid", admin: true };
 
 let body: Record<string, unknown> = {};
 
@@ -117,6 +129,8 @@ const mentionWrites = () =>
 describe("POST /api/articles/[id]/mentions", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    caller = { uid: "reader-uid" };
+    onTrial = false;
     generated = 0;
     writes = [];
     body = {};
@@ -183,6 +197,7 @@ describe("POST /api/articles/[id]/mentions", () => {
       published: true,
     };
 
+    caller = ADMIN;
     body = { remove: ["person-1"] };
     await handler({} as never);
 
@@ -205,11 +220,81 @@ describe("POST /api/articles/[id]/mentions", () => {
       published: false,
     };
 
+    caller = ADMIN;
     body = { remove: ["person-1"] };
-    await handler({} as never);
+    const result = await handler({} as never);
 
     expect(stored["edges/from-pipeline"]).toMatchObject({ deleted: true });
     expect(stored["edges/from-reader"]).toMatchObject({ deleted: true });
+    expect(result).toEqual({ mentions: [], awaitingRemoval: [] });
+  });
+
+  describe("taking off a mention readers see", () => {
+    const live = {
+      source: "person-1",
+      target: "article-1",
+      type: "mentions",
+      published: true,
+      stats: { votes: { interesting: 3 } },
+    };
+    const proposals = () =>
+      Object.entries(stored).filter(([path]) =>
+        path.startsWith("revisions/proposal_"),
+      );
+
+    beforeEach(() => {
+      stored["edges/existing"] = { ...live };
+      body = { remove: ["person-1"] };
+    });
+
+    it("files a reader's removal and leaves the mention up", async () => {
+      const result = await handler({} as never);
+
+      expect(stored["edges/existing"]).toEqual(live);
+      expect(proposals()).toHaveLength(1);
+      expect(proposals()[0]![1]).toMatchObject({
+        node_id: "existing",
+        collection: "edges",
+        status: "pending",
+        update_user: "reader-uid",
+        update_automatic: false,
+        data: { source: "person-1", target: "article-1", deleted: true },
+      });
+      expect(result).toEqual({
+        mentions: [{ edgeId: "existing", nodeId: "person-1", published: true }],
+        awaitingRemoval: ["person-1"],
+      });
+    });
+
+    it("files an administrator's on trial too", async () => {
+      caller = ADMIN;
+      onTrial = true;
+      await handler({} as never);
+
+      expect(stored["edges/existing"]).toEqual(live);
+      expect(proposals()).toHaveLength(1);
+    });
+
+    it("files one proposal for a reader who asks twice", async () => {
+      await handler({} as never);
+      const result = await handler({} as never);
+
+      expect(proposals()).toHaveLength(1);
+      expect(result.awaitingRemoval).toEqual(["person-1"]);
+    });
+
+    it("still takes a draft of the same mention off at once", async () => {
+      stored["edges/from-reader"] = {
+        source: "article-1",
+        target: "person-1",
+        type: "mentions",
+        published: false,
+      };
+      await handler({} as never);
+
+      expect(stored["edges/from-reader"]).toMatchObject({ deleted: true });
+      expect(stored["edges/existing"]).toEqual(live);
+    });
   });
 
   it("refuses to record a mention on something that is not an article", async () => {

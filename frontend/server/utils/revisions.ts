@@ -214,6 +214,40 @@ export function relationEnds(
   return ends;
 }
 
+/** Refuses to take away a relation that joins other pages now than when its
+ * removal was proposed: a split or a merge re-points one in place. */
+function assertRemovalMeansThisRelation(
+  stored: Record<string, unknown>,
+  removal: Record<string, unknown>,
+) {
+  for (const end of ["source", "target"]) {
+    if (!stored[end] || !removal[end] || stored[end] === removal[end]) continue;
+    throw createError({
+      statusCode: 409,
+      message: "Powiązanie łączy dziś inne strony niż wtedy, gdy to zgłoszono.",
+    });
+  }
+}
+
+/** The sources `revision` takes off, of the ones its relation rests on now.
+ * Undefined for a proposal that is not about taking sources off. */
+export function sourcesTakenOff(
+  revision: Partial<Revision>,
+  stored: Record<string, unknown>,
+): string[] | undefined {
+  if (!revision.sources_off) return undefined;
+  const now = Array.isArray(stored.references) ? stored.references : [];
+  return revision.sources_off.filter((source) => now.includes(source));
+}
+
+/** What a relation says once those sources are off it. */
+function withoutSources(stored: Record<string, unknown>, off: string[]) {
+  const said = withoutInternalFields(stored);
+  if (off.length === 0) return said;
+  const now = said.references as string[];
+  return { ...said, references: now.filter((ref) => !off.includes(ref)) };
+}
+
 /** The counters a node has to carry before anything can find it, for a node
  * whose counters nothing has computed yet.
  *
@@ -675,20 +709,35 @@ export function applyRevisionInBatch(
   // fields a document owns. A removal revision states `deleted` in its own data
   // and so still applies, but approving an ordinary edit no longer resurrects a
   // page somebody had removed.
+  const proposed = revision.data as Record<string, unknown>;
+  const removal = proposed.deleted === true;
+  const owned = nodeOwnedFields(stored);
+  if (removal) {
+    if (targetRef.parent.id === "edges")
+      assertRemovalMeansThisRelation(stored, proposed);
+    // The removal states both, and a stored `deleted: false` would undo it.
+    delete owned.deleted;
+    delete owned.delete_reason;
+  }
+  const off = target && sourcesTakenOff(revision, target);
+  const said = off ? withoutSources(stored, off) : proposed;
   const targetData: Record<string, unknown> = {
-    ...(revision.data as Record<string, unknown>),
-    ...nodeOwnedFields(stored),
+    ...said,
+    ...owned,
     ...(targetRef.parent.id === "edges"
       ? relationEnds(stored, revision.data)
       : {}),
     revision_id: revisionRef,
   };
 
-  const removal = (revision.data as { deleted?: unknown }).deleted === true;
   if (!removal) {
     // Against what would be written rather than the revision alone, which says
-    // nothing of the fields carried across above.
-    const erased = erasedFields(withoutInternalFields(stored), targetData);
+    // nothing of the fields carried across above. The sources a proposal takes
+    // off are what it asks for, and what the reviewer was shown.
+    const erased = erasedFields(
+      withoutInternalFields(stored),
+      targetData,
+    ).filter(({ field }) => !(off && field === "references"));
     if (erased.some(({ field }) => !overwriteNewer.includes(field)))
       throw erasedFieldsRefusal(erased);
   }
@@ -709,6 +758,8 @@ export function applyRevisionInBatch(
     batch.set(targetRef, next);
   }
   batch.update(revisionRef, {
+    // From now on a revision like any other: what the relation says.
+    ...(off ? { data: said, sources_off: FieldValue.delete() } : {}),
     status: "approved",
     review_user: user.uid,
     review_time: timestamp,
@@ -911,6 +962,8 @@ export async function proposeRevisionTransaction(
     /** What makes two proposals the same one, when the content is a poorer
      * answer than the caller's. See `proposalId`. */
     key?: string;
+    /** See `Revision.sources_off`. */
+    sourcesOff?: string[];
   } = {},
 ): Promise<ProposalResult> {
   const automatic = options.automatic === true;
@@ -954,6 +1007,7 @@ export async function proposeRevisionTransaction(
   };
   // Unconditionally, for the reason given in `createRevisionTransaction`.
   revision.update_automatic = automatic;
+  if (options.sourcesOff) revision.sources_off = options.sourcesOff;
 
   for (const other of waiting) {
     if (other.id === revisionRef.id) continue;

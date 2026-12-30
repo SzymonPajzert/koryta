@@ -13,7 +13,11 @@ import {
   type NodeType,
 } from "~~/shared/model";
 import { normalizeUpdateTime } from "~~/shared/revisions";
-import { revisionChanges } from "~~/shared/revisionChanges";
+import {
+  revisionChanges,
+  revisionFieldLabel,
+  type RevisionChange,
+} from "~~/shared/revisionChanges";
 import {
   MAX_INLINE_CHANGES,
   relationSubject,
@@ -22,7 +26,10 @@ import {
   type ProposalKind,
   type ProposalSubject,
 } from "~~/shared/proposals";
-import { withoutInternalFields } from "~~/server/utils/revisions";
+import {
+  sourcesTakenOff,
+  withoutInternalFields,
+} from "~~/server/utils/revisions";
 
 /** `getUsers` takes at most 100 identifiers per call. */
 const AUTH_LOOKUP_CHUNK = 100;
@@ -234,6 +241,8 @@ async function readEdgeEndpoints(
       const node = stringField(proposed, end) ?? stringField(stored, end);
       if (node) wanted.add(node);
     }
+    for (const source of sourcesTakenOff(revision, stored) ?? [])
+      wanted.add(source);
   }
 
   const ids = [...wanted];
@@ -309,11 +318,14 @@ function describeOne(
   const approved = approvedId ? ctx.approved.get(approvedId) : undefined;
 
   const proposed = (revision.data ?? {}) as Record<string, unknown>;
-  const kind = proposalKind(proposed, approvedId);
+  const off = sourcesTakenOff(revision, target?.data ?? {});
+  const kind = off ? "edit" : proposalKind(proposed, approvedId);
   const changes =
     kind === "removal"
       ? []
-      : revisionChanges(proposed, baselineFor(doc.id, target, approved));
+      : off
+        ? sourcesOffChange(off, ctx.endpoints)
+        : revisionChanges(proposed, baselineFor(doc.id, target, approved));
 
   const { status, derived } = resolveProposalStatus({
     id: doc.id,
@@ -363,12 +375,31 @@ function describeOne(
     reviewUser: ctx.authors
       ? (stringField(revision, "review_user") ?? null)
       : null,
-    stale: isStale(doc.id, updateTime, approvedId, approved),
+    stale: !off && isStale(doc.id, updateTime, approvedId, approved),
     subject:
       collection === "edges"
         ? edgeSubject(targetId, name, ends)
         : { id: targetId, name, type, path, published },
   };
+}
+
+/** The sources a proposal takes off, by name. They are measured against the
+ * relation as it is, which gains sources without an approval, and not against
+ * what was last approved. */
+function sourcesOffChange(
+  off: string[],
+  endpoints: Map<string, EndpointInfo>,
+): RevisionChange[] {
+  if (off.length === 0) return [];
+  const names = off.map((id) => endpoints.get(id)?.name || id);
+  return [
+    {
+      field: "references",
+      label: revisionFieldLabel("references"),
+      from: names.join(", "),
+      to: "",
+    },
+  ];
 }
 
 /** What a relation is about, by the rule on `ProposalSubject`. */

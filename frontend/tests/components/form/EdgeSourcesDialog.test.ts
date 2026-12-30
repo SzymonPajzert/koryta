@@ -99,7 +99,7 @@ describe("EdgeSourcesDialog", () => {
     document.body.innerHTML = "";
     mockAuthRequest.mockImplementation(async (_url: string, options) =>
       options?.method === "POST"
-        ? { id: "edge-1", references: [] }
+        ? { id: "edge-1", references: [], awaitingRemoval: [] }
         : { id: "edge-1", sources: [zet] },
     );
   });
@@ -155,6 +155,29 @@ describe("EdgeSourcesDialog", () => {
       { method: "POST", body: { remove: ["article-1"] } },
     ]);
     expect(wrapper.emitted("changed")).toHaveLength(1);
+    expect(byTestId("edge-sources-notice")).toBeNull();
+  });
+
+  it("says so when the source waits for an administrator", async () => {
+    mockAuthRequest.mockImplementation(async (_url: string, options) =>
+      options?.method === "POST"
+        ? {
+            id: "edge-1",
+            references: ["article-1"],
+            awaitingRemoval: ["article-1"],
+          }
+        : { id: "edge-1", sources: [zet] },
+    );
+    mountDialog();
+    await flushPromises();
+
+    byTestId("edge-sources-detach-article-1")!.click();
+    await flushPromises();
+
+    expect(byTestId("edge-sources-notice")?.textContent).toContain(
+      "Usunięcie czeka na administratora.",
+    );
+    expect(document.body.textContent).toContain("Zet o spółce");
   });
 
   it("keeps the rejected write on screen instead of a blank dialog", async () => {

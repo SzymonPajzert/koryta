@@ -13,6 +13,6 @@ import { changeArticleEdges, MENTIONS } from "~~/server/utils/articleEdges";
  * note's source writes the same relation and the two must agree on it.
  */
 export default defineEventHandler(async (event) => {
-  const mentions = await changeArticleEdges(event, MENTIONS);
-  return { mentions };
+  const { edges, awaitingRemoval } = await changeArticleEdges(event, MENTIONS);
+  return { mentions: edges, awaitingRemoval };
 });

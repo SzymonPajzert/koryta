@@ -39,7 +39,7 @@
           size="small"
           class="ml-1"
           data-testid="article-topic-remove"
-          @click.prevent.stop="emit('remove', topic)"
+          @click.prevent.stop="saving || emit('remove', topic)"
         />
       </template>
     </v-chip>
