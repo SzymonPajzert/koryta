@@ -13,6 +13,9 @@ candidacies of those. Of a council's file, a page goes for a candidacy only
 when the name read on it is the candidate's: one page of such a file holds a
 stranger's declaration more often than not. The same holds for a file the links
 named the candidate in by surname alone: it is a relative's as often as theirs.
+Where OCR could not make that name out, a date inside every PKW window of the
+candidate's does for it. The page's own birth date is not asked: the list leaves
+it out, so that a declaration can speak against it (decision on 2026-10-29).
 
 What was sent is kept in `bip_decl_sent` as a hash, so a run sends what is new
 or changed since the last: a candidacy whose search moved on, a crop cut again.
@@ -48,6 +51,7 @@ from jobs.bip_declarations.reading import (
     in_windows,
     name_matches,
     name_tokens,
+    names_another,
 )
 from scrapers.stores import (
     BipDeclarationStore,
@@ -159,42 +163,87 @@ def _by_first_name(file: _File) -> bool:
     return any(link.first_name for link in file.links if link.named)
 
 
+def _given_names(row: PersonRow) -> set[str]:
+    """The words of a candidate's given names, the middle one too, and as OCR
+    reads them more often than not where they have an "ł": "Pawet"."""
+    names = f"{row.first_name} {row.person.get('middle_name') or ''}"
+    return {*name_tokens(names), *name_tokens(re.sub("[łŁ]", "t", names))}
+
+
+def _named(name: str, row: PersonRow, given_names: set[str]) -> bool:
+    """Whether the name read on a page is this candidate's. Their own middle
+    name may come first: OCR takes a line's words out of order."""
+    others = given_names - _given_names(row)
+    return name_matches(name, row.first_name, row.last_name, others)
+
+
+def _dated(
+    crop: DeclarationCropRow, rows: list[PersonRow], given_names: set[str]
+) -> bool:
+    """Whether the date read on a page is that of the person `rows` are the
+    candidacies of: inside every PKW window, with nobody else's name on the
+    page. A wife's or a husband's date is inside often enough to ask."""
+    row = rows[0]
+    others = given_names - _given_names(row)
+    return _in_pkw_windows(crop, rows)[1] == "yes" and not names_another(
+        crop.name, row.first_name, row.last_name, others
+    )
+
+
 def _served(
-    file: _File, crop: DeclarationCropRow | None, people: dict[str, PersonRow]
+    file: _File,
+    crop: DeclarationCropRow,
+    people: dict[str, PersonRow],
+    given_names: set[str],
 ) -> tuple[list[str], bool, bool | None]:
     """The candidacies a page serves, whether a link named them, and whether the
     name read on the page is theirs (None when nothing was read).
 
     One person's file serves the candidacies its links named; when no link gave
-    their first name, only on a page where the name read is theirs. A council's
-    page serves the candidacies whose name is the one read on it, and only when
-    that is one person: two namesakes on a council are told apart by a reader,
-    not here.
+    their first name, only on a page where the name read is theirs, or failing
+    that the date (`_dated`). A council's page serves the candidacies whose name
+    is the one read on it, and only when that is one person: two namesakes on a
+    council are told apart by a reader, not here.
+
+    `given_names` are everybody's on the list: they tell a stranger's first name
+    from the words of a stamp or of the form.
     """
-    name = crop.name if crop else ""
+    name = crop.name
     if not file.council:
         keys = list(dict.fromkeys(link.key for link in file.links if link.named))
         first = people.get(keys[0]) if keys else None
-        matches = (
-            name_matches(name, first.first_name, first.last_name)
-            if name and first
-            else None
-        )
-        if not matches and not _by_first_name(file):
-            return [], False, None
-        return keys, True, matches
+        matches = _named(name, first, given_names) if name and first else None
+        if matches or _by_first_name(file):
+            return keys, True, matches
+        rows = [people[key] for key in keys if key in people]
+        if rows and _dated(crop, rows, given_names):
+            return keys, True, matches
+        return [], False, None
     if not name:
         return [], False, None
     keys = [
         key
         for key in dict.fromkeys(link.key for link in file.links)
-        if key in people
-        and name_matches(name, people[key].first_name, people[key].last_name)
+        if key in people and _named(name, people[key], given_names)
     ]
     persons = {_person(people[k]) for k in keys}
     if len(persons) != 1:
         return [], False, None
     return keys, False, True
+
+
+def _in_pkw_windows(
+    crop: DeclarationCropRow, people: list[PersonRow]
+) -> tuple[date | None, str]:
+    """The full date read on a page, if any, and whether it fits every PKW
+    window of the candidacies (`in_windows`)."""
+    windows = [
+        window
+        for p in people
+        if (window := birth_window(p.election_year, _int(p.person.get("pkw_age"))))
+    ]
+    born = date.fromisoformat(crop.birth_date) if len(crop.birth_date) == 10 else None
+    return born, in_windows(born, windows)
 
 
 def _machine(
@@ -204,13 +253,7 @@ def _machine(
     gives, inside every PKW window of the person's candidacies, is "high": it
     settles without readers (Szymon, 2026-10-29). OCR cannot tell neat
     handwriting from type, so a date it reads is at most "medium"."""
-    windows = [
-        window
-        for p in people
-        if (window := birth_window(p.election_year, _int(p.person.get("pkw_age"))))
-    ]
-    born = date.fromisoformat(crop.birth_date) if len(crop.birth_date) == 10 else None
-    in_window = in_windows(born, windows)
+    born, in_window = _in_pkw_windows(crop, people)
     confidence = None
     if born and crop.sort == "text_layer":
         confidence = "high" if in_window == "yes" else "medium"
@@ -267,6 +310,8 @@ def extract_records(
             if k in people
         }
         file.council = len(named) != 1
+    given_names = {name for row in people.values() for name in _given_names(row)}
+    given_names.discard("maja")  # a stamp's "6 maja 2024" far oftener than Maja
     crops: dict[str, list[DeclarationCropRow]] = {}
     for crop in store.crops():
         crops.setdefault(crop.sha256, []).append(crop)
@@ -276,7 +321,7 @@ def extract_records(
             continue
         if cut.status == "cut":
             for crop in crops.get(sha, []):
-                extract = _crop_extract(cut_file, crop, on_site, people)
+                extract = _crop_extract(cut_file, crop, on_site, people, given_names)
                 if extract:
                     yield extract
         elif not cut_file.council:
@@ -295,8 +340,9 @@ def _crop_extract(
     crop: DeclarationCropRow,
     on_site: set[str],
     people: dict[str, PersonRow],
+    given_names: set[str],
 ) -> Extract | None:
-    keys, link_named, name_match = _served(file, crop, people)
+    keys, link_named, name_match = _served(file, crop, people, given_names)
     keys = [k for k in keys if k in on_site]
     if not keys:
         return None

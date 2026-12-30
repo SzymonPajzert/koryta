@@ -14,6 +14,7 @@ from jobs.bip_declarations.reading import (
     in_windows,
     name_in_text,
     name_matches,
+    names_another,
     parse_date,
 )
 
@@ -97,6 +98,30 @@ def test_in_windows_wants_every_window():
 )
 def test_name_matches(read, first, last, matches):
     assert name_matches(read, first, last) is matches
+
+
+GIVEN = {"adam", "anna", "jan", "pawel"}
+
+
+@pytest.mark.parametrize(
+    ("read", "matches", "another"),
+    [
+        ("Adam Jan Testowy", False, True),  # Jan is this one's second name
+        ("TESTOWY ADAM JAN", False, True),
+        ("Jan Adam Testowy", True, False),
+        ("Wplynelo 6.05.2024 podpisany(a), Jan Testowy", True, False),  # a stamp
+        ("Pawel Testowy", False, True),
+        ("JANTESTOWY", False, False),  # run together: says nobody's name
+        ("", False, False),
+    ],
+)
+def test_the_first_given_name_read_has_to_be_the_candidates(read, matches, another):
+    assert name_matches(read, "Jan", "Testowy", GIVEN) is matches
+    assert names_another(read, "Jan", "Testowy", GIVEN) is another
+
+
+def test_a_surname_that_is_a_given_name_is_no_other_name():
+    assert name_matches("ADAM JAN", "Jan", "Adam", GIVEN)
 
 
 def test_declaration_year():
