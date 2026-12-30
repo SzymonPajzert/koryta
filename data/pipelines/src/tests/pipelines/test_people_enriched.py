@@ -1,4 +1,5 @@
 import unicodedata
+from collections import Counter
 
 import pytest
 import regex as re
@@ -438,6 +439,14 @@ def test_krs_present(krs, ctx):
     assert krs in scraped_krs
 
 
+def rows_by_birth_year(rows) -> Counter[int]:
+    """How many rows each birth year has among the people of one name.
+
+    The register grows every night, so a test counts only the years it is
+    about: one more person of the name is not its failure."""
+    return Counter(rows["birth_year"].dropna().astype(int))
+
+
 def test_andrzej_jan_sikora_duplicated(df_all):
     """Two men named Andrzej Jan Sikora, born in 1946 and 1950: two rows.
 
@@ -451,30 +460,19 @@ def test_andrzej_jan_sikora_duplicated(df_all):
         & (df_all["second_name"] == "jan")
         & (df_all["base_last_name"] == "sikora")
     ]
-    assert len(sikora_records) == 2, (
-        f"Expected 2 records for Andrzej Jan Sikora, found {len(sikora_records)}"
-    )
-
-    birth_years = sorted(sikora_records["birth_year"].dropna().astype(int).tolist())
-
-    assert birth_years == [
-        1946,
-        1950,
-    ], f"Expected birth years [1946, 1950], found {birth_years}"
+    years = rows_by_birth_year(sikora_records)
+    assert (years[1946], years[1950]) == (1, 1), f"Birth years: {years}"
 
 
 def test_adam_smoter_deduplication(df_all):
-    # Adam Smoter should be found only once born in 1947
-    smoter_records = df_all[df_all["krs_name"] == "Adam Smoter"]
-    assert len(smoter_records) == 1, (
-        f"Expected 1 record for Adam Smoter, found {len(smoter_records)}"
-    )
-    assert smoter_records.iloc[0]["birth_year"] == 1947
+    # The Adam Smoter born in 1947 should be found only once
+    years = rows_by_birth_year(df_all[df_all["krs_name"] == "Adam Smoter"])
+    assert years[1947] == 1, f"Birth years: {years}"
 
 
 def test_teresa_zieba_deduplication(df_all):
     """Two women: register entries 1774530, born 1959-05-23, on boards, and
     1643010, born 1958-03-22, a prokurent. Grouped by name, with birth years
     a year apart taken as one, they were one person with both careers."""
-    zieba_records = df_all[df_all["krs_name"] == "Teresa Zięba"]
-    assert sorted(zieba_records["birth_year"].astype(int)) == [1958, 1959]
+    years = rows_by_birth_year(df_all[df_all["krs_name"] == "Teresa Zięba"])
+    assert (years[1958], years[1959]) == (1, 1), f"Birth years: {years}"
