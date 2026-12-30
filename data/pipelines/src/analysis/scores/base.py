@@ -53,6 +53,7 @@ site changes - it still takes the highest score any model gave - but the
 highest score now comes from whichever model has earned the right to say it.
 """
 
+import collections
 import dataclasses
 import itertools
 import typing
@@ -61,6 +62,7 @@ import pandas as pd
 
 from analysis.extract import SUPERVISORY_ROLE
 from analysis.payloads.person import PeoplePayloads
+from analysis.payloads.site import born_another_day, day_of
 from entities.company_bodies import RADA_SPOLECZNA, supervisory_body
 from entities.composite import PersonScore
 from scrapers.koryta.created import KorytaPeopleCreated
@@ -68,6 +70,7 @@ from scrapers.koryta.download import KorytaPeople, KorytaVotes, _missing
 from scrapers.krs.list import CompaniesKRS
 from scrapers.krs.researched_owners import seat_pay
 from scrapers.stores import Context, Pipeline
+from util.polish import names_agree
 
 #: How strongly a published page counts as "we already decided this one is
 #: interesting". A page gets published after a human wrote it up, so it is
@@ -192,22 +195,22 @@ def rejestr_io_id(value: typing.Any) -> str | None:
     return ident if ident.isdigit() else None
 
 
-def person_key(rejestr_io: typing.Any, name: typing.Any) -> str:
-    """What identifies one person across the payloads and the site.
+def person_key(
+    rejestr_io: typing.Any, name: typing.Any, born: str | None = None
+) -> str:
+    """What identifies one person of the payloads.
 
-    rejestr.io's id where there is one, and the name otherwise. The name alone
-    used to be the whole key, and it loses people at both ends: KRS spells out
-    a middle name where PKW does not, so `Kacper Karol Pietrusinski` and
-    `Kacper Pietrusinski` never met, and conversely two people who share a
-    common name were merged into one score.
+    rejestr.io's id where there is one, else the name with the birth date: the
+    people only an odpis names have no id, and thousands of them share a name
+    with another. The bare name is left for a row with neither.
 
-    The id form carries the `rejestr.io/` prefix and the name form is the bare
-    name, so everybody without a link keys exactly as they did before this and
-    no join that works today changes. Nobody is called `rejestr.io/312837`, so
-    the two forms cannot collide.
+    The id form carries the `rejestr.io/` prefix, and nobody is called
+    `rejestr.io/312837`, so the forms cannot collide.
     """
     ident = rejestr_io_id(rejestr_io)
-    return f"rejestr.io/{ident}" if ident else str(name)
+    if ident:
+        return f"rejestr.io/{ident}"
+    return f"{name} {born}" if born else str(name)
 
 
 def is_gone(page: typing.Any) -> bool:
@@ -230,12 +233,9 @@ def is_gone(page: typing.Any) -> bool:
 class Population:
     """Everyone a model can see, and what the site already thinks of them.
 
-    Keyed by `person_key` throughout - rejestr.io's person id where both the
-    payloads and the site's own node carry one, and the bare name where either
-    does not. Around a sixth of nodes have no rejestr.io link, so the name
-    fallback is still load-bearing and still inherits the collisions the
-    existing `CompanyScores` TODO describes; it just no longer decides the join
-    for everybody.
+    Keyed by `person_key` throughout. A page is matched to its payload row by
+    the rejestr.io id where both carry one, and around a sixth of pages, which
+    have none, by the name and the birth date together.
 
     The population is whatever the payload run covered. `Extract` filters by
     region unless asked for everything, so a regional run gives a regional
@@ -479,22 +479,24 @@ class PeopleScoreModel(Pipeline):
         employments: dict[str, list[Employment]] = {}
         candidacies: dict[str, list[Candidacy]] = {}
         roster: dict[str, list[str]] = {}
-        # Both ways of naming a payload row, so a koryta node can be matched on
-        # whichever of the two it carries. Where two payload rows share a name
-        # the first wins it; keying on the name alone used to leave the last
-        # one standing instead. Both are arbitrary and only a node with no
-        # rejestr.io link is decided by it - anybody who has one is matched on
-        # the id before the name is consulted.
+        # The ways a page can name a payload row, for `key_of`: a rejestr.io id,
+        # a birth date with a name beside it, and a name alone.
         keys_by_rejestr: dict[str, str] = {}
-        keys_by_name: dict[str, str] = {}
+        rows_born: dict[str, list[tuple[str, str]]] = collections.defaultdict(list)
+        keys_by_name: dict[str, set[str]] = collections.defaultdict(set)
+        birth_dates: dict[str, str | None] = {}
 
         for _, row in people.iterrows():
             name = str(row.get("name"))
-            key = person_key(row.get("rejestrIo"), name)
+            born = day_of(row.get("birthDate"))
+            key = person_key(row.get("rejestrIo"), name, born)
             ident = rejestr_io_id(row.get("rejestrIo"))
             if ident:
                 keys_by_rejestr.setdefault(ident, key)
-            keys_by_name.setdefault(name, key)
+            if born:
+                rows_born[born].append((name, key))
+            keys_by_name[name].add(key)
+            birth_dates[key] = born
 
             posts = [
                 Employment(
@@ -521,18 +523,33 @@ class PeopleScoreModel(Pipeline):
             ]
 
         def key_of(entry) -> str:
-            """The payload row this koryta node is, by id and then by name.
+            """The payload row this koryta node is: by the rejestr.io id, then
+            by a name that agrees and the same birth date, as the ingest finds
+            a person (`SiteSnapshot.resolve`).
 
-            The name is still tried, and has to be: a node written before the
-            site started recording rejestr.io links has no id to match on.
+            The name alone will do only where one row has it, and the node
+            neither links an entry nor stores another birth date. A node with
+            no row gets a key of its own.
             """
             ident = rejestr_io_id(entry.get("rejestrIo"))
             if ident and ident in keys_by_rejestr:
                 return keys_by_rejestr[ident]
-            name = str(entry.get("full_name"))
-            if name in keys_by_name:
-                return keys_by_name[name]
-            return person_key(entry.get("rejestrIo"), name)
+            name, born = str(entry.get("full_name")), day_of(entry.get("birth_date"))
+            same = {
+                key
+                for other, key in rows_born.get(born or "", ())
+                if names_agree(other, name)
+                # One entry is one person: a node linking another is not theirs.
+                and not (ident and key.startswith("rejestr.io/"))
+            }
+            if len(same) == 1:
+                return same.pop()
+            named = keys_by_name.get(name, set())
+            if len(named) == 1 and not ident:
+                key = next(iter(named))
+                if not born_another_day(birth_dates[key], born):
+                    return key
+            return f"page {entry.get('id')}"
 
         # The pages created since the export after its own, so that a person
         # one of those already stands for keeps it: a page created since for

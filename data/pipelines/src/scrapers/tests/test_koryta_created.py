@@ -92,9 +92,29 @@ def test_the_pages_created_that_day_are_read_with_the_run_that_made_them():
         "koryta-pl-sharedcache",
     )
     assert list(iterate_pipeline_dict(df)) == [
-        {"id": "n1", "full_name": "Anna Nowak", "rejestrIo": link, "run": "run-a"},
-        {"id": "n4", "full_name": "Beata Kos", "rejestrIo": None, "run": "run-b"},
+        {
+            "id": "n1",
+            "full_name": "Anna Nowak",
+            "rejestrIo": link,
+            "birth_date": None,
+            "run": "run-a",
+        },
+        {
+            "id": "n4",
+            "full_name": "Beata Kos",
+            "rejestrIo": None,
+            "birth_date": None,
+            "run": "run-b",
+        },
     ]
+
+
+def test_somebody_with_no_link_keeps_the_day_the_import_named_them_by():
+    line = {**sent("Beata Kos", "created", "n4"), "person": "Beata Kos 1970-02-03"}
+
+    df, _ = created({f"{SENT_LOG.prefix}date={DAY}/run-a.jsonl.gz": part(line)})
+
+    assert list(df["birth_date"]) == ["1970-02-03"]
 
 
 def test_a_line_from_before_the_page_was_written_down_is_passed_over():
@@ -104,7 +124,7 @@ def test_a_line_from_before_the_page_was_written_down_is_passed_over():
     df, _ = created({f"{SENT_LOG.prefix}date={DAY}/run-a.jsonl.gz": part(old)})
 
     assert df.empty
-    assert list(df.columns) == ["id", "full_name", "rejestrIo", "run"]
+    assert list(df.columns) == ["id", "full_name", "rejestrIo", "birth_date", "run"]
 
 
 def test_a_page_named_twice_is_one_page():

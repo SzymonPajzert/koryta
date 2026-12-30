@@ -642,10 +642,10 @@ class TestPersonKey:
         assert rejestr_io_id("") is None
         assert rejestr_io_id("https://rejestr.io/firmy/koryta") is None
 
-    def test_somebody_with_no_link_keys_exactly_as_before(self):
-        # The whole population used to be keyed on the bare name, so keeping
-        # that as the fallback is what makes this change a no-op for the
-        # roughly one node in six that has no rejestr.io link.
+    def test_somebody_with_no_link_keys_on_the_name_and_the_birth_date(self):
+        assert person_key(None, "Anna Kowalska", "1970-01-02") != person_key(
+            None, "Anna Kowalska", "1980-03-04"
+        )
         assert person_key(None, "Anna Kowalska") == "Anna Kowalska"
 
     def test_an_id_cannot_be_mistaken_for_a_name(self):
@@ -791,6 +791,81 @@ class TestPopulationJoin:
 
         assert result.shortlist == ["rejestr.io/7"]
         assert result.node_ids == {"rejestr.io/7": "n1"}
+
+    @staticmethod
+    def page(name, born=None, link=None, **fields):
+        return {
+            "id": "n1",
+            "full_name": name,
+            "is_public": False,
+            "birth_date": born,
+            "rejestrIo": link,
+            **fields,
+        }
+
+    @staticmethod
+    def row(name, born, krs, link=None):
+        return {
+            "name": name,
+            "birthDate": born,
+            "rejestrIo": link,
+            "companies": [{"krs": krs}],
+            "elections": [],
+        }
+
+    def posts(self, page, *rows):
+        """The companies of the row the page is on; None on none."""
+        result = self.build([page], rows)
+        return (
+            [post.krs for post in result.employments[result.shortlist[0]]]
+            if result.shortlist
+            else None
+        )
+
+    ANNA_1 = ("Anna Probna", "1970-01-02", "1", "https://rejestr.io/osoby/1")
+    ANNA_2 = ("Anna Probna", "1980-03-04", "2")
+    ANNA_3 = ("Anna Probna", "1990-05-06", "3")
+
+    def test_a_node_with_no_link_joins_the_namesake_born_the_same_day(self):
+        rows = [self.row(*r) for r in (self.ANNA_1, self.ANNA_2, self.ANNA_3)]
+
+        assert self.posts(self.page("Anna Probna", "1970-01-02"), *rows) == ["1"]
+        assert self.posts(self.page("Anna Probna", "1980-03-04"), *rows) == ["2"]
+        assert self.posts(self.page("Anna Probna", "1990-05-06"), *rows) == ["3"]
+
+    def test_a_middle_name_is_no_other_name_beside_the_same_birth_date(self):
+        page = self.page("Anna Ewa Probna", "1980-03-04")
+
+        assert self.posts(page, self.row(*self.ANNA_1), self.row(*self.ANNA_2)) == ["2"]
+
+    def test_a_name_alone_does_not_say_which_of_two_people_a_node_is(self):
+        rows = [self.row(*self.ANNA_2), self.row(*self.ANNA_3)]
+
+        assert self.posts(self.page("Anna Probna"), *rows) is None
+
+    def test_a_name_alone_does_not_outweigh_a_birth_date_or_a_link(self):
+        row = self.row(*self.ANNA_2)
+
+        assert self.posts(self.page("Anna Probna"), row) == ["2"]
+        assert self.posts(self.page("Anna Probna", "1970-01-02"), row) is None
+        link = "https://rejestr.io/osoby/9"  # an entry no row holds
+        assert self.posts(self.page("Anna Probna", link=link), row) is None
+
+    def test_a_node_linking_another_entry_is_not_the_row_s(self):
+        link = "https://rejestr.io/osoby/9"
+        page = self.page("Anna Probna", "1970-01-02", link)
+
+        assert self.posts(page, self.row(*self.ANNA_1)) is None
+
+    def test_a_published_namesake_judges_nobody_else(self):
+        published = self.page("Anna Probna", "1970-01-02", id="n0", is_public=True)
+        waiting = self.page("Anna Probna", "1980-03-04")
+        rows = [self.row(*self.ANNA_1), self.row(*self.ANNA_2)]
+
+        result = self.build([published, waiting], rows)
+
+        assert [result.node_ids[key] for key in result.shortlist] == ["n1"]
+        assert result.seeds() == {"rejestr.io/1": 3}
 
     def test_the_seed_follows_the_person_not_the_spelling(self):
         # A published person is the ground truth the models generalise from.
