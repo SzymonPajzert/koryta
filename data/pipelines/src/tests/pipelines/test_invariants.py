@@ -2250,17 +2250,10 @@ def test_one_spell_of_employment_is_stored_once(edges, within_budget):
     about whether it had ended. `extract_people` now keeps only the last crawl
     of each query, and the ingest refuses the duplicate even if one is offered.
     """
-    # 205 on the export of 2026-10-25T03:00Z, as on 2026-10-24, counting only
-    # the copies still live - the ones removed by hand as „duplikat” are the
-    # repair. It was 205 on 2026-07-28 and 211 on 2026-08-02, while neither
-    # guard was deployed and the nightly run added about one a day, then 207
-    # on 2026-10-09 and 206 on 10-15. The newest is from 10-07: the people
-    # import wrote Robert Marian Soszyński's 2015 Zarząd spell at Polskie LNG
-    # twice in one request, once ending on the day it began, because the
-    # payload carried both rows and the ingest stores a row per row. Nothing
-    # has joined them since, so this only falls, and goes to zero once
-    # dedupe-edges.ts has been run against production.
-    DUPLICATED_SPELLS = 205
+    # 201 on the 2026-12-30T01:00Z export, before
+    # frontend/scripts/migrate/archive/remove-open-twin-jobs.ts ran that day. It
+    # leaves 21 of those for a person: pairs that end on two different days.
+    DUPLICATED_SPELLS = 21
 
     groups: dict[tuple, list[str]] = collections.defaultdict(list)
     for edge in edges:
