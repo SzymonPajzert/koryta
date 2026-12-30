@@ -30,6 +30,12 @@ export type ReportFix = {
 export const REPORT_FIXES: ReportFix[] = [
   {
     change:
+      "W sekcji „Zostało jeszcze dużo osób do sprawdzenia” na stronie głównej jest „Dodaj osobę” zamiast „Zgłoś błąd albo pomysł”. Otwiera to samo okno, co „Dopisz brakującą osobę” na /pomoc. Błąd nadal zgłasza się przyciskiem „Zgłoś” w rogu każdej strony.",
+    fixes: ["vIKiY0c5k9IOyvOxqYJe"],
+    link: "/",
+  },
+  {
+    change:
       "„Właściciele” na stronie instytucji nie pokazują już jej siedziby: pod PHN jest samo Ministerstwo Aktywów Państwowych.",
     fixes: ["tBhGtaiKJhQm8Wt3ZoYC"],
     link: "/instytucja/polski-holding-nieruchomosci-warszawa-qdQtXxULsfwmPOr0jhmx",
