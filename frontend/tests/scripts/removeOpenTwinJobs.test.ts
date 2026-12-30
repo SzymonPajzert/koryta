@@ -2,7 +2,7 @@ import { describe, it, expect } from "vitest";
 import {
   planTwins,
   removalReason,
-} from "../../scripts/migrate/remove-open-twin-jobs";
+} from "../../scripts/migrate/archive/remove-open-twin-jobs";
 import type { StoredEdge } from "../../scripts/migrate/fold-candidacies";
 
 /** A seat as an upload stored it. */

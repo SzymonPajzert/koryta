@@ -1,6 +1,6 @@
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
-import { edgeIdentity, type EdgeLike } from "../../server/utils/edges";
+import { edgeIdentity, type EdgeLike } from "../../../server/utils/edges";
 import {
   blank,
   byId,
@@ -12,8 +12,8 @@ import {
   type RunPlan,
   type SkippedRun,
   type StoredEdge,
-} from "./fold-candidacies";
-import { reportRemaining } from "./remaining";
+} from "../fold-candidacies";
+import { reportRemaining } from "../remaining";
 
 /**
  * Remove the extra copy of a job stored twice: the open one where the other has
@@ -51,9 +51,12 @@ import { reportRemaining } from "./remaining";
  *     would learn something;
  *   - a copy with votes, or one a fact was promoted into.
  *
+ * Run on production on 2026-12-30, and archived. A count coming back means
+ * something stores a second copy of a spell again.
+ *
  * Usage, from frontend/:
  *   npx tsx --tsconfig .nuxt/tsconfig.server.json \
- *     scripts/migrate/remove-open-twin-jobs.ts         # dry run, emulator
+ *     scripts/migrate/archive/remove-open-twin-jobs.ts # dry run, emulator
  *   ... remove-open-twin-jobs.ts --commit              # apply, emulator
  *   ... remove-open-twin-jobs.ts --prod                # dry run, PRODUCTION
  *   ... remove-open-twin-jobs.ts --prod --commit       # apply, PRODUCTION
