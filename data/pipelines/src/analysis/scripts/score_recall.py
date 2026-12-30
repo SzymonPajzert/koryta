@@ -48,8 +48,13 @@ _SRC_ROOT = Path(__file__).resolve().parents[2]
 if str(_SRC_ROOT) not in sys.path:
     sys.path.insert(0, str(_SRC_ROOT))
 
+from analysis.payloads.site import day_of  # noqa: E402
 from analysis.scores import PEOPLE_SCORE_MODELS  # noqa: E402
-from analysis.scores.base import Population, banded_scores  # noqa: E402
+from analysis.scores.base import (  # noqa: E402
+    Population,
+    banded_scores,
+    person_key,
+)
 from analysis.scores.company import (  # noqa: E402
     NormalizationFactors,
     PeopleScores,
@@ -114,11 +119,14 @@ def company_score_map(
     """``CompanyScores.process``, over a person->score map the caller controls.
 
     Kept deliberately close to the original so the numbers stay comparable with
-    a real run; the only difference is where the person scores come from.
+    a real run; the only difference is where the person scores come from, and
+    that they are ``Population``'s, by its person key.
     """
     records = []
     for _, row in payloads.iterrows():
-        score = person_scores.get(row["name"], 0)
+        born = day_of(row.get("birthDate"))
+        key = person_key(row.get("rejestrIo"), row["name"], born)
+        score = person_scores.get(key, 0)
         if not score:
             continue
         companies = row.get("companies")
@@ -248,8 +256,10 @@ def answer_key(base: Population, model, ctx) -> tuple[list[str], list[str], list
     negatives = sorted(n for n, w in base.seed_weights.items() if w < 0)
 
     koryta = model.people_koryta.read_or_process(ctx)
-    is_public = dict(zip(koryta["full_name"], koryta["is_public"].fillna(False)))
-    published = sorted(n for n in positives if bool(is_public.get(n, False)))
+    is_public = dict(
+        zip(koryta["id"].astype(str), koryta["is_public"].fillna(False).astype(bool))
+    )
+    published = sorted(n for n in positives if is_public.get(base.node_ids[n], False))
     return published, positives, negatives
 
 
