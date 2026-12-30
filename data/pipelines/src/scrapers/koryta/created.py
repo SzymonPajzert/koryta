@@ -16,6 +16,7 @@ published the page or voted on it since.
 
 import gzip
 import json
+import re
 from dataclasses import asdict, dataclass
 
 import pandas as pd
@@ -36,7 +37,7 @@ SENT_LOG = CloudStorage(
     binary=True,
 )
 
-COLUMNS = ["id", "full_name", "rejestrIo", "run"]
+COLUMNS = ["id", "full_name", "rejestrIo", "birth_date", "run"]
 
 
 @dataclass
@@ -47,8 +48,17 @@ class CreatedPage:
     id: str
     full_name: str
     rejestrIo: str | None
+    #: Said only of somebody with no link: the line names them by it.
+    birth_date: str | None
     #: The import run that created it.
     run: str
+
+
+def birth_day(row: dict) -> str | None:
+    """The day in `person`, which is the name and the birth date of somebody
+    with neither a register link nor a page (`jobs.people_import.person_key`)."""
+    day = str(row.get("person") or "").removeprefix(f"{row.get('name') or ''} ")
+    return day if re.fullmatch(r"\d{4}-\d{2}-\d{2}", day) else None
 
 
 def created_pages(run: str, part: bytes) -> list[CreatedPage]:
@@ -70,6 +80,7 @@ def created_pages(run: str, part: bytes) -> list[CreatedPage]:
                 id=str(row["node"]),
                 full_name=str(row.get("name") or ""),
                 rejestrIo=row.get("rejestrIo") or None,
+                birth_date=birth_day(row),
                 run=run,
             )
         )
