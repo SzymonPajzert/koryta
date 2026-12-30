@@ -77,6 +77,16 @@
         >
           {{ error }}
         </v-alert>
+        <v-alert
+          v-if="notice"
+          type="info"
+          variant="tonal"
+          density="compact"
+          class="mt-3"
+          data-testid="edge-sources-notice"
+        >
+          {{ notice }}
+        </v-alert>
       </v-card-text>
 
       <v-card-actions>
@@ -120,7 +130,9 @@ import type {
   EdgeSource,
   EdgeSources,
 } from "~~/server/api/edges/[id]/references.get";
+import type { EdgeSourcesChanged } from "~~/server/api/edges/[id]/references.post";
 import { authRequest, useAuthState } from "~/composables/auth";
+import { REMOVAL_AWAITS } from "~/utils/removalAwaits";
 import { generateEntityUrl } from "~~/shared/slugs";
 
 const props = defineProps<{
@@ -155,6 +167,7 @@ const loaded = ref(false);
 const saving = ref(false);
 const detaching = ref<string | null>(null);
 const error = ref<string | null>(null);
+const notice = ref<string | null>(null);
 
 function articleUrl(source: EdgeSource) {
   return source.name
@@ -186,12 +199,14 @@ async function load() {
 
 async function change(body: { add?: string[]; remove?: string[] }) {
   error.value = null;
+  notice.value = null;
   try {
-    await authRequest(`/api/edges/${props.edgeId}/references`, {
-      method: "POST",
-      body,
-    });
+    const { awaitingRemoval } = await authRequest<EdgeSourcesChanged>(
+      `/api/edges/${props.edgeId}/references`,
+      { method: "POST", body },
+    );
     await load();
+    if (awaitingRemoval.length) notice.value = REMOVAL_AWAITS;
     emit("changed");
     return true;
   } catch (e: unknown) {
@@ -230,6 +245,7 @@ watch(
     sources.value = [];
     loaded.value = false;
     picked.value = undefined;
+    notice.value = null;
     load();
   },
   { immediate: true },

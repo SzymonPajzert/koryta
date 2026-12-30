@@ -65,6 +65,10 @@ const mockDb = {
       writes.push({ path: ref.path, data });
       stored[ref.path] = data;
     }),
+    create: vi.fn((ref: { path: string }, data: Record<string, unknown>) => {
+      writes.push({ path: ref.path, data });
+      stored[ref.path] = data;
+    }),
     commit: vi.fn(async () => {}),
   })),
 };
@@ -84,13 +88,21 @@ vi.mock("firebase-admin/firestore", () => ({
 
 vi.mock("firebase-admin/app", () => ({ getApp: vi.fn() }));
 
+/** Who calls: a reader, unless a case says otherwise. */
+let caller: { uid: string; admin?: boolean } = { uid: "reader-uid" };
+let onTrial = false;
 vi.mock("../../../../server/utils/auth", () => ({
-  getUser: vi.fn().mockResolvedValue({ uid: "reader-uid" }),
+  getUser: vi.fn(async () => caller),
+}));
+vi.mock("../../../../server/utils/contributors", () => ({
+  isEstablishedAdmin: vi.fn(async () => !onTrial),
 }));
 
 vi.mock("../../../../server/utils/audit", () => ({
   recordAudit: vi.fn(),
 }));
+
+const ADMIN = { uid: "admin-uid", admin: true };
 
 let body: Record<string, unknown> = {};
 
@@ -111,6 +123,8 @@ const taggedWrites = () =>
 describe("POST /api/articles/[id]/topics", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    caller = { uid: "reader-uid" };
+    onTrial = false;
     generated = 0;
     writes = [];
     stored = {
@@ -191,10 +205,30 @@ describe("POST /api/articles/[id]/topics", () => {
       published: true,
     };
 
+    caller = ADMIN;
     body = { remove: ["topic-a"] };
     await handler({} as never);
 
     expect(stored["edges/tag-1"]).toMatchObject({ deleted: true });
+  });
+
+  it("files a reader's removal of a published tag and leaves it up", async () => {
+    const tag = {
+      source: "article-1",
+      target: "topic-a",
+      type: "tagged",
+      published: true,
+    };
+    stored["edges/tag-1"] = { ...tag };
+
+    body = { remove: ["topic-a"] };
+    const result = await handler({} as never);
+
+    expect(stored["edges/tag-1"]).toEqual(tag);
+    expect(result).toEqual({
+      topics: [{ edgeId: "tag-1", nodeId: "topic-a", published: true }],
+      awaitingRemoval: ["topic-a"],
+    });
   });
 
   it("removes a tag whose edge was stored with `deleted: false`", async () => {
@@ -211,6 +245,7 @@ describe("POST /api/articles/[id]/topics", () => {
       deleted: false,
     };
 
+    caller = ADMIN;
     body = { remove: ["topic-a"] };
     await handler({} as never);
 

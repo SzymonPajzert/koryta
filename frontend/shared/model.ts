@@ -789,6 +789,11 @@ export interface Revision {
   update_time: string | unknown; // ISO string
   update_user: string;
   update_automatic?: boolean;
+  /** The sources a proposal takes off its relation. The relation gains and
+   * loses sources while the proposal waits, so an approval takes these off the
+   * list it has then, and `data.references` is only what was left when it was
+   * filed. */
+  sources_off?: string[];
   collection?: RevisionCollection;
   status?: RevisionStatus;
   /** Why a revision was turned down, so the author can be told something more

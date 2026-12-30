@@ -21,7 +21,7 @@
           size="small"
           class="ml-1"
           data-testid="article-mention-remove"
-          @click.prevent.stop="emit('remove', mention)"
+          @click.prevent.stop="saving || emit('remove', mention)"
         />
       </template>
     </v-chip>

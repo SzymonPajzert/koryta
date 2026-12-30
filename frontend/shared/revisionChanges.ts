@@ -154,6 +154,8 @@ export const revisionFieldLabels: Record<string, string> = {
   meta: "metadane artykułu",
   subtitle: "podtytuł",
   estimates: "szacunki",
+  // a removal, where the relations' list shows one as a change
+  deleted: "usunięcie",
 };
 
 export function revisionFieldLabel(field: string): string {

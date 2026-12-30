@@ -4,16 +4,27 @@ import { z } from "zod";
 import { getUser } from "~~/server/utils/auth";
 import {
   createRevisionTransaction,
+  proposeRevisionTransaction,
   withoutInternalFields,
 } from "~~/server/utils/revisions";
+import { mayApproveOwnChange } from "~~/server/utils/trialAdmins";
 import { BLOG_URL_NOT_A_SOURCE } from "~~/shared/blog";
-import { isBlogPostNode } from "~~/shared/model";
+import { isBlogPostNode, pageIsPublic } from "~~/shared/model";
 
 const bodyValidator = z.object({
   /** Article node ids to cite. Checked to exist and to be articles. */
   add: z.array(z.string().min(1)).optional(),
   remove: z.array(z.string().min(1)).optional(),
 });
+
+export type EdgeSourcesChanged = {
+  id: string;
+  /** The sources the relation rests on now. */
+  references: string[];
+  /** The sources whose removal was filed for an administrator rather than done;
+   * they are still among `references`. */
+  awaitingRemoval: string[];
+};
 
 /** Attaches or detaches the articles a relation rests on.
  *
@@ -25,12 +36,16 @@ const bodyValidator = z.object({
  *
  * The write goes through `createRevisionTransaction`, which means the new list
  * lands on the edge document immediately and the revision recording who changed
- * it waits for review. That is how every edge write in the app behaves - only
- * `revision_id` waits for approval, not the data - and for a citation it is the
- * behaviour we want: a source is an annotation on a claim that has already been
- * reviewed, and hiding it until a second person looks would leave the claim on
- * screen with nothing behind it. `stored` is passed so the `set` underneath
- * keeps the edge's `published` flag and its counters.
+ * it waits for review. For a citation that is the behaviour we want: a source is
+ * an annotation on a claim that has already been reviewed, and hiding it until a
+ * second person looks would leave the claim on screen with nothing behind it.
+ * `stored` is passed so the `set` underneath keeps the edge's `published` flag
+ * and its counters.
+ *
+ * Taking a source off a relation readers see is the other way round: it leaves
+ * the claim with less behind it, so it is done at once for an administrator past
+ * their trial alone, and from anybody else it is a proposal one approves
+ * (decision on 2026-12-30).
  */
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, "id");
@@ -80,21 +95,45 @@ export default defineEventHandler(async (event) => {
     ? stored.references
     : [];
 
-  const removing = new Set(remove);
-  const references = Array.from(
-    new Set([...current.filter((ref) => !removing.has(ref)), ...add]),
-  );
+  const removing = new Set(remove.filter((ref) => !add.includes(ref)));
+  const detached = current.filter((ref) => removing.has(ref));
+  const proposed =
+    detached.length > 0 &&
+    pageIsPublic(stored) &&
+    !(await mayApproveOwnChange(user));
+  const all = Array.from(new Set([...current, ...add]));
+  const without = all.filter((ref) => !removing.has(ref));
+  const references = proposed ? all : without;
 
   const batch = db.batch();
-  createRevisionTransaction(
-    db,
-    batch,
-    user,
-    edgeRef,
-    { ...withoutInternalFields(stored), references },
-    { stored },
-  );
+  if (!proposed || add.length > 0) {
+    createRevisionTransaction(
+      db,
+      batch,
+      user,
+      edgeRef,
+      { ...withoutInternalFields(stored), references },
+      { stored },
+    );
+  }
+  if (proposed) {
+    await proposeRevisionTransaction(
+      db,
+      batch,
+      user,
+      edgeRef,
+      { ...withoutInternalFields(stored), references: without },
+      {
+        key: `sources off: ${[...detached].sort().join(" ")}`,
+        sourcesOff: detached,
+      },
+    );
+  }
   await batch.commit();
 
-  return { id, references };
+  return {
+    id,
+    references,
+    awaitingRemoval: proposed ? detached : [],
+  } satisfies EdgeSourcesChanged;
 });

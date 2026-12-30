@@ -27,6 +27,10 @@ const mockDb = {
       writes.push({ path: ref.path, data });
       stored[ref.path] = data;
     }),
+    create: vi.fn((ref: { path: string }, data: Record<string, unknown>) => {
+      writes.push({ path: ref.path, data });
+      stored[ref.path] = data;
+    }),
     commit: vi.fn(async () => {}),
   })),
 };
@@ -45,10 +49,18 @@ vi.mock("firebase-admin/firestore", () => ({
 }));
 
 vi.mock("firebase-admin/app", () => ({ getApp: vi.fn() }));
+/** Who calls: a reader, unless a case says otherwise. */
+let caller: { uid: string; admin?: boolean } = { uid: "reader-uid" };
+let onTrial = false;
 vi.mock("../../../../server/utils/auth", () => ({
-  getUser: vi.fn().mockResolvedValue({ uid: "reader-uid" }),
+  getUser: vi.fn(async () => caller),
+}));
+vi.mock("../../../../server/utils/contributors", () => ({
+  isEstablishedAdmin: vi.fn(async () => !onTrial),
 }));
 vi.mock("../../../../server/utils/audit", () => ({ recordAudit: vi.fn() }));
+
+const ADMIN = { uid: "admin-uid", admin: true };
 
 let body: Record<string, unknown> = {};
 
@@ -67,6 +79,8 @@ const edgeNow = () => stored["edges/edge-1"] as Record<string, unknown>;
 describe("POST /api/edges/[id]/references", () => {
   beforeEach(() => {
     vi.clearAllMocks();
+    caller = { uid: "reader-uid" };
+    onTrial = false;
     writes = [];
     stored = {
       "edges/edge-1": {
@@ -114,10 +128,86 @@ describe("POST /api/edges/[id]/references", () => {
   it("detaches only the source named", async () => {
     stored["edges/edge-1"]!.references = ["article-1", "article-2"];
 
+    caller = ADMIN;
     body = { remove: ["article-1"] };
     const result = await handler({} as never);
 
     expect(result.references).toEqual(["article-2"]);
+    expect(result.awaitingRemoval).toEqual([]);
+    expect(edgeNow().references).toEqual(["article-2"]);
+  });
+
+  describe("detaching a source of a relation readers see", () => {
+    const proposals = () =>
+      Object.entries(stored).filter(([path]) =>
+        path.startsWith("revisions/proposal_"),
+      );
+
+    beforeEach(() => {
+      stored["edges/edge-1"]!.references = ["article-1", "article-3"];
+      body = { remove: ["article-1"] };
+    });
+
+    it("files a reader's request and leaves the source there", async () => {
+      const before = { ...edgeNow() };
+      const result = await handler({} as never);
+
+      expect(edgeNow()).toEqual(before);
+      expect(result).toEqual({
+        id: "edge-1",
+        references: ["article-1", "article-3"],
+        awaitingRemoval: ["article-1"],
+      });
+      expect(proposals()).toHaveLength(1);
+      expect(proposals()[0]![1]).toMatchObject({
+        node_id: "edge-1",
+        collection: "edges",
+        status: "pending",
+        update_user: "reader-uid",
+        data: { name: "prezes", references: ["article-3"] },
+        sources_off: ["article-1"],
+      });
+    });
+
+    it("files an administrator's on trial too", async () => {
+      caller = ADMIN;
+      onTrial = true;
+      await handler({} as never);
+
+      expect(edgeNow().references).toEqual(["article-1", "article-3"]);
+      expect(proposals()).toHaveLength(1);
+    });
+
+    it("files one proposal for a reader who asks twice", async () => {
+      await handler({} as never);
+      await handler({} as never);
+
+      expect(proposals()).toHaveLength(1);
+    });
+
+    it("adds at once what the same request adds", async () => {
+      body = { add: ["article-2"], remove: ["article-1"] };
+      const result = await handler({} as never);
+
+      expect(edgeNow().references).toEqual([
+        "article-1",
+        "article-3",
+        "article-2",
+      ]);
+      expect(result.awaitingRemoval).toEqual(["article-1"]);
+      // Approving it must not take off what was added beside it.
+      expect(proposals()[0]![1]).toMatchObject({
+        data: { references: ["article-3", "article-2"] },
+      });
+    });
+
+    it("detaches a draft's source at once", async () => {
+      stored["edges/edge-1"]!.published = false;
+      await handler({} as never);
+
+      expect(edgeNow().references).toEqual(["article-3"]);
+      expect(proposals()).toHaveLength(0);
+    });
   });
 
   it("is safe to replay", async () => {

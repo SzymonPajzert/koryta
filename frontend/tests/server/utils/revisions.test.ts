@@ -27,6 +27,7 @@ import type {
   WriteBatch,
   DocumentReference,
 } from "firebase-admin/firestore";
+import { FieldValue } from "firebase-admin/firestore";
 
 vi.mock("firebase-admin/firestore", () => {
   return {
@@ -839,6 +840,106 @@ describe("applyRevision, on a relation", () => {
       target: "place-old",
     });
     expect(written).not.toHaveProperty("end_date");
+  });
+});
+
+describe("applyRevision, on a proposal to take something off", () => {
+  beforeAll(() => {
+    vi.stubGlobal("createError", (error: unknown) => error);
+  });
+  afterAll(() => {
+    vi.unstubAllGlobals();
+  });
+
+  /** Approve `revision` over a relation that holds `stored`. */
+  async function approveOver(
+    stored: Record<string, unknown>,
+    revision: Record<string, unknown>,
+  ) {
+    const batch = { set: vi.fn(), update: vi.fn(), commit: vi.fn() };
+    const targetRef = {
+      id: "edge-1",
+      parent: { id: "edges" },
+      get: vi.fn().mockResolvedValue({ data: () => stored }),
+    };
+    const db = {
+      collection: vi.fn(() => ({ doc: vi.fn(() => targetRef) })),
+      batch: vi.fn(() => batch),
+    } as unknown as Firestore;
+
+    await applyRevision(
+      db,
+      { id: "rev-2" } as unknown as DocumentReference,
+      { node_id: "edge-1", collection: "edges", ...revision } as never,
+      { uid: "reviewer" },
+    );
+    // The relation first, then the revision.
+    const [relation, approval] = batch.update.mock.calls;
+    return {
+      relation: updated(stored, relation![1], "<delete>"),
+      revision: approval![1] as Record<string, unknown>,
+    };
+  }
+
+  const job = {
+    source: "person-1",
+    target: "place-1",
+    type: "employed",
+    name: "Prezes zarządu",
+  };
+
+  it("takes sources off the list the relation has now", async () => {
+    // Since the proposal was filed the relation got an end and two sources,
+    // and lost another.
+    const { relation, revision } = await approveOver(
+      {
+        ...job,
+        end_date: "2024-06-30",
+        references: ["asked", "added", "added-too"],
+        published: true,
+      },
+      {
+        data: { ...job, references: ["gone"] },
+        sources_off: ["asked"],
+      },
+    );
+
+    const said = {
+      ...job,
+      end_date: "2024-06-30",
+      references: ["added", "added-too"],
+    };
+    expect(relation).toMatchObject({ ...said, published: true });
+    // An approved revision is what the relation says, and one to go back to.
+    expect(revision).toMatchObject({ status: "approved", data: said });
+    expect(revision.sources_off).toEqual(FieldValue.delete());
+  });
+
+  it("leaves a relation alone whose sources somebody took off already", async () => {
+    const { relation } = await approveOver(
+      { ...job, references: ["added"], published: true },
+      { data: { ...job, references: [] }, sources_off: ["asked"] },
+    );
+
+    expect(relation).toMatchObject({ references: ["added"], published: true });
+  });
+
+  it("removes a relation that was stored as not deleted", async () => {
+    const { relation } = await approveOver(
+      { ...job, deleted: false, published: true },
+      { data: { ...job, deleted: true } },
+    );
+
+    expect(relation.deleted).toBe(true);
+  });
+
+  it("refuses a removal once a merge or a split moved the relation", async () => {
+    await expect(
+      approveOver(
+        { ...job, target: "place-2", published: true },
+        { data: { ...job, deleted: true } },
+      ),
+    ).rejects.toMatchObject({ statusCode: 409 });
   });
 });
 

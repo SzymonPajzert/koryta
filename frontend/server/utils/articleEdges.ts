@@ -5,8 +5,10 @@ import type { H3Event } from "h3";
 import { getUser } from "~~/server/utils/auth";
 import {
   createRevisionTransaction,
+  proposeRevisionTransaction,
   withoutInternalFields,
 } from "~~/server/utils/revisions";
+import { mayApproveOwnChange } from "~~/server/utils/trialAdmins";
 import { BLOG_EDITOR_ONLY } from "~~/shared/blog";
 import { isBlogPostNode, pageIsPublic } from "~~/shared/model";
 import type { EdgeType, NodeType } from "~~/shared/model";
@@ -21,6 +23,14 @@ export type ArticleEdgeState = {
   edgeId: string;
   nodeId: string;
   published: boolean;
+};
+
+/** What a change to an article's relations left behind. */
+export type ArticleEdgesChanged = {
+  edges: ArticleEdgeState[];
+  /** The far ends whose removal was filed for an administrator rather than
+   * done: readers still see the relation. */
+  awaitingRemoval: string[];
 };
 
 /** What separates one kind of article relation from another. */
@@ -45,11 +55,12 @@ export type ArticleEdgeKind = {
 
 /** Adds relations of one kind to an article, or takes them off it.
  *
- * Adding writes an edge as a draft, removing marks the existing one `deleted`.
- * Scoped to one kind of relation rather than exposed as a general "delete this
- * edge", because it needs no more than a signed in reader and a general one at
- * that price would let anybody take an employment claim off the site. Removing
- * any other kind of relation stays with the admin flow.
+ * Open to every signed in reader. Adding writes an edge as a draft, removing a
+ * draft marks it `deleted`. A relation readers see comes off at once for an
+ * administrator past their trial alone; from anybody else the removal is a
+ * proposal, and the relation stays up until one approves it (decision on
+ * 2026-12-30). Scoped to one kind of relation rather than exposed as a general
+ * "delete this edge": removing any other kind stays with the admin flow.
  *
  * Additive, like `/api/edges/[id]/references`: the caller names what changed
  * rather than sending the list it rendered, so two people editing the same
@@ -58,7 +69,7 @@ export type ArticleEdgeKind = {
 export async function changeArticleEdges(
   event: H3Event,
   kind: ArticleEdgeKind,
-): Promise<ArticleEdgeState[]> {
+): Promise<ArticleEdgesChanged> {
   const articleId = getRouterParam(event, "id");
   if (!articleId) {
     throw createError({ statusCode: 400, message: "Brak identyfikatora." });
@@ -122,37 +133,44 @@ export async function changeArticleEdges(
     );
   }
 
+  const mayTakeOff = remove.size > 0 && (await mayApproveOwnChange(user));
+  const awaitingRemoval = new Set<string>();
   for (const targetId of remove) {
     // Every edge saying it, not just the first: a person the pipeline recorded
     // and a reader then recorded again is two documents, and removing one of
     // them would put the chip straight back on the next read.
     for (const doc of existing.get(targetId) ?? []) {
+      const removal = { ...withoutInternalFields(doc.data()), deleted: true };
+      if (pageIsPublic(doc.data()) && !mayTakeOff) {
+        await proposeRevisionTransaction(db, batch, user, doc.ref, removal, {
+          key: "removal",
+        });
+        awaitingRemoval.add(targetId);
+        continue;
+      }
       // `deleted` is a field the document owns, so `createRevisionTransaction`
       // layers whatever `stored` says for it back over the revision. An edge
       // written by the old client helper carries `deleted: false` outright, and
       // carrying that across would undo this removal on the way out.
       // Withholding the key is what lets the revision be the one to state it.
       const { deleted: _wasDeleted, ...stored } = doc.data();
-      createRevisionTransaction(
-        db,
-        batch,
-        user,
-        doc.ref,
-        { ...withoutInternalFields(doc.data()), deleted: true },
-        { stored, published: false },
-      );
+      createRevisionTransaction(db, batch, user, doc.ref, removal, {
+        stored,
+        published: false,
+      });
     }
   }
 
   await batch.commit();
 
   const after = await articleEdgesByFarEnd(db, articleId, kind);
-  return Array.from(after.entries()).map(([nodeId, docs]) => {
+  const edges = Array.from(after.entries()).map(([nodeId, docs]) => {
     // The published one is what the public would be shown, so it is the one
     // that decides whether the caller renders this as a draft.
     const doc = docs.find((entry) => pageIsPublic(entry.data())) ?? docs[0]!;
     return { edgeId: doc.id, nodeId, published: pageIsPublic(doc.data()) };
   });
+  return { edges, awaitingRemoval: [...awaitingRemoval] };
 }
 
 /** What an article's `mentions` relation is, shared by everything that writes

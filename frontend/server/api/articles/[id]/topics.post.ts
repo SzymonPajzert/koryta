@@ -6,11 +6,11 @@ import { changeArticleEdges } from "~~/server/utils/articleEdges";
  * - `mentions` is the same operation on a different kind of far end.
  */
 export default defineEventHandler(async (event) => {
-  const topics = await changeArticleEdges(event, {
+  const { edges, awaitingRemoval } = await changeArticleEdges(event, {
     type: "tagged",
     targetTypes: ["topic"],
     nothingNamed: "Nie podano tematów do dodania ani usunięcia.",
     wrongTarget: (id) => `${id} nie jest tematem w bazie.`,
   });
-  return { topics };
+  return { topics: edges, awaitingRemoval };
 });

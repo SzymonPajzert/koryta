@@ -4,6 +4,7 @@ import { defineEventHandler } from "h3";
 import { z } from "zod";
 import { getUser } from "~~/server/utils/auth";
 import { fetchOptionsValidator, paginate } from "~~/server/utils/fetch";
+import { sourcesTakenOff } from "~~/server/utils/revisions";
 import { normalizeUpdateTime } from "~~/shared/revisions";
 import { pageIsPublic } from "~~/shared/model";
 import type { NodeType } from "~~/shared/model";
@@ -112,6 +113,11 @@ export default defineEventHandler(async (event) => {
     if (typeof edge.source === "string") nodeIds.add(edge.source);
     if (typeof edge.target === "string") nodeIds.add(edge.target);
   }
+  for (const doc of snapshot.docs) {
+    const edge = edges.get(String(doc.data().node_id));
+    for (const source of (edge && sourcesTakenOff(doc.data(), edge)) ?? [])
+      nodeIds.add(source);
+  }
   const nodes = new Map<
     string,
     { name: string | null; type: NodeType | null }
@@ -143,8 +149,19 @@ export default defineEventHandler(async (event) => {
     // showing it.
     if (!edge) continue;
 
-    const proposed = (revision.data ?? {}) as Record<string, unknown>;
-    const changes: PendingEdgeChange[] = [];
+    const off = sourcesTakenOff(revision, edge);
+    const proposed = off
+      ? {}
+      : ((revision.data ?? {}) as Record<string, unknown>);
+    const changes: PendingEdgeChange[] = off?.length
+      ? [
+          {
+            field: "references",
+            from: off.map((id) => endpoint(id).name || id),
+            to: null,
+          },
+        ]
+      : [];
     for (const [field, to] of Object.entries(proposed)) {
       if (STRUCTURAL_FIELDS.has(field)) continue;
       const from = edge[field];

@@ -44,6 +44,8 @@ async function assertEdgeRevisionPublishable(
     id: revisionRef.id,
   } as Parameters<typeof revisionTargetRef>[1]);
   if (targetRef.parent.id !== "edges") return;
+  // A removal leaves nothing live, whatever became of the ends.
+  if ((revision.data as { deleted?: unknown }).deleted === true) return;
 
   const stored = (await targetRef.get()).data() ?? {};
   const willBePublished = publish ?? stored.published === true;

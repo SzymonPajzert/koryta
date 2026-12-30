@@ -1065,15 +1065,15 @@ const copyPermalink = async (proposal: Proposal) => {
 // ---------------------------------------------------------------------------
 // Zmiany powiązań
 
-// Every edge type the ingest can propose a change to. Only `election` produces
-// any today; the rest are here so a later one does not need a code change to
-// become filterable.
+// Every edge type a change to which can wait here.
 const edgeTypeOptions = [
   { title: "Kandydatura", value: "election" },
   { title: "Zatrudnienie", value: "employed" },
   { title: "Własność", value: "owns" },
   { title: "Siedziba", value: "seat" },
   { title: "Powiązanie", value: "connection" },
+  { title: "Wzmianka", value: "mentions" },
+  { title: "Temat", value: "tagged" },
 ];
 const edgeTypeLabels = Object.fromEntries(
   edgeTypeOptions.map((option) => [option.value, option.title]),

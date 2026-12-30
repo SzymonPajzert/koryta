@@ -22,6 +22,16 @@ async function settled(page: Page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
+/** Answers a source's removal the way the server does for everybody but an
+ * established administrator, so that no proposal is left for the next test. */
+async function removalWaits(page: Page) {
+  await page.route("**/api/edges/*/references", (route) =>
+    route.request().method() === "POST"
+      ? route.fulfill({ json: { awaitingRemoval: ["6"] } })
+      : route.fallback(),
+  );
+}
+
 /** Pick an entry in one of the dialog's autocompletes.
  *
  * Retried as a whole because the suite runs against a server it has just
@@ -69,6 +79,30 @@ test.describe("Citing a relation", { tag: pageTag("[seoType]/[slug]") }, () => {
     await expect(dialog).toHaveScreenshot("powiazania-zrodla-dialog.png");
   });
 
+  test("powiazania-zrodla-usuniecie-czeka", async ({ page }) => {
+    test.setTimeout(120_000);
+    await removalWaits(page);
+    await logIn(page, USERS.normal, "/entity/person/4");
+
+    await page.getByTitle("Pokaż źródła powiązania").first().click({
+      timeout: 30_000,
+    });
+    const dialog = page.getByTestId("edge-sources-dialog");
+    await dialog.getByTestId("edge-sources-detach-6").click({
+      timeout: 30_000,
+    });
+    await expect(dialog.getByTestId("edge-sources-notice")).toBeVisible({
+      timeout: 30_000,
+    });
+    // Off the button the click left it on.
+    await page.mouse.move(0, 0);
+    await settled(page);
+
+    await expect(dialog).toHaveScreenshot(
+      "powiazania-zrodla-usuniecie-czeka.png",
+    );
+  });
+
   test("artykul-zrodla-sekcja", async ({ page }) => {
     test.setTimeout(120_000);
     await logIn(page, USERS.normal, "/entity/article/6");
@@ -80,6 +114,26 @@ test.describe("Citing a relation", { tag: pageTag("[seoType]/[slug]") }, () => {
     await settled(page);
 
     await expect(section).toHaveScreenshot("artykul-zrodla-sekcja.png");
+  });
+
+  test("artykul-zrodla-usuniecie-czeka", async ({ page }) => {
+    test.setTimeout(120_000);
+    await removalWaits(page);
+    await logIn(page, USERS.normal, "/entity/article/6");
+
+    const section = page.getByTestId("article-sources-section");
+    await section.getByTestId(/^sourced-edge-detach-/).click({
+      timeout: 30_000,
+    });
+    await expect(section.getByTestId("article-source-notice")).toBeVisible({
+      timeout: 30_000,
+    });
+    await page.mouse.move(0, 0);
+    await settled(page);
+
+    await expect(section).toHaveScreenshot(
+      "artykul-zrodla-usuniecie-czeka.png",
+    );
   });
 
   test("artykul-powolaj-dialog", async ({ page }) => {

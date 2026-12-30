@@ -55,8 +55,8 @@ export default defineEventHandler(async (event): Promise<EdgeDeleted> => {
   if (data.deleted === true) {
     return { edge_id: body.edge_id, deleted: true, revision_id: null };
   }
-  // No proposal says a relation should go, so an administrator on trial takes
-  // off drafts alone (decision on 2026-12-29).
+  // This route files no proposals, so an administrator on trial takes off
+  // drafts alone (decision on 2026-12-29).
   if (data.published === true) {
     await refuseOnTrial(
       user,

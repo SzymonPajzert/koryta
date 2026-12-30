@@ -668,6 +668,49 @@ describe("api/revisions/queue", () => {
       ]);
     });
 
+    it("names the sources a proposal takes off its relation", async () => {
+      const job = { source: "node-1", target: "node-2", type: "employed" };
+      addRevision("rev-1", {
+        node_id: "edge-1",
+        collection: "edges",
+        data: { ...job, references: [] },
+        sources_off: ["art-1", "taken-off-since"],
+      });
+      // Added after the last approval, which knows neither of them and is
+      // newer than the proposal.
+      revisions["rev-0"] = {
+        node_id: "edge-1",
+        collection: "edges",
+        data: job,
+        status: "approved",
+        update_time: "2026-08-20T09:00:00.000Z",
+        update_automatic: false,
+      };
+      targets["edges/edge-1"] = {
+        ...job,
+        references: ["art-1", "art-2"],
+        published: true,
+        revision_id: "revisions/rev-0",
+      };
+      targets["nodes/art-1"] = { name: "Nowy zarząd", type: "article" };
+
+      const { revisions: rows } = await call();
+
+      expect(rows[0]).toMatchObject({
+        id: "rev-1",
+        kind: "edit",
+        stale: false,
+        changes: [
+          {
+            field: "references",
+            label: "źródła",
+            from: "Nowy zarząd",
+            to: "",
+          },
+        ],
+      });
+    });
+
     it("shows the first few changes and counts the rest", async () => {
       addRevision("rev-1", {
         data: {

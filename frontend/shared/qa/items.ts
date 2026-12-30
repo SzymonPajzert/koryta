@@ -341,6 +341,7 @@ export { default as tansze_liczniki_postepu } from "./items/tansze-liczniki-post
 export { default as telefon_bez_przewijania_w_bok } from "./items/telefon-bez-przewijania-w-bok";
 export { default as typ_wyborow_przy_kandydaturze } from "./items/typ-wyborow-przy-kandydaturze";
 export { default as urzad_kandydatury_nie_czeka_na_komitet } from "./items/urzad-kandydatury-nie-czeka-na-komitet";
+export { default as usuniecie_czeka_na_administratora } from "./items/usuniecie-czeka-na-administratora";
 export { default as usunieta_partia_zostaje_usunieta } from "./items/usunieta-partia-zostaje-usunieta";
 export { default as usuniete_powiazanie_znika_tez_z_filtrow } from "./items/usuniete-powiazanie-znika-tez-z-filtrow";
 export { default as vote_label_under_pill } from "./items/vote-label-under-pill";
