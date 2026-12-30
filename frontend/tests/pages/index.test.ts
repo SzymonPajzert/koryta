@@ -44,6 +44,7 @@ const mount = (route = "/") =>
       stubs: {
         HomeExplorer: ExplorerStub,
         HomeEventFeed: true,
+        HomePageLinks: true,
         CardCallToAction: true,
         MailNewsletterSignupForm: true,
         OmniSearch: true,

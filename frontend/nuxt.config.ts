@@ -465,8 +465,8 @@ export default defineNuxtConfig({
     // The homepage, rather than `/eksploruj/tabela` the removal pointed
     // everything else at: the table is `Disallow`ed below and renders nothing
     // server side, so redirecting there would retire the url rather than move
-    // it. The homepage now ends with the people most recently employed
-    // somewhere, which is what a reader arriving on "lista" is after.
+    // it. The homepage lists the people most recently employed somewhere,
+    // which is what a reader arriving on "lista" is after.
     "/lista": { redirect: { to: "/", statusCode: 301 } },
 
     // The round years of service, a page until the decision on 2027-01-01.

@@ -84,13 +84,15 @@
     <MailNewsletterSignupForm class="mb-4 mb-md-6" />
     <CardCallToAction />
   </HomeSection>
-  <!-- Last on the page, and it has to be: the feed keeps growing as the reader
-       scrolls, so anything below it is pushed further away every time it does. -->
   <!-- What the site has just learned, in one date-ordered list: jobs taken up
-       and posts on the blog. -->
+       and posts on the blog. It grows with every „Pokaż więcej”, so what
+       matters stands above it. -->
   <HomeSection>
     <HomeEventFeed />
   </HomeSection>
+  <!-- In the server's html, where Google finds them: server/utils/homeLinks.ts
+       says why. -->
+  <HomePageLinks />
 </template>
 
 <script setup lang="ts">
