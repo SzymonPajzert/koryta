@@ -69,7 +69,7 @@ class Ask:
     krs: str
     registers: tuple[str, ...]
     reason: str
-    #: On file already, but the bulletin names the entry since it was fetched.
+    #: On file already, and asked for again.
     refresh: bool = False
     paid_calls: int = 0
 
@@ -321,17 +321,20 @@ def select(
     changes, and a change the same day may have come after the fetch. Never
     twice in one day -- one name per company per day is all the bucket holds.
     The register comes from the odpis on file, then the source's hint, then
-    api-krs; with none, P first, the larger register.
+    api-krs; with none, P first, the larger register. Where the odpis on file
+    is P's and the source says S, the body has left P since: S is asked,
+    whether or not the bulletin names it.
     """
     plan = Plan(asks=[])
     for candidate in candidates:
         held = stored.get(candidate.krs)
+        moved = held is not None and held.register == "P" and candidate.hint == "S"
         refresh = False
         if held is not None:
             if held.day >= today:
                 plan.fetched_today += 1
                 continue
-            if is_current(held, changes.get(candidate.krs)):
+            if is_current(held, changes.get(candidate.krs)) and not moved:
                 plan.held += 1
                 continue
             refresh = True
@@ -339,7 +342,7 @@ def select(
             plan.deferred += 1
             continue
         first = (
-            (held.register if held else "")
+            (held.register if held and not moved else "")
             or candidate.hint
             or hints.get(candidate.krs, "")
             or "P"
@@ -364,8 +367,8 @@ def report(plan: Plan, candidates: typing.Sized, source: str) -> str:
         f"{len(candidates):,} companies from {source}: {plan.held:,} on file and "
         f"unchanged, {plan.fetched_today:,} fetched today, {plan.deferred:,} left "
         f"for the next run.\n"
-        f"Asking about {len(plan.asks):,} ({refreshes:,} of them again, the "
-        f"bulletin having moved), by reason {dict(reasons)}.\n"
+        f"Asking about {len(plan.asks):,} ({refreshes:,} of them again), by "
+        f"reason {dict(reasons)}.\n"
         f"The paid job would make {paid:,} rejestr.io connection calls for them "
         f"({paid * PLN_PER_CALL:.2f} PLN)."
     )

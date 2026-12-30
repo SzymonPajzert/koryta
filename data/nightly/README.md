@@ -157,6 +157,13 @@ pełny parsed: two weeks or so of the room the step had left in November, when
 it asked for 3 to 250 of its 300 a night. The step reads last night's list and
 never rebuilds it.
 
+An association or a foundation can leave the register of entrepreneurs and
+live on in the register of associations. Its odpis from the first ends every
+seat on the day it left, so the step asks the second right after and files that
+one, which has the whole history. Such an odpis already on file (110 on
+2026-12-30) waits for the bulletin's next entry, or for a run by hand:
+`koryta_krs_odpis --krs-file <file>` with the KRS number, a tab and S on a line.
+
 The other private companies with none on file - 9,095 on 2026-10-09 - wait
 for `--odpis-missing all`. The service slows
 down after about 1,000 documents a run, which `--odpis-max` keeps the step well

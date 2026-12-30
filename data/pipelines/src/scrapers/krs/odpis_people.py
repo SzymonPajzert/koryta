@@ -51,11 +51,13 @@ that is the newer source having seen an entry the older had not.
   July still names the whole board, the person's feed of October one person.
   It still matches the odpis person it is, so that person's posts there keep
   the rejestr.io id the person's page is linked by.
-- An odpis that records the company struck off one register while it lives on
-  in the other (``WYKREŚLENIE Z REJESTRU PRZEDSIĘBIORCÓW``, 17 on file) stands in
-  for nobody. Its seats all end on the day of the strike-off, which is when the
-  register stopped speaking, not when the people left; the other register's
-  odpis carries on where it stops.
+- An odpis of the register of entrepreneurs that stops where a body left that
+  register (``WYKREŚLENIE Z REJESTRU PRZEDSIĘBIORCÓW``, 110 on file on
+  2026-12-30) stands in for nobody. Its seats all end on the day of the
+  strike-off, which is when the register stopped speaking, not when the people
+  left. The body lives on in the register of associations, whose odpis has the
+  whole of its history: `jobs.krs_odpis` files that one instead. The odpis of
+  a body struck off the KRS altogether since runs on to that day, and counts.
 
 Without the PESEL key and with no copy of the seats to restore -- a CI runner --
 the people are rejestr.io's alone, and the run says so.
@@ -135,15 +137,49 @@ def print_rows(frame: pd.DataFrame) -> None:
 #: the odpis is the last word and stands.
 STRUCK_OFF_ONE_REGISTER = "WYKREŚLENIE Z REJESTRU "
 
+#: How it records a body of the register of associations entering the register
+#: of entrepreneurs as well, for the first time or again.
+ENTERED_BUSINESS = "REJESTRACJA W REJESTRZE PRZEDSIĘBIORCÓW"
+
+#: How it records a body struck off the KRS altogether. The odpis of either
+#: register runs on to that day, past the one the body left the first on.
+STRUCK_OFF_KRS = "WYKREŚLENIE Z KRAJOWEGO REJESTRU SĄDOWEGO"
+
+#: The entries that say whether an odpis stops: the last one of them does.
+REGISTER_MOVES = (STRUCK_OFF_ONE_REGISTER, ENTERED_BUSINESS, STRUCK_OFF_KRS)
+
 #: `PeopleKRSCombined`'s sources that only a machine with the PESEL key builds,
 #: read by `process` itself - see `PeopleKRSCombined.preprocess_sources`.
 ODPIS_SOURCES = ("seats", "entries")
 
 
+def stops_at_strike_off(register: str, descriptions: Iterable[str]) -> bool:
+    """Whether an odpis stops where the body left its register for the other.
+
+    `descriptions` are its entries', in order. Only one of the register of
+    entrepreneurs can: the register of associations lists the same entries and
+    carries on. One struck off and entered there again has it to speak for it.
+    """
+    last = ""
+    for description in descriptions:
+        move = description.strip().upper()
+        if move.startswith(REGISTER_MOVES):
+            last = move
+    return register == "P" and last.startswith(STRUCK_OFF_ONE_REGISTER)
+
+
 def struck_off_one_register(entries: pd.DataFrame) -> set[str]:
-    """The companies whose odpis on file records leaving one register for the other."""
-    struck = entries["description"].fillna("").str.upper()
-    return set(entries.loc[struck.str.startswith(STRUCK_OFF_ONE_REGISTER), "krs"])
+    """The companies whose odpis on file stops where they left its register."""
+    move = entries["description"].fillna("").str.strip().str.upper()
+    moves = entries[move.str.startswith(REGISTER_MOVES)]
+    ordered = moves.assign(
+        number=pd.to_numeric(moves["number"], errors="coerce")
+    ).sort_values("number", kind="stable")
+    return {
+        str(krs)
+        for (krs, register), own in ordered.groupby(["krs", "register"])
+        if stops_at_strike_off(str(register), own["description"])
+    }
 
 
 #: What a rejestr.io person is known by, carried onto an odpis person.
@@ -587,7 +623,9 @@ class PeopleKRSCombined(Pipeline):
                 columns=list(COLUMNS)
             )
         struck = struck_off_one_register(self.entries.read_or_process(ctx))
-        print(f"  {len(struck):,} odpisy record leaving one register; set aside")
+        print(
+            f"  {len(struck):,} odpisy stop where a body left the register; set aside"
+        )
         companies = self.companies.read_or_process(ctx)
         graph = set(companies["krs"].astype(str).str.zfill(10))
         return combine(rejestrio, seats, graph, struck)
