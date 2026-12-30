@@ -257,6 +257,92 @@ def test_a_surname_only_link_s_page_goes_only_when_the_name_on_it_is_theirs(stor
     assert f"{SHA_SURNAME}-p2" not in records
 
 
+def test_a_surname_only_link_s_page_goes_on_its_date_when_the_name_is_unread(store):
+    # Anna is 50 in PKW's 2024 files: born from 1974-03-18 to 1975-03-17.
+    with_surname_only_file(
+        store,
+        "cut",
+        [
+            crop(SHA_SURNAME, 0, "ocr", "1974-05-05", "ANNAPRZYKLADOWA"),
+            crop(SHA_SURNAME, 1, "ocr", "1974-05-05", ""),
+            crop(SHA_SURNAME, 2, "ocr", "1950-02-02", ""),  # too old
+            crop(SHA_SURNAME, 3, "ocr", "1974", ""),  # a year alone
+            # Her husband's, born the same year: his name was read.
+            crop(SHA_SURNAME, 4, "ocr", "1974-06-06", "Jan Przykladowy"),
+        ],
+    )
+
+    records = by_id(plan(store)[1])
+
+    sent = {i for i in records if i.startswith(SHA_SURNAME)}
+    assert sent == {f"{SHA_SURNAME}-p0", f"{SHA_SURNAME}-p1"}
+    anna = records[f"{SHA_SURNAME}-p0"]
+    assert (anna["candidacies"], anna["linkNamed"]) == ([ANNA.key], True)
+    assert anna["machine"]["nameMatches"] is False
+    assert anna["machine"]["inPkwWindow"] == "yes"
+
+
+def test_a_second_name_is_not_the_candidate_s_first(store):
+    # Jan is on the list, so "Jan Anna ..." reads as somebody else's name.
+    with_surname_only_file(
+        store,
+        "cut",
+        [
+            crop(SHA_SURNAME, 0, "ocr", "1950-02-02", "Jan Anna Przykladowa"),
+            crop(SHA_SURNAME, 1, "handwritten", "", "Wplynelo Anna Przykladowa"),
+        ],
+    )
+
+    records = by_id(plan(store)[1])
+
+    assert f"{SHA_SURNAME}-p0" not in records
+    assert records[f"{SHA_SURNAME}-p1"]["machine"]["nameMatches"] is True
+
+
+def test_the_candidate_s_own_middle_name_may_be_read_first(store):
+    store.people[2] = replace(ANNA, person={**ANNA.person, "middle_name": "Ewa"})
+    page = "Ewa Przykladowa z domu Probna, Anna"
+    with_surname_only_file(
+        store, "cut", [crop(SHA_SURNAME, 0, "handwritten", "", page)]
+    )
+
+    assert f"{SHA_SURNAME}-p0" in by_id(plan(store)[1])
+
+
+def test_a_first_name_with_a_misread_l_is_still_another_s(store):
+    store.people[0] = replace(store.people[0], first_name="Paweł")
+    with_surname_only_file(
+        store,
+        "cut",
+        [
+            crop(SHA_SURNAME, 0, "ocr", "1950-02-02", "Pawet Anna Przykladowa"),
+            crop(SHA_SURNAME, 1, "ocr", "1974-06-06", "Pawet Przykladowy"),
+        ],
+    )
+
+    assert not [i for i in by_id(plan(store)[1]) if i.startswith(SHA_SURNAME)]
+
+
+def test_may_on_a_stamp_is_nobody_s_name(store):
+    store.people[0] = replace(store.people[0], first_name="Maja")
+    page = "Wplynelo 6 maja 2024 Anna Przykladowa"
+    with_surname_only_file(
+        store, "cut", [crop(SHA_SURNAME, 0, "handwritten", "", page)]
+    )
+
+    assert f"{SHA_SURNAME}-p0" in by_id(plan(store)[1])
+
+
+def test_a_council_s_page_does_not_go_on_its_date(store):
+    # One of twenty councillors is as old as Anna often enough.
+    store.record_cut(
+        DeclarationCutRow(SHA_COUNCIL, 1, "cut"),
+        [crop(SHA_COUNCIL, 0, "ocr", "1974-05-05", "")],
+    )
+
+    assert not [e for e in plan(store)[1] if e.record["sha256"] == SHA_COUNCIL]
+
+
 def test_a_surname_only_link_s_file_that_gave_no_crop_is_no_failed_extract(store):
     with_surname_only_file(store, "no_label", [])
 
