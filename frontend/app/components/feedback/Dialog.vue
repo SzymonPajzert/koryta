@@ -31,7 +31,7 @@
           </NuxtLink>
         </p>
 
-        <v-chip-group v-model="kind" mandatory class="mb-2">
+        <v-chip-group v-model="kind" mandatory column class="mb-2">
           <v-chip
             v-for="value in feedbackDialogKinds"
             :key="value"
@@ -137,6 +137,7 @@ import {
   submitFeedback,
 } from "~/composables/feedback";
 import { useAuthState } from "~/composables/auth";
+import { useFeedbackDialogKind } from "~/composables/feedbackDialog";
 import type { FeedbackContext, FeedbackKind } from "~~/shared/model";
 
 const open = defineModel<boolean>({ required: true });
@@ -144,7 +145,8 @@ const open = defineModel<boolean>({ required: true });
 const route = useRoute();
 const { user } = useAuthState();
 
-const kind = ref<FeedbackKind>("bug");
+const opensOn = useFeedbackDialogKind();
+const kind = ref<FeedbackKind>(opensOn.value);
 const message = ref("");
 // Nullable: Vuetify's clearable button sets the model to null, and clearing is
 // exactly the gesture that opts out of attribution here.
@@ -177,6 +179,8 @@ const error = ref("");
 watch(open, (isOpen) => {
   if (!isOpen) return;
   context.value = captureFeedbackContext(route);
+  // Not over what somebody began to write before they closed it.
+  if (!message.value.trim()) kind.value = opensOn.value;
   sent.value = false;
   error.value = "";
   // Prefill from the account, but never over a choice already made: someone

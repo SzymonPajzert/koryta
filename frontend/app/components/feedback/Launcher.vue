@@ -11,8 +11,8 @@
       position="fixed"
       location="bottom end"
       class="feedback-fab"
-      aria-label="Zgłoś błąd lub pomysł"
-      @click="open = true"
+      aria-label="Zgłoś brak osoby, błąd lub pomysł"
+      @click="openOnMissingPerson"
     >
       Zgłoś
     </v-btn>
@@ -23,11 +23,19 @@
 
 <script setup lang="ts">
 import { mdiMessageAlertOutline } from "@mdi/js";
-import { useFeedbackDialog } from "~/composables/feedbackDialog";
+import {
+  useFeedbackDialog,
+  useFeedbackDialogKind,
+} from "~/composables/feedbackDialog";
 
 // Shared, so the card on /pomoc opens this dialog rather than a second one of
 // its own.
 const open = useFeedbackDialog();
+const opensOn = useFeedbackDialogKind();
+const openOnMissingPerson = () => {
+  opensOn.value = "person";
+  open.value = true;
+};
 </script>
 
 <style scoped>

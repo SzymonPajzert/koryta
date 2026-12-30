@@ -41,6 +41,8 @@ describe("FeedbackLauncher", () => {
   it("names what it opens for a screen reader", async () => {
     const button = await fab();
 
-    expect(button.attributes("aria-label")).toBe("Zgłoś błąd lub pomysł");
+    expect(button.attributes("aria-label")).toBe(
+      "Zgłoś brak osoby, błąd lub pomysł",
+    );
   });
 });

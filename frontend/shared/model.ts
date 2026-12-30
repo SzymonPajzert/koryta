@@ -995,12 +995,14 @@ export type NoteRow = {
 /** `gdpr` is a request from a person the site describes, sent from /rodo
  * rather than from the „Zgłoś” dialog: it carries a contact and a `dueAt`,
  * and only the owner reads it. */
-export type FeedbackKind = "bug" | "idea" | "data" | "other" | "gdpr";
+export type FeedbackKind =
+  "person" | "bug" | "idea" | "data" | "other" | "gdpr";
 
 /** Kept here rather than with the rest of the UI copy in
  * `app/composables/feedback.ts`, because the Slack trigger needs the same
  * labels and Cloud Functions cannot import from `app/`. */
 export const feedbackKindLabels: Record<FeedbackKind, string> = {
+  person: "Brakuje osoby",
   bug: "Coś nie działa",
   data: "Błędne dane",
   idea: "Pomysł",

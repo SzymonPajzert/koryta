@@ -14,6 +14,7 @@ const HEADER_TEXT_LIMIT = 150;
 const MESSAGE_LIMIT = 2800;
 
 const KIND_EMOJI: Record<Feedback["kind"], string> = {
+  person: "👤",
   bug: "🐞",
   data: "📊",
   idea: "💡",

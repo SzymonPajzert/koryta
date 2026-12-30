@@ -4,6 +4,10 @@ import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import PomocPage from "../../app/pages/pomoc.vue";
 import type CardAction from "../../app/components/card/Action.vue";
 import { HELP_PATHS, HELP_TASKS } from "../../shared/analytics";
+import {
+  useFeedbackDialog,
+  useFeedbackDialogKind,
+} from "../../app/composables/feedbackDialog";
 import { scoreModels } from "../../app/composables/votes";
 
 /** Mocked at the composable rather than at the tracker: the question is which
@@ -274,5 +278,17 @@ describe("PomocPage", () => {
     expect(wrapper.get("section#minuta").text()).toContain(
       "Napisz, co jest nie tak",
     );
+  });
+
+  it("opens the report on something wrong, not on a missing person", async () => {
+    const wrapper = await mount();
+
+    cardsIn(wrapper.get("section#minuta"))
+      .find((card) => card.props("title") === "Napisz, co jest nie tak")!
+      .vm.$emit("activate");
+
+    expect(useFeedbackDialog().value).toBe(true);
+    expect(useFeedbackDialogKind().value).toBe("bug");
+    useFeedbackDialog().value = false;
   });
 });

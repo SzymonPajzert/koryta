@@ -83,6 +83,12 @@ describe("/api/feedback/create", () => {
     expect(written()).not.toHaveProperty("userUid");
   });
 
+  it("accepts a report of a missing person", async () => {
+    await callHandler({ body: { ...validBody, kind: "person" } });
+
+    expect(written()).toMatchObject({ kind: "person", adminStatus: "new" });
+  });
+
   it("attributes the report when a valid token is sent", async () => {
     mockVerifyIdToken.mockResolvedValue({ uid: "user-a" });
 

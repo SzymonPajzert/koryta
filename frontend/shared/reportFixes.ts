@@ -30,6 +30,12 @@ export type ReportFix = {
 export const REPORT_FIXES: ReportFix[] = [
   {
     change:
+      "Okno „Zgłoś” zaczyna od „Brakuje osoby”: to pierwszy rodzaj zgłoszenia, wybrany od razu, a pole pyta „Kogo brakuje i gdzie pracuje?”. Konto nie jest potrzebne.",
+    fixes: ["bckcyGNn6rnbV3JmmxEW"],
+    link: "/",
+  },
+  {
+    change:
       "W sekcji „Zostało jeszcze dużo osób do sprawdzenia” na stronie głównej jest „Dodaj osobę” zamiast „Zgłoś błąd albo pomysł”. Otwiera to samo okno, co „Dopisz brakującą osobę” na /pomoc. Błąd nadal zgłasza się przyciskiem „Zgłoś” w rogu każdej strony.",
     fixes: ["vIKiY0c5k9IOyvOxqYJe"],
     link: "/",
