@@ -235,8 +235,9 @@ def create_people_table(
         FULL OUTER JOIN null_second_names as nulls
         ON non_null.first_name = nulls.first_name
         AND non_null.last_name = nulls.last_name
-        AND (non_null.birth_year = nulls.birth_year
-            OR (non_null.birth_year IS NULL AND nulls.birth_year IS NULL))
+        -- Not "equal, or both null": over an OR, DuckDB runs an outer join as a
+        -- nested loop, comparing every row of one side with every row of the other.
+        AND non_null.birth_year IS NOT DISTINCT FROM nulls.birth_year
         {person_key_join}
         """
     )

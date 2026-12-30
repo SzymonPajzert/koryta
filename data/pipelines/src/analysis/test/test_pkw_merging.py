@@ -113,6 +113,45 @@ def test_teresa_zieba_merging(con):
     assert df.iloc[0]["birth_year"] in [1958, 1959]
 
 
+@pytest.fixture
+def undated(con):
+    """Two rows that give no year, one of them a middle name, and two namesakes
+    born too far apart to lend them theirs."""
+    con.execute(
+        """
+        CREATE TABLE people_raw AS SELECT * FROM (VALUES
+            ('jan', 'testowy', 'adam', 'Jan Adam Testowy', NULL),
+            ('jan', 'testowy', NULL, 'Jan Testowy', NULL),
+            ('jan', 'testowy', NULL, 'Jan Testowy', 1950),
+            ('jan', 'testowy', NULL, 'Jan Testowy', 1980)
+        ) AS t(first_name, last_name, second_name, full_name, birth_year)
+        """
+    )
+    return con
+
+
+def test_two_undated_rows_of_a_name_are_one_person(undated):
+    create_people_table(undated, "people", to_list=["full_name"])
+
+    people = undated.execute(
+        "SELECT second_name, birth_year, len(full_name) FROM people ORDER BY birth_year"
+    ).fetchall()
+    assert people == [(None, 1950, 1), (None, 1980, 1), ("adam", None, 2)]
+
+
+def test_the_middle_names_are_joined_on_a_hash(undated):
+    """A nested loop over PKW's candidates took 14 of the 17 minutes their merge
+    cost a night."""
+    statements: list[str] = []
+    recorder = SimpleNamespace(execute=statements.append)
+    create_people_table(recorder, "people", to_list=["full_name"])
+
+    [statement] = statements
+    [(_, plan)] = undated.execute(f"EXPLAIN {statement}").fetchall()
+    assert "HASH_JOIN" in plan
+    assert "NL_JOIN" not in plan and "NESTED_LOOP" not in plan
+
+
 def test_a_sejmik_candidacy_is_not_a_second_place(con):
     # 1400 is how a mazowieckie sejmik candidacy comes out at powiat depth,
     # 1465 is Warszawa and 2400 is the śląskie sejmik.
