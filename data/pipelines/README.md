@@ -169,10 +169,10 @@ database is not touched.
 A company otherwise gets a page only when the people import uploads somebody
 who works there. `--public-without-page` makes `CompaniesPayloads` emit the
 public companies the site has no page for, instead of the ones it has, and the
-company ingest creates a page for each (decision on 2026-12-09). It leaves out
-the companies the register has struck off, or `company_krs` does not hold, and
-every SPZOZ, and sends an owner before what it owns, since the ingest draws an
-ownership edge only from a page that exists.
+company ingest creates a page for each (decision on 2026-12-09), for a public
+hospital too (decision on 2026-12-23). It leaves out the companies the register
+has struck off, or `company_krs` does not hold, and sends an owner before what
+it owns, since the ingest draws an ownership edge only from a page that exists.
 
 ```bash
 uv run koryta CompaniesPayloads --public-without-page --no-backup \
