@@ -486,7 +486,10 @@ import {
 } from "@mdi/js";
 import { useAuthState } from "@/composables/auth";
 import { useStats } from "~/composables/stats/useStats";
-import { useFeedbackDialog } from "~/composables/feedbackDialog";
+import {
+  useFeedbackDialog,
+  useFeedbackDialogKind,
+} from "~/composables/feedbackDialog";
 import { trackGoal } from "~/composables/analytics";
 import { noteKindConfig } from "~/composables/notes";
 import { scoreModels } from "~/composables/votes";
@@ -718,8 +721,10 @@ const faq = [
 
 // The dialog the floating „Zgłoś” button already mounted, not a second copy.
 const feedbackOpen = useFeedbackDialog();
+const feedbackOpensOn = useFeedbackDialogKind();
 const openFeedback = () => {
   task("zglos");
+  feedbackOpensOn.value = "bug";
   feedbackOpen.value = true;
 };
 

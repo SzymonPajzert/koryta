@@ -7,6 +7,7 @@ import {
   authRequest,
   anonymousRequest,
 } from "~/composables/auth";
+import { useFeedbackDialogKind } from "~/composables/feedbackDialog";
 
 // The two transports the dialog picks between. Which one carries the report is
 // the whole subject of this file: `authRequest` attaches an ID token,
@@ -136,6 +137,61 @@ describe("FeedbackDialog attribution", () => {
     expect(
       (anonymousRequest as any).mock.calls[0][1].body.contact,
     ).toBeUndefined();
+    wrapper.unmount();
+  });
+});
+
+describe("FeedbackDialog's kinds", () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+    document.body.innerHTML = "";
+    (useAuthState as any).mockReturnValue({ user: ref(null) });
+  });
+
+  it("starts with a missing person, and sends it as one", async () => {
+    const wrapper = await openDialog();
+
+    const first = document.querySelector(
+      ".v-overlay-container .v-chip-group .v-chip",
+    );
+    expect(first?.textContent).toContain("Brakuje osoby");
+    expect(first?.classList).toContain("v-chip--selected");
+    expect(
+      document.querySelector(".v-overlay-container .v-textarea")?.textContent,
+    ).toContain("Kogo brakuje i gdzie pracuje?");
+
+    const textarea = document.querySelector<HTMLTextAreaElement>(
+      "textarea:not([aria-hidden])",
+    )!;
+    textarea.value = "Jan Testowy, wodociągi";
+    textarea.dispatchEvent(new Event("input"));
+    await new Promise((r) => setTimeout(r, 0));
+    await clickButton("Wyślij");
+
+    expect((anonymousRequest as any).mock.calls[0][1].body.kind).toBe("person");
+    wrapper.unmount();
+  });
+
+  it("opens on the kind the way in names, but not over a message begun", async () => {
+    const selected = () =>
+      document.querySelector(".v-overlay-container .v-chip--selected")
+        ?.textContent;
+    const opensOn = useFeedbackDialogKind();
+    opensOn.value = "bug";
+    const wrapper = await openDialog();
+    expect(selected()).toContain("Coś nie działa");
+
+    const textarea = document.querySelector<HTMLTextAreaElement>(
+      "textarea:not([aria-hidden])",
+    )!;
+    textarea.value = "Literówka";
+    textarea.dispatchEvent(new Event("input"));
+    await wrapper.setProps({ modelValue: false });
+    opensOn.value = "person";
+    await wrapper.setProps({ modelValue: true });
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(selected()).toContain("Coś nie działa");
     wrapper.unmount();
   });
 });

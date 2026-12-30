@@ -49,6 +49,12 @@ describe("buildFeedbackBlocks", () => {
     );
   });
 
+  it("names a report of a missing person in the header", () => {
+    const blocks = buildFeedbackBlocks({ ...base, kind: "person" }, opts);
+
+    expect(asText(blockOfType(blocks, "header"))).toBe("👤 Brakuje osoby");
+  });
+
   it("links the page the reporter was on, titled where a title was captured", () => {
     const fields = (
       buildFeedbackBlocks(base, opts).filter(

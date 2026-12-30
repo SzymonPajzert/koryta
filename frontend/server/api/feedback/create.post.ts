@@ -7,7 +7,7 @@ import type { Feedback, GdprRequestType } from "~~/shared/model";
 
 const bodyValidator = z
   .object({
-    kind: z.enum(["bug", "idea", "data", "other", "gdpr"]),
+    kind: z.enum(["person", "bug", "idea", "data", "other", "gdpr"]),
     // Empty only on a request for a copy of one's data, which says it all.
     message: z.string().trim().max(4000),
     // Only ever shown to us, and only if the reporter chose to leave it.

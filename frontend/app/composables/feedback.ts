@@ -3,6 +3,7 @@ import type {
   RouteLocationRaw,
 } from "vue-router";
 import {
+  mdiAccountPlusOutline,
   mdiAlertCircleOutline,
   mdiBug,
   mdiCheckCircleOutline,
@@ -30,6 +31,12 @@ export const feedbackKindConfig: Record<
   FeedbackKind,
   { title: string; hint: string; icon: string; color: string }
 > = {
+  person: {
+    title: feedbackKindLabels.person,
+    hint: "Kogo brakuje i gdzie pracuje?",
+    icon: mdiAccountPlusOutline,
+    color: "ink-info",
+  },
   bug: {
     title: feedbackKindLabels.bug,
     hint: "Co się stało i czego się spodziewałaś/eś?",
@@ -64,8 +71,9 @@ export const feedbackKindConfig: Record<
   },
 };
 
-/** The kinds the „Zgłoś” dialog offers, in its order. */
+/** The kinds the „Zgłoś” dialog offers, in its order; it opens on the first. */
 export const feedbackDialogKinds: readonly FeedbackKind[] = [
+  "person",
   "bug",
   "data",
   "idea",
@@ -76,6 +84,7 @@ export const feedbackDialogKinds: readonly FeedbackKind[] = [
  * admin rows: `ink-<tone>` for a bare icon, the pair for the row itself. The
  * `color`s above are Vuetify's, which are too pale to be read as text. */
 export const feedbackKindTone: Record<FeedbackKind, RowTone> = {
+  person: "info",
   bug: "danger",
   data: "warning",
   idea: "sage",
