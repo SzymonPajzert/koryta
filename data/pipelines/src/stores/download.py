@@ -87,6 +87,10 @@ USER_AGENT = "koryta.pl-pipeline/1.0 (https://github.com/SzymonPajzert/koryta)"
 
 _CHUNK_BYTES = 1 << 20
 
+#: Seconds GUS may stay silent before the download fails: with no limit, a dead
+#: connection hangs the step that asked for the file.
+_TERYT_TIMEOUT = 60
+
 
 def download_from_url(url):
     def method(destination_path):
@@ -158,6 +162,7 @@ def download_teryt(destination_path):
         url,
         headers=headers,
         data=data,
+        timeout=_TERYT_TIMEOUT,
     )
 
     # Check if the request was successful
