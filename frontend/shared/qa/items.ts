@@ -305,6 +305,7 @@ export { default as staz_liczony_raz_dziennie } from "./items/staz-liczony-raz-d
 export { default as stopka_ma_kontakt } from "./items/stopka-ma-kontakt";
 export { default as strona_eksploruj } from "./items/strona-eksploruj";
 export { default as strona_glowna_ma_koniec } from "./items/strona-glowna-ma-koniec";
+export { default as strona_glowna_osoby_i_instytucje } from "./items/strona-glowna-osoby-i-instytucje";
 export { default as strona_ktora_jest_dwiema_osobami } from "./items/strona-ktora-jest-dwiema-osobami";
 export { default as strony_nie_podskakuja_przy_ladowaniu } from "./items/strony-nie-podskakuja-przy-ladowaniu";
 export { default as strony_publicznych_firm_bez_osob } from "./items/strony-publicznych-firm-bez-osob";

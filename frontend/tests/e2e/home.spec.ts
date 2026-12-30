@@ -52,6 +52,19 @@ test.describe("Home", () => {
     }).toPass({ timeout: 30_000 });
   });
 
+  // Google follows the links it finds in the html the server sends.
+  test("the server's html links people and institutions", async ({
+    request,
+  }) => {
+    const html = await (await request.get("/")).text();
+    const names = html.slice(
+      html.indexOf('data-testid="home-page-links"'),
+      html.indexOf("<footer"),
+    );
+    expect(names).toMatch(/<a [^>]*href="\/osoba\//);
+    expect(names).toMatch(/<a [^>]*href="\/instytucja\//);
+  });
+
   // The app bar's and the footer's „Działaj z nami” go the same way as the
   // home page's; /oswiadczenia links /pomoc at its foot.
   test("the app bar's and the footer's Działaj z nami lead to oswiadczenia", async ({

@@ -2,6 +2,7 @@ import type {
   RecentEmployment,
   RecentEmployments,
 } from "../../../server/api/edges/recentEmployments.get";
+import type { HomeLinks } from "../../../server/api/nodes/homeLinks.get";
 import type { BlogPostSummary } from "../../../shared/blog";
 
 /** A chart for a post's picture, of a link preview's size. Drawn here, and
@@ -82,4 +83,40 @@ export const feedEmployments: RecentEmployments = {
     employment("z5", "Maria Fikcyjna", "2026-08-01"),
   ],
   nextCursor: null,
+};
+
+const link = (name: string, i: number) => ({ id: `link${i}`, name });
+
+/** What /api/nodes/homeLinks answers: the names under the feed, which the
+ * server changes every hour. Institutions are in capitals with their town, as
+ * most are. Everybody and everything here is invented. */
+export const homeLinks: HomeLinks = {
+  newest: [
+    "Anna Niebyła",
+    "Tomasz Przykładny",
+    "Ewa Wzorcowa",
+    "Magdalena Próbna-Zmyślona",
+    "Piotr Zmyślony",
+    "Krzysztof Nieistniejący",
+    "Maria Fikcyjna",
+    "Katarzyna Modelowa",
+  ].map(link),
+  people: [
+    "Adam Testowy",
+    "Małgorzata Wymyślona",
+    "Paweł Nijaki",
+    "Stanisław Dowolny",
+    "Aleksandra Umowna-Próbna",
+    "Jerzy Roboczy",
+    "Barbara Szablonowa",
+    "Iwona Pomocnicza",
+  ].map(link),
+  places: [
+    "ZAKŁAD ENERGETYKI CIEPLNEJ (Wzorcowo)",
+    "TRAMWAJE (Umownów)",
+    "MIEJSKIE PRZEDSIĘBIORSTWO KOMUNIKACJI W ZMYŚLONOWIE W LIKWIDACJI (Zmyślonów Dolny)",
+    "WODOCIĄGI UMOWNE (Testowo)",
+    "GMINNE PRZEDSIĘBIORSTWO KOMUNALNE PRZYKŁADOWICE",
+    "MIEJSKI ZAKŁAD GOSPODARKI ODPADAMI KOMUNALNYMI (Niebylin)",
+  ].map(link),
 };

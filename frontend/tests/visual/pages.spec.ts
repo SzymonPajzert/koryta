@@ -2,7 +2,7 @@ import { test, expect } from "./test";
 import type { Page } from "@playwright/test";
 import { WITH_CHROME } from "./chrome";
 import { freezeClock } from "./clock";
-import { feedPosts } from "./fixtures/homeFeed";
+import { feedPosts, homeLinks } from "./fixtures/homeFeed";
 import { openInApp } from "./openInApp";
 import { expectFitsThePhone } from "./phoneWidth";
 import { pageTag } from "./pageTags";
@@ -42,9 +42,13 @@ const pages: {
     path: "/?widok=mapa",
     file: "index",
     chrome: true,
-    // In the app, so the feed's blog posts are not the build's.
+    // In the app, so the feed's blog posts are not the build's, and the names
+    // under it are not the hour's.
     inApp: true,
-    answers: { "**/api/blog": feedPosts },
+    answers: {
+      "**/api/blog": feedPosts,
+      "**/api/nodes/homeLinks": homeLinks,
+    },
     // Fetched once the page is open: the feed, and the call to action's
     // figures.
     settled: ["Osoba Testowa", feedPosts[0]!.title, "Sprawdziliśmy już"],
