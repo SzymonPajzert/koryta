@@ -3,6 +3,12 @@ from datetime import date
 import pytest
 
 from scrapers.kbw.decisions import (
+    BROKE_A_BAN,
+    GRAVE,
+    NO_DECLARATION,
+    NO_OATH,
+    NOT_ELIGIBLE,
+    RECALLED,
     names_apart,
     read_decision,
     reason_of,
@@ -114,7 +120,8 @@ def test_a_notice_gives_the_day_a_judgement_ended_the_mandate():
     decision = read_decision(NOTICE)
     assert decision.decided == date(2026, 4, 15)
     assert decision.effective == date(2025, 12, 8)
-    assert decision.reason == "utrata prawa wybieralności"
+    # Which it does not give a reason for: the judgement is all it cites.
+    assert decision.reason is None
     # Other notices put it before the mandate.
     text = "z dnia 9 maja 2019 r. … wyroku, w dniu 18 grudnia 2018 r. wygasł mandat"
     assert read_decision(text).effective == date(2018, 12, 18)
@@ -250,21 +257,14 @@ def test_reasons():
     assert reason_of("wybór na wójta /burmistrza / prezydenta miasta") == (
         "wybór na inny urząd"
     )
-    assert reason_of("w związku z uprawomocnieniem się wyroku Sądu Rejonowego") == (
-        "utrata prawa wybieralności"
-    )
     assert (
         reason_of("wyrok sądu o nieważności wyboru") == "unieważnienie wyboru przez sąd"
-    )
-    assert reason_of("art. 383 § 1 pkt 5") == (
-        "naruszenie zakazu łączenia mandatu z funkcją lub działalnością"
     )
     assert reason_of("art. 383 § 1 pkt 6") == "wybór na inny urząd"
     assert reason_of("art. 383 § 2a w związku z § 1 pkt 4") == "zrzeczenie się mandatu"
     # A „§” lost, or read as a letter.
     for basis in ("art. 3831 pkt 4", "art.383 s 1 pkt4"):
         assert reason_of(basis) == "zrzeczenie się mandatu"
-    assert reason_of("art. 383 § 1 pkt 7") == "niezłożenie oświadczenia majątkowego"
     # Another article's points, and the next on the list who let the seat pass.
     for words in (
         "uchwała Rady Dzielnicy",
@@ -272,3 +272,78 @@ def test_reasons():
         "zrzeczenie się pierwszeństwa do objęcia mandatu",
     ):
         assert reason_of(words) is None
+
+
+@pytest.mark.parametrize(
+    ("words", "reason"),
+    [
+        ("z powodu utraty prawa wybieralności", NOT_ELIGIBLE),
+        ("Przyczyną wygaśnięcia jest utrata prawa wybieralności", NOT_ELIGIBLE),
+        # A scan that joined its words, and one that lost a word.
+        ("SzuwarkaZpowoduutratyprawawybieralnosci.", NOT_ELIGIBLE),
+        ("Z powodu utratywybieralnosci", NOT_ELIGIBLE),
+        ("z powodu naruszenia ustawowego zakazu łączenia mandatu", BROKE_A_BAN),
+        ("naruszenia przez niego zakazu prowadzenia działalności", BROKE_A_BAN),
+        ("z powodu niezłożenia oświadczenia majątkowego", NO_DECLARATION),
+        (
+            "Zpowoduniezlozeniawustawowym terminie oswiadczenia o swoim stanie "
+            "majatkowym",
+            NO_DECLARATION,
+        ),
+        ("z powodu odmowy złożenia ślubowania", NO_OATH),
+        ("odwołanie przed upływem kadencji w drodze referendum", RECALLED),
+    ],
+)
+def test_a_reason_against_somebody_the_paper_states(words, reason):
+    assert reason in GRAVE
+    assert reason_of(words) == reason
+
+
+@pytest.mark.parametrize(
+    "words",
+    [
+        # The point of the act alone.
+        "art. 383 § 1 pkt 2",
+        "art. 383 § 1 pkt 3",
+        "art. 383 § 1 pkt 5",
+        "art. 383 § 1 pkt 7",
+        # A judgement, which does not say what of.
+        "w związku z uprawomocnieniem się wyroku Sądu Rejonowego wygasł mandat",
+        # One of the act's two cases, and the other.
+        "utrata prawa wybieralności lub nieposiadanie go w dniu wyborów",
+        "z powodu nieposiadania prawa wybieralności w dniu wyborów",
+        # What the councillor became, or does.
+        "w związku z ustawowym zakazem łączenia mandatu, tj. funkcji wiceburmistrza",
+        "w związku z pełnieniem obowiązków dyrektora szpitala, art. 383 § 1 pkt 5",
+        "prowadzi działalność gospodarczą z wykorzystaniem mienia powiatu",
+        "od dnia złożenia ślubowania",
+        "Wybory i referenda",
+    ],
+)
+def test_a_reason_against_somebody_is_not_concluded(words):
+    assert reason_of(words) is None
+
+
+@pytest.mark.parametrize(
+    "act",
+    [
+        "Stwierdza się wygaśnięcie mandatu radnej Anny Grążel.",
+        # Whose clause is not found, so that the reasoning's is read for it.
+        "Stwierdza się z dniem 10 marca 2025 r. wygaśnięcie mandatu radnej Grążel.",
+    ],
+)
+def test_the_law_a_reasoning_recites_is_no_reason(act):
+    text = f"""UCHWAŁA NR 1/2 RADY POWIATU SOSNOWEGO z dnia 13 marca 2025 r.
+Na podstawie art. 383 § 1 pkt 5 ustawy z dnia 5 stycznia 2011 r. Kodeks wyborczy
+§ 1. {act} Uzasadnienie W myśl art. 383 rada stwierdza wygaśnięcie mandatu
+w przypadku naruszenia ustawowego zakazu łączenia mandatu radnego z wykonywaniem
+określonych funkcji."""
+    decision = read_decision(text)
+    assert decision.ended and decision.decided == date(2025, 3, 13)
+    assert decision.reason is None
+
+
+def test_the_reasoning_still_tells_what_speaks_against_nobody():
+    assert reason_of("Uzasadnienie Radny złożył zrzeczenie się mandatu") == (
+        "zrzeczenie się mandatu"
+    )
