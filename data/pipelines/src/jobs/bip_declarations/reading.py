@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import re
 import unicodedata
+from collections.abc import Container
 from datetime import date, timedelta
 from functools import cache
 
@@ -271,16 +272,39 @@ def name_tokens(text: str) -> list[str]:
     return [t for t in re.split(r"[^a-z]+", fold(text)) if len(t) >= 2]
 
 
-def name_matches(read: str, first_name: str, last_name: str) -> bool:
-    """Whether a name read off a declaration is this candidate's: the first name
-    and every part of the surname ("Nowak-Kowalska" is two) among its words.
+def names_another(
+    read: str, first_name: str, last_name: str, given_names: Container[str]
+) -> bool:
+    """Whether the first of `given_names` read on a page is not the candidate's:
+    "Adam Jan Testowy" is not Jan Testowy. Any other word - a stamp's, the
+    form's own, one OCR garbled - says nothing."""
+    first, surname = name_tokens(first_name)[:1], name_tokens(last_name)
+    for token in name_tokens(read):
+        if any(_close(w, [token]) for w in first):
+            return False
+        if token in given_names and not any(_close(w, [token]) for w in surname):
+            return True
+    return False
 
-    Order does not matter (forms are signed "Kowalski Jan" as often as not),
-    and a middle name or a maiden name around them does not either.
+
+def name_matches(
+    read: str, first_name: str, last_name: str, given_names: Container[str] = ()
+) -> bool:
+    """Whether a name read off a declaration is this candidate's: the first name
+    and every part of the surname ("Nowak-Kowalska" is two) among its words,
+    with none of `given_names` read before the first name.
+
+    The surname may come first (forms are signed "Kowalski Jan" as often as
+    not), and a middle name or a maiden name around them does not matter.
     """
     tokens = name_tokens(read)
     wanted = name_tokens(last_name) + name_tokens(first_name)[:1]
-    return bool(tokens) and bool(wanted) and all(_close(w, tokens) for w in wanted)
+    return (
+        bool(tokens)
+        and bool(wanted)
+        and all(_close(w, tokens) for w in wanted)
+        and not names_another(read, first_name, last_name, given_names)
+    )
 
 
 # -- the year a declaration is for ------------------------------------------------
