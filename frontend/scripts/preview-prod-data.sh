@@ -71,7 +71,9 @@ serve() {
   ../data/pipelines/.venv/bin/python -m scripts.live_pages "$1"
 
   local server=
-  while sleep 1; do
+  # Until its workspace is removed: nothing could stop it after that, and it
+  # would keep its devns slot.
+  while sleep 1 && [ -d "$frontend" ]; do
     if [ -d "$state/next" ]; then
       [ -z "$server" ] || { kill -9 "$server" && wait "$server" || true; }
       rm -rf "$state/site"
