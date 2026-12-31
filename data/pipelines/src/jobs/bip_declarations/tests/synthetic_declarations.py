@@ -36,10 +36,15 @@ def _font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
 
 
 def scan_page(
-    name: str, born: str, place: str = "Testowie", *, size: int = 44
+    name: str,
+    born: str,
+    place: str = "Testowie",
+    *,
+    size: int = 44,
+    label_twice: bool = False,
 ) -> Image.Image:
     """Part A of a declaration, filled in, as a scanned page. `size` is the
-    date's."""
+    date's; `label_twice` prints the label after "(imiona ...)" too."""
     image = Image.new("L", (WIDTH, HEIGHT), 250)
     draw = ImageDraw.Draw(image)
     draw.text((560, 160), "OSWIADCZENIE MAJATKOWE", font=_font(40), fill=20)
@@ -56,9 +61,10 @@ def scan_page(
         (140, 880), "Ja, nizej podpisany(a), " + "." * 70, font=_font(30), fill=30
     )
     draw.text((620, 850), name, font=_font(44), fill=60)
-    draw.text(
-        (560, 925), "(imiona i nazwisko oraz nazwisko rodowe)", font=_font(22), fill=30
-    )
+    caption = "(imiona i nazwisko oraz nazwisko rodowe)"
+    if label_twice:
+        caption += " urodzony(a)"
+    draw.text((560, 925), caption, font=_font(22), fill=30)
     draw.text(
         (140, 1020),
         "urodzony(a) " + "." * 32 + " w " + "." * 40,
