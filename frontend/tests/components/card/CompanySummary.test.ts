@@ -89,6 +89,24 @@ describe("CardCompanySummary", () => {
     );
   });
 
+  it("offers the notes by the page's count, before they are read", async () => {
+    // Signed out, and `useCollection` answers with no notes yet. The button
+    // that came with them moved a page by 0.42 (CLS), twice.
+    const button = async (notesCount?: number) => {
+      const wrapper = await mountSuspended(CompanySummary, {
+        props: {
+          company: { ...company, stats: { notesCount } } as Company,
+          location: "Powiat Testowy",
+        },
+      });
+      return wrapper.text().includes("Notatki");
+    };
+
+    expect(await button(1)).toBe(true);
+    expect(await button(0)).toBe(false);
+    expect(await button()).toBe(false);
+  });
+
   it("leaves the name as text on the company's own page", async () => {
     // place/DetailView renders this card as the heading of the page it links
     // to, and a heading that links to itself is a dead end.
