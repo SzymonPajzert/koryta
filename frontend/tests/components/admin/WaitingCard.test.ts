@@ -94,6 +94,12 @@ describe("AdminWaitingCard", () => {
       method: "GET",
       query: { people: true },
     });
+    expect(wrapper.findAll("thead th").map((head) => head.text())).toEqual([
+      "Kto",
+      "Czeka",
+      "Propozycje",
+      "Zgłoszenia",
+    ]);
     expect(rows(wrapper)).toEqual(["uid-a", "anonim", "uid-b", "uid-c"]);
     expect(wrapper.get("[data-section-count]").text()).toBe("4");
     expect(wrapper.get(".waiting__sum").text()).toBe(
@@ -106,6 +112,8 @@ describe("AdminWaitingCard", () => {
     expect(proposals.attributes("href")).toBe(
       "/admin/rewizje?author=uid-a#kolejka",
     );
+    // On a computer the head has the word, so the link says it for itself.
+    expect(proposals.attributes("aria-label")).toBe("23 propozycje");
     const reports = first.get("[data-waiting-reports]");
     expect(reports.text()).toMatch(/^2\s+zgłoszenia$/);
     expect(reports.attributes("href")).toBe("/admin/opinie?author=uid-a");
@@ -122,6 +130,12 @@ describe("AdminWaitingCard", () => {
         row(wrapper, uid).get(".waiting__age").text(),
       ),
     ).toEqual(["140 dni", "105 dni", "1 dzień", "dziś"]);
+    // Each bar beside the longest wait's.
+    expect(
+      ["uid-a", "anonim", "uid-c"].map((uid) =>
+        row(wrapper, uid).get(".waiting__bar").attributes("style"),
+      ),
+    ).toEqual(["width: 100%;", "width: 75%;", "width: 0%;"]);
     expect(row(wrapper, "uid-b").text()).toContain("Zaufany");
     expect(first.text()).not.toContain("Zaufany");
   });
@@ -142,6 +156,26 @@ describe("AdminWaitingCard", () => {
 
     await all.trigger("click");
     expect(rows(wrapper)).toHaveLength(11);
+    expect(wrapper.find("[data-waiting-all]").exists()).toBe(false);
+  });
+
+  it("holds the table's place, head and all, until the people are in", async () => {
+    let arrive = (_: AdminWaiting) => {};
+    mockAuthRequest.mockReturnValue(
+      new Promise<AdminWaiting>((resolve) => (arrive = resolve)),
+    );
+    const wrapper = await mount();
+
+    expect(wrapper.findAll("thead th")).toHaveLength(4);
+    expect(wrapper.findAll(".waiting__blank")).toHaveLength(8);
+    expect(rows(wrapper)).toEqual([]);
+    expect(wrapper.find("[data-section-count]").exists()).toBe(false);
+
+    arrive(answer(person("uid-a", 3, { proposals: 1 })));
+    await flushPromises();
+    expect(wrapper.find(".waiting__blank").exists()).toBe(false);
+    expect(rows(wrapper)).toEqual(["uid-a"]);
+    // One person is no list to unfold.
     expect(wrapper.find("[data-waiting-all]").exists()).toBe(false);
   });
 

@@ -29,10 +29,10 @@ vi.mock("../../app/composables/users", () => ({
 
 const vuetify = createVuetify({ components, directives });
 
-const mountChip = (uid?: string | null) =>
+const mountChip = (uid?: string | null, plain = false) =>
   mount(UserChip, {
     global: { plugins: [vuetify] },
-    props: { uid },
+    props: { uid, plain },
   });
 
 describe("UserChip", () => {
@@ -61,6 +61,26 @@ describe("UserChip", () => {
     };
     const wrapper = mountChip("user-1");
     expect(wrapper.text()).toContain("Jan Kowalski");
+  });
+
+  it("is the picture and the name alone when plain, the icon once the picture fails", async () => {
+    mockCache.value = {
+      "user-1": {
+        displayName: "Jan Kowalski",
+        email: "jan@example.com",
+        photoURL: "https://example.com/jan.png",
+      },
+    };
+    const wrapper = mountChip("user-1", true);
+    expect(wrapper.text()).toContain("Jan Kowalski");
+    expect(wrapper.find(".v-chip").exists()).toBe(false);
+    expect(wrapper.find(".v-avatar").exists()).toBe(true);
+    expect(wrapper.find(".v-icon").exists()).toBe(false);
+
+    wrapper.getComponent(components.VImg).vm.$emit("error");
+    await wrapper.vm.$nextTick();
+    expect(wrapper.find(".v-avatar").exists()).toBe(false);
+    expect(wrapper.find(".v-icon").exists()).toBe(true);
   });
 
   it("falls back to the raw uid while unresolved", () => {
