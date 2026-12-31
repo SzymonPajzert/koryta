@@ -161,6 +161,7 @@ function fileParties(
       ...withoutInternalFields(page.data),
       ...withOwnParties(page.data, parties),
     },
-    { automatic: true, approve: true, stored: page.data },
+    // The page has often just gone up, and its counters are being set.
+    { automatic: true, approve: true, stored: page.data, onlyChanges: true },
   );
 }

@@ -256,6 +256,13 @@ export interface RevisionWriteOptions {
    * document's: a document being created has none to carry, and a caller
    * publishing or hiding one is making exactly this decision. */
   published?: boolean;
+  /** Write only what this changes of `stored`, and leave the rest of the
+   * document as it has become since it was read. For a write that follows
+   * another over the same page at once. `onNodeWritten` (functions/src/nodes.ts)
+   * sets `stats.isApproved` only when a page goes up or down, so a whole
+   * document read before that and written after it leaves a public page out of
+   * the listings until the next recount. */
+  onlyChanges?: boolean;
 }
 
 /** Value equality for what a Firestore document holds.
@@ -414,6 +421,32 @@ export function revisionChangesNothing(
   return sameStoredValue(next, stored);
 }
 
+/** A document's fields as `update` names them. The counters come one by one,
+ * since others set them one at a time. */
+function fieldsByPath({ stats, ...fields }: Record<string, unknown>) {
+  const byPath = new Map(Object.entries(fields));
+  for (const [name, count] of Object.entries(stats ?? {})) {
+    byPath.set(`stats.${name}`, count);
+  }
+  return byPath;
+}
+
+/** What `update` has to write for `stored` to say `next`. */
+function changedFields(
+  stored: Record<string, unknown>,
+  next: Record<string, unknown>,
+): Record<string, unknown> {
+  const [before, after] = [fieldsByPath(stored), fieldsByPath(next)];
+  const changed: Record<string, unknown> = {};
+  for (const [field, value] of after) {
+    if (!sameStoredValue(before.get(field), value)) changed[field] = value;
+  }
+  for (const field of before.keys()) {
+    if (!after.has(field)) changed[field] = FieldValue.delete();
+  }
+  return changed;
+}
+
 export function createRevisionTransaction(
   db: Firestore,
   batch: WriteBatch,
@@ -469,7 +502,11 @@ export function createRevisionTransaction(
     );
     targetData.revision_id = revisionRef;
   }
-  batch.set(targetRef, targetData);
+  if (options.onlyChanges && options.stored) {
+    batch.update(targetRef, changedFields(options.stored, targetData));
+  } else {
+    batch.set(targetRef, targetData);
+  }
 
   return { revisionRef, targetRef };
 }
