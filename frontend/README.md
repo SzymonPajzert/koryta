@@ -39,8 +39,10 @@ npm run preview:prod-data -- stop
 
 It builds the site instead of running `nuxt dev`, and loads only the live pages
 and what hangs on them, so a person's page opens in seconds rather than a
-minute. Drafts, votes and reports are missing. Sign in as `admin@koryta.pl` or,
-for the owner's own record, `szymon@koryta.local`, both with `password123`.
+minute. Drafts, votes and reports are missing. The verdicts given on `/qa` are
+there, so its list opens on what is new on the branch. Sign in as
+`admin@koryta.pl` or, for the owner's own record, `szymon@koryta.local`, both
+with `password123`.
 
 ## Testing
 

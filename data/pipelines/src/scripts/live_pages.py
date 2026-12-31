@@ -9,7 +9,8 @@ emulator has no indexes, so every lookup reads all the relations, and most of
 them join drafts.
 
 Left out: drafts and what hangs on them, votes, extractions, the audit log,
-and what readers reported or answered.
+and what readers reported or answered. The verdicts given on /qa are loaded, so
+that its list opens on what is new on a branch.
 """
 
 import argparse
@@ -42,6 +43,7 @@ COLLECTIONS = (
     "declarationCandidacies",
     "declarationLinks",
     "declarationExtracts",
+    "qaChecks",
 )
 
 WORKERS = 8

@@ -28,6 +28,7 @@ LIVE = {"page", "company"}
         ("stats", {"type": "storedAggregate"}, False),
         ("stats", {"type": "searchEntries"}, True),
         ("declarationExtracts", {}, True),
+        ("qaChecks", {"itemId": "wpis", "status": "ok"}, True),
     ],
 )
 def test_is_kept(collection, doc, kept):

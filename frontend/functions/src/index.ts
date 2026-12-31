@@ -182,6 +182,9 @@ export const scheduledFirestoreExport = onSchedule(
           "votes",
           "extractions",
           "feedback",
+          // The verdicts given on /qa: a preview of a branch opens its list on
+          // what nobody has checked on the site yet (decision on 2026-12-31).
+          "qaChecks",
           // The record of what an administrator decided, and the only one:
           // approval is otherwise written onto the revision as `review_user`,
           // which holds the latest verdict and not the history, and
