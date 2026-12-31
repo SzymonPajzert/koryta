@@ -11,6 +11,7 @@ import {
 } from "../../shared/articleTitle";
 import { pageIsPublic } from "../../shared/model";
 import { withHttpScheme } from "../../shared/url";
+import type { PageElement } from "../../functions/src/pageMeta";
 import { reportRemaining } from "./remaining";
 
 /**
@@ -73,13 +74,13 @@ import { reportRemaining } from "./remaining";
  * cached old name; it settles by itself when the cache expires, with no loop.
  *
  * Archiving: besides the `../` on the imports, the runtime path in
- * `loadCheerio` (`../../functions/package.json`) needs one more `../`.
+ * `loadPageMeta` (`../../functions/src/pageMeta`) needs one more `../`.
  * Typecheck does not see it, and a dry run with nothing to retitle never loads
- * cheerio.
+ * it.
  *
- * Reads titles with cheerio, the parser `getPageMeta` uses, which is a
- * dependency of `functions/` and not of the app: run `npm ci` in functions/
- * first (not needed with `--no-fetch`).
+ * Reads titles the way `getPageMeta` does, with parse5, a dependency of
+ * `functions/` and not of the app: run `npm ci` in functions/ first (not needed
+ * with `--no-fetch`).
  *
  * Usage (against a running emulator):
  *   npx tsx scripts/migrate/retitle-url-named-articles.ts              # dry run
@@ -252,29 +253,29 @@ export function isHtmlResponse(contentType: string | null): boolean {
   return /html/i.test(contentType.split(";")[0]!);
 }
 
-type Cheerio = { load: (html: string) => CheerioRoot };
-type CheerioRoot = (selector: string) => {
-  first: () => { text: () => string };
-  attr: (name: string) => string | undefined;
-};
-
-let cheerio: Cheerio | undefined;
-/** cheerio, as `functions/` resolves it: it is that package's dependency, not
- * the app's. Loaded on first use so `--no-fetch` and the tests need neither. */
-function loadCheerio(): Cheerio {
-  cheerio ??= createRequire(
-    new URL("../../functions/package.json", import.meta.url),
-  )("cheerio") as Cheerio;
-  return cheerio;
+type PageMeta = typeof import("../../functions/src/pageMeta");
+let pageMeta: PageMeta | undefined;
+/** The reader `getPageMeta` uses. It parses with parse5, a dependency of
+ * `functions/`, so it is loaded on first use: `--no-fetch` and the tests need
+ * no install there. */
+function loadPageMeta(): PageMeta {
+  pageMeta ??= createRequire(import.meta.url)(
+    "../../functions/src/pageMeta",
+  ) as PageMeta;
+  return pageMeta;
 }
 
 /** The titles a page offers, in the order `getPageMeta` would take them. */
-function pageTitles(html: string): string[] {
-  const $ = loadCheerio().load(html);
-  return [
-    $("title").first().text(),
-    $('meta[property="og:title"]').attr("content") ?? "",
-  ].map((title) => title.trim());
+export function pageTitles(elements: Iterable<PageElement>): string[] {
+  let title: string | undefined;
+  let ogTitle: string | undefined;
+  for (const { name, attributes, text } of elements) {
+    if (name === "title") title ??= text;
+    if (name === "meta" && attributes.property === "og:title") {
+      ogTitle ??= attributes.content ?? "";
+    }
+  }
+  return [title ?? "", ogTitle ?? ""].map((found) => found.trim());
 }
 
 async function readBody(response: Response): Promise<Uint8Array> {
@@ -392,7 +393,10 @@ export async function fetchPage(address: string): Promise<PageOutcome> {
         return { kind: "document", contentType: contentType ?? "" };
       }
       const html = decodeBody(await readBody(response), contentType);
-      return { kind: "titled", titles: pageTitles(html) };
+      return {
+        kind: "titled",
+        titles: pageTitles(loadPageMeta().pageElements(html)),
+      };
     }
     return { kind: "skipped", reason: "too many redirects" };
   } catch (error) {

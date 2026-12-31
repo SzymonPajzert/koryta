@@ -45,7 +45,7 @@ import { reportRemaining } from "./remaining";
  * reason: `name` is revision-carried data, and a bare field write would leave
  * the node disagreeing with its approved revision.
  *
- * `readPage` parses with cheerio, a dependency of `functions/` and not of the
+ * `readPage` parses with parse5, a dependency of `functions/` and not of the
  * app, so reading a page needs `npm ci` in functions/ first - the same install
  * the functions deploy needs. It is loaded only once there is a page to read,
  * so a dry run that finds nothing needs no such install. Run this after that
