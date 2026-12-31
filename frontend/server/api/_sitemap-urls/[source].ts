@@ -31,12 +31,12 @@ export type SitemapEntry = { loc: string; lastmod?: string };
  * Firestore: 91 s, then an empty urlset). One source for everything failed
  * every file at once; now a failed read empties only its own child.
  *
- * Six hours because this reads every node of a type - every person and every
- * article was 4,919 documents a call, measured - and it is crawlers that ask
- * for it. Uncached it was 118,055 Firestore reads in 28 hours across 24
- * requests, 6% of everything the site read, to answer a question whose answer
- * changes when somebody publishes a page and at no other time. The key is the
- * source alone, so a query string cannot make every request a cache miss.
+ * Six hours because this reads every public page of a type - 4,600 people and
+ * 15,500 companies on 2026-12-31 - and it is crawlers that ask for it. Uncached
+ * it was 118,055 Firestore reads in 28 hours across 24 requests, 6% of
+ * everything the site read, to answer a question whose answer changes when
+ * somebody publishes a page and at no other time. The key is the source alone,
+ * so a query string cannot make every request a cache miss.
  *
  * `fetchNodes` has an hour-long cache of its own, but only per Cloud Run
  * instance, and a sitemap fetch is exactly the request most likely to land on
@@ -88,7 +88,7 @@ function isSitemapNodeType(source: string | undefined): source is NodeType {
 }
 
 async function nodeUrls(type: NodeType): Promise<SitemapEntry[]> {
-  const nodes = await fetchNodes(type);
+  const nodes = await fetchNodes(type, { publicOnly: true });
   const urls: SitemapEntry[] = [];
   for (const [id, data] of Object.entries(nodes)) {
     if (!inSitemap(data)) continue;

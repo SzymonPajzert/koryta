@@ -62,6 +62,8 @@ export type NodeDataUnion = nodeData[keyof nodeData];
 export interface FetchNodesOptions {
   nodeId?: string;
   personParties?: string | string[];
+  /** Only pages a reader may open: of the people, one in seven. */
+  publicOnly?: boolean;
   bypassCache?: boolean;
 }
 
@@ -189,6 +191,7 @@ const _cachedFetchNodes = defineCachedFunction(
     if (options.personParties) {
       query = applyPartiesFilter(query, options.personParties);
     }
+    if (options.publicOnly) query = query.where("published", "==", true);
 
     if (nodeId) {
       const docRef = db.collection("nodes").doc(nodeId);
@@ -227,7 +230,8 @@ const _cachedFetchNodes = defineCachedFunction(
           ? options.personParties.join(",")
           : options.personParties
         : "all";
-      return `${path}-${options?.nodeId || "all"}-${p}`;
+      const pages = options?.publicOnly ? "-public" : "";
+      return `${path}-${options?.nodeId || "all"}-${p}${pages}`;
     },
     shouldBypassCache: (path: string, options?: FetchNodesOptions) =>
       !!options?.bypassCache,

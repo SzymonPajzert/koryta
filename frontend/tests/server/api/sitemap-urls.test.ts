@@ -206,7 +206,7 @@ describe("/api/_sitemap-urls/[source]", () => {
     for (const type of SITEMAP_NODE_TYPES) {
       mockFetchNodes.mockClear();
       await call(type);
-      expect(mockFetchNodes.mock.calls).toEqual([[type]]);
+      expect(mockFetchNodes.mock.calls).toEqual([[type, { publicOnly: true }]]);
     }
 
     mockFetchNodes.mockClear();
@@ -315,7 +315,9 @@ describe("/api/_sitemap-urls/[source]", () => {
       mockFetchNodes.mockClear();
       await call("person");
 
-      expect(mockFetchNodes.mock.calls).toEqual([["person"]]);
+      expect(mockFetchNodes.mock.calls).toEqual([
+        ["person", { publicOnly: true }],
+      ]);
       expect(stats.get("sitemapUrls_person_prod")!.key).toBe(
         "prod-build-001|2026-11-23T18",
       );
