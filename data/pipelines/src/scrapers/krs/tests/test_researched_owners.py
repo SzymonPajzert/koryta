@@ -11,6 +11,8 @@ from entities.company import Owner, Source
 from scrapers.krs.data import PUBLIC_FOUNDER, PUBLIC_MEMBER
 from scrapers.krs.list import CompaniesKRS
 from scrapers.krs.researched_owners import (
+    ARP_SUPERVISED,
+    PGZ_COMPANIES,
     PUBLIC_FOUNDERS,
     PUBLIC_MEMBERS,
     RESEARCHED_OWNERS,
@@ -29,6 +31,7 @@ OSTROLEKA = "0000061837"
 ENERGA_WYTWARZANIE = "0000512140"
 FUNDACJA_ARP = "0000765394"
 ARP = "0000037957"
+PGZ = "0000489456"
 PROGRESS_AND_BUSINESS = "0000155141"
 PB_INCUBATOR = "0000191741"
 POLIMEX = "0000022460"
@@ -115,6 +118,17 @@ def test_a_company_public_already_still_gains_its_owner():
 
     assert p.companies[OSTROLEKA].parents == [Owner(krs=ENERGA_WYTWARZANIE, teryt=None)]
     assert OSTROLEKA in p.companies[ENERGA_WYTWARZANIE].children
+
+
+def test_a_company_on_a_groups_own_list_is_joined_to_the_group():
+    klodawa, mesko = "0000219532", "0000041811"
+    p = pipeline(klodawa, mesko, ARP, PGZ)
+
+    p.add_researched_owners()
+
+    assert p.companies[klodawa].parents == [Owner(krs=ARP, teryt=None)]
+    assert p.companies[mesko].parents == [Owner(krs=PGZ, teryt=None)]
+    assert not ARP_SUPERVISED.keys() & set(PGZ_COMPANIES)
 
 
 def test_an_owner_the_crawl_does_not_describe_is_left_out():
