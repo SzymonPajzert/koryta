@@ -17,7 +17,8 @@ export default defineConfig({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   retries: process.env.CI ? 2 : 0,
-  workers: process.env.CI ? 1 : undefined,
+  // More than two gain nothing on CI's runner.
+  workers: process.env.CI ? 2 : undefined,
   reporter: "html",
   // Baselines are Linux-only (generated on the same OS as CI); the {platform}
   // segment keeps runs on other OSes from overwriting them.
@@ -41,10 +42,9 @@ export default defineConfig({
     reuseExistingServer: !process.env.CI && !process.env.PLAYWRIGHT_NO_REUSE,
     // dev:build starts the emulators, runs a full production build, seeds and
     // then serves — comfortably past the 120s default, more so on cold CI.
-    // The build alone is ~3 minutes here and CI has two cores, and readiness
-    // is judged by a request to `/` succeeding: anything short of a real page
-    // keeps the poll going (playwright wants 200..403), so the budget has to
-    // cover the whole build rather than just the listen.
+    // Readiness is judged by a request to `/` succeeding: anything short of a
+    // real page keeps the poll going (playwright wants 200..403), so the budget
+    // has to cover the whole build rather than just the listen.
     timeout: 900_000,
     stdout: "pipe",
     stderr: "pipe",
@@ -53,6 +53,8 @@ export default defineConfig({
     {
       name: "chromium",
       testMatch: "e2e/**/*.spec.ts",
+      // They all write to one database. The pictures only read it.
+      workers: process.env.CI ? 1 : undefined,
       use: { ...devices["Desktop Chrome"] },
     },
     {
