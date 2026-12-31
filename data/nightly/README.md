@@ -190,14 +190,14 @@ reads.
 minutes, when the code they are built from has changed (paths under
 `data/pipelines/src`; times from a rebuild on predator, 2026-10-10):
 
-| Pipeline             | Built from                                                                      | Rebuild              |
-| -------------------- | ------------------------------------------------------------------------------- | -------------------- |
-| `Regions`            | `scrapers/map/teryt.py`                                                         | 1 s                  |
-| `PostalCodes`        | `scrapers/map/postal_codes.py`                                                  | 1 s                  |
-| `NamesCountByRegion` | `analysis/utils/names.py`                                                       | 3 s, 0.8 GB          |
-| `FirstNameFreq`      | `analysis/utils/names.py`                                                       | 1 s                  |
-| `CruUmowy`           | `scrapers/cru`, `entities/cru.py`                                               | 71 s, 1.2 GB; 1.7 GB |
-| `PeoplePKW`          | `scrapers/pkw`, `scrapers/map/teryt.py`, `util/polish.py`, `entities/person.py` | 173 s, 6.2 GB        |
+| Pipeline             | Built from                                                                                        | Rebuild              |
+| -------------------- | ------------------------------------------------------------------------------------------------- | -------------------- |
+| `Regions`            | `scrapers/map/teryt.py`                                                                           | 1 s                  |
+| `PostalCodes`        | `scrapers/map/postal_codes.py`                                                                    | 1 s                  |
+| `NamesCountByRegion` | `analysis/utils/names.py`                                                                         | 3 s, 0.8 GB          |
+| `FirstNameFreq`      | `analysis/utils/names.py`                                                                         | 1 s                  |
+| `CruUmowy`           | `scrapers/cru`, `entities/cru.py`                                                                 | 71 s, 1.2 GB; 1.7 GB |
+| `PeoplePKW`          | `scrapers/pkw`, `scrapers/map/teryt.py`, `util/polish.py`, `entities/person.py`, `stores/file.py` | 173 s, 6.2 GB        |
 
 Not `ProcessWiki` - 40 minutes parsing a 2.9 GB dump, rebuilt by hand - nor
 `PeopleKMGP`, rebuilt by hand too, after the scrape by hand that changes it; and
