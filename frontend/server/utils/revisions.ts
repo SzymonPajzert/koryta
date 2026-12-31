@@ -622,7 +622,8 @@ export function erasedFieldsRefusal(erased: RevisionChange[]) {
   });
 }
 
-/** Makes `revision` the one its target points at.
+/** Makes `revision` the one its target points at, inside the caller's batch.
+ * `target` is the document as it stands, undefined where there is none.
  *
  * The target document is a materialised copy of its approved revision, so
  * approving means making it say that snapshot - which is also how a revision
@@ -650,17 +651,18 @@ export function erasedFieldsRefusal(erased: RevisionChange[]) {
  * about again. A removal is not asked about: it takes the page
  * away whatever the page says.
  */
-export async function applyRevision(
+export function applyRevisionInBatch(
   db: Firestore,
+  batch: WriteBatch,
   revisionRef: DocumentReference,
   revision: Revision,
+  target: Record<string, unknown> | undefined,
   user: { uid: string },
   options: ApplyRevisionOptions = {},
-): Promise<{ targetRef: DocumentReference; published: boolean }> {
+): { targetRef: DocumentReference; published: boolean } {
   const { publish, overwriteNewer = [] } = options;
   const targetRef = revisionTargetRef(db, { ...revision, id: revisionRef.id });
-  const targetSnap = await targetRef.get();
-  const stored = targetSnap.data() ?? {};
+  const stored = target ?? {};
 
   // Kept out of the revision on purpose (see INTERNAL_FIELDS), so it has to
   // survive the overwrite explicitly - the same carry `createRevisionTransaction`
@@ -691,13 +693,12 @@ export async function applyRevision(
   targetData.published = published;
 
   const timestamp = Timestamp.now();
-  const batch = db.batch();
   const next =
     targetRef.parent.id === "nodes"
       ? withSeededNodeStats(targetData)
       : targetData;
   // Only what the approval changes, as `onlyChanges` does and for its reason.
-  if (targetSnap.exists) {
+  if (target) {
     updateChanged(batch, targetRef, stored, next);
   } else {
     batch.set(targetRef, next);
@@ -739,12 +740,67 @@ export async function applyRevision(
       batch,
     );
   }
+  return { targetRef, published };
+}
+
+/** Makes `revision` the one its target points at, in a commit of its own: see
+ * `applyRevisionInBatch`. */
+export async function applyRevision(
+  db: Firestore,
+  revisionRef: DocumentReference,
+  revision: Revision,
+  user: { uid: string },
+  options: ApplyRevisionOptions = {},
+): Promise<{ targetRef: DocumentReference; published: boolean }> {
+  const target = revisionTargetRef(db, { ...revision, id: revisionRef.id });
+  const stored = (await target.get()).data();
+  const batch = db.batch();
+  const applied = applyRevisionInBatch(
+    db,
+    batch,
+    revisionRef,
+    revision,
+    stored,
+    user,
+    options,
+  );
   await batch.commit();
 
   console.info(
-    `Approved revision=${revisionRef.id} target=${targetRef.path} published=${published} by=${user.uid}`,
+    `Approved revision=${revisionRef.id} target=${target.path} published=${applied.published} by=${user.uid}`,
   );
-  return { targetRef, published };
+  return applied;
+}
+
+/** Turns a revision of `targetRef` down inside the caller's batch, with the
+ * reason its author is given. That the target does not point at it is the
+ * caller's to check. */
+export function rejectRevisionInBatch(
+  db: Firestore,
+  batch: WriteBatch,
+  revisionRef: DocumentReference,
+  targetRef: DocumentReference,
+  user: { uid: string },
+  reason: string,
+): void {
+  batch.update(revisionRef, {
+    status: "rejected",
+    reject_reason: reason,
+    review_user: user.uid,
+    review_time: Timestamp.now(),
+  });
+  recordAudit(
+    db,
+    {
+      action: "reject",
+      collection: targetRef.parent.id === "edges" ? "edges" : "nodes",
+      target_id: targetRef.id,
+      revision_id: revisionRef.id,
+      user: user.uid,
+      reason,
+    },
+    batch,
+  );
 }
 
 /** The document id a standing proposal is stored under.

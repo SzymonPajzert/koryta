@@ -1,9 +1,11 @@
-import { getFirestore, Timestamp } from "firebase-admin/firestore";
+import { getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { requireAdmin } from "~~/server/utils/auth";
-import { revisionTargetRef } from "~~/server/utils/revisions";
+import {
+  rejectRevisionInBatch,
+  revisionTargetRef,
+} from "~~/server/utils/revisions";
 import { notifyRevisionReviewed } from "~~/server/utils/revisionNotifications";
-import { recordAudit } from "~~/server/utils/audit";
 import { forgetQueued } from "~~/server/utils/queueScan";
 import { approvedRevisionId } from "~~/shared/model";
 import { z } from "zod";
@@ -37,7 +39,6 @@ export default defineEventHandler(async (event) => {
 
   const revision = revisionSnap.data() ?? {};
   const targetRef = revisionTargetRef(db, { ...revision, id: revisionRef.id });
-  const targetId = targetRef.id;
 
   // Rejecting the snapshot a page is currently serving would leave it saying
   // something nobody stands behind. Approve a different revision first.
@@ -51,24 +52,7 @@ export default defineEventHandler(async (event) => {
   }
 
   const batch = db.batch();
-  batch.update(revisionRef, {
-    status: "rejected",
-    reject_reason: body.reason,
-    review_user: user.uid,
-    review_time: Timestamp.now(),
-  });
-  recordAudit(
-    db,
-    {
-      action: "reject",
-      collection: targetRef.parent.id === "edges" ? "edges" : "nodes",
-      target_id: targetId,
-      revision_id: body.revision_id,
-      user: user.uid,
-      reason: body.reason,
-    },
-    batch,
-  );
+  rejectRevisionInBatch(db, batch, revisionRef, targetRef, user, body.reason);
   await batch.commit();
   forgetQueued(body.revision_id, "rejected");
 

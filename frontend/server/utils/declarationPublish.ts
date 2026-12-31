@@ -1307,9 +1307,7 @@ export async function publishPage(
     const own = edgeRevisions.get(edge.id) ?? [];
     if (own.some((each) => each.status === "rejected")) {
       reviewed.set(edge.id, "rejected");
-    } else if (
-      own.some((each) => each.status === "pending" && writtenByPerson(each))
-    ) {
+    } else if (proposalWaits(own)) {
       reviewed.set(edge.id, "by_hand");
     }
   }
@@ -1519,16 +1517,7 @@ async function pageCheck(
   ) {
     return { reason: "revision_rejected" };
   }
-  // Every revision, not just the newest: a removal request is never the
-  // revision a page would go up with, and the import files a revision of its
-  // own over a correction it knows nothing about.
-  if (
-    revisions.some(
-      (revision) => revision.status === "pending" && writtenByPerson(revision),
-    )
-  ) {
-    return { reason: "pending_proposal" };
-  }
+  if (proposalWaits(revisions)) return { reason: "pending_proposal" };
   const newest = latestPublishableRevision([...revisions]);
   if (newest && newest.update_automatic !== true) {
     return { reason: "pending_proposal" };
@@ -1817,7 +1806,7 @@ function placeOf(unit: Unit): string {
 }
 
 /** These ids' nodes, those that exist, read in chunks of 100. */
-async function readNodes(
+export async function readNodes(
   db: Firestore,
   ids: readonly string[],
 ): Promise<Map<string, DocumentData>> {
@@ -1901,6 +1890,16 @@ function chooseCandidacies(
 function writtenByPerson(revision: Revision): boolean {
   return (
     revision.update_automatic !== true && !isAutomatedUid(revision.update_user)
+  );
+}
+
+/** Whether a person's proposal waits for a reviewer among a page's revisions,
+ * or a relation's. Every revision is asked, not just the newest: a removal
+ * request is never the revision a page would go up with, and the import files
+ * a revision of its own over a correction it knows nothing about. */
+export function proposalWaits(revisions: readonly Revision[]): boolean {
+  return revisions.some(
+    (revision) => revision.status === "pending" && writtenByPerson(revision),
   );
 }
 
