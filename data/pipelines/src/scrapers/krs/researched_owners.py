@@ -69,6 +69,49 @@ class FundHolder:
     source: str
 
 
+#: ARP's stake in the companies it supervises, off its own list of 2026-12-31.
+#: Left out: those written out below or naming ARP in the register, and
+#: Hawe Telekom S.A., whose number was not found (the sp. z o.o. of that name,
+#: struck off on 2026-11-04, was Mediatel's).
+ARP_SUPERVISED = {
+    "0000245701": "89.58%",  # Polska Grupa Opakowaniowa Opakomet
+    "0000055912": "99.44%",  # Agencja Kapitałowo-Rozliczeniowa
+    "0000127140": "92.50%",  # Centrum Produkcyjne Pneumatyki "Prema"
+    "0000146925": "91.67%",  # Chemar, bankrupt
+    "0000049427": "95%",  # Zakłady Górniczo-Metalowe "Zębiec"
+    "0000079235": "94.70%",  # Inofama
+    "0000219532": "89.22%",  # Kopalnia Soli "Kłodawa"
+    "0000107922": "90.39%",  # Zakład Tworzyw Sztucznych "Artgos"
+    "0000070851": "92.2%",  # Bydgoskie Zakłady Przemysłu Gumowego "Stomil"
+    "0000320810": "86.59%",  # Warszawskie Zakłady Mechaniczne "PZL-WZM"
+    "0000069315": "79.20%",  # Fabryka Przewodów Energetycznych
+    "0000043944": "52.16%",  # Dolnośląska Agencja Rozwoju Regionalnego
+    "0000049617": "35.64%",  # Agencja Rozwoju Regionalnego "MARR"
+    "0000055025": "24.31%",  # Agencja Rozwoju Regionalnego "Agroreg"
+    "0000044181": "1.22%",  # Tarnowska Agencja Rozwoju Regionalnego
+    "0000407094": "11.40%",  # Creotech Instruments, listed
+    "0001177677": "6.23%",  # Creotech Quantum, listed
+    "0000069600": "0.51%",  # Zakłady Przemysłu Wełnianego "Krepol"
+    "0000245948": "99.38%",  # Stocznia Marynarki Wojennej, bankrupt
+    "0000060409": "8.81%",  # Stocznia Gdynia, bankrupt
+    "0000106418": "9.04%",  # Przedsiębiorstwo Ceramiki Budowlanej
+    "0000038544": "2.86%",  # Zakłady Metalurgiczne "Skawina"
+}
+
+#: Companies of the PGZ group, off its own list of 2026-12-31, which gives no
+#: shares. Left out as above.
+PGZ_COMPANIES = (
+    "0000010696",  # H. Cegielski - Poznań
+    "0000041811",  # Mesko
+    "0000071223",  # Wytwórnia Sprzętu Komunikacyjnego "PZL-Kalisz"
+    "0000294799",  # Wojskowe Zakłady Motoryzacyjne
+    "0000295769",  # Ośrodek Badawczo-Rozwojowy Centrum Techniki Morskiej
+    "0000296096",  # Wojskowe Zakłady Łączności nr 1
+    "0000296158",  # Wojskowe Zakłady Elektroniczne
+    "0000303109",  # Wojskowe Centralne Biuro Konstrukcyjno-Technologiczne
+    "0000309337",  # Wojskowe Zakłady Uzbrojenia
+)
+
 ARP = ResearchedOwner("AGENCJA ROZWOJU PRZEMYSŁU S.A.", "0000037957")
 PFR = ResearchedOwner("POLSKI FUNDUSZ ROZWOJU S.A.", "0000466256")
 PGZ = ResearchedOwner("POLSKA GRUPA ZBROJENIOWA S.A.", "0000489456")
@@ -82,6 +125,15 @@ SKARB_PANSTWA = ResearchedOwner("SKARB PAŃSTWA")
 KRUS_FUND = ResearchedOwner("FUNDUSZ SKŁADKOWY UBEZPIECZENIA SPOŁECZNEGO ROLNIKÓW")
 
 RESEARCHED_OWNERS: dict[str, Researched] = {
+    # An entry written out below wins over these two lists.
+    **{
+        krs: Researched(
+            (dataclasses.replace(ARP, share=share),),
+            "https://arp.pl/pl/jak-dzialamy/grupa-arp/nadzor-wlascicielski/",
+        )
+        for krs, share in ARP_SUPERVISED.items()
+    },
+    **{krs: Researched((PGZ,), "https://grupapgz.pl/spolki/") for krs in PGZ_COMPANIES},
     # POSTDATA S.A. (Bydgoszcz), Poczta Polska's IT company.
     "0000117218": Researched(
         (
@@ -860,6 +912,90 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
             ),
         ),
         "https://www.biznesradar.pl/akcjonariat/BOS",
+    ),
+    # Companies whose own page, or their owner's, lists the shareholders, read on
+    # 2026-12-31.
+    # POLSKIE TERMINALE, which runs the ferry terminal in Świnoujście.
+    "0000047880": Researched(
+        (
+            ResearchedOwner(
+                "ZARZĄD MORSKICH PORTÓW SZCZECIN I ŚWINOUJŚCIE S.A.",
+                "0000033768",
+                "99.97%",
+            ),
+        ),
+        "https://bip.port.szczecin.pl/artykuly/42/udzialy-w-spolkach",
+    ),
+    # WAŁBRZYSKI RYNEK HURTOWY: Bank Gospodarstwa Krajowego, a state bank with no
+    # entry in the register, holds 10.74%.
+    "0000108417": Researched(
+        (
+            dataclasses.replace(SKARB_PANSTWA, share="62.96%"),
+            ResearchedOwner("GMINA WAŁBRZYCH", share="23.48%"),
+            ResearchedOwner("BANK GOSPODARSTWA KRAJOWEGO", share="10.74%"),
+        ),
+        "https://wrh.pl/akcjonariat/",
+    ),
+    # PRZEMYSKA AGENCJA ROZWOJU REGIONALNEGO: the city's, directly and through
+    # four companies it owns alone. Shares worked out from the numbers it gives.
+    "0000215398": Researched(
+        (
+            ResearchedOwner("GMINA MIEJSKA PRZEMYŚL", share="45.45%"),
+            ResearchedOwner(
+                "PRZEDSIĘBIORSTWO WODOCIĄGÓW I KANALIZACJI SP. Z O.O.",
+                "0000092068",
+                "17.96%",
+            ),
+            ResearchedOwner(
+                "MIEJSKIE PRZEDSIĘBIORSTWO ENERGETYKI CIEPLNEJ W PRZEMYŚLU SP. Z O.O.",
+                "0000127415",
+                "16.84%",
+            ),
+            ResearchedOwner(
+                "PRZEDSIĘBIORSTWO GOSPODARKI MIESZKANIOWEJ SP. Z O.O.",
+                "0000172080",
+                "10.76%",
+            ),
+            ResearchedOwner(
+                "PRZEMYSKA GOSPODARKA KOMUNALNA SP. Z O.O.", "0000113913", "9.00%"
+            ),
+        ),
+        "https://parr.pl/o-nas/9/kapital-spolki-i-akcjonariusze",
+    ),
+    # GEOTERMIA MAZOWIECKA, as of 2020-11-19: four gminas, three municipal
+    # companies and two regional environmental funds; two housing cooperatives
+    # and others have 2.1%.
+    "0000032217": Researched(
+        (
+            ResearchedOwner("GMINA MSZCZONÓW", share="21.61%"),
+            ResearchedOwner("GMINA OŻARÓW MAZOWIECKI", share="19.05%"),
+            ResearchedOwner("GMINA BŁONIE", share="16.26%"),
+            ResearchedOwner(
+                "WOJEWÓDZKI FUNDUSZ OCHRONY ŚRODOWISKA I GOSPODARKI WODNEJ W WARSZAWIE",
+                share="13.57%",
+            ),
+            ResearchedOwner(
+                "WOJEWÓDZKI FUNDUSZ OCHRONY ŚRODOWISKA I GOSPODARKI WODNEJ W ŁODZI",
+                share="11.92%",
+            ),
+            ResearchedOwner("GMINA MIASTO SOCHACZEW", share="6.34%"),
+            ResearchedOwner(
+                'PRZEDSIĘBIORSTWO GOSPODARKI KOMUNALNEJ "ŻYRARDÓW" SP. Z O.O.',
+                "0000153850",
+                "3.52%",
+            ),
+            ResearchedOwner(
+                "PRZEDSIĘBIORSTWO ENERGETYKI CIEPLNEJ SOCHACZEW SP. Z O.O.",
+                "0000085942",
+                "2.99%",
+            ),
+            ResearchedOwner(
+                '"ENERGETYKA CIEPLNA" SP. Z O.O. W SKIERNIEWICACH',
+                "0000110800",
+                "2.65%",
+            ),
+        ),
+        "https://geotermia.com.pl/aktualnosci/akcjonariusze/",
     ),
     # Minority and joint stakes, public by the any-stake rule (decision on
     # 2026-10-07; the listed ones by decide-state-minority-listed-firms).
