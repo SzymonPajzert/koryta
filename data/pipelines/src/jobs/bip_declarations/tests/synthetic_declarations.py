@@ -35,6 +35,30 @@ def _font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default(size=size)
 
 
+def _born_line(
+    draw: ImageDraw.ImageDraw, y: int, born: str, place: str, size: int = 44
+) -> None:
+    """The date's line, and under it the employer's with its caption."""
+    dots = "urodzony(a) " + "." * 32 + " w " + "." * 40
+    draw.text((140, y), dots, font=_font(30), fill=30)
+    draw.text((420, y + 9 - size), born, font=_font(size), fill=50)
+    draw.text((1020, y - 35), place, font=_font(44), fill=50)
+    draw.text((140, y + 100), "." * 95, font=_font(30), fill=30)
+    draw.text(
+        (600, y + 145),
+        "(miejsce zatrudnienia, stanowisko lub funkcja)",
+        font=_font(22),
+        fill=30,
+    )
+
+
+def continued_page(born: str, place: str = "Testowie") -> Image.Image:
+    """The page a form's part A runs on to: the date's line, no name over it."""
+    image = Image.new("L", (WIDTH, HEIGHT), 250)
+    _born_line(ImageDraw.Draw(image), 240, born, place)
+    return image
+
+
 def scan_page(
     name: str,
     born: str,
@@ -65,21 +89,7 @@ def scan_page(
     if label_twice:
         caption += " urodzony(a)"
     draw.text((560, 925), caption, font=_font(22), fill=30)
-    draw.text(
-        (140, 1020),
-        "urodzony(a) " + "." * 32 + " w " + "." * 40,
-        font=_font(30),
-        fill=30,
-    )
-    draw.text((420, 1029 - size), born, font=_font(size), fill=50)
-    draw.text((1020, 985), place, font=_font(44), fill=50)
-    draw.text((140, 1120), "." * 95, font=_font(30), fill=30)
-    draw.text(
-        (600, 1165),
-        "(miejsce zatrudnienia, stanowisko lub funkcja)",
-        font=_font(22),
-        fill=30,
-    )
+    _born_line(draw, 1020, born, place, size)
     draw.text(
         (140, 1260),
         "po zapoznaniu sie z przepisami ustawy z dnia 8 marca 1990 r. o samorzadzie",
