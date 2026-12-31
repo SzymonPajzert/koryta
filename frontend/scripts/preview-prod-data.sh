@@ -53,9 +53,18 @@ logged() {
   "$@" > "$log" 2>&1 || { tail -30 "$log" >&2; exit 1; }
 }
 
+# npm ci empties node_modules, so never while the emulators start from it. Once
+# up, they do without.
+install_packages() {
+  if ! packages_match; then
+    echo "Installing the packages in package-lock.json."
+    logged npm-ci npm ci
+  fi
+}
+
 build() {
+  install_packages
   echo "Building, a minute or two. Logs: $state"
-  packages_match || logged npm-ci npm ci
   logged build npx nuxt build
   rm -rf "$state/copy" "$state/next"
   cp -a .output "$state/copy"
@@ -97,6 +106,7 @@ start() {
 
   rm -rf "$state"
   mkdir -p "$state"
+  install_packages
   echo "Loading the live pages of $(basename "$export_dir")."
   # Every stack binds the same ports. devns, where it is installed, gives each a
   # network of its own and relays these three to free ports of the machine.
