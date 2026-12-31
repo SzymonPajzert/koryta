@@ -60,6 +60,12 @@ export async function logIn(
   await page.locator("input#password").fill(user.password);
   await page.locator('button[type="submit"]').click({ force: true });
 
+  // /login greets the reader and counts five seconds down before it goes on.
+  // Its button goes on at once, unless the page has already left.
+  await page
+    .getByRole("button", { name: /^Wróć do przeglądania/ })
+    .click({ timeout: 5_000 })
+    .catch(() => {});
   await page.waitForURL((url) => !url.pathname.startsWith("/login"), {
     timeout: 30_000,
   });
