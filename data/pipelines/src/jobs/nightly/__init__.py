@@ -366,8 +366,9 @@ REBUILT_ON_CHANGE: dict[str, Rebuildable] = {
         ("data/pipelines/src/scrapers/cru", "data/pipelines/src/entities/cru.py"),
     ),
     # 173 s and 6.2 GB, once PKW's 121 files (773 MB) are downloaded. TERYT
-    # resolves its codes, parse_name splits its names, and the PKW entity is
-    # its row.
+    # resolves its codes, parse_name splits its names, the PKW entity is its
+    # row, and stores/file.py reads the files: a workbook read wrong there
+    # loses candidates.
     "PeoplePKW": Rebuildable(
         "person_pkw",
         (
@@ -375,6 +376,7 @@ REBUILT_ON_CHANGE: dict[str, Rebuildable] = {
             "data/pipelines/src/scrapers/map/teryt.py",
             "data/pipelines/src/util/polish.py",
             "data/pipelines/src/entities/person.py",
+            "data/pipelines/src/stores/file.py",
         ),
     ),
 }
