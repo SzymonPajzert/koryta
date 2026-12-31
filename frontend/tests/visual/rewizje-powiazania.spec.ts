@@ -2,6 +2,7 @@ import type { Page } from "@playwright/test";
 import { test, expect } from "./test";
 import { logIn, USERS } from "../e2e/helpers/auth";
 import { freezeClock } from "./clock";
+import { readyForElementShot } from "./elementShot";
 import { readyForFullPage } from "./fullPage";
 import {
   ENTRY_ID,
@@ -82,6 +83,7 @@ test("rewizje-wpis-powiazania-nic-nie-czeka", ENTRY, async ({ page }) => {
   );
   await expect(page.getByTestId("relation-signal")).toHaveCount(0);
 
+  await readyForElementShot(page);
   await expect(section).toHaveScreenshot(
     "rewizje-wpis-powiazania-nic-nie-czeka.png",
   );
