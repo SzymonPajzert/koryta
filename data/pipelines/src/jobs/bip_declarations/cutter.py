@@ -8,8 +8,9 @@ none was cut on the wrong line.
 A page is rendered with its long side at 2340 px (200 dpi for A4) and read with
 RapidOCR. The date's line is the one starting with the printed "urodzony(a)":
 read as such, read with up to two wrong letters, or placed under the name's
-line where a cut of the line's start still reads like the label. On a form that
-prints the label twice, the line with something on it counts. The crop runs
+line where a cut of the line's start still reads like the label. On a page that
+gives none, the part of the form it is in is read once more by itself; on a form
+that prints the label twice, the line with something on it counts. The crop runs
 from the label to the printed "w" before the place of birth, from the line
 above it down to the dotted line found in the pixels. The name's crop runs from
 "podpisany(a)" to the right margin, down to the printed "(imiona i nazwisko ...)".
@@ -87,6 +88,8 @@ UNDER_NAME_ANCHOR = re.compile(
     r"[il1]\s?m\s?[il1]\s?[o0]\s?n\w*\s?[il1y]?\s?nazw|nazwisk\w?\s?(?:oraz|g?oraz)?\s?nazwisk|rodow"
 )
 EMPLOYER_ANCHOR = re.compile(r"zatrud|stanowisk")
+#: "(miejsce zatrudnienia ...)": the date's line is over it.
+EMPLOYER_CAPTION = re.compile(r"jsce\s?zatr")
 #: A Word file posted to be filled in, not a filled one.
 TEMPLATE_URL = re.compile(r"wz[oó]r|druk|formularz|szablon|template", re.I)
 
@@ -358,6 +361,29 @@ def _middle(line: OcrLine) -> float:
     """How far down the page a line's middle is."""
     _, y0, _, y1 = bounds(line["box"])
     return (y0 + y1) / 2
+
+
+def _top_of(lines: list[OcrLine], pattern: re.Pattern[str]) -> int:
+    """Where the first line down the page the pattern matches starts, or 0."""
+    matches = [line["box"] for line in lines if pattern.search(fold(line["text"]))]
+    return int(min((bounds(box)[1] for box in matches), default=0))
+
+
+def look_closer(image: Image.Image, lines: list[OcrLine], ocr: Ocr) -> list[OcrLine]:
+    """The page's lines, with the part the date is in read by itself: RapidOCR
+    shrinks a whole page, and loses a label handwriting runs over. The part is
+    over "(miejsce zatrudnienia ...)", from "(imiona i nazwisko ...)" or, where
+    the form runs on to a second page, from the page's top."""
+    top, foot = _top_of(lines, UNDER_NAME_ANCHOR), _top_of(lines, EMPLOYER_CAPTION)
+    if foot - top < 40:
+        return lines
+    part = ocr.lines(image.crop((0, top, image.width, foot)))
+    for line in part:
+        for box in [line["box"], *(line["words"] or [])]:
+            for point in box:
+                point[1] += top
+    over = [line for line in lines if _middle(line) < top]
+    return [*over, *part, *(line for line in lines if _middle(line) >= foot)]
 
 
 def looks_upright(lines: list[OcrLine]) -> bool:
@@ -1089,8 +1115,12 @@ def _cut_pages(pages: Pages, ocr: Ocr, council: bool) -> FileCut:
         image = pages.image(index)
         lines = ocr.lines(image)
         result.pages_read += 1
-        label_read = label_read or has_label(lines)
         crop = cut_page(image, lines, text, ocr, index)
+        if crop is None:
+            lines = look_closer(image, lines, ocr)
+            if has_label(lines):
+                crop = cut_page(image, lines, text, ocr, index)
+        label_read = label_read or has_label(lines)
         if crop is not None:
             result.crops.append(crop)
             if not council:

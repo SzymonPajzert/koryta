@@ -19,10 +19,12 @@ from jobs.bip_declarations.cutter import (
     MAX_PNG_BYTES,
     Ocr,
     cut_file,
+    has_label,
     kind_of,
     png,
 )
 from jobs.bip_declarations.tests.synthetic_declarations import (
+    continued_page,
     scan_page,
     scanned_pdf,
     typed_pdf,
@@ -104,6 +106,26 @@ def test_a_date_too_small_for_pen_strokes_is_no_empty_line(born, reader):
     [crop] = cut_file(scanned_pdf(small), URL, reader(threads=4)).crops
 
     assert (crop.sort, crop.birth_date) == ("handwritten", "")
+
+
+class Shrinking(Ocr):
+    """Loses the date's label on a whole page, as RapidOCR does where somebody
+    wrote over it, and reads it in a part of one."""
+
+    def lines(self, image):
+        whole = image.height > image.width
+        lines = super().lines(image)
+        return [line for line in lines if not (whole and has_label([line]))]
+
+
+def test_a_label_lost_on_the_whole_page_is_found_in_its_part():
+    data = scanned_pdf(continued_page("12.03.1965"))
+
+    result = cut_file(data, URL, Shrinking(threads=4))
+
+    [crop] = result.crops
+    assert (crop.sort, crop.birth_date) == ("ocr", "1965-03-12")
+    assert (result.pages_read, crop.rotation) == (1, 0)
 
 
 def _zip(members: dict[str, bytes]) -> bytes:
