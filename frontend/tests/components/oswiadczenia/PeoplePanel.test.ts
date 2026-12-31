@@ -38,4 +38,22 @@ describe("OswiadczeniaPeoplePanel", () => {
       false,
     );
   });
+
+  it("ends the days on 30 November, whoever is published later", async () => {
+    const wrapper = await mount({
+      ...people,
+      publishedByDay: [
+        { day: "2026-11-28", count: 200 },
+        { day: "2026-11-30", count: 2 },
+        { day: "2026-12-31", count: 6 },
+      ],
+    });
+    const chart = wrapper.getComponent({ name: "StatsDailyColumns" });
+    expect(chart.props("dates")).toEqual([
+      "2026-11-28",
+      "2026-11-29",
+      "2026-11-30",
+    ]);
+    expect(chart.props("bands")[0].values).toEqual([200, 0, 2]);
+  });
 });

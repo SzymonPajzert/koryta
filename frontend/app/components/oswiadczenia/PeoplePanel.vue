@@ -33,8 +33,12 @@ import { peopleGroups, type DeclarationPeople } from "~~/shared/declarations";
  * rest (`OswiadczeniaPeopleSide`). */
 const props = defineProps<{ people: DeclarationPeople }>();
 
+/** The chart's last day. A few people published weeks after the rest would
+ * stretch it with empty days; /oswiadczenia/postep draws them all. */
+const CHART_END = "2026-11-30";
+
 const g = computed(() => peopleGroups(props.people));
-const days = computed(() => publishedDays(props.people));
+const days = computed(() => publishedDays(props.people, CHART_END));
 </script>
 
 <style scoped>

@@ -324,6 +324,7 @@ export { default as wstecz_po_wejsciu_we_wpis } from "./items/wstecz-po-wejsciu-
 export { default as wstrzymane_publikacje_decyzje } from "./items/wstrzymane-publikacje-decyzje";
 export { default as wycofana_strona_znika_po_szesciu_godzinach } from "./items/wycofana-strona-znika-po-szesciu-godzinach";
 export { default as wygrana_kandydatura } from "./items/wygrana-kandydatura";
+export { default as wykres_oswiadczen_do_30_listopada } from "./items/wykres-oswiadczen-do-30-listopada";
 export { default as wykres_stanowisk_szybki_po_zalogowaniu } from "./items/wykres-stanowisk-szybki-po-zalogowaniu";
 export { default as wyksztalcenie_osoby } from "./items/wyksztalcenie-osoby";
 export { default as wynik_modeli_to_szansa_publikacji } from "./items/wynik-modeli-to-szansa-publikacji";

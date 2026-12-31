@@ -4,12 +4,18 @@ import type { DailyColumnsBand } from "~/components/stats/DailyColumns.vue";
 
 /** The snapshot's people published a day, as `StatsDailyColumns` takes them:
  * every day from the first publication to the last, a day without one at
- * nought, so the columns stand on a continuous axis. */
-export function publishedDays(people: DeclarationPeople): {
+ * nought, so the columns stand on a continuous axis. With `until`
+ * (`YYYY-MM-DD`), publications after that day are left out. */
+export function publishedDays(
+  people: DeclarationPeople,
+  until?: string,
+): {
   dates: string[];
   bands: DailyColumnsBand[];
 } {
-  const rows = people.publishedByDay;
+  const rows = people.publishedByDay.filter(
+    (row) => !until || row.day <= until,
+  );
   if (rows.length === 0) return { dates: [], bands: [] };
   const counts = new Map(rows.map((row) => [row.day, row.count]));
   const dates: string[] = [];
