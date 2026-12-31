@@ -306,6 +306,34 @@ export function publishEdgeInBatch(
   return { approvedRevision };
 }
 
+/** Publishes several edges, `EDGE_PUBLISH_CHUNK` at most, each as
+ * `publishEdgeInBatch` does: the ones ticked in the publish dialog
+ * (/api/edges/publish), or a list's (scripts/ops/publish-people.ts). Whether
+ * they may go up is the caller's to check. The revisions approved, by the edge
+ * each is of. */
+export function publishEdgesInBatch(
+  db: Firestore,
+  batch: WriteBatch,
+  edges: readonly (Edge & { id: string })[],
+  /** As `edgeRevisionsForMany` returns them. */
+  revisions: ReadonlyMap<string, (Revision & { id: string })[]>,
+  user: { uid: string },
+): Map<string, string> {
+  const approved = new Map<string, string>();
+  for (const edge of edges) {
+    const { approvedRevision } = publishEdgeInBatch(
+      db,
+      batch,
+      db.collection("edges").doc(edge.id),
+      edge as unknown as Record<string, unknown>,
+      revisions.get(edge.id) ?? [],
+      user,
+    );
+    if (approvedRevision) approved.set(edge.id, approvedRevision);
+  }
+  return approved;
+}
+
 /** Why `approveWaitingEdge` leaves an edge as it is.
  *
  * The first three need nothing but the edge: it is live already, it was
