@@ -8,7 +8,7 @@ import { pageTag } from "./pageTags";
 import { expectFitsThePhone } from "./phoneWidth";
 
 /** /admin, opening with „Czekają na odpowiedź”: who waits for an answer, the
- * longest first, as round waiting-work-card-r1 approved it on 2026-12-23.
+ * longest first, as round czekaja-naglowki-i-qa-r1 approved it on 2026-12-31.
  *
  * Nothing in the seed waits, so all the page asks for is answered from
  * ./fixtures/adminWaiting.ts. It is rendered in the browser only (`ssr: false`
