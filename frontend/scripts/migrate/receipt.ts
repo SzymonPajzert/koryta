@@ -10,6 +10,7 @@ import { edgesTouching } from "../../server/utils/merge";
 import { sameStoredValue } from "../../server/utils/revisions";
 import {
   asArray,
+  pageIsPublic,
   revisionCollection,
   type Note,
   type Revision,
@@ -133,6 +134,9 @@ function documentAt(db: Firestore, path: string): DocumentReference {
 
 type Write = (stored: Fields | undefined) => Fields | undefined;
 
+/** A field a commit writes has been changed since its step read it. */
+export class ChangedMeanwhile extends Error {}
+
 /** A batch that knows what it holds. `batch` goes to the shared server code,
  * `after` is a document as the writes so far leave it, and `commit` hands its
  * receipt to `save` before anything is written. */
@@ -149,6 +153,8 @@ export type Recording = {
 export function recording(db: Firestore): Recording {
   const batch = db.batch();
   const touched = new Map<string, { ref: DocumentReference; all: Write[] }>();
+  /** The documents as the step read them, by what it asked of `after`. */
+  const read = new Map<string, Fields>();
   let size = 0;
   const note = (ref: DocumentReference, write: Write) => {
     size++;
@@ -179,7 +185,10 @@ export function recording(db: Firestore): Recording {
     after: <T extends object | undefined>(
       { path }: DocumentReference,
       stored: T,
-    ) => written(path, stored as Fields | undefined) as T,
+    ) => {
+      if (stored && !read.has(path)) read.set(path, stored as Fields);
+      return written(path, stored as Fields | undefined) as T;
+    },
     commit: async (label, save) => {
       const pinned: PinnedLists = { changed: 0, undoing: 0 };
       const documents = await Promise.all(
@@ -190,7 +199,18 @@ export function recording(db: Firestore): Recording {
             if (stored.partiesSource === "manual") pinned.changed++;
             if (now.partiesSource === "manual") pinned.undoing++;
           }
-          return changeOf(path, stored, now);
+          const change = changeOf(path, stored, now);
+          const [was, is] = [read.get(path), stored].map((data) =>
+            byField(data ?? {}),
+          );
+          const over = Object.keys({ ...change.before, ...change.after }).find(
+            (name) =>
+              !keptByTheSite(name) && !sameStoredValue(was![name], is![name]),
+          );
+          if (read.has(path) && over) {
+            throw new ChangedMeanwhile(`${path}: ${over} changed just now`);
+          }
+          return change;
         }),
       );
       save({ ...label, documents });
@@ -235,8 +255,9 @@ function changeOf(
  * that it never points at one saying something else: a revision the commit
  * wrote is deleted, one it approved gets its earlier verdict. Left alone is
  * what says anything but what the commit wrote. An audit row goes with the
- * revision it names, as the night's check (test_audit.py) allows none that
- * names a revision that is gone; the others stay.
+ * revision it names, and a take-down's with what it took down: the night's
+ * checks (test_audit.py) allow no row that names a revision that is gone, and
+ * nothing public whose last row is a take-down. The others stay.
  *
  * A merge goes back whole or not at all, and while it stands so does what was
  * done before to the page that went: its runs would come back on either page.
@@ -270,14 +291,15 @@ export async function undoing(
   );
   for (const change of documents) {
     const log = change.path.startsWith("audit/") ? change.after : null;
-    if (log && !made.has(String(log.revision_id))) continue;
+    const down = log?.action === "unpublish";
+    if (log && !down && !made.has(String(log.revision_id))) continue;
     const path = log
       ? `${String(log.collection)}/${String(log.target_id)}`
       : (change.of ?? change.path);
     groups.set(path, [...(groups.get(path) ?? []), change]);
   }
 
-  let back = 0;
+  const back: string[] = [];
   let already = 0;
   const kept: { path: string; why: string }[] = [];
   for (const [path, changes] of groups) {
@@ -306,13 +328,38 @@ export async function undoing(
       continue;
     }
     for (const change of each) putBack(work.batch, change);
-    back++;
+    back.push(path);
   }
   if (merge && kept.length > 0) {
     const { path, why } = kept[0]!;
     return leave(`a merge goes back whole, and ${path} ${why}`);
   }
-  return { work, back, already, kept };
+  await hideStranded(db, work, back);
+  return { work, back: back.length, already, kept };
+}
+
+/** Leaves no relation live that goes back to a page nobody can open: one of
+ * its two may have been hidden since, or stay hidden (/api/edges/publish
+ * refuses such a relation). */
+async function hideStranded(
+  db: Firestore,
+  work: Recording,
+  paths: readonly string[],
+): Promise<void> {
+  const left = async (path: string) => {
+    const ref = documentAt(db, path);
+    return work.after(ref, (await ref.get()).data());
+  };
+  for (const path of paths) {
+    if (!path.startsWith("edges/")) continue;
+    const edge = await left(path);
+    if (!edge || !pageIsPublic(edge)) continue;
+    const ends = await Promise.all(
+      [edge.source, edge.target].map((id) => left(`nodes/${id}`)),
+    );
+    if (ends.every((end) => !end || pageIsPublic(end))) continue;
+    work.batch.update(documentAt(db, path), { published: false });
+  }
 }
 
 type Standing = {
