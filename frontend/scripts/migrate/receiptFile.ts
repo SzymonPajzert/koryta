@@ -11,20 +11,51 @@ export type RunReceipt = {
   pages: CommitReceipt[];
 };
 
+/** Saves the pages of a run in `file` under `head`, whole at each of them, so
+ * that a run cut short leaves a receipt that can be read. */
+function saving<Page>(file: string, head: object) {
+  const pages: Page[] = [];
+  return (page: Page) => {
+    pages.push(page);
+    writeFileSync(`${file}.part`, JSON.stringify({ ...head, pages }));
+    renameSync(`${file}.part`, file);
+  };
+}
+
 /** Saves a receipt under `folder`, whole before every commit. */
 export function savingTo(folder: string, target: string) {
   const at = new Date().toISOString();
   const file = join(folder, `${target}-${at.replaceAll(":", "")}.json`);
-  const pages: CommitReceipt[] = [];
+  const head: Omit<RunReceipt, "pages"> = { target, at };
+  const save = saving<CommitReceipt>(file, head);
+  let named = false;
   return (receipt: CommitReceipt) => {
-    if (pages.length === 0) {
+    if (!named) {
       mkdirSync(folder, { recursive: true });
       console.log(`Receipt: ${file}`);
+      named = true;
     }
-    pages.push(receipt);
-    const whole: RunReceipt = { target, at, pages };
-    writeFileSync(`${file}.part`, JSON.stringify(whole));
-    renameSync(`${file}.part`, file);
+    save(receipt);
+  };
+}
+
+/** A receipt beside the list at `path`: `head`, then the pages in the order
+ * they are saved. */
+export function receiptBeside<Page>(path: string, head: object) {
+  const at = new Date().toISOString();
+  const stamp = at.replace(/\D/g, "").slice(0, 14);
+  const file = `${path.replace(/\.json$/, "")}-receipt-${stamp}.json`;
+  const write = saving<Page>(file, { ...head, at });
+  let written = false;
+  return {
+    save: (page: Page) => {
+      write(page);
+      written = true;
+    },
+    /** Names the file, where there is one. */
+    say: () => {
+      if (written) console.log(`Receipt: ${file}`);
+    },
   };
 }
 
