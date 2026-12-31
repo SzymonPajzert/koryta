@@ -10,6 +10,37 @@ import { expect, type Locator, type Page } from "@playwright/test";
  * the strip stops before the menu's rounded corner. */
 const STRIP = 312;
 
+/** Opens „Typ podmiotu” in the queue's `filters` and returns its list, with
+ * the picked row in sight.
+ *
+ * Not before the progress bar above them has its counts. They push the field
+ * down, and the list is made as tall as the room under the field when it opens.
+ *
+ * The list scrolls to the picked row by itself, but on a busy machine Vuetify
+ * now and then draws it again after that and leaves it at the top. Then it is
+ * closed and opened once more. */
+export async function openCategoryMenu(page: Page, filters: Locator) {
+  await expect(
+    page.getByTestId("explore-progress").getByText(/sprawdzono \d+ z/),
+  ).toBeVisible({ timeout: 30_000 });
+
+  const field = filters.locator(".v-select", { hasText: "Typ podmiotu" });
+  const menu = page.getByRole("listbox");
+  const picked = menu.getByRole("option", { selected: true }).first();
+  await expect(async () => {
+    if (await menu.isVisible()) {
+      await page.keyboard.press("Escape");
+      await expect(menu).toBeHidden();
+    }
+    await field.click();
+    // Not `toBeVisible`, which is true of a row scrolled out of sight.
+    await expect(picked).toBeInViewport({ timeout: 3_000 });
+    await page.waitForTimeout(1_000);
+    await expect(picked).toBeInViewport({ timeout: 1 });
+  }).toPass();
+  return menu;
+}
+
 /** Shoots the open menu `menu` (its listbox) as a fixed-width strip. */
 export async function expectSelectMenuShot(
   page: Page,

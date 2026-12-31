@@ -4,7 +4,7 @@ import { logIn, USERS } from "../e2e/helpers/auth";
 import { answerForTheSector } from "./fixtures/obronnosc";
 import { pageTag } from "./pageTags";
 import { expectFitsThePhone } from "./phoneWidth";
-import { expectSelectMenuShot } from "./selectMenu";
+import { expectSelectMenuShot, openCategoryMenu } from "./selectMenu";
 
 /** The defence sector, „Obronność”, on the two pages it is worked from: the
  * queue at /eksploruj/nowe with „Typ podmiotu” set to it - the link the
@@ -70,9 +70,8 @@ test("kolejka-obronnosc-wybor", NOWE, async ({ page }) => {
   const filters = await openQueue(page);
 
   // „Typ podmiotu” open: the last sector, just above „Skarb Państwa”, and the
-  // one picked. The menu scrolls it into view itself.
-  await filters.locator(".v-select", { hasText: "Typ podmiotu" }).click();
-  const menu = page.getByRole("listbox");
+  // one picked.
+  const menu = await openCategoryMenu(page, filters);
   await expect(
     menu.getByRole("option", { name: "Obronność", selected: true }),
   ).toBeVisible();
