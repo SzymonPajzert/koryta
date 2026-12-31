@@ -14,6 +14,7 @@ import {
 } from "./edges";
 import { createRevisionTransaction, withoutInternalFields } from "./revisions";
 import { recordAudit } from "./audit";
+import type { Leftovers } from "./mergeLeftovers";
 // Imported explicitly rather than left to Nuxt's auto-import: this module is
 // also loaded by scripts/migrate/merge-duplicate-people.ts under plain tsx,
 // where there is no auto-import and a missing one is a ReferenceError at
@@ -542,6 +543,8 @@ export function applyNodeMerge(
   storedSurvivor?: Record<string, unknown>,
   /** The duplicate's vote documents by id, for the human ones being re-filed. */
   storedVotes?: Map<string, Record<string, unknown>>,
+  /** What the caller moves after this commit (`carryLeftovers`), for the log. */
+  leftovers?: Leftovers,
 ): void {
   const moved: string[] = [];
   const collapsed: string[] = [];
@@ -664,7 +667,18 @@ export function applyNodeMerge(
       target_id: plan.duplicate_id,
       user: user.uid,
       reason,
-      merge: { into: plan.survivor_id, moved, collapsed, enriched },
+      merge: {
+        into: plan.survivor_id,
+        moved,
+        collapsed,
+        enriched,
+        ...(leftovers?.notes.length
+          ? { notes: leftovers.notes.map(({ id }) => id) }
+          : {}),
+        ...(leftovers?.facts.length
+          ? { facts: leftovers.facts.map(({ id }) => id) }
+          : {}),
+      },
     },
     batch,
   );

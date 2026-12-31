@@ -111,6 +111,14 @@ snapshots of a page that a newer revision has replaced. The people import files
 a snapshot of a draft each time it learns something and leaves the last one
 pending, so a count there between runs is expected.
 
+`carry-merged-leftovers.ts` moves the notes and the article facts a merge left on
+the page that went. `/api/nodes/merge` takes them along, `applyNodeMerge` does
+not: run it after `merge-duplicate-people.ts` and any other script that joins
+pages. With nothing left behind it writes nothing.
+
+`move-article-facts.ts` takes facts off a namesake's page from a list
+(`--input`), and stays here: without a list it has nothing to say.
+
 `restore-removed-edges.ts` is a tool of another kind: it puts back relations
 that were removed, by id, because nothing else undoes a removal. It takes the
 ids as arguments or `--ids-file`, and `--reason` for the `restore` row it files

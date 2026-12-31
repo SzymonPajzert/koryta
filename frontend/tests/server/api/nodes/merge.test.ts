@@ -1,9 +1,11 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { logger } from "firebase-functions/logger";
 import { requireAdmin } from "../../../../server/utils/auth";
 import handler from "../../../../server/api/nodes/merge.post";
 
 const mockBatchUpdate = vi.fn();
 const mockBatchSet = vi.fn();
+const mockBatchDelete = vi.fn();
 const mockCommit = vi.fn();
 const mockCacheClear = vi.fn();
 
@@ -60,6 +62,7 @@ const mockDb = {
     update: (ref: { path: string }, data: unknown) =>
       mockBatchUpdate(ref.path, data),
     set: (ref: { path: string }, data: unknown) => mockBatchSet(ref.path, data),
+    delete: (ref: { path: string }) => mockBatchDelete(ref.path),
     commit: mockCommit,
   })),
 };
@@ -73,6 +76,8 @@ vi.mock("firebase-admin/firestore", () => ({
 }));
 
 vi.mock("firebase-admin/app", () => ({ getApp: vi.fn() }));
+
+vi.mock("firebase-functions/logger", () => ({ logger: { error: vi.fn() } }));
 
 vi.mock("../../../../server/utils/auth", () => ({
   requireAdmin: vi.fn().mockResolvedValue({ uid: "admin-uid", admin: true }),
@@ -164,6 +169,45 @@ describe("api/nodes/merge", () => {
     expect(wrote("edges/e-in")).toEqual({ target: "surv" });
     expect(result.applied).toBe(true);
     expect(result.plan.counts).toMatchObject({ moved: 2 });
+  });
+
+  it("takes along the notes on the page and the facts about its person", async () => {
+    stored["notes/dup_ala"] = {
+      nodeId: "dup",
+      userUid: "ala",
+      sources: [{ url: "https://a.pl/1", note: "Prezes od maja" }],
+    };
+    stored["extractions/fakt"] = { personNodeId: "dup", role: "prezes" };
+
+    await handler({} as never);
+
+    expect(wrote("notes/surv_ala")).toEqual({
+      nodeId: "surv",
+      userUid: "ala",
+      sources: [{ url: "https://a.pl/1", note: "Prezes od maja" }],
+    });
+    expect(mockBatchDelete.mock.calls).toEqual([["notes/dup_ala"]]);
+    expect(writtenTo("audit/")).toMatchObject({
+      merge: { into: "surv", notes: ["dup_ala"], facts: ["fakt"] },
+    });
+    expect(wrote("extractions/fakt")).toEqual({
+      personNodeId: "surv",
+      personNodeName: "Andrzej Marcin Golimont",
+    });
+  });
+
+  it("answers that the pages are joined even when the notes could not follow", async () => {
+    stored["extractions/fakt"] = { personNodeId: "dup" };
+    mockCommit
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(new Error("UNAVAILABLE"));
+
+    expect(await handler({} as never)).toMatchObject({ applied: true });
+    expect(logger.error).toHaveBeenCalledExactlyOnceWith(expect.any(String), {
+      error: "UNAVAILABLE",
+      page: "dup",
+    });
+    expect(mockCacheClear).toHaveBeenCalled();
   });
 
   it("puts the duplicate to rest, pointing at the survivor and off the site", async () => {
