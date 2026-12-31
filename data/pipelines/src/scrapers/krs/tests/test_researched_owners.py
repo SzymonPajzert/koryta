@@ -376,3 +376,11 @@ def test_a_statute_read_gives_its_own_answer_and_reason():
 
 def test_any_other_company_has_no_answer():
     assert seat_pay("0000028860") is None  # ORLEN
+
+
+def test_the_site_makes_one_whole_link_of_every_statute():
+    """`linkify` in frontend/app/utils/taskStyle.ts ends an address at a
+    bracket or a quote mark, so a source holds them percent-encoded."""
+    link = re.compile(r"""https?://[^\s<>()"']+[^\s<>()"'.,;:!?]""")
+    for krs, pay in STATUTE_PAY.items():
+        assert link.fullmatch(pay.source), krs
