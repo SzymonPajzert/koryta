@@ -118,12 +118,12 @@ function deepFind(value: unknown, keys: string[]): string | undefined {
 
 /** Reads a publication date out of a page's html.
  *
- * Parsed with regexes rather than cheerio, which is a dependency of
+ * Parsed with regexes rather than parse5, which is a dependency of
  * `functions/` and not of the app - a one-off script is not worth adding one
  * for, and the two shapes it looks for are both machine-written.
  *
  * Every ld+json block is tried, not just the first: `getPageMeta` takes
- * `.first()`, and on the outlets that lead with an Organization or
+ * the first, and on the outlets that lead with an Organization or
  * BreadcrumbList block that is the one without a date.
  */
 function extractPublishedDate(html: string): string | undefined {
