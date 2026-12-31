@@ -37,6 +37,12 @@ describe("parseBlogMarkdown", () => {
     },
   );
 
+  it("gives a heading the same id every time its post is read", async () => {
+    const first = await parseBlogMarkdown("## Źródła\n\nTekst.\n");
+
+    expect(await parseBlogMarkdown("## Źródła\n\nTekst.\n")).toEqual(first);
+  });
+
   it("puts the footnotes under a Polish heading", async () => {
     const body = await parseBlogMarkdown("Tekst[^1].\n\n[^1]: Przypis.\n");
 

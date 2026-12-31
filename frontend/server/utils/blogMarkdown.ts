@@ -10,11 +10,10 @@ import {
   type MinimarkBody,
 } from "~~/shared/blog";
 
-/** One parser for the process: `parseMarkdown` builds a new one per call. */
-let parser: ReturnType<typeof createMarkdownParser> | undefined;
-
+/** A parser for each parse. One kept for the process goes on numbering, and
+ * gives a heading another id every time its post is read: `źródła-1`. */
 const getParser = () =>
-  (parser ??= createMarkdownParser({
+  createMarkdownParser({
     // In Nitro #mdc-imports wires rehype-nuxt (.nuxt/mdc-imports.mjs), whose
     // server branch $fetches /api/_mdc/highlight, a route Nuxt Content never
     // registers (noApiRoute).
@@ -24,7 +23,7 @@ const getParser = () =>
     // Also in #mdc-imports, which resolves only under Nuxt (Nitro, vitest):
     // stated so a parse anywhere else gives the same tree.
     remark: { plugins: { "remark-emoji": { instance: remarkEmoji } } },
-  }));
+  });
 
 /** A post node's markdown as the tree a file post is served as: the same MDC
  * parse Nuxt Content runs at build time, less Shiki highlighting and the
