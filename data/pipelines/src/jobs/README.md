@@ -107,7 +107,7 @@ rejestr.io's for every company where the odpis is the newer of the two, on the w
 
 ## nightly
 1. Runs the night on the koryta-nightly VM, one step after another: the compressor, then waits for tonight's 02:00 export, then `krs_scrape_free`, `krs_register_owners --new-registrations`, `krs_odpis --queue --missing site`, `krs_scrape_paid --scope fallback --max-calls 50`, the held pipelines whose code changed, every pipeline rebuilt but the held ones (backed up as `main`), the pipeline tests, the output checks, the invariants, the companies the night's people name that the export has no page for (`people_import` as the people step runs it, with `--companies-only`), `people_import --scope priority --max-uploads 100 --max-odpis-only-current 10 --max-rejestrio-current 50 --max-published 10`, `company_import --max-uploads 1000 --max-renames 0` and `score_import`
-1. The held pipelines are the ones whose sources change with a dump or an election (`HELD`). Each night the six of them it can rebuild in minutes are compared, by the git hashes of the paths they are built from, with what their last build on the VM recorded in its state dir, and each that differs - or has no record - is rebuilt alone with `koryta <Name> --refresh <Name>` before the reprocess, which still holds it. One that fails keeps the copy on disk and is tried again the next night, without failing the night or holding the people
+1. The held pipelines are the ones whose sources change with a dump or an election (`HELD`). Each night the five of them it can rebuild in minutes are compared, by the git hashes of the paths they are built from, with what their last build on the VM recorded in its state dir, and each that differs - or has no record - is rebuilt alone with `koryta <Name> --refresh <Name>` before the reprocess, which still holds it. One that fails keeps the copy on disk and is tried again the next night, without failing the night or holding the people
 1. A step that fails holds only the steps that depend on it; the people wait for tonight's export, a reprocess that succeeded and checks with nothing newly failing, the scores for the same but the invariants. The companies step and the company updates after the people run only when the people may - skipped, not held, when they may not - and hold nothing back
 1. Writes its summary to the shared cache (`jobs/nightly/runs/`) and its log beside it (`jobs/nightly/logs/`)
 
@@ -201,10 +201,20 @@ Started at every boot of the koryta-nightly VM, which the site starts for a requ
 By hand, against the emulator or wherever there are outputs to read: `koryta_job_requests --once`.
 
 ## rejestr_umow
-1. Reads the public API of [rejestrumow.gov.pl](https://rejestrumow.gov.pl/): the list of contracts, then the details of each, stored as they come, so that a run that was stopped carries on
-1. Writes them to a PostgreSQL of its own, or to JSON files; `CruDump` dumps a mirror of that database
+1. Walks the days of the register of public contracts ([rejestrumow.gov.pl](https://rejestrumow.gov.pl/)) that are over, the newest first
+1. Lists the contracts published on each day, and those last changed on it, once, and every day before any details are read: `jobs/rejestr_umow/listings/` in the shared cache. A day past the 10,000 results the register pages through is cut by the date the contracts were signed, and counts as listed only when the pieces add up
+1. Asks for the details of every contract listed that has no answer yet, or only one from before its change - those of 100,000 PLN or more over all the days first, the smallest last - and appends each answer, verbatim, to its log as write-once parts (`jobs/rejestr_umow/details/`)
+1. Asks once more about ten of the contracts that gave no answer before, the longest ago first, and leaves the rest of them for the next runs, so that one that never answers keeps no other waiting
+1. Stops at `--max-minutes` (exit 75), on SIGTERM or Ctrl+C, or after 20 answers in a row without a contract (exit 75, reported as failed); the next run works out what is left from the two logs. `--dry-run` says what that is
 
-Not part of the nightly, and no row on /admin/procesy until we run it. By hand: `python -m jobs.rejestr_umow.main`, as [its README](rejestr_umow/README.md) says.
+Not part of the nightly: predator runs it at 03:05, 09:05, 15:05 and 21:05 (`koryta-rejestr-umow.timer` and
+`~/.local/bin/koryta-rejestr-umow.sh` there, not in the repo). The register limits how often it may be asked: a
+contract's details every 4.5 s is a pace it allows, some 18,000 a day, while a working day brings about 24,000 new
+contracts and 8,000 changed ones. So the listings are complete, and the details go by worth: 9,000 of a day's
+contracts are of 5,000 PLN or more, and the rest of the time goes to the backlog. Do not run it faster to catch up:
+at a request a second the register refuses. It needs IPv4 and the shared cache, nothing else, so any machine can take
+over, one at a time. `CruUmowy` folds the logs. The contracts of July to September come from the last dump of the
+database that was read before (`import_mirror`).
 
 ## custom_scrapers
 1. Reads the front lists of Fakt, TVN24, Gazeta, WP, Onet and Nasze Miasto's cities, up to five pages of each, ending at the first page with an article the url store has
@@ -272,8 +282,8 @@ handed out, `/admin/procesy#przebieg-<runId>`, follows the run from the click to
 What reports: `krs_scrape_free` (not `--dry-run`), `score_import` (not `--dry-run`), `krs_scrape_paid` (once the
 bill is accepted; with `--max-calls`, every run but `--dry-run`, a run with
 nothing to buy too), `krs_odpis` (not `--dry-run`), `krs_register_owners` (not
-`--dry-run`, nor `--reads 0` without `--new-registrations`), the article crawl, `koryta_crawl`, `people_import`
-(a `--dry-run` too) and `koryta_uploader --submit`, under `people_import`,
+`--dry-run`, nor `--reads 0` without `--new-registrations`), `rejestr_umow` (when anything is left to read), the
+article crawl, `koryta_crawl`, `people_import` (a `--dry-run` too) and `koryta_uploader --submit`, under `people_import`,
 `company_import`, `score_import` or `extraction_import` by `--type` (not
 `computeNodes`). A job the page's registry (`JOBS` in `frontend/shared/jobs.ts`)
 does not list still shows, under "Inne".

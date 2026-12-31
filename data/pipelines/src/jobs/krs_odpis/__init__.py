@@ -141,14 +141,14 @@ class CrawlerRunning(RuntimeError):
 
 
 @contextlib.contextmanager
-def one_crawler(path: Path = LOCK) -> Iterator[None]:
+def one_crawler(path: Path = LOCK, host: str = odpis_files.HOST) -> Iterator[None]:
     path.parent.mkdir(parents=True, exist_ok=True)
     with open(path, "a+", encoding="utf-8") as handle:
         try:
             fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except BlockingIOError:
             raise CrawlerRunning(
-                f"another crawl of {odpis_files.HOST} holds {path}: one crawler "
+                f"another crawl of {host} holds {path}: one crawler "
                 f"per IP, since the service's limits are per address"
             ) from None
         try:

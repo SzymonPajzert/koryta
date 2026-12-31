@@ -65,38 +65,26 @@ A job's state is what it wrote, never a pipeline output it keeps up to date:
 | `krs_scrape_paid` | `koryta_scrape_krs_paid` | rejestr.io responses (paid: asks before buying by hand; at night `--scope fallback --max-calls 50`, the fallback for what the free sources failed to give, capped a day), and a run summary to `gs://koryta-pl-sharedcache/jobs/krs_scrape_paid/runs/` |
 | `krs_odpis` | `koryta_krs_odpis` | odpisy pełne, to the crawl bucket, and a record of every attempt to write-once parts in `gs://koryta-pl-sharedcache/jobs/krs_odpis/runs/`, which `KrsOdpisAttempts` folds |
 | `krs_register_owners` | `koryta_krs_register_owners --reads N` | api-krs answers, to write-once parts in `gs://koryta-pl-sharedcache/jobs/krs_register_owners/responses/`, which `KRSRegisterEntries` folds |
+| `rejestr_umow` | `koryta_rejestr_umow` | the public contracts, to write-once parts in `gs://koryta-pl-sharedcache/jobs/rejestr_umow/`, which `CruUmowy` folds |
 
 ## Centralny Rejestr Umów (CRU)
 
-`CruDump` fetches the public contracts register from a postgres mirror of the
-[rejestrumow.gov.pl](https://rejestrumow.gov.pl) API and leaves a compressed
-dump at `downloaded/rejestrumow_dump.sql.gz`; `CruUmowy` turns that into one
-JSONL line per contract, with the contract's parties nested.
+Public bodies publish their contracts at
+[rejestrumow.gov.pl](https://rejestrumow.gov.pl) since 2026-07-01.
+`koryta_rejestr_umow` reads them from the register's API into the shared cache
+(see [src/jobs/README.md](src/jobs/README.md#rejestr_umow)), and `CruUmowy`
+folds what it read into one JSONL line per contract, with the parties nested:
 
 ```bash
-uv run koryta CruDump  --refresh CruDump --output formatted   # ~14s
-uv run koryta CruUmowy --refresh CruUmowy                     # ~16s, 149k lines
+uv run koryta CruUmowy --refresh CruUmowy
 ```
 
-Only `CruDump` needs credentials, and it takes them from `~/.pgpass` -- never
-from a flag or the repo. $CRU_POSTGRES comes from the .env file.
-
-```
-$CRU_POSTGRES:<password>
-```
-
-It also needs a `pg_dump` at least as new as the server (15.10 today; Ubuntu
-24.04's `postgresql-client-16` is fine).
-
-Without those, `CruDump` falls back to `downloaded/` and then to the artifact
-in the shared cache, so `CruUmowy` still runs on a checkout with no database
-access at all. That last rung needs `USERNAME` set in `.env` like every other
-shared-cache read does -- `get_username()` otherwise prompts, which is an
-`EOFError` rather than a fallback on a headless run. `--cru-no-redump` skips
-the mirror outright, and
-`--cru-dump-file <path>` adopts a dump you already have. The artifact is
-published to the shared cache only when it was freshly dumped *and* its sha256
-changed, because that bucket partitions by timestamp and is never pruned.
+It needs read access to the shared cache and room: some 5 GB for two million
+contracts. Neither the nightly nor CI builds it. The register gives out details
+slowly, so many small contracts have only what its listing says: the buyer, the
+sum and the subject, but not the other party (`zrodlo` is `wynik`). A party can
+be a private person (`ma_osobe_fizyczna`), so the output stays off anything
+public.
 
 ## Uploading only what changed
 

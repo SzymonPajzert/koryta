@@ -146,6 +146,7 @@ koryta_scrape_krs_updates = "jobs.krs_bulletin:main"
 koryta_krs_register_owners = "jobs.krs_register_owners:main"
 koryta_krs_odpis = "jobs.krs_odpis:main"
 koryta_krs_nip = "jobs.krs_nip:main"
+koryta_rejestr_umow = "jobs.rejestr_umow:main"
 koryta_people_import = "jobs.people_import:main"
 koryta_company_import = "jobs.company_import:main"
 koryta_score_import = "jobs.score_import:main"
@@ -368,7 +369,6 @@ ignore_imports = [
     "scrapers.stores -> stores.config",
     # Joining local versioned output paths for --force-download-shared-cache
     "scrapers.stores -> os",
-    "scrapers.cru.config -> os",
     # print_rows reads CI to keep the people's rows out of the public CI logs
     # (ci-no-personal-data); reading the environment is all it does with os.
     "scrapers.krs.odpis_people -> os",

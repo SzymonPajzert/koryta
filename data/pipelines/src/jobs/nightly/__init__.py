@@ -271,6 +271,8 @@ EXIT_FAILED = 1
 #: Postgres of its own the VM does not run either. The crawl left the night on
 #: 2026-10-23 and runs by hand, so there is nothing new here for them to read.
 #: On 2026-10-24 they failed the reprocess and held the people and scores.
+#: CruUmowy folds the log of the contracts register, over two million contracts,
+#: into some 5 GB that nothing in the night reads: built by hand, when wanted.
 #: The people scoring models are the scores step's: it rebuilds them all in one
 #: tree. Built here, each builds the payloads again for an output nothing reads
 #: in between - 30 of the reprocess's 115 minutes on 2026-12-10.
@@ -290,6 +292,7 @@ EXCLUDED = (
     "PeopleAffairTags",
     "BipUrlsClassified",
     "BipDocumentsParsed",
+    "CruUmowy",
     "PeopleScores",
     "PeopleScoresCapture",
     "PeopleScoresCoappointment",
@@ -302,16 +305,15 @@ EXCLUDED = (
 )
 
 #: Held at what is on disk, or restored from the shared cache when nothing is:
-#: their sources change with a Wikipedia dump, an election, a GUS release, a
-#: hand-made copy of the CRU database or a scrape of KMGP's map taken by hand,
-#: not overnight. And rebuilt they would cost the night what it has not got -
-#: ProcessWiki parses a 3 GB dump for 40 minutes, CruDump needs a Postgres or
-#: a dump file the VM does not hold - or time it gains nothing by: PeopleKMGP
-#: spent 6 to 10 minutes of each reprocess from 2026-10-13 to 15 matching the
-#: same 1,556 people of the 2026-05-17 scrape again, for an output nothing the
-#: night builds or checks reads. (Teryt is not here: it is never stored, so
-#: there is nothing to hold.) The ones in `REBUILT_ON_CHANGE` are rebuilt
-#: before the reprocess when their code changes, and held in it all the same.
+#: their sources change with a Wikipedia dump, an election, a GUS release or a
+#: scrape of KMGP's map taken by hand, not overnight. And rebuilt they would
+#: cost the night what it has not got - ProcessWiki parses a 3 GB dump for 40
+#: minutes - or time it gains nothing by: PeopleKMGP spent 6 to 10 minutes of
+#: each reprocess from 2026-10-13 to 15 matching the same 1,556 people of the
+#: 2026-05-17 scrape again, for an output nothing the night builds or checks
+#: reads. (Teryt is not here: it is never stored, so there is nothing to hold.)
+#: The ones in `REBUILT_ON_CHANGE` are rebuilt before the reprocess when their
+#: code changes, and held in it all the same.
 HELD = (
     "ProcessWiki",
     "PeoplePKW",
@@ -319,8 +321,6 @@ HELD = (
     "PostalCodes",
     "NamesCountByRegion",
     "FirstNameFreq",
-    "CruDump",
-    "CruUmowy",
     "PeopleKMGP",
 )
 
@@ -339,10 +339,9 @@ class Rebuildable:
 #: The held pipelines the VM can rebuild in minutes, cheapest first, so that a
 #: slow one does not leave the rest to another night. Not ProcessWiki - 40
 #: minutes and a 2.9 GB dump, rebuilt by hand - nor PeopleKMGP, rebuilt by hand
-#: too, after the scrape by hand that changes it; and never CruDump, which needs
-#: the CRU Postgres. The times are rebuilds on predator on 2026-10-10, from
-#: downloads on disk; every one the shared cache keeps a copy of came out the
-#: same as that copy, row for row.
+#: too, after the scrape by hand that changes it. The times are rebuilds on
+#: predator on 2026-10-10, from downloads on disk; every one the shared cache
+#: keeps a copy of came out the same as that copy, row for row.
 REBUILT_ON_CHANGE: dict[str, Rebuildable] = {
     # 1 s: the 4,348 units of the TERC file Teryt downloads anyway.
     "Regions": Rebuildable("regions", ("data/pipelines/src/scrapers/map/teryt.py",)),
@@ -357,14 +356,6 @@ REBUILT_ON_CHANGE: dict[str, Rebuildable] = {
     ),
     "FirstNameFreq": Rebuildable(
         "first_name_freq", ("data/pipelines/src/analysis/utils/names.py",)
-    ),
-    # 71 s and 1.2 GB: the 807,179 contracts of CruDump's artifact (226 MB,
-    # from the shared cache; the VM never makes a new one) into 1.7 GB. Kept
-    # on this disk only (backup_to_shared_cache is off), so is its rebuild;
-    # no pipeline reads it, but the outputs check does (test_cru_live).
-    "CruUmowy": Rebuildable(
-        "cru_umowy",
-        ("data/pipelines/src/scrapers/cru", "data/pipelines/src/entities/cru.py"),
     ),
     # 173 s and 6.2 GB, once PKW's 121 files (773 MB) are downloaded. TERYT
     # resolves its codes, parse_name splits its names, the PKW entity is its

@@ -1,9 +1,8 @@
 """Data classes for the Centralny Rejestr Umów (CRU).
 
 CRU is the Polish central register of public contracts, published at
-https://rejestrumow.gov.pl. We read it from a postgres mirror of its API rather
-than from the API itself, so the field names below are the mirror's -- Polish,
-and matching the JSON the API returns.
+https://rejestrumow.gov.pl and read from its API by `jobs.rejestr_umow`. The
+field names below are Polish, as in the JSON the API returns.
 
 Identifiers here are strings and must stay strings. NIP and REGON both carry
 significant leading zeros (``000524832`` is a real REGON), and
@@ -37,11 +36,10 @@ class CruNiejawnosc:
 
 @dataclass
 class CruZmiana:
-    """One amendment to a contract, from ``umowa.zmiany_umowy``."""
+    """One amendment to a contract, from ``zmianyUmowy``."""
 
     rodzaj_zmiany: str | None = None
-    #: ISO ``YYYY-MM-DD``. CRU publishes this one date as ``DD.MM.YYYY`` -- the
-    #: only non-ISO date in the schema -- so it is converted on the way in.
+    #: ISO ``YYYY-MM-DD``, as every date here; CRU writes ``DD.MM.YYYY``.
     data_zmiany: str | None = None
     #: The original string, kept only when it did not parse. Never drop an
     #: amendment just because its date is malformed.
@@ -51,7 +49,7 @@ class CruZmiana:
 
 @dataclass
 class CruStrona:
-    """One party to a contract, from ``strona_umowy``.
+    """One party to a contract, from ``stronyUmowy``.
 
     A party is either an organisation (``nazwa``, usually with ``nip`` and
     ``regon``) or a named private individual (``imie``/``nazwisko`` and nothing
@@ -85,20 +83,19 @@ class CruStrona:
 
 @dataclass
 class CruUmowa:
-    """One contract: the ``umowa`` row with its parties nested.
+    """One contract with its parties nested.
 
     One JSONL line per contract rather than per party. A party is meaningless
     without the contract it belongs to, and flattening would repeat every
-    contract field across its parties -- 300673 lines to carry 149641
-    contracts' worth of facts.
+    contract field across its parties.
     """
 
     __output_path__: ClassVar[Path] = Path("cru_umowy/cru_umowy.jsonl.tmp")
 
     id_umowy: str
-    #: ``umowa`` when the detail fetch succeeded, ``wynik`` for the handful of
-    #: contracts CRU indexes but will not serve details for. A ``wynik`` record
-    #: carries only what the search index knows and has ``strony == []``.
+    #: ``umowa`` when the contract's details were read, ``wynik`` while only the
+    #: register's listing names it. A ``wynik`` record carries what the listing
+    #: says and has ``strony == []``.
     zrodlo: str
 
     status_umowy: str | None = None
@@ -136,46 +133,7 @@ class CruUmowa:
     strony: list[CruStrona] = field(default_factory=list)
 
     data_publikacji: str | None = None
+    #: The day its last change was published; None for a contract never changed.
     data_modyfikacji: str | None = None
-    #: When our mirror ingested the row. Postgres renders this with a space
-    #: rather than a ``T``; it is kept exactly as the mirror wrote it.
+    #: When the job read it, in Warsaw time.
     zaimportowano: str | None = None
-    #: Only ever set on ``zrodlo == "wynik"`` records.
-    detale_blad: str | None = None
-    detale_niedostepne_od: str | None = None
-
-
-@dataclass
-class CruDumpManifest:
-    """What ``CruDump`` produced, and where it came from.
-
-    The pipeline's real product is a ~45 MB ``.sql.gz`` in ``downloaded/``,
-    which the pipeline framework cannot carry as an output -- it only writes
-    jsonl and csv. So the output is this one-row description of the artifact,
-    and the artifact itself is a side effect. This row is what makes the
-    artifact verifiable (``sha256``, ``bytes``) and what tells a later run
-    whether the mirror has moved (``max_data_publikacji``).
-    """
-
-    artifact_name: str
-    #: Basename only, never a path: this row is uploaded to the shared cache
-    #: and restored on machines where ``downloaded/`` lives somewhere else.
-    artifact_filename: str
-    bytes: int
-    sha256: str
-    #: How the artifact was obtained: ``pg_dump``, ``local-cache``,
-    #: ``shared-cache`` or ``file``.
-    source: str
-    dumped_utc: str
-    dsn: str
-    server_version: str | None = None
-    pg_dump_version: str | None = None
-    rows_umowa: int = 0
-    rows_strona_umowy: int = 0
-    rows_wynik_wyszukiwania: int = 0
-    rows_detale_niedostepne: int = 0
-    strona_umowy_max_id: int = 0
-    #: The newest ``data_publikacji`` in the dump. The staleness signal that
-    #: actually means something -- the file's mtime only says when we last
-    #: copied it.
-    max_data_publikacji: str | None = None

@@ -14,7 +14,6 @@ import pytest
 import yaml
 
 from conductor import Conductor
-from scrapers.cru import config as cru_config
 from scrapers.map.postal_codes import postal_codes_file
 from scrapers.map.teryt import teryt_data
 from scrapers.pkw.sources import sources as pkw_sources
@@ -145,6 +144,8 @@ def client(tmp_path, monkeypatch) -> Client:
         # A crawled file, or a shared one, that ends as the open web's do.
         ("hostname=bip.example.gov.pl/files/date=2026-10-14/list.xlsx", None),
         ("jobs/krs_register_owners/responses/sweep-1.jsonl.gz", SHARED),
+        # The private persons among the parties to public contracts.
+        ("jobs/rejestr_umow/details/date=2026-12-31/run-00000.jsonl.gz", SHARED),
         ("filename=people_merged/user=main/datetime=2026-10-14", SHARED),
         ("filename=people_export/user=main/people.csv", SHARED),
     ],
@@ -161,8 +162,6 @@ def test_nothing_read_out_of_the_private_buckets_is_cached(tmp_path, monkeypatch
     memo = Conductor._memo_path(None, "odpis-seats", "0123abcd")  # type: ignore[arg-type]
     for path in (extracted, Path(memo)):
         assert not _taken(OPEN_WEB_DOWNLOADS, str(path.relative_to(tmp_path)))
-    # The CRU dump names the private individuals among the contracts' parties.
-    assert not _taken(OPEN_WEB_DOWNLOADS, cru_config.ARTIFACT_FILENAME)
 
 
 def test_every_open_web_download_is_cached():

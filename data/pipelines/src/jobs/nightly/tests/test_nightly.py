@@ -341,12 +341,13 @@ def test_the_reprocess_rebuilds_all_but_the_slow_sources_and_the_articles(world)
     argv, env = world.command("koryta")
     assert argv[1] == "--all-pipelines"
     assert "--refresh" in argv and argv[argv.index("--refresh") + 1] == "all"
-    for held in ("ProcessWiki", "PeoplePKW", "CruDump", "FirstNameFreq", "PeopleKMGP"):
+    for held in ("ProcessWiki", "PeoplePKW", "FirstNameFreq", "PeopleKMGP"):
         assert f":{held}" in argv
     # KorytaDiffer reads every export ever taken and writes nothing, and
     # PeopleScoreCoverage every export since August for nobody downstream;
     # DomainToRegion copies a gitignored file only the article branch reads;
-    # the BIP documents read a crawl queue's Postgres the VM does not run.
+    # the BIP documents read a crawl queue's Postgres the VM does not run, and
+    # nothing in the night reads the public contracts.
     for excluded in (
         "ArticleParsed",
         "ProcessWikiNer",
@@ -355,6 +356,7 @@ def test_the_reprocess_rebuilds_all_but_the_slow_sources_and_the_articles(world)
         "DomainToRegion",
         "BipUrlsClassified",
         "BipDocumentsParsed",
+        "CruUmowy",
     ):
         assert excluded in argv
     assert argv[-3:] == ["--keep-going", "--assume-yes", "--all"]
@@ -900,7 +902,7 @@ def test_a_held_pipeline_whose_code_changed_is_rebuilt_alone_before_the_reproces
     argv, env = world.command("koryta PeoplePKW")
     assert argv[1:4] == ["PeoplePKW", "--refresh", "PeoplePKW"]
     # Nothing else held is rebuilt along with it.
-    for other in ("ProcessWiki", "CruDump", "Regions"):
+    for other in ("ProcessWiki", "PeopleKMGP", "Regions"):
         assert f":{other}" in argv
     assert ":PeoplePKW" not in argv
     # Backed up as main, as the reprocess's outputs are, for everybody to
@@ -941,8 +943,8 @@ def test_with_no_record_each_rebuildable_held_pipeline_is_rebuilt_once(world):
 
     rebuilt = [name for name in world.ran() if name.startswith("koryta ")]
     assert rebuilt == [f"koryta {name}" for name in night.REBUILT_ON_CHANGE]
-    # Not the wiki's 40 minutes, nor the dump only the CRU database gives.
-    assert "koryta ProcessWiki" not in rebuilt and "koryta CruDump" not in rebuilt
+    # Not the wiki's 40 minutes, nor the map scraped by hand.
+    assert "koryta ProcessWiki" not in rebuilt and "koryta PeopleKMGP" not in rebuilt
     assert set(world.summary()["rebuilt"].values()) == {"pierwsza przebudowa tutaj"}
     assert set(world.built_from()) == set(night.REBUILT_ON_CHANGE)
 
@@ -1177,7 +1179,7 @@ def test_every_rebuildable_pipeline_is_held_and_its_sources_exist():
         for path in spec.sources:
             assert os.path.exists(os.path.join(top, path)), path
     assert "ProcessWiki" not in night.REBUILT_ON_CHANGE
-    assert "CruDump" not in night.REBUILT_ON_CHANGE
+    assert "PeopleKMGP" not in night.REBUILT_ON_CHANGE
 
 
 def test_every_held_name_is_a_pipeline():
