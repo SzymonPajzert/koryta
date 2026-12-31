@@ -7,6 +7,7 @@ import {
   qaItemState,
   qaReportedByOthers,
   qaStateCounts,
+  qaUnratedItems,
   qaVerdictIsReportable,
   orderByRelease,
   type QaCheck,
@@ -90,6 +91,25 @@ describe("qaReportedByOthers", () => {
     // My own report is already on my card; it is not news.
     expect(qaReportedByOthers("a", checks, "u2")).toBe(false);
     expect(qaReportedByOthers("b", checks, "u1")).toBe(false);
+  });
+});
+
+describe("qaUnratedItems", () => {
+  const items = [{ id: "c" }, { id: "a" }, { id: "b" }];
+
+  it("leaves out what anybody has given a verdict on, in the list's order", () => {
+    expect(qaUnratedItems(items, [check("a", "ok", "u2")])).toEqual([
+      { id: "c" },
+      { id: "b" },
+    ]);
+    expect(qaUnratedItems(items, [check("b", "issue", "u1")])).toEqual([
+      { id: "c" },
+      { id: "a" },
+    ]);
+  });
+
+  it("is every entry before the first verdict", () => {
+    expect(qaUnratedItems(items, [])).toEqual(items);
   });
 });
 

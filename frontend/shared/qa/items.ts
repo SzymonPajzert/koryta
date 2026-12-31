@@ -245,6 +245,7 @@ export { default as publikacja_zatwierdza_najnowsza_rewizje } from "./items/publ
 export { default as publish_relation_from_the_row } from "./items/publish-relation-from-the-row";
 export { default as qa_changelog } from "./items/qa-changelog";
 export { default as qa_link_in_admin_panel } from "./items/qa-link-in-admin-panel";
+export { default as qa_nikt_nie_sprawdzil } from "./items/qa-nikt-nie-sprawdzil";
 export { default as qa_w_kolejnosci_wdrozen } from "./items/qa-w-kolejnosci-wdrozen";
 export { default as qa_wpisy_jako_linijki } from "./items/qa-wpisy-jako-linijki";
 export { default as qa_zgloszenia_do_zamkniecia } from "./items/qa-zgloszenia-do-zamkniecia";

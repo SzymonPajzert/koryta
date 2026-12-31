@@ -155,6 +155,16 @@ export function qaStateCounts(
   return counts;
 }
 
+/** The entries nobody has given a verdict on, `items` being in the order they
+ * are listed in. */
+export function qaUnratedItems<T extends Pick<QaItem, "id">>(
+  items: readonly T[],
+  checks: readonly QaCheck[],
+): T[] {
+  const rated = new Set(checks.map((check) => check.itemId));
+  return items.filter((item) => !rated.has(item.id));
+}
+
 /** Whether anybody other than `userUid` reported a problem with an entry.
  *
  * Someone else's report does not decide this reader's verdict, but it is worth
