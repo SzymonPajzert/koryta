@@ -1406,19 +1406,25 @@ class Night:
         # night's log prints.
         return self.judge_job(*self.process(step, argv, {"REJESTR_KEY": key}))
 
+    def put_back_leftovers(self, step: Step) -> None:
+        """Put back every copy a killed night moved aside, before anything
+        reads what it was writing in their place."""
+        for name, spec in REBUILT_ON_CHANGE.items():
+            if put_back_aside(held_output(spec.filename)):
+                self.log(
+                    f"{name}: put back the copy a killed night moved aside", step.name
+                )
+
     def step_rebuild_held(self, step: Step) -> tuple[str, str, int | None]:
         """Rebuild, one by one, the held pipelines whose code changed since
         their last build here; partial, never failed, when one is not."""
+        self.put_back_leftovers(step)
         until = warsaw_now() + timedelta(minutes=self.minutes_for(step))
         path = os.path.join(state_dir(), BUILT_FROM)
         record = read_built_from(path)
         rebuilt, missed = self.summary.rebuilt, self.summary.not_rebuilt
         for name, spec in REBUILT_ON_CHANGE.items():
             output = held_output(spec.filename)
-            if put_back_aside(output):
-                self.log(
-                    f"{name}: put back the copy a killed night moved aside", step.name
-                )
             trees, why_not = source_trees(spec.sources)
             if trees is None:
                 self.log(
@@ -1502,6 +1508,8 @@ class Night:
         return failed
 
     def step_reprocess(self, step: Step) -> tuple[str, str, int | None]:
+        # A run by hand may have left `rebuild_held` out.
+        self.put_back_leftovers(step)
         code, timed_out = self.process(step, reprocess_argv())
         state, reason, code = self.judge_job(code, timed_out)
         # `koryta` has no "the rest is the next run's": anything but 0 is a
