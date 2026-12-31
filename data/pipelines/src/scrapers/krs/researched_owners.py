@@ -2186,6 +2186,13 @@ class SeatPay:
 #: unpaid too. The site shows `says` and `source` as the reason beside the
 #: answer, and a person can change both there.
 #:
+#: A `PUBLIC_MEMBERS` body missing here is one whose statute nobody found, 13
+#: looked for on 2026-11-19 and 11 on 2026-12-31, or one of three that pay their
+#: board alone (0000015704, 0000139108, 0000377161). Those wait for a decision
+#: that also covers the 25 entries below of the same kind, paid until then:
+#: `paid` counts the seats on the council too. What was read and tried:
+#: ~/.cache/koryta/remaining-tasks-2026-12-30/out/pay-clauses.
+#:
 #: Read on 2026-11-19, 49 of the 62: no statute text was found for the rest
 #: (~/.cache/koryta/likely-public-2026-11-19/statute-pay-2026-11-19.csv); on
 #: 2026-11-29, those of the bodies public since then where somebody read one
@@ -2623,6 +2630,48 @@ STATUTE_PAY: dict[str, SeatPay] = {
         ),
         source="https://pifs.org.pl/files/OTWARTE/Statut_PIFS_przyjety_15052025.pdf",
     ),
+    "0000402294": SeatPay(  # POLSKA FEDERACJA SZPITALI
+        paid=True,
+        says=(
+            "Statut (skan, po zmianach z 10.12.2015), § 20 ust. 4 (Rada Naczelna),"
+            " lit. G: „Ustalanie wysokości wynagrodzenia Członków Zarządu PFSz.”;"
+            " lit. I: „Ustalanie wynagrodzenia przewodniczącego oraz członków Rady"
+            " Naczelnej.”"
+        ),
+        source="https://www.pfsz.org/wp-content/uploads/2016/07/PFS-Statut1525807_1.pdf",
+    ),
+    "0000170196": SeatPay(  # IZBA GOSPODARCZA KOMUNIKACJI MIEJSKIEJ
+        paid=True,
+        says=(
+            "Statut (tekst jednolity z 2019, skan), § 9 ust. 7 pkt 9 (Walne"
+            " Zgromadzenie): „ustalanie zasad wynagradzania członków Rady"
+            " Nadzorczej”; § 10 ust. 8 pkt 8 (Rada): „ustalanie wynagrodzenia dla"
+            " Zarządu Izby”"
+        ),
+        source="https://igkm.pl/wp-content/uploads/2019/11/Statut-tekst-jednolity.pdf",
+    ),
+    # POLSKA IZBA GOSPODARCZA SPOŁECZNEGO BUDOWNICTWA MIESZKANIOWEGO
+    "0000096465": SeatPay(
+        paid=True,
+        says=(
+            "Statut (16.04.2012), § 20 pkt 13 (Walne Zgromadzenie): „ustalanie zasad"
+            " nagradzania członków Rady i Komisji Rewizyjnej Izby”; § 22 pkt 3"
+            " (Rada): „zatwierdzania zasad ewentualnego wynagradzania członków"
+            " Zarządu Izby”. Tekstu po zmianach z 25.03.2026 nie znaleźliśmy."
+        ),
+        source="https://izbatbs.pl/data/IZBA_1.Statut_PIG_TBS_TJ.pdf",
+    ),
+    "0000250022": SeatPay(  # STOWARZYSZENIE GMIN DUNAJEC-BIAŁA
+        paid=True,
+        says=(
+            "Statut (20.06.2018), § 13 ust. 15: „Członkowie Zarządu mają możliwość"
+            " otrzymywania wynagrodzenia za czynności wykonywane w związku z"
+            " pełnioną funkcją.”; § 15 ust. 4 pkt 13 (Walne Zebranie): „Ustalanie"
+            " wysokości diety członków Rady Decyzyjnej.” Nowego statutu z 30.10.2025"
+            " nie znaleźliśmy."
+        ),
+        source="https://web.archive.org/web/20250806173106/https://lgd.dunajecbiala.pl/wp-content/uploads/2016/10/Statut-LGD-obowi%C4%85zuj%C4%85cy-od-20.06.2018.pdf",
+    ),
     # The statute says the functions are unpaid, or refunds costs only.
     "0000080678": SeatPay(  # STOWARZYSZENIE "REGION BESKIDY"
         paid=False,
@@ -2870,6 +2919,25 @@ STATUTE_PAY: dict[str, SeatPay] = {
         ),
         source="https://silesia.org.pl/wp-content/plugins/download-attachments/includes/download.php?id=16652",
     ),
+    # STOWARZYSZENIE RZESZOWSKIEGO OBSZARU FUNKCJONALNEGO
+    "0000563643": SeatPay(
+        paid=False,
+        says=(
+            "Statut (20.12.2023, skan), § 15 ust. 2: „Członkowie organów"
+            " Stowarzyszenia ROF pełnią swoje funkcje bez wynagrodzenia.”"
+        ),
+        source="https://rof.org.pl/wp-content/uploads/2024/03/Statut-Stowarzyszenia-ROF-z-dnia-20.12.2023-r..pdf",
+    ),
+    # DARŁOWSKA LOKALNA ORGANIZACJA TURYSTYCZNA W DORZECZU WIEPRZY I GRABOWEJ
+    "0000435408": SeatPay(
+        paid=False,
+        says=(
+            "Statut (04.11.2016), § 19, tylko zwrot kosztów: „Członkowie władz"
+            " Organizacji mogą otrzymywać zwroty kosztów poniesionych podczas"
+            " załatwiania spraw Organizacji, w tym kosztów podróży i diet.”"
+        ),
+        source="https://web.archive.org/web/20241214025218/http://darlot.pl/page_attach/1478526228.pdf",
+    ),
     # The statute says nothing about money for a function.
     "0000214552": SeatPay(  # "POMORSKIE W UNII EUROPEJSKIEJ"
         paid=False,
@@ -3063,6 +3131,49 @@ STATUTE_PAY: dict[str, SeatPay] = {
             " mówi tylko o pracownikach Biura."
         ),
         source="https://zpph.pl/statut.pdf",
+    ),
+    "0000234873": SeatPay(  # ZWIĄZEK PRACODAWCÓW MEDIÓW PUBLICZNYCH
+        paid=False,
+        says=(
+            "Statut (tekst jednolity z 17.06.2019): nic o wynagrodzeniu Zarządu ani"
+            " Komisji Rewizyjnej; § 21 ust. 3 mówi tylko o Dyrektorze Biura."
+        ),
+        source="https://web.archive.org/web/20200918140526/https://zpmp.pl/wp-content/uploads/2020/01/Statut-ZPMP-tekst-jednolity.pdf",
+    ),
+    # WIELKOPOLSKI ZWIĄZEK ZAKŁADÓW OPIEKI ZDROWOTNEJ - ORGANIZACJA PRACODAWCÓW
+    "0000103203": SeatPay(
+        paid=False,
+        says=(
+            "Statut (tekst jednolity z 12.05.2021, skan): nic o wynagrodzeniu Zarządu"
+            " ani Komisji Rewizyjnej."
+        ),
+        source="https://wzzoz-op.pl/wp-content/uploads/2024/12/statut.pdf",
+    ),
+    # OGÓLNOPOLSKI ZWIĄZEK PRACODAWCÓW SZPITALI POWIATOWYCH
+    "0000610477": SeatPay(
+        paid=False,
+        says=(
+            "Statut (tekst jednolity z 21.06.2016, skan): nic o wynagrodzeniu Zarządu"
+            " ani Rady Związku."
+        ),
+        source="https://ozpsp.pl/ozpsp2023/files/2024/06/Statut-OZPSP.pdf",
+    ),
+    "0000143125": SeatPay(  # ZWIĄZEK PRODUCENTÓW CUKRU W POLSCE
+        paid=False,
+        says=(
+            "Statut (08.09.2026): nic o wynagrodzeniu Zarządu ani Komisji Rewizyjnej."
+        ),
+        source="https://cukier.org.pl/wp-content/uploads/2026/10/statut-zpc.pdf",
+    ),
+    "0000405007": SeatPay(  # STOWARZYSZENIE "AGLOMERACJA ZIELONOGÓRSKA"
+        paid=False,
+        says=(
+            "Statut (11.06.2012), § 7 ust. 2: Stowarzyszenie opiera się „na"
+            " działaniach swoich członków i społecznej pracy ich przedstawicieli”; o"
+            " wynagrodzeniu władz nic nie mówi. Zmian z 2015 i 2016 r. nie"
+            " znaleźliśmy."
+        ),
+        source="https://web.archive.org/web/20141130025041/http://aglomeracjazielonogorska.com/wp-content/uploads/2013/03/Statut-AZ.pdf",
     ),
     # IZBA GOSPODARCZA ENERGETYKI I OCHRONY ŚRODOWISKA
     "0000091912": SeatPay(
