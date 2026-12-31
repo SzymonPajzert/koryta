@@ -16,6 +16,7 @@ named the candidate in by surname alone: it is a relative's as often as theirs.
 
 What was sent is kept in `bip_decl_sent` as a hash, so a run sends what is new
 or changed since the last: a candidacy whose search moved on, a crop cut again.
+A candidacy sent again takes its crops along, for a page tied to it since.
 
 `--public-post` sends only the candidacies whose page holds a paid post, current
 or ended, at a public company (`BipPersonOfInterest.public_post`), and the crops
@@ -36,7 +37,7 @@ import re
 import time
 from collections import Counter
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import date
 from typing import Any
 
@@ -515,12 +516,24 @@ def plan(
     on_site = {record["key"] for record, _ in candidacies}
     extracts = list(extract_records(store, on_site, people))
     wanted_extracts = due(((e.id, e.digest) for e in extracts), store.sent("extract"))
-    extracts = [e for e in extracts if e.id in wanted_extracts]
+    sent = store.sent("candidacy")
+    wanted = due(((r["key"], d) for r, d in candidacies), sent)
     if sample is not None:
-        extracts = sorted((e for e in extracts if e.crop), key=lambda e: e.id)[:sample]
+        crops = [e for e in extracts if e.crop and e.id in wanted_extracts]
+        extracts = sorted(crops, key=lambda e: e.id)[:sample]
         served = {key for e in extracts for key in e.record["candidacies"]}
-        candidacies = [(r, d) for r, d in candidacies if r["key"] in served]
-    wanted = due(((r["key"], d) for r, d in candidacies), store.sent("candidacy"))
+        # One the site holds waits for a whole run, which takes all its crops.
+        wanted = (wanted - sent.keys()) & served
+    else:
+        # A candidacy sent again may have a page more, which its crops are not
+        # on: the site compares a settled crop with such a page only once the
+        # crop comes again.
+        again = wanted & sent.keys()
+        along = [e for e in extracts if again.intersection(e.record["candidacies"])]
+        ids = {e.id for e in along}
+        extracts = along + [
+            e for e in extracts if e.id in wanted_extracts and e.id not in ids
+        ]
     return [(r, d) for r, d in candidacies if r["key"] in wanted], extracts
 
 
@@ -560,6 +573,12 @@ def upload(
     )
     result = UploadResult()
     log(f"to send: {len(candidacies)} candidacies, {len(extracts)} extracts")
+    # Due until they have gone: a run stopped in between leaves the next one
+    # nothing else that says a candidacy's crops were to go along with it.
+    sent = store.sent("extract")
+    store.record_sent(
+        [replace(sent[e.id], digest="") for e in extracts if e.id in sent], run_id
+    )
     for start in range(0, len(candidacies), MAX_CANDIDACIES_PER_REQUEST):
         if max_requests is not None and result.requests >= max_requests:
             return result

@@ -389,7 +389,62 @@ def test_a_second_upload_sends_only_what_changed(store):
     changed = FakeSite()
     upload(store, changed, tag="t", run_id="r3", log=lambda _: None)
     assert [c["key"] for c in changed.posts[0][1]["candidacies"]] == [ANNA.key]
-    assert [path for path, _ in changed.posts] == [INGEST, SWEEP]
+    assert [e["sha256"] for e in changed.posts[1][1]["extracts"]] == [SHA_COUNCIL]
+    assert [path for path, _ in changed.posts] == [INGEST, INGEST, SWEEP]
+
+
+def test_a_page_tied_to_a_candidacy_since_takes_its_crops_along(store):
+    upload(store, FakeSite(), tag="t", run_id="r1", log=lambda _: None)
+    pages = {"koryta_ids": ["jan-page", "the-other-jan-s-page"]}
+    store.people[0] = replace(JAN_2024, person={**JAN_2024.person, **pages})
+
+    candidacies, extracts = plan(store)
+
+    assert [r["kids"] for r, _ in candidacies] == [["jan-page", "the-other-jan-s-page"]]
+    # Every crop of his, as sent before; nobody else's.
+    assert {e.id for e in extracts} == {f"{SHA_ONE}-p0", f"{SHA_NOTHING}-p0"}
+    sent = store.sent("extract")
+    assert all(e.digest == sent[e.id].digest for e in extracts)
+
+    # They go before what is new, and once.
+    store.record_cut(
+        DeclarationCutRow(SHA_COUNCIL, 1, "cut"),
+        [crop(SHA_COUNCIL, 4, "handwritten", "", "Ewa Probna")],
+    )
+    _, extracts = plan(store)
+    assert [e.id for e in extracts][-1] == f"{SHA_COUNCIL}-p4"
+    upload(store, FakeSite(), tag="t", run_id="r2", log=lambda _: None)
+    assert plan(store) == ([], [])
+
+
+def with_another_page_for_jan(store):
+    upload(store, FakeSite(), tag="t", run_id="r1", log=lambda _: None)
+    pages = {"koryta_ids": ["jan-page", "the-other-jan-s-page"]}
+    store.people[0] = replace(JAN_2024, person={**JAN_2024.person, **pages})
+
+
+def test_a_run_stopped_before_the_crops_leaves_them_for_the_next(store):
+    with_another_page_for_jan(store)
+
+    upload(store, FakeSite(), tag="t", run_id="r2", max_requests=1, log=lambda _: None)
+
+    candidacies, extracts = plan(store)
+    assert candidacies == []
+    assert {e.id for e in extracts} == {f"{SHA_ONE}-p0", f"{SHA_NOTHING}-p0"}
+
+
+def test_a_sample_leaves_a_candidacy_sent_before_to_a_whole_run(store):
+    with_another_page_for_jan(store)
+    store.record_cut(
+        DeclarationCutRow(SHA_NOTHING, 1, "cut"),
+        [crop(SHA_NOTHING, 1, "handwritten", "", "Jan Testowy")],
+    )
+
+    upload(store, FakeSite(), tag="t", run_id="r2", sample=1, log=lambda _: None)
+
+    candidacies, extracts = plan(store)
+    assert [r["key"] for r, _ in candidacies] == [JAN_2024.key]
+    assert f"{SHA_ONE}-p0" in {e.id for e in extracts}
 
 
 def test_a_skip_the_site_may_not_repeat_is_tried_again(store):
