@@ -8,7 +8,8 @@ none was cut on the wrong line.
 A page is rendered with its long side at 2340 px (200 dpi for A4) and read with
 RapidOCR. The date's line is the one starting with the printed "urodzony(a)":
 read as such, read with up to two wrong letters, or placed under the name's
-line where a cut of the line's start still reads like the label. The crop runs
+line where a cut of the line's start still reads like the label. On a form that
+prints the label twice, the line with something on it counts. The crop runs
 from the label to the printed "w" before the place of birth, from the line
 above it down to the dotted line found in the pixels. The name's crop runs from
 "podpisany(a)" to the right margin, down to the printed "(imiona i nazwisko ...)".
@@ -491,15 +492,23 @@ class Label:
     how: str
 
 
+def labels_read(lines: list[OcrLine]) -> Iterator[Label]:
+    """The label on each line it is read on as such, in the page's order."""
+    for line in lines:
+        found = find_label([line], LABEL)
+        if found:
+            _, start, end = found
+            yield Label(line, start, end, span(line, start, end), "label")
+
+
 def locate_label(
     lines: list[OcrLine], width: int, grey: np.ndarray, ocr: Ocr
 ) -> Label | None:
     """The label's line, its span and box, and how it was found: the label read
     as such, read with up to two wrong letters, or placed from the lines around it."""
-    found = find_label(lines, LABEL)
-    if found:
-        index, start, end = found
-        return Label(lines[index], start, end, span(lines[index], start, end), "label")
+    read = next(labels_read(lines), None)
+    if read:
+        return read
     marks = anchors(lines)
     body = body_height(lines)
     # Where the date's line can be: under the name (or "CZĘŚĆ A"), over the
@@ -732,12 +741,24 @@ def _top_and_printed(
     return top, printed
 
 
-def date_band(
+def date_bands(
     lines: list[OcrLine], width: int, height: int, grey: np.ndarray, ocr: Ocr
-) -> Band | None:
+) -> Iterator[Band]:
+    """The band at the date's label, then at every other line with the label on
+    it: some forms print it twice, "(imiona ...) urodzony(a)" over the line to
+    fill in, or alone over the declarant's own line."""
     label = locate_label(lines, width, grey, ocr)
     if label is None:
-        return None
+        return
+    yield band_at(label, lines, width, height, grey)
+    for other in labels_read(lines):
+        if other.line is not label.line:
+            yield band_at(other, lines, width, height, grey)
+
+
+def band_at(
+    label: Label, lines: list[OcrLine], width: int, height: int, grey: np.ndarray
+) -> Band:
     h = _label_height(label)
     lx0, ly0, lx1, ly1 = label.box
     right, right_by = _right_edge(label, lines, h, width)
@@ -934,21 +955,15 @@ def _read_field(
     return "", score, digits, []
 
 
-def cut_page(
-    image: Image.Image,
+def _read_band(
+    crop: PageCrop,
     lines: list[OcrLine],
+    grey: np.ndarray,
     text: str,
+    band: Band,
     ocr: Ocr,
-    page: int,
-    rotation: int = 0,
-) -> PageCrop | None:
-    """The page's crops and readings, or None when it has no date's line."""
-    grey = np.array(image.convert("L"))
-    width, height = image.size
-    band = date_band(lines, width, height, grey, ocr)
-    if band is None:
-        return None
-    crop = PageCrop(page, rotation, "handwritten", date_png=png(image.crop(band.box)))
+) -> None:
+    """Fill in the crop's sort (see the module doc) and the date read on it."""
     if band.baseline is None:
         crop.notes.append("no dotted line found")
     read, crop.score, digits, notes = _read_field(lines, grey, band, ocr)
@@ -966,6 +981,30 @@ def cut_page(
         and _field_strokes(grey, band) == 0
     ):
         crop.sort = "blank"
+
+
+def cut_page(
+    image: Image.Image,
+    lines: list[OcrLine],
+    text: str,
+    ocr: Ocr,
+    page: int,
+    rotation: int = 0,
+) -> PageCrop | None:
+    """The page's crops and readings, or None when it has no date's line."""
+    grey = np.array(image.convert("L"))
+    width, height = image.size
+    crop: PageCrop | None = None
+    for band in date_bands(lines, width, height, grey, ocr):
+        found = PageCrop(page, rotation, "handwritten")
+        found.date_png = png(image.crop(band.box))
+        _read_band(found, lines, grey, text, band, ocr)
+        if crop is None or found.sort != "blank":
+            crop = found
+        if crop.sort != "blank":
+            break
+    if crop is None:
+        return None
     names = name_band(lines, width, height)
     if names:
         name_piece = image.crop(names)

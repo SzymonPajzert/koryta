@@ -76,6 +76,14 @@ def test_one_persons_scan_stops_at_its_first_declaration(ocr):
     assert result.pages_read == 1
 
 
+def test_a_label_printed_twice_is_cut_at_the_line_filled_in(ocr):
+    data = scanned_pdf(scan_page("Jan Testowy", "12.03.1965", label_twice=True))
+
+    [crop] = cut_file(data, URL, ocr).crops
+
+    assert (crop.sort, crop.birth_date) == ("ocr", "1965-03-12")
+
+
 class Doubting(Ocr):
     """Reads as RapidOCR does, but sure of nothing: a faint or tilted scan."""
 
