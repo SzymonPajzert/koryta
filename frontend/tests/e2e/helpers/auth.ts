@@ -60,15 +60,16 @@ export async function logIn(
   await page.locator("input#password").fill(user.password);
   await page.locator('button[type="submit"]').click({ force: true });
 
-  // /login greets the reader and counts five seconds down before it goes on.
-  // Its button goes on at once, unless the page has already left.
-  await page
-    .getByRole("button", { name: /^Wróć do przeglądania/ })
-    .click({ timeout: 5_000 })
-    .catch(() => {});
-  await page.waitForURL((url) => !url.pathname.startsWith("/login"), {
-    timeout: 30_000,
-  });
+  // An account whose address is not confirmed, like the seeded ones, is greeted
+  // for five seconds first. The greeting's button goes on at once.
+  const left = (url: URL) => !url.pathname.startsWith("/login");
+  await expect(async () => {
+    if (left(new URL(page.url()))) return;
+    await page
+      .getByRole("button", { name: /^Wróć do przeglądania/ })
+      .click({ timeout: 250 });
+  }).toPass({ intervals: [50], timeout: 30_000 });
+  await page.waitForURL(left, { timeout: 30_000 });
 
   // The redirect fires before onAuthStateChanged has repainted the header, and
   // the toolbar is what the specs go on to click.

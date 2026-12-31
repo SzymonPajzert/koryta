@@ -16,10 +16,10 @@
           />
         </v-card-text>
       </v-card>
-      <!-- Waiting to know whether to ask, so the greeting and its countdown do
-           not flash up first and get replaced by the question. -->
+      <!-- Waiting to know whether to ask, or for the next page, so the greeting
+           and its countdown do not flash up first and get replaced. -->
       <v-card
-        v-else-if="stage === 'waiting'"
+        v-else-if="stage === 'waiting' || stage === 'leaving'"
         rounded="lg"
         class="pa-6 d-flex justify-center"
       >
@@ -84,7 +84,7 @@
           {{ isLogin ? "Zaloguj się" : "Rejestracja" }}
         </v-card-title>
         <v-card-text>
-          <FormLoginForm :is-login="isLogin" @success="onLoginSuccess" />
+          <FormLoginForm :is-login="isLogin" />
           <div class="text-center mt-4">
             <a href="javascript:void(0)" @click="isLogin = !isLogin">
               {{
@@ -144,8 +144,13 @@ const {
 });
 
 const user = ref<User | null>();
+/** Signed in on this page, not before coming to it. Read off the account and
+ * not off the form's `success`: the form is gone the moment there is a user,
+ * and nothing hears what it emits after that. */
+const signedInHere = ref(false);
 if (auth) {
   onAuthStateChanged(auth, (userIn) => {
+    if (userIn && user.value === null) signedInHere.value = true;
     user.value = userIn;
   });
 }
@@ -153,7 +158,7 @@ if (auth) {
 // The newsletter question, for a reader who has just signed in here or came
 // back to /login signed in, and never answered it. `due` is undefined until the
 // account's claims and its user document are in.
-const { due, whenKnown } = useNewsletterQuestion();
+const { due } = useNewsletterQuestion();
 const newsletterNote = ref<string | null>(null);
 /** Gives up waiting for `due` after a while, so a document that never loads
  * leaves the reader at the greeting rather than at a spinner; their next
@@ -188,19 +193,34 @@ watch(
   },
 );
 
-const stage = computed<"waiting" | "question" | "hello">(() => {
-  if (newsletterNote.value) return "hello";
-  if (asking.value) return "question";
-  if (due.value === undefined) return stopWaiting.value ? "hello" : "waiting";
-  return "hello";
-});
-
 /** Whether the sign-in just now created the account - an email registration
  * or somebody's first Google sign-in alike. */
 const signInMethod = useSignInMethod();
 const signInWhere = computed(() =>
   signedInAs(signInMethod.value, user.value?.metadata),
 );
+
+/** The next page did not open in a while: refused, or no network. The greeting
+ * has a button that goes on, a spinner has nothing. */
+const stuck = ref(false);
+
+/** Somebody back on an account they had goes on at once. The greeting is for a
+ * new account, and for an address still to confirm, whose link it can send
+ * again (decision on 2026-12-31). */
+const goesOnAtOnce = computed(
+  () =>
+    signedInHere.value &&
+    signInWhere.value === "login" &&
+    !!user.value?.emailVerified &&
+    !stuck.value,
+);
+
+const stage = computed<"waiting" | "question" | "leaving" | "hello">(() => {
+  if (newsletterNote.value) return "hello";
+  if (asking.value || due.value) return "question";
+  if (due.value === undefined && !stopWaiting.value) return "waiting";
+  return goesOnAtOnce.value ? "leaving" : "hello";
+});
 
 const questionStatus = computed(() => {
   const who = user.value?.displayName || user.value?.email || "";
@@ -214,8 +234,8 @@ const onNewsletterAnswered = ({ note }: { note: string }) => {
   newsletterNote.value = note;
 };
 
-// Back to browsing only from the greeting: never while the question waits for
-// an answer.
+// Back to browsing: at once, or from the greeting once its countdown ends.
+// Never while the question waits for an answer.
 watch(
   [user, stage],
   ([signedIn, current]) => {
@@ -223,6 +243,10 @@ watch(
       resume();
     } else {
       pause();
+    }
+    if (signedIn && current === "leaving") {
+      doRedirect();
+      setTimeout(() => (stuck.value = true), 5000);
     }
   },
   { immediate: true },
@@ -232,33 +256,6 @@ const logoutForced = async () => {
   await logout();
   // Force reload or redirect to be sure
   window.location.reload();
-};
-
-const onLoginSuccess = async () => {
-  // Wait for auth state to propagate to Vuefire before router.push
-  if (!user.value) {
-    await new Promise<void>((resolve) => {
-      const unwatch = watch(user, (u) => {
-        if (u) {
-          unwatch();
-          resolve();
-        }
-      });
-      // Fallback timeout just in case
-      setTimeout(() => {
-        unwatch();
-        resolve();
-      }, 2000);
-    });
-  }
-
-  // Asked first, if there is something to ask; answering leads to the
-  // greeting, whose countdown takes the reader back. So does a new account
-  // that is not asked: the greeting says the address is still to confirm,
-  // which is the line the old alert carried.
-  if (await whenKnown()) return;
-  if (signInWhere.value === "signup") return;
-  router.push((redirect as string) || "/");
 };
 
 const sendVerification = async () => {
