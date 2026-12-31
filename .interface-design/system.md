@@ -28,6 +28,9 @@ Colour values never go here. They live in `frontend/shared/colors.ts`.
   what a reader sees. Coloured treatments on the site today, such as the home
   call to action's blue pane, are part of that pending colour redesign. They
   are not patterns to copy (2026-10-14).
+- **Party colours over a large area: two picks, no rule** (2026-12-23). The
+  mosaic of the 2025 pay (2026-11-30) and the table of committees (2026-11-11)
+  have them. The next chart that wants them is shown first.
 - **Sage is a fill, never text.** `brand.primary` (#a8c79f) measures 1.85:1 as
   text on white. Text and thin indicators (tabs, progress bars, icons on white)
   use the `ink.*` tokens from `shared/colors.ts`. Adopted 2026-10-14.
