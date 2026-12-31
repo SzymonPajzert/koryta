@@ -35,8 +35,11 @@ def _font(size: int) -> ImageFont.FreeTypeFont | ImageFont.ImageFont:
     return ImageFont.load_default(size=size)
 
 
-def scan_page(name: str, born: str, place: str = "Testowie") -> Image.Image:
-    """Part A of a declaration, filled in, as a scanned page."""
+def scan_page(
+    name: str, born: str, place: str = "Testowie", *, size: int = 44
+) -> Image.Image:
+    """Part A of a declaration, filled in, as a scanned page. `size` is the
+    date's."""
     image = Image.new("L", (WIDTH, HEIGHT), 250)
     draw = ImageDraw.Draw(image)
     draw.text((560, 160), "OSWIADCZENIE MAJATKOWE", font=_font(40), fill=20)
@@ -62,7 +65,7 @@ def scan_page(name: str, born: str, place: str = "Testowie") -> Image.Image:
         font=_font(30),
         fill=30,
     )
-    draw.text((420, 985), born, font=_font(44), fill=50)
+    draw.text((420, 1029 - size), born, font=_font(size), fill=50)
     draw.text((1020, 985), place, font=_font(44), fill=50)
     draw.text((140, 1120), "." * 95, font=_font(30), fill=30)
     draw.text(
