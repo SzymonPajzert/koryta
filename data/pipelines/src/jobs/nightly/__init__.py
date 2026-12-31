@@ -669,15 +669,16 @@ def rebuild_argv(name: str) -> list[str]:
     return argv
 
 
-def state_dir() -> str:
+def state_dir(access: int = os.W_OK) -> str:
     """Where the night keeps what it needs from one night to the next: on the
     VM /var/lib/koryta-nightly, which systemd names in STATE_DIRECTORY for the
     service and for a hand run given --property=StateDirectory, and which
-    night.sh falls back to; elsewhere a directory beside the logs."""
+    night.sh falls back to; elsewhere, or without `access` to the VM's, a
+    directory beside the logs."""
     named = os.environ.get("STATE_DIRECTORY", "").split(":")[0]
     if named:
         return named
-    if os.access(VM_STATE, os.W_OK):
+    if os.access(VM_STATE, access):
         return VM_STATE
     return os.path.join(PROJECT_ROOT, "nightly-state")
 
@@ -1117,9 +1118,12 @@ class Night:
         logs = os.environ.get("KORYTA_NIGHTLY_LOGS") or os.path.join(
             PROJECT_ROOT, "nightly-logs"
         )
-        os.makedirs(logs, exist_ok=True)
         day = self.summary.started[:10]
-        self.log_path = os.path.join(logs, f"{day}-{self.summary.run}.log")
+        # A dry run keeps no log: whoever asks for one may not write here.
+        self.log_path = os.devnull
+        if not args.dry_run:
+            os.makedirs(logs, exist_ok=True)
+            self.log_path = os.path.join(logs, f"{day}-{self.summary.run}.log")
         self.reports = os.path.join(logs, f"{day}-{self.summary.run}")
         self._log = open(self.log_path, "a", encoding="utf-8")
 
@@ -1797,20 +1801,26 @@ class Night:
 
     def describe_rebuilds(self) -> str:
         """The rebuilds the step would make now, and why each is due - read
-        from git and the record, both of which it leaves as they are."""
-        record = read_built_from(os.path.join(state_dir(), BUILT_FROM))
-        due, unknown = [], []
+        from git and the record, both of which it leaves as they are. On the
+        VM the record is the night's, whoever asks."""
+        path = os.path.join(state_dir(os.F_OK), BUILT_FROM)
+        record = read_built_from(path)
+        due, unknown = [], {}
         for name, spec in REBUILT_ON_CHANGE.items():
-            trees, _ = source_trees(spec.sources)
+            trees, why_not = source_trees(spec.sources)
             if trees is None:
-                unknown.append(name)
+                unknown[name] = why_not
             elif why := why_rebuild(record.get(name), trees):
                 due.append(f"{name} ({why})")
+        said = ", ".join(due) or "none"
+        if unknown:
+            reasons = "; ".join(dict.fromkeys(unknown.values()))
+            said += f"; cannot tell for {', '.join(unknown)}: {reasons}"
+        if not record:
+            said += f"; no record of a build read from {path}"
         return (
             "koryta <Name> --refresh <Name> for each held pipeline whose code "
-            "changed since its last build here; now "
-            + (", ".join(due) or "none")
-            + (f"; cannot tell for {', '.join(unknown)}" if unknown else "")
+            f"changed since its last build here; now {said}"
         )
 
     def end(self) -> int:
