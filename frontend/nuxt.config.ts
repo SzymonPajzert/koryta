@@ -49,7 +49,6 @@ export default defineNuxtConfig({
         lang: "pl",
       },
       link: [
-        { rel: "preconnect", href: "https://cdn.jsdelivr.net" },
         { rel: "preconnect", href: "https://firestore.googleapis.com" },
         // Google takes a site's search result icon from this tag on the home
         // page rather than guessing /favicon.ico.
