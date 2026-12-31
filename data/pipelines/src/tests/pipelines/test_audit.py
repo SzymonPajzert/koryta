@@ -300,6 +300,41 @@ def test_a_person_settling_a_waiting_revision_leaves_an_audit_entry(
     )
 
 
+def test_what_somebody_took_down_is_not_up_again(audit, snapshot, within_budget):
+    """Nothing is public whose last word in the log is ``unpublish``.
+
+    People are taken down at their own request among others, and every way to
+    put a page or a relation up again leaves an entry. One that is up without
+    it was put back by a write of what it said before it was taken down.
+    """
+    # None of the 281 on the 2026-12-31T01:00:33.918Z export.
+    KNOWN_UP_AGAIN = 0
+
+    last: dict[tuple[str, str], tuple[datetime.datetime, str]] = {}
+    for entry in audit:
+        at = moment(entry.get("at"))
+        if entry.get("action") not in {"publish", "unpublish"} or at is None:
+            continue
+        target = (entry["collection"], reference_id(entry.get("target_id")))
+        if target not in last or at > last[target][0]:
+            last[target] = (at, entry["action"])
+
+    up_again = [
+        (name, document["id"], last[name, document["id"]][0])
+        for name in sorted(AUDIT_COLLECTIONS)
+        for document in snapshot.collection(name)
+        if document.get("published") is True
+        and document.get("deleted") is not True
+        and last.get((name, document["id"]), (None, ""))[1] == "unpublish"
+    ]
+
+    assert within_budget(len(up_again), KNOWN_UP_AGAIN), (
+        f"{len(up_again)} pages and relations are public although the last "
+        f"entry on them takes them down, up from the {KNOWN_UP_AGAIN} known, "
+        f"as (collection, id, taken down at): {sample(up_again)}"
+    )
+
+
 def test_audit_log_is_written_once_pages_are_being_published(audit, snapshot):
     """Somebody publishing a page has to leave an entry behind.
 
