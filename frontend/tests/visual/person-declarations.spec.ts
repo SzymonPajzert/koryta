@@ -77,8 +77,9 @@ async function openPerson(
       await route.fulfill({ status: response.status(), headers, json });
     },
   );
-  // The cards' site icons come from google.com, which a test does not wait on.
-  await page.route("**/s2/favicons**", (route) =>
+  // The server asks google.com for the cards' site icons, which a test does not
+  // wait on.
+  await page.route("**/api/icons/**", (route) =>
     route.fulfill({ contentType: "image/png", body: PLAIN_FAVICON }),
   );
   await openInApp(page, path);

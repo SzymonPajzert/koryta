@@ -1,11 +1,10 @@
 export function useDomainIcon() {
-  const getDomainIcon = (urlOrDomain: string, size: number = 128) => {
-    if (!urlOrDomain) return "";
+  /** The icon of the site an address is on, from our own server
+   * (server/api/icons). */
+  const getDomainIcon = (url: string) => {
     try {
-      const domain = urlOrDomain.includes("://")
-        ? new URL(urlOrDomain).hostname
-        : urlOrDomain;
-      return `https://www.google.com/s2/favicons?domain=${domain}&sz=${size}`;
+      const { hostname } = new URL(url);
+      return hostname ? `/api/icons/${hostname}` : "";
     } catch {
       return "";
     }
