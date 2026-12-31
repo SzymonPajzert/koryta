@@ -64,6 +64,10 @@ const NAV_TIMEOUT = 180_000;
 export default async function globalSetup(config: FullConfig) {
   const baseURL = config.projects[0]?.use.baseURL ?? "http://127.0.0.1:3000";
 
+  // A build has nothing left to compile.
+  const home = await fetch(baseURL).then((response) => response.text());
+  if (!home.includes("/@vite/client")) return;
+
   const browser = await chromium.launch();
   const page = await browser.newPage({ baseURL });
 
