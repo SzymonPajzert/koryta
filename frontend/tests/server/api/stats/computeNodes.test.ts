@@ -25,6 +25,9 @@ const cacheRemove = vi.fn();
 const writerUpdate = vi.fn();
 const writerFlush = vi.fn();
 const writerClose = vi.fn();
+/** A page as a transaction reads it, and what it writes back. */
+const readAgain = vi.fn();
+const writtenAgain = vi.fn();
 
 const mockDb = {
   collection: (name: string) => {
@@ -46,6 +49,11 @@ const mockDb = {
     flush: writerFlush,
     close: writerClose,
   }),
+  runTransaction: (body: (transaction: unknown) => Promise<void>) =>
+    body({
+      get: async (ref: { id: string }) => ({ data: () => readAgain(ref.id) }),
+      update: writtenAgain,
+    }),
 };
 
 vi.mock("firebase-admin/firestore", () => ({
@@ -191,6 +199,72 @@ describe("POST /api/stats/computeNodes", () => {
     expect(writerUpdate).toHaveBeenCalledTimes(1001);
     expect(writerFlush).toHaveBeenCalledTimes(2);
     expect(writerClose).toHaveBeenCalledTimes(1);
+  });
+
+  /** A page put up while the recount ran got the counters of the draft it had
+   * read, and ended public and in no list. */
+  describe("a page that changed while it counted", () => {
+    /** `person-1`, read as a draft, says `page` by the time it is written. */
+    async function changedTo(page: Record<string, unknown> | undefined) {
+      collections.nodes = [
+        {
+          id: "person-1",
+          updateTime: "read-at",
+          data: () => ({ type: "person", name: "A", published: false }),
+        },
+      ];
+      collections.extractions = [{ get: () => "person-1" }];
+      writerUpdate.mockRejectedValueOnce({ code: 9 });
+      readAgain.mockReturnValue(page);
+
+      await expect(handler({} as never)).resolves.toMatchObject({
+        status: "success",
+      });
+
+      expect(writerUpdate.mock.calls[0]![2]).toEqual({
+        lastUpdateTime: "read-at",
+      });
+      expect(readAgain).toHaveBeenCalledWith("person-1");
+      return writtenAgain.mock.calls[0]?.[1];
+    }
+
+    it("is in the lists if it is up now, with what was counted since", async () => {
+      const edges = { approved: { targetNodeIds: ["orlen"] } };
+
+      expect(
+        await changedTo({
+          type: "person",
+          published: true,
+          stats: { isApproved: false, notesCount: 1, votes: { a: 2 }, edges },
+        }),
+      ).toEqual({
+        stats: expect.objectContaining({
+          isApproved: true,
+          notesCount: 1,
+          votes: { a: 2 },
+          edges,
+          factsCount: 1,
+          nodeGroupSize: 0,
+        }),
+      });
+    });
+
+    it("is in none if it was merged away", async () => {
+      const written = await changedTo({
+        type: "person",
+        published: true,
+        deleted: true,
+        stats: { notesCount: 1 },
+      });
+
+      expect(written.stats).toMatchObject({ notesCount: 1 });
+      expect(written.stats).not.toHaveProperty("isApproved");
+      expect(written.stats).not.toHaveProperty("queueTier");
+    });
+
+    it("is left alone if it is gone", async () => {
+      expect(await changedTo(undefined)).toBeUndefined();
+    });
   });
 
   /** Warszawa's node went past Firestore's index entry limit, and failing

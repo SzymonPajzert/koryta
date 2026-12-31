@@ -1,5 +1,11 @@
 import { getFirestore } from "firebase-admin/firestore";
-import type { Query, QueryDocumentSnapshot } from "firebase-admin/firestore";
+import type {
+  DocumentReference,
+  Firestore,
+  Query,
+  QueryDocumentSnapshot,
+  Timestamp,
+} from "firebase-admin/firestore";
 import { getUser } from "~~/server/utils/auth";
 import type {
   Edge,
@@ -9,6 +15,7 @@ import type {
   Company,
   Region,
   Node,
+  NodeStats,
   Revision,
   StoredSearchLines,
 } from "~~/shared/model";
@@ -201,12 +208,41 @@ function buildNodeUpdateData(
  * check. The other counters stay: the night's invariants
  * (data/pipelines/src/tests/pipelines/test_invariants.py) expect a `stats` on
  * every node, agreeing with the votes and notes filed against it. */
-function unlisted({
-  stats,
-  revisions,
-}: ReturnType<typeof buildNodeUpdateData>) {
+function unlisted(stats: NodeStats) {
   const { isApproved: _isApproved, queueTier: _queueTier, ...counters } = stats;
-  return { stats: counters, revisions };
+  return counters;
+}
+
+/** Firestore's status for a write whose document has changed since. */
+const FAILED_PRECONDITION = 9;
+
+/** Writes the counters of a page that changed after it was read. Whether it is
+ * up is asked again, and what the triggers and the imports count as it changes
+ * stays as it is now, since this was counted before the change. */
+async function writeOverChange(
+  db: Firestore,
+  ref: DocumentReference,
+  counted: NodeStats,
+) {
+  await db.runTransaction(async (transaction) => {
+    const page = (await transaction.get(ref)).data() as Node | undefined;
+    if (!page) return;
+    const { votes, notesCount, factsCount, edges } = {
+      ...counted,
+      ...page.stats,
+    };
+    const stats = {
+      ...counted,
+      isApproved: pageIsPublic(page),
+      votes,
+      notesCount,
+      factsCount,
+      edges,
+    };
+    transaction.update(ref, {
+      stats: page.deleted === true ? unlisted(stats) : stats,
+    });
+  });
 }
 
 export default defineEventHandler(async (event) => {
@@ -231,9 +267,10 @@ export default defineEventHandler(async (event) => {
   const read = (collection: keyof typeof FIELDS) =>
     streamed(db.collection(collection).select(...FIELDS[collection]));
 
-  const nodes: { id: string; data: Node }[] = [];
+  const nodes: { id: string; data: Node; readAt: Timestamp }[] = [];
   for await (const doc of read("nodes")) {
-    nodes.push({ id: doc.id, data: doc.data() as Node });
+    const data = doc.data() as Node;
+    nodes.push({ id: doc.id, data, readAt: doc.updateTime });
   }
   // With their ids, which the search line reads a post's first revision by.
   const edges: Edge[] = [];
@@ -530,12 +567,23 @@ export default defineEventHandler(async (event) => {
       searchEntries.add(node.data as Person, updateData.stats);
     }
 
+    const ref = db.collection("nodes").doc(node.id);
+    const { stats } = updateData;
     writes.push(
       writer
         .update(
-          db.collection("nodes").doc(node.id),
-          node.data.deleted === true ? unlisted(updateData) : updateData,
+          ref,
+          {
+            ...updateData,
+            stats: node.data.deleted === true ? unlisted(stats) : stats,
+          },
+          // A page put up since it was read would drop out of every list.
+          { lastUpdateTime: node.readAt },
         )
+        .catch((error: { code?: unknown }) => {
+          if (error.code !== FAILED_PRECONDITION) throw error;
+          return writeOverChange(db, ref, stats);
+        })
         .then(
           () => undefined,
           (error: unknown) => {

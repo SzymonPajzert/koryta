@@ -621,6 +621,7 @@ describe("api/ingest/person", () => {
         automatic: true,
         approve: true,
         stored: storedCandidacy,
+        onlyChanges: true,
       });
       const call = vi.mocked(proposeRevisionTransaction).mock.calls[0]!;
       expect(call[3]).toMatchObject({ id: "stored-0" });
@@ -657,6 +658,7 @@ describe("api/ingest/person", () => {
           automatic: true,
           approve: true,
           stored: storedCandidacy,
+          onlyChanges: true,
         });
         const call = vi.mocked(proposeRevisionTransaction).mock.calls[0]!;
         expect(call[3]).toMatchObject({ id: "stored-0" });
@@ -836,13 +838,13 @@ describe("api/ingest/person", () => {
 
       await handler({} as any);
 
-      // The stored edge is handed over whole, which is what carries its
-      // visibility - and its votes, and anything else it owns - through the
-      // `set` that writes the revision.
+      // The stored edge is handed over whole, which is what keeps its
+      // visibility, its votes and anything else it owns.
       expect(vi.mocked(createRevisionTransaction).mock.calls[0]![5]).toEqual({
         automatic: true,
         approve: true,
         stored: expect.objectContaining({ type: "election" }),
+        onlyChanges: true,
       });
     });
 
@@ -1657,6 +1659,7 @@ describe("api/ingest/person", () => {
           // Visibility rides along with the rest of what the node owns rather
           // than being decided here.
           stored: expect.objectContaining({ published: true }),
+          onlyChanges: true,
         },
       );
     });
@@ -1684,6 +1687,7 @@ describe("api/ingest/person", () => {
           automatic: true,
           approve: false,
           stored: expect.objectContaining({ published: false }),
+          onlyChanges: true,
         },
       );
     });
@@ -3767,7 +3771,12 @@ describe("api/ingest/person, jobs from the register entry a published page links
           expect.anything(),
           expect.objectContaining({ id: "seat" }),
           { ...seat, end_date: "2026-08-25" },
-          { automatic: true, approve: false, stored: store.edges!.seat },
+          {
+            automatic: true,
+            approve: false,
+            stored: store.edges!.seat,
+            onlyChanges: true,
+          },
         ],
       ]);
       // On the stored spell, not beside it.
@@ -3960,7 +3969,12 @@ describe("api/ingest/person, jobs from the register entry a published page links
             expect.anything(),
             expect.objectContaining({ id: "seat" }),
             { ...seat, end_date: "2026-08-25" },
-            { automatic: true, approve: true, stored: store.edges!.seat },
+            {
+              automatic: true,
+              approve: true,
+              stored: store.edges!.seat,
+              onlyChanges: true,
+            },
           ],
         ]);
         expect(result).not.toHaveProperty("droppedChanges");

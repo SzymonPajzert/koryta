@@ -22,6 +22,7 @@ import {
   withoutInternalFields,
 } from "../../../server/utils/revisions";
 import { skippedChangeFields } from "../../../shared/revisionChanges";
+import { updated } from "../updated";
 import type {
   Firestore,
   WriteBatch,
@@ -469,7 +470,7 @@ describe("applyRevision", () => {
   }
 
   /** Approve `revision` over a target that currently holds `stored`, and
-   * return what the target was written with. */
+   * return what the target says then. */
   async function approveOver(
     stored: Record<string, unknown>,
     data: Record<string, unknown>,
@@ -480,7 +481,7 @@ describe("applyRevision", () => {
     const targetRef = {
       id: "node-1",
       parent: { id: "nodes" },
-      get: vi.fn().mockResolvedValue({ data: () => stored }),
+      get: vi.fn().mockResolvedValue({ exists: true, data: () => stored }),
     };
     const db = {
       collection: vi.fn(() => ({ doc: vi.fn(() => targetRef) })),
@@ -494,7 +495,8 @@ describe("applyRevision", () => {
       user,
       { publish, overwriteNewer },
     );
-    return batch.set.mock.calls[0]![1] as Record<string, unknown>;
+    const write = batch.update.mock.calls.find(([ref]) => ref === targetRef);
+    return write ? updated(stored, write[1], "<delete>") : stored;
   }
 
   it("keeps the counters and votes the node owns", async () => {
@@ -507,6 +509,40 @@ describe("applyRevision", () => {
     );
     expect(written.stats).toMatchObject({ isApproved: true, notesCount: 2 });
     expect(written.votes).toEqual({ interesting: 3 });
+  });
+
+  it("writes nothing the approval does not change", async () => {
+    // Written whole, a page put up or voted on since it was read went back to
+    // how it was.
+    const stats = { isApproved: false, nodeGroupSize: 1, notesCount: 2 };
+    await approveOver(
+      { name: "Krystian", content: "", published: false, stats },
+      { name: "Krystian Probierz" },
+    );
+    expect(batch.update.mock.calls[0]![1]).toEqual({
+      name: "Krystian Probierz",
+      content: "<delete>",
+      revision_id: revisionRef,
+    });
+    expect(batch.set).toHaveBeenCalledTimes(1);
+  });
+
+  it("writes nothing onto a page that says the revision already", async () => {
+    // Firestore refuses an update without a field, so a second press on
+    // „Zatwierdź” would end in an error.
+    await approveOver(
+      {
+        name: "Krystian Probierz",
+        published: true,
+        revision_id: revisionRef,
+        stats: { isApproved: true, nodeGroupSize: 1 },
+      },
+      { name: "Krystian Probierz" },
+    );
+    expect(batch.update.mock.calls).toEqual([
+      [revisionRef, expect.objectContaining({ status: "approved" })],
+    ]);
+    expect(batch.commit).toHaveBeenCalledTimes(1);
   });
 
   it("points the node at the revision being approved", async () => {
@@ -724,7 +760,7 @@ describe("applyRevision, on a relation", () => {
   });
 
   /** Approve a revision saying `data` of an edge that currently holds
-   * `stored`, and return what the edge was written with. */
+   * `stored`, and return what the edge says then. */
   async function approveEdgeOver(
     stored: Record<string, unknown> | undefined,
     data: Record<string, unknown>,
@@ -734,7 +770,10 @@ describe("applyRevision, on a relation", () => {
     const targetRef = {
       id: "edge-1",
       parent: { id: "edges" },
-      get: vi.fn().mockResolvedValue({ data: () => stored }),
+      get: vi.fn().mockResolvedValue({
+        exists: stored !== undefined,
+        data: () => stored,
+      }),
     };
     const db = {
       collection: vi.fn(() => ({ doc: vi.fn(() => targetRef) })),
@@ -748,7 +787,9 @@ describe("applyRevision, on a relation", () => {
       { uid: "reviewer" },
       options,
     );
-    return batch.set.mock.calls[0]![1] as Record<string, unknown>;
+    return stored
+      ? updated(stored, batch.update.mock.calls[0]![1], "<delete>")
+      : (batch.set.mock.calls[0]![1] as Record<string, unknown>);
   }
 
   const filed = {

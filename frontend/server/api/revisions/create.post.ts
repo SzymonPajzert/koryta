@@ -308,7 +308,12 @@ export default defineEventHandler(async (event): Promise<RevisionCreated> => {
       // `published` carried, not decided, as in `/api/edges/update`: rewording
       // a live page must not take it off the site, nor rewording a draft
       // publish it.
-      { stored, approve: true, published: stored.published === true },
+      {
+        stored,
+        approve: true,
+        published: stored.published === true,
+        onlyChanges: true,
+      },
     );
     await batch.commit();
 

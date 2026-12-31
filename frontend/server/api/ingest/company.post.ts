@@ -187,6 +187,7 @@ export default defineEventHandler(async (event) => {
     approve: publish,
     stored,
     published: publish,
+    onlyChanges: true,
   };
   const changed = !revisionChangesNothing(nodeRef, revisionData, options);
   if (changed) {
@@ -463,9 +464,9 @@ async function drawOwners(
  *
  * `stored` is the document as it is now, and is undefined for a company being
  * created. The caller needs it twice over - as the base the payload's fields
- * are layered onto, and as the state to carry through the `set` that writes the
- * revision - and this query has already read it, so returning it saves a second
- * read of every company in the pipeline. */
+ * are layered onto, and to tell what the write changes - and this query has
+ * already read it, so returning it saves a second read of every company in the
+ * pipeline. */
 async function findCompanyByKRS(
   db: FirebaseFirestore.Firestore,
   krs: string,

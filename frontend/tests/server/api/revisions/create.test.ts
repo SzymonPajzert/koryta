@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { updated } from "../../updated";
 import {
   baseNodeFields,
   withoutInternalFields,
@@ -7,6 +8,7 @@ import { getUser } from "../../../../server/utils/auth";
 import handler from "../../../../server/api/revisions/create.post";
 
 const mockSet = vi.fn();
+const mockUpdate = vi.fn();
 const mockCommit = vi.fn();
 const mockDoc = vi.fn();
 /** What `revisions/<deterministic id>` holds. Empty unless a test says the
@@ -14,12 +16,17 @@ const mockDoc = vi.fn();
 const mockGet = vi.fn();
 const mockDb = {
   collection: vi.fn(() => ({ doc: mockDoc })),
-  batch: vi.fn(() => ({ set: mockSet, commit: mockCommit })),
+  batch: vi.fn(() => ({
+    set: mockSet,
+    update: mockUpdate,
+    commit: mockCommit,
+  })),
 };
 
 vi.mock("firebase-admin/firestore", () => ({
   getFirestore: vi.fn(() => mockDb),
   Timestamp: { now: () => "timestamp" },
+  FieldValue: { delete: () => "deleted" },
 }));
 
 vi.mock("firebase-admin/app", () => ({ getApp: vi.fn() }));
@@ -1016,10 +1023,14 @@ describe("api/revisions/create, an admin's own edit", () => {
   /** Reads of `nodes/bb`, however they were made. */
   const nodeReads = vi.fn();
 
+  /** `nodes/bb` as it was before the edit. */
+  let page: Record<string, unknown> = {};
+
   /** `bb` is stored as `stored`; nothing else exists yet, which is what a
    * proposal's deterministic id finds on its first filing. The proposal path
    * reads the node through `baseNodeFields`, the admin path directly. */
   function given(stored: Record<string, unknown>) {
+    page = stored;
     vi.mocked(baseNodeFields).mockImplementation(async () => {
       nodeReads();
       return withoutInternalFields(stored);
@@ -1044,9 +1055,11 @@ describe("api/revisions/create, an admin's own edit", () => {
       .mocked(getUser)
       .mockResolvedValueOnce({ uid: "admin-uid", admin: true } as never);
 
-  /** The node document the handler wrote, when it wrote one. */
-  const nodeWrite = () =>
-    mockSet.mock.calls.find(([ref]) => ref.id === "bb")?.[1];
+  /** The page as the edit leaves it, when it wrote to it at all. */
+  const nodeWrite = () => {
+    const write = mockUpdate.mock.calls.find(([ref]) => ref.id === "bb");
+    return write && updated(page, write[1], "deleted");
+  };
 
   beforeEach(() => {
     vi.clearAllMocks();
