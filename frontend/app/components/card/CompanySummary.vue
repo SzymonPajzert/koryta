@@ -229,11 +229,16 @@ const { user, isAdmin } = useAuthState();
 const { userNote, otherNotes } = useNotes(nodeId);
 
 // The editor renders nothing for a logged out visitor with no notes to read,
-// so the button that opens it would only ever reveal an empty panel.
+// so the button that opens it would only ever reveal an empty panel. By the
+// page's own count first: the notes arrive later, and a button that came with
+// them would move the whole page.
 const canEditNotes = computed(
   () =>
     !!props.company.id &&
-    (!!user.value || !!userNote.value || otherNotes.value.length > 0),
+    (!!user.value ||
+      !!props.company.stats?.notesCount ||
+      !!userNote.value ||
+      otherNotes.value.length > 0),
 );
 
 const submittedRevisionId = ref<string | undefined>(undefined);

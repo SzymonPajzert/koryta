@@ -159,6 +159,9 @@ export function useNotes(
   const nodeRef = computed(() => toValue(nodeID));
 
   const notesQuery = computed(() => {
+    // The browser starts without what the server read of a query, so a page
+    // drawn with its notes lost them and got them back, and moved twice.
+    if (import.meta.server) return null;
     if (!user.value && toValue(nodeType) === "person") return null;
     return query(collection(db, "notes"), where("nodeId", "==", nodeRef.value));
   });
