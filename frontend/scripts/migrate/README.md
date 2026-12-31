@@ -57,6 +57,8 @@ would rather not start it.
 
 ## What a script is expected to do
 
+`archive/backfill-election-stats.ts` is a short one that does all of it.
+
 - **Report before it writes.** The dry run prints the same counts the real run
   will, so the number can be sanity-checked against the database first.
 - **End the dry run with `reportRemaining`** from `remaining.ts`: the counts of
@@ -270,10 +272,3 @@ without looking. Its invariants budget stays above zero on purpose:
 leaves to a reviewer (60 after the production run of 2026-10-25), which a
 run against a newer register may still answer. `test_no_day_ends_a_hundred_jobs`
 catches a new stamp date on every night's export.
-
-## Note on the older scripts
-
-`migrate-teryt.ts` predates this convention: it has no `--commit`, so it writes
-as soon as it is run, and without `--prod` it talks to the `demo-koryta-pl`
-seeded emulator rather than to a copy of production. Follow
-`unwrap-array-fields.ts` or `backfill-extraction-vote-stats.ts` for anything new.
