@@ -272,6 +272,13 @@ export interface RevisionWriteOptions {
   onlyChanges?: boolean;
 }
 
+/** Whether a value is one of Firestore's own, which says itself what it equals. */
+function comparesItself(
+  value: object,
+): value is { isEqual: (other: unknown) => boolean } {
+  return typeof (value as { isEqual?: unknown }).isEqual === "function";
+}
+
 /** Value equality for what a Firestore document holds.
  *
  * `JSON.stringify` will not do. Property order there follows insertion, and a
@@ -295,12 +302,10 @@ export function sameStoredValue(a: unknown, b: unknown): boolean {
     );
   }
 
-  const isEqual = (a as { isEqual?: unknown }).isEqual;
-  if (typeof isEqual === "function") {
-    return (
-      typeof (b as { isEqual?: unknown }).isEqual === "function" &&
-      isEqual.call(a, b) === true
-    );
+  // A map that holds a time's fields is not that time, whichever side it is on:
+  // Firestore sorts the two apart.
+  if (comparesItself(a) || comparesItself(b)) {
+    return comparesItself(a) && comparesItself(b) && a.isEqual(b) === true;
   }
 
   const left = a as Record<string, unknown>;
