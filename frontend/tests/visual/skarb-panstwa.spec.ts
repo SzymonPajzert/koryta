@@ -3,7 +3,7 @@ import { test, expect } from "./test";
 import { logIn, USERS } from "../e2e/helpers/auth";
 import { answerForTheSector } from "./fixtures/obronnosc";
 import { pageTag } from "./pageTags";
-import { expectSelectMenuShot } from "./selectMenu";
+import { expectSelectMenuShot, openCategoryMenu } from "./selectMenu";
 
 /** „Skarb Państwa”, the companies on Prokuratoria's list of the Treasury's
  * stakes (Szymon, 2026-10-28): the table's filter bar with it picked, and the
@@ -46,8 +46,7 @@ test("kolejka-skarb-panstwa-wybor", NOWE, async ({ page }) => {
       timeout: 30_000,
     },
   );
-  await filters.locator(".v-select", { hasText: "Typ podmiotu" }).click();
-  const menu = page.getByRole("listbox");
+  const menu = await openCategoryMenu(page, filters);
   await expect(
     menu.getByRole("option", { name: "Skarb Państwa", selected: true }),
   ).toBeVisible();
