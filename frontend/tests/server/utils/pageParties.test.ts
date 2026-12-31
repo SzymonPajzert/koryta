@@ -35,13 +35,14 @@ function snapshot(path: string, id: string) {
 }
 
 function batch() {
-  const writes: [string, Data][] = [];
+  const writes: (() => void)[] = [];
   return {
-    set: (ref: { path: string }, data: Data) => writes.push([ref.path, data]),
-    update: (ref: { path: string }, data: Data) =>
-      writes.push([ref.path, { ...(stored.get(ref.path) ?? {}), ...data }]),
+    set: ({ path }: { path: string }, data: Data) =>
+      writes.push(() => stored.set(path, data)),
+    update: ({ path }: { path: string }, data: Data) =>
+      writes.push(() => stored.set(path, { ...stored.get(path), ...data })),
     commit: async () => {
-      for (const [path, data] of writes) stored.set(path, data);
+      for (const write of writes) write();
       commits++;
     },
   };
@@ -141,6 +142,53 @@ describe("fileApprovedParties", () => {
     await expect(fileApprovedParties(db, ADMIN, [own])).resolves.toEqual([]);
 
     expect(commits).toBe(0);
+  });
+
+  it("writes the parties alone, over what the page has become since", async () => {
+    const stats = { nodeGroupSize: 0, factsCount: 0, isApproved: false };
+    page("tomasz", { parties: [], stats });
+    const job = paidPost();
+    const own = run("own-2014", { party: "PO" });
+    // `onNodeWritten` answers to the page going up once it has been read here.
+    const read = db.getAll.bind(db);
+    vi.spyOn(db, "getAll").mockImplementationOnce(async (...refs) => {
+      page("tomasz", { parties: [], stats: { ...stats, isApproved: true } });
+      return read(...refs);
+    });
+
+    await fileApprovedParties(db, ADMIN, [own, job]);
+
+    expect(stored.get("nodes/tomasz")).toMatchObject({
+      name: "Tomasz Szczepański",
+      parties: ["PO"],
+      stats: { ...stats, isApproved: true },
+    });
+    // Nor is a counter written back as it was read.
+    expect(stored.get("nodes/tomasz")).not.toHaveProperty(["stats.isApproved"]);
+  });
+
+  it("names a missing counter alone, and drops an empty field", async () => {
+    page("tomasz", {
+      parties: [],
+      wikipedia: null,
+      stats: { isApproved: false },
+    });
+    const own = run("own-2014", { party: "PO" });
+    const job = paidPost();
+    const read = db.getAll.bind(db);
+    vi.spyOn(db, "getAll").mockImplementationOnce(async (...refs) => {
+      page("tomasz", { parties: [], stats: { isApproved: true } });
+      return read(...refs);
+    });
+
+    await fileApprovedParties(db, ADMIN, [own, job]);
+
+    expect(stored.get("nodes/tomasz")).toMatchObject({
+      stats: { isApproved: true },
+      "stats.nodeGroupSize": 0,
+      "stats.factsCount": 0,
+      wikipedia: "deleted",
+    });
   });
 
   it("leaves a list a person set, and a page that is not up", async () => {
