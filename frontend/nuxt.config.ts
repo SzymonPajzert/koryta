@@ -1,6 +1,7 @@
 // https://nuxt.com/docs/api/configuration/nuxt-config
 import { bundleSharpBinaries } from "./build/sharp-binaries";
 import { serveSitemapIndexAtSitemapXml, sitemapOptions } from "./build/sitemap";
+import { leaveOutForTests, makeCardFonts } from "./build/test-build";
 import { themeColors } from "./shared/colors";
 
 // Force IPv4 for emulators to avoid Node 17+ IPv6 issues
@@ -399,6 +400,10 @@ export default defineNuxtConfig({
     // its routes, which is what lets it undo @nuxtjs/sitemap's redirect.
     "nitro:config"(nitroConfig) {
       serveSitemapIndexAtSitemapXml(nitroConfig);
+      if (isLocal && !nitroConfig.dev) leaveOutForTests(nitroConfig);
+    },
+    async "nitro:build:before"(nitro) {
+      if (isLocal && !nitro.options.dev) await makeCardFonts(nitro);
     },
   },
 
@@ -417,8 +422,9 @@ export default defineNuxtConfig({
     // that ask. Build-time rather than per-request because these are
     // immutable and hashed: pay the cost once, at the best ratio, not on
     // every cache miss. Rendered responses are the other half of this, in
-    // server/plugins/compression.ts.
-    compressPublicAssets: { gzip: true, brotli: true },
+    // server/plugins/compression.ts. A local build keeps to gzip: brotli's best
+    // ratio takes a few seconds of it.
+    compressPublicAssets: { gzip: true, brotli: !isLocal },
   },
   routeRules: {
     "/": { swr: 3600 },
