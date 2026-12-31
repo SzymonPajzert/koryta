@@ -142,7 +142,12 @@ describe("api/ingest/company", () => {
         type: "place",
         krsNumber: "12345",
       },
-      { automatic: true, approve: true, published: true },
+      {
+        automatic: true,
+        approve: true,
+        published: true,
+        onlyChanges: true,
+      },
     );
     // ref.id is accessed in handler return statement
     expect(result).toEqual({ id: "doc-ref-id", code: 200, company: "created" });
@@ -191,6 +196,7 @@ describe("api/ingest/company", () => {
         approve: true, // already public => stays public
         published: true,
         stored: expect.objectContaining({ published: true }),
+        onlyChanges: true,
       },
     );
     expect(result).toEqual({
@@ -236,6 +242,7 @@ describe("api/ingest/company", () => {
         approve: false, // pending => not force-published
         published: false,
         stored: expect.objectContaining({ content: "Old Content" }),
+        onlyChanges: true,
       },
     );
     expect(result).toEqual({
@@ -280,6 +287,7 @@ describe("api/ingest/company", () => {
         approve: false, // hidden => not force-published
         published: false,
         stored: expect.objectContaining({ published: false }),
+        onlyChanges: true,
       },
     );
   });
@@ -307,7 +315,12 @@ describe("api/ingest/company", () => {
         krsNumber: "12345",
         isPublic: true,
       },
-      { automatic: true, approve: true, published: true },
+      {
+        automatic: true,
+        approve: true,
+        published: true,
+        onlyChanges: true,
+      },
     );
   });
 
@@ -862,7 +875,12 @@ describe("api/ingest/company", () => {
         legalForm: "SAMODZIELNY PUBLICZNY ZAKŁAD OPIEKI ZDROWOTNEJ",
         supervisoryOrgan: "rada_spoleczna",
       },
-      { automatic: true, approve: true, published: true },
+      {
+        automatic: true,
+        approve: true,
+        published: true,
+        onlyChanges: true,
+      },
     );
   });
 
@@ -930,7 +948,12 @@ describe("api/ingest/company", () => {
         krsNumber: "0000271591",
         wikipedia: "https://pl.wikipedia.org/wiki/Energa",
       },
-      { automatic: true, approve: true, published: true },
+      {
+        automatic: true,
+        approve: true,
+        published: true,
+        onlyChanges: true,
+      },
     );
   });
 

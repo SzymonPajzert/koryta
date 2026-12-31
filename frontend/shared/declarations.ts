@@ -1124,15 +1124,13 @@ export function publishLimitOf(config: {
  * published from the queue, neither by the automation nor at an admin's
  * press.
  *
- * The nightly people import runs in them, and it reads a page outside a
- * transaction and later writes it back whole with the `published` it read
- * (server/api/ingest/person.post.ts, `createRevisionTransaction` in
- * server/utils/revisions.ts): a page published in between is silently made a
- * draft again. A precondition in the import is the real fix; until then the
- * queue keeps out of its way, and so does the check on the runs the jobs
- * report (`peopleImportRunning`), which also covers the runs asked for during
- * the day and a night that runs late. Here rather than beside the queue, so
- * /admin/oswiadczenia can say the hours. */
+ * The nightly people import runs in them, and files what it teaches a page it
+ * read as a draft for review (server/api/ingest/person.post.ts): a page put up
+ * in between would show it unreviewed. The queue keeps out of its way, and so
+ * does the check on the runs the jobs report (`peopleImportRunning`), which
+ * also covers the runs asked for during the day and a night that runs late.
+ * Here rather than beside the queue, so /admin/oswiadczenia can say the
+ * hours. */
 export const PEOPLE_IMPORT_WINDOW = { from: 1, to: 7 } as const;
 
 /** People one press of „Opublikuj z kolejki” takes up at most. The snackbar

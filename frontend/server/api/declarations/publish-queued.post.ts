@@ -20,8 +20,8 @@ import {
  *
  * Every page still goes through every check of `publishPage`, and one a check
  * stops is held as it would be for the automation. Not inside the people
- * import's night window, nor while an import runs: the import's stale write
- * would take the page down again. A press takes none of the automation's
+ * import's night window, nor while an import runs (`PEOPLE_IMPORT_WINDOW` in
+ * shared/declarations.ts). A press takes none of the automation's
  * places of the day, so „Dziś” goes on counting only what the automation
  * published, and the record of each page it takes up names the admin.
  *

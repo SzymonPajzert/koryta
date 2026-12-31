@@ -154,7 +154,7 @@ export default defineEventHandler(async (event): Promise<EdgeUpdated> => {
     // `published` is passed through rather than decided here: correcting a date
     // on a live relation must not take it off the site, and correcting one on a
     // draft must not publish it.
-    { stored, approve: true, published },
+    { stored, approve: true, published, onlyChanges: true },
   );
 
   // No `audit` entry beside it, unlike /api/edges/delete. That collection is

@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { updated } from "../../updated";
 import { requireAdmin } from "../../../../server/utils/auth";
 import { afterHandPublication } from "../../../../server/utils/declarationDecisions";
 import {
@@ -103,19 +104,20 @@ const { mockReadValidatedBody } = vi.hoisted(() => {
   return { mockReadValidatedBody };
 });
 
-/** The snapshot written onto the target document. */
+/** The target document as the approval leaves it. */
 function writtenTarget() {
-  return mockBatchSet.mock.calls[0]![1];
+  const [ref, fields] = mockBatchUpdate.mock.calls[0]!;
+  return updated(stored[ref.path]!, fields, "DELETED");
 }
 
 /** The bookkeeping written back onto the revision. */
 function writtenRevision() {
-  return mockBatchUpdate.mock.calls[0]![1];
+  return mockBatchUpdate.mock.calls[1]![1];
 }
 
 /** The audit entry, which shares the batch with the two writes above. */
 function writtenAudit() {
-  return mockBatchSet.mock.calls[1]![1];
+  return mockBatchSet.mock.calls[0]![1];
 }
 
 /** Makes the next request approve `rev-1`, with whatever else it asks for. */
@@ -312,7 +314,7 @@ describe("api/revisions/approve", () => {
     await handler({} as never);
 
     expect(writtenAudit()).toMatchObject({ action: "approve" });
-    expect(mockBatchSet.mock.calls[2]![1]).toMatchObject({
+    expect(mockBatchSet.mock.calls[1]![1]).toMatchObject({
       action: "publish",
       collection: "nodes",
       target_id: "node-1",
@@ -338,7 +340,7 @@ describe("api/revisions/approve", () => {
     expect(writtenTarget()).toMatchObject({ deleted: true, published: false });
     expect(result.published).toBe(false);
     expect(writtenAudit()).toMatchObject({ action: "approve" });
-    expect(mockBatchSet).toHaveBeenCalledTimes(2);
+    expect(mockBatchSet).toHaveBeenCalledTimes(1);
   });
 
   it("files no publication for a page that was already live", async () => {
@@ -352,12 +354,12 @@ describe("api/revisions/approve", () => {
 
     await handler({} as never);
 
-    expect(mockBatchSet).toHaveBeenCalledTimes(2);
+    expect(mockBatchSet).toHaveBeenCalledTimes(1);
   });
 
   it("carries over the counters the triggers maintain", async () => {
-    // The write is a `set`, so anything the node owns rather than the revision
-    // is dropped unless it is copied across by hand.
+    // A revision states none of what the node owns, and what a revision does
+    // not state is taken off the page.
     stored["revisions/rev-1"] = {
       node_id: "node-1",
       collection: "nodes",

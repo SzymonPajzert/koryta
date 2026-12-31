@@ -133,12 +133,8 @@ export default defineEventHandler(async (event) => {
       person = "created";
     } else {
       const personRef = db.collection("nodes").doc(personId);
-      // The stored document, not just its visibility. A revision is written to
-      // its target with `set` and states only the data, so every field the node
-      // owns - whether it is published, the counters the listings filter on,
-      // the votes - is deleted by an update that does not carry it back. Every
-      // re-ingested person came off the site that way, and then out of every
-      // listing, which is the one thing a scraper re-run must never do.
+      // The stored document, not just its visibility: the write changes what
+      // differs from it, and leaves the rest of the page alone.
       const stored = personDoc?.data() ?? {};
       const published = pageIsPublic(stored);
       const revision = updatedPerson(stored, body);
@@ -150,6 +146,7 @@ export default defineEventHandler(async (event) => {
           // reviewer ever accepted.
           approve: ctx.autoapprove || published,
           stored,
+          onlyChanges: true,
         };
         // `updatedPerson` decides what the payload has to teach the node, and
         // this decides whether saying it would change the document at all - a
@@ -849,7 +846,7 @@ async function moveMisfiledCandidacy(
         ? enrichedEdge(moved, edge)
         : (withRecordedFacts(moved, edge) ?? moved),
       // Approved as the correction it is, and published or not as it was.
-      { automatic: true, approve: true, stored },
+      { automatic: true, approve: true, stored, onlyChanges: true },
     );
     ctx.claimedEdgeIds.set(doc.id, edgeIdentity(edge));
     console.info(
@@ -1511,6 +1508,7 @@ async function findEdgeOrCreate(
           // neither publishes a candidacy that was awaiting review nor hides one
           // that was live - and does not drop the votes cast on it either.
           stored: candidate.stored,
+          onlyChanges: true,
         },
       );
     } else {
@@ -1561,7 +1559,12 @@ async function findEdgeOrCreate(
           ctx.user,
           edgeRef,
           recorded,
-          { automatic: true, approve: true, stored: candidate.stored },
+          {
+            automatic: true,
+            approve: true,
+            stored: candidate.stored,
+            onlyChanges: true,
+          },
         );
       }
     }
@@ -1732,6 +1735,7 @@ function writeOntoJob(
         pageIsPublic(document) ||
         approvedRevisionId(document.revision_id) !== undefined,
       stored: document,
+      onlyChanges: true,
     },
   );
 }

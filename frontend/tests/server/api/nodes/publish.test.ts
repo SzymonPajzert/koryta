@@ -347,7 +347,7 @@ describe("api/nodes/publish", () => {
 
     const result = await handler({} as never);
 
-    expect(mockBatchSet).toHaveBeenCalledWith(
+    expect(mockBatchUpdate).toHaveBeenCalledWith(
       "nodes/node-1",
       expect.objectContaining({ name: "Nowa wersja" }),
     );
@@ -378,8 +378,14 @@ describe("api/nodes/publish", () => {
     // Two commits, in this order: the failure mode of the other order is a
     // page readers can open that points at no approved version.
     expect(mockCommit).toHaveBeenCalledTimes(2);
-    const setPaths = mockBatchSet.mock.calls.map((call) => call[0]);
-    expect(setPaths[0]).toBe("nodes/node-1");
+    const [approval, publication] = mockBatchUpdate.mock.calls
+      .filter(([path]) => path === "nodes/node-1")
+      .map(([, data]) => data);
+    expect(approval).toMatchObject({
+      published: false,
+      revision_id: expect.objectContaining({ id: "rev-1" }),
+    });
+    expect(publication).toMatchObject({ published: true });
   });
 
   describe("the newest revision against what the page holds", () => {

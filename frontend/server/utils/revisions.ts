@@ -132,11 +132,10 @@ export const INTERNAL_FIELDS = new Set([
 
 /** The existing node's fields, to layer a partial update on top of.
  *
- * A revision is a complete snapshot and is written to the node with `set`, not
- * `merge`, so anything missing from it is dropped from the node. Callers that
- * only know some of the fields - the ingest endpoints, which carry whatever the
- * scrapers found - must start from what is already stored, or an update of one
- * field silently erases the rest.
+ * A revision is a complete snapshot, so anything missing from it is dropped
+ * from the node. Callers that only know some of the fields - the ingest
+ * endpoints, which carry whatever the scrapers found - must start from what is
+ * already stored, or an update of one field silently erases the rest.
  */
 export async function baseNodeFields(
   nodeRef: DocumentReference,
@@ -171,8 +170,9 @@ export function withoutInternalFields(
  * The two partition it: a revision describes the data, and this is everything
  * else the document owns - the counters the triggers maintain, the votes,
  * whether the page is live, whether it has been removed. None of it is in any
- * revision, and a revision is written to its target with `set`, so a write that
- * does not put this back does not leave those fields alone: it deletes them.
+ * revision, and what a revision does not say is taken off its target, so a
+ * write that does not put this back does not leave those fields alone: it
+ * deletes them.
  *
  * `stats` is the one that hurts. `/api/nodes` filters every listing on
  * `stats.isApproved == true`, and a Firestore equality filter does not match a
@@ -261,11 +261,14 @@ export interface RevisionWriteOptions {
    * publishing or hiding one is making exactly this decision. */
   published?: boolean;
   /** Write only what this changes of `stored`, and leave the rest of the
-   * document as it has become since it was read. For a write that follows
-   * another over the same page at once. `onNodeWritten` (functions/src/nodes.ts)
-   * sets `stats.isApproved` only when a page goes up or down, so a whole
-   * document read before that and written after it leaves a public page out of
-   * the listings until the next recount. */
+   * document as it has become since it was read. A whole document read before
+   * a page went up and written after it takes the page down again, or leaves it
+   * out of the listings until the next recount: `onNodeWritten`
+   * (functions/src/nodes.ts) sets `stats.isApproved` only when a page goes up
+   * or down.
+   *
+   * `stored` is the whole document then. A field withheld from it, as a caller
+   * does to take `deleted` off, would stay. */
   onlyChanges?: boolean;
 }
 
@@ -435,11 +438,14 @@ function fieldsByPath({ stats, ...fields }: Record<string, unknown>) {
   return byPath;
 }
 
-/** What `update` has to write for `stored` to say `next`. */
-function changedFields(
+/** Writes what `next` changes of the document as it was read, and nothing
+ * where that is nothing: Firestore refuses an update without a field. */
+function updateChanged(
+  batch: WriteBatch,
+  ref: DocumentReference,
   stored: Record<string, unknown>,
   next: Record<string, unknown>,
-): Record<string, unknown> {
+) {
   const [before, after] = [fieldsByPath(stored), fieldsByPath(next)];
   const changed: Record<string, unknown> = {};
   for (const [field, value] of after) {
@@ -448,7 +454,7 @@ function changedFields(
   for (const field of before.keys()) {
     if (!after.has(field)) changed[field] = FieldValue.delete();
   }
-  return changed;
+  if (Object.keys(changed).length > 0) batch.update(ref, changed);
 }
 
 export function createRevisionTransaction(
@@ -507,7 +513,7 @@ export function createRevisionTransaction(
     targetData.revision_id = revisionRef;
   }
   if (options.onlyChanges && options.stored) {
-    batch.update(targetRef, changedFields(options.stored, targetData));
+    updateChanged(batch, targetRef, options.stored, targetData);
   } else {
     batch.set(targetRef, targetData);
   }
@@ -619,11 +625,10 @@ export function erasedFieldsRefusal(erased: RevisionChange[]) {
 /** Makes `revision` the one its target points at.
  *
  * The target document is a materialised copy of its approved revision, so
- * approving means writing that snapshot over it - which is also how a revision
+ * approving means making it say that snapshot - which is also how a revision
  * can be *un*-approved by approving an older one. Everything the node owns
  * rather than the revision (`published`, and the counters the triggers
- * maintain) is carried across by hand, because the write is a `set` and would
- * otherwise drop them. So are the pages a relation joins (`relationEnds`):
+ * maintain) stays as it is. So do the pages a relation joins (`relationEnds`):
  * approving a revision never moves one.
  *
  * `publish` overrides the target's current visibility; left out, approving a
@@ -687,12 +692,16 @@ export async function applyRevision(
 
   const timestamp = Timestamp.now();
   const batch = db.batch();
-  batch.set(
-    targetRef,
+  const next =
     targetRef.parent.id === "nodes"
       ? withSeededNodeStats(targetData)
-      : targetData,
-  );
+      : targetData;
+  // Only what the approval changes, as `onlyChanges` does and for its reason.
+  if (targetSnap.exists) {
+    updateChanged(batch, targetRef, stored, next);
+  } else {
+    batch.set(targetRef, next);
+  }
   batch.update(revisionRef, {
     status: "approved",
     review_user: user.uid,

@@ -37,8 +37,8 @@
  * none of them on its own. An admin can publish the queue from
  * /admin/oswiadczenia past the limit, at 0 too (`drainPublications` with
  * `pressedBy`), through the same checks. Nothing is published while a people
- * import may be writing pages, and a page a stale write of one took off the
- * site again is found and put back (`restoreReverted`).
+ * import may be writing pages, and a page a stale write took off the site
+ * again is found and put back (`restoreReverted`).
  */
 import type {
   DocumentData,
@@ -131,8 +131,8 @@ export const DRAIN_BATCH = 25;
 export const SWEEP_BATCH = 50;
 
 /** How far back a sweep looks for pages this automation published that are
- * drafts again. The import's stale write lands seconds after the publication
- * it undoes, so a few days is plenty, and the sweep runs after every upload. */
+ * drafts again. A stale write lands seconds after the publication it undoes,
+ * so a few days is plenty, and the sweep runs after every upload. */
 export const REVERT_WINDOW_DAYS = 3;
 
 /** Crops naming one page that publishing it reads, looking for a reading of
@@ -236,8 +236,8 @@ export function inPeopleImportWindow(now: Date): boolean {
 
 /** Whether a people import may be writing pages now, as far as the runs it
  * reports say. A question that cannot be answered counts as yes: publishing a
- * page an hour late costs nothing, and one a stale write makes a draft again
- * leaves its relations live on a page nobody can open. */
+ * page an hour late costs nothing, and one put up in the middle of an import
+ * may show what nobody reviewed. */
 async function peopleImportBusy(now: Date): Promise<boolean> {
   try {
     return await peopleImportRunning(now);
@@ -702,8 +702,8 @@ function sameOutcomes(
  * overview counts, so a page held on the way has none to give back. Its claim
  * names the admin, and a page it puts up is not one the site published on its
  * own (`autoPublished`). The night window and a running import stop it as
- * they stop every pass, since the import's stale write would take the page
- * down again, and `publishPage` holds a page for it as for the automation.
+ * they stop every pass (`PEOPLE_IMPORT_WINDOW`), and `publishPage` holds a
+ * page for it as for the automation.
  * A stuck page is finished on the terms it was claimed on, whichever pass
  * takes it up again: the automation's under its slot, a press's without one.
  * A press ends by counting the pages still waiting (`waiting`), for the admin
@@ -2312,7 +2312,7 @@ async function fileParties(
       ...withoutInternalFields(stored),
       ...withOwnParties(stored, next.parties),
     },
-    { automatic: true, approve: true, stored },
+    { automatic: true, approve: true, stored, onlyChanges: true },
   );
   return next.filed;
 }
@@ -2364,15 +2364,13 @@ async function publishRelations(
  * - or, where something since holds them, takes their relations down with
  * them and records why.
  *
- * The people import reads a page outside a transaction and writes it back
- * whole with the visibility it read (server/api/ingest/person.post.ts). A page
- * this automation publishes while that request is in flight is a draft again
- * when it lands, with no revision approved and no line in the audit log, its
- * candidacy and jobs still live, and its record still saying `published`; the
- * trigger may even leave `stats.isApproved` set on the draft. Nothing else
- * would look at it again. `drainPublications` keeps out of every run the jobs
- * report, so this is for the one that slips through: a run that did not
- * report, a request already in flight when the run began.
+ * A write of the whole page as it was read earlier, by a script say, makes a
+ * page this automation published in between a draft again, with no revision
+ * approved and no line in the audit log, its candidacy and jobs still live,
+ * and its record still saying `published`; the trigger may even leave
+ * `stats.isApproved` set on the draft. Nothing else would look at it again.
+ * The imports and the edits write only what they change (`onlyChanges` in
+ * server/utils/revisions.ts).
  *
  * "Nobody took it down" is the audit log: the last publish or unpublish of the
  * page is this automation's publish. A person who hid it is on record, and

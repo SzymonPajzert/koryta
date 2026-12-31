@@ -186,9 +186,9 @@ export interface Proposal {
    * written, which nobody reviewed. */
   reviewUser?: string | null;
   /** The target changed after this proposal was filed, so approving it would
-   * write an older snapshot over whatever landed since. `applyRevision` writes
-   * with `set`, not `merge`, so this really does undo the newer edits - it is
-   * the most expensive mistake available on the review screen.
+   * write an older snapshot over whatever landed since. `applyRevision` makes
+   * the target say the whole snapshot, so this really does undo the newer
+   * edits - it is the most expensive mistake available on the review screen.
    */
   stale: boolean;
   /** The entry the change is about - see `ProposalSubject`. */

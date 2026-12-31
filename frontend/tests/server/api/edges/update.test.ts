@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { updated } from "../../updated";
 import handler from "../../../../server/api/edges/update.post";
 import {
   proposalId,
@@ -7,8 +8,9 @@ import {
 } from "../../../../server/utils/revisions";
 import { revisionChanges } from "../../../../shared/revisionChanges";
 
-/** Every write the batch was given, `set` or `create` alike - a proposal is
- * filed with `create`, so it cannot overwrite one already standing. */
+/** Every document the batch leaves behind, by `set`, `create` or `update` - a
+ * proposal is filed with `create`, so it cannot overwrite one already
+ * standing. */
 const mockBatchSet = vi.fn();
 const mockCommit = vi.fn();
 const mockCacheClear = vi.fn();
@@ -42,7 +44,8 @@ const mockDb = {
     set: (ref: { path: string }, data: unknown) => mockBatchSet(ref.path, data),
     create: (ref: { path: string }, data: unknown) =>
       mockBatchSet(ref.path, data),
-    update: vi.fn(),
+    update: (ref: { path: string }, fields: Record<string, unknown>) =>
+      mockBatchSet(ref.path, updated(stored[ref.path]!, fields, "deleted")),
     commit: mockCommit,
   })),
 };

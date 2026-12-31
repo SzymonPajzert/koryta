@@ -93,12 +93,11 @@ export const PEOPLE_WRITING_JOBS: readonly string[] = [
 
 /** Whether a run that writes people's pages is going now.
  *
- * The people import reads a page outside a transaction and writes it back
- * whole with the visibility it read, so a page published while that request
- * is in flight is a draft again when it lands, its relations still live
- * (server/api/ingest/person.post.ts). The declarations automation publishes
- * pages on its own and keeps out of the way of every such run, not only the
- * night's: a run asked for on a page starts whenever it is asked for
+ * The people import files what it teaches a page it read as a draft for
+ * review (server/api/ingest/person.post.ts), so a page put up while that
+ * request is in flight would show it unreviewed. The declarations automation
+ * publishes pages on its own and keeps out of the way of every such run, not
+ * only the night's: a run asked for on a page starts whenever it is asked for
  * (data/pipelines/src/jobs/requests). A run that has gone quiet for longer
  * than its job's heartbeat (`isStalled`) died without saying so and holds
  * nothing up.
