@@ -904,8 +904,7 @@ export type Note = {
   /** When the note was first written, as an ISO string once it has been read
    * back. Written once and never rewritten, so it is the date a reader can
    * always be shown - `updatedAt` only exists once the author has come back to
-   * the note. Backfilled onto older notes from the document's creation time by
-   * scripts/migrate/backfill-note-timestamps.ts. */
+   * the note. Notes older than the field carry their document's creation time. */
   createdAt?: string;
 
   /** When the author last saved the note. Admin triage deliberately leaves it
