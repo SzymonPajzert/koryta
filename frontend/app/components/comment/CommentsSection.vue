@@ -89,6 +89,8 @@ const {
   refresh,
 } = await authFetch<Comment[]>("/api/comments/list", {
   query,
+  // In the browser only: the server render has no token to send.
+  server: false,
 });
 
 const comments = computed(() => data.value || []);

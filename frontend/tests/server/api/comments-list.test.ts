@@ -1,13 +1,14 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import handler from "../../../server/api/comments/list.get";
 
-const { wheres, docs } = vi.hoisted(() => {
+const { wheres, docs, getUser } = vi.hoisted(() => {
   const globals = globalThis as Record<string, unknown>;
   globals.defineEventHandler = (fn: unknown) => fn;
 
   return {
     wheres: [] as unknown[][],
     docs: [] as { id: string; data: () => Record<string, unknown> }[],
+    getUser: vi.fn(async () => ({ uid: "reader" })),
   };
 });
 
@@ -27,28 +28,16 @@ vi.mock("firebase-admin/firestore", () => ({
   }),
 }));
 vi.mock("firebase-admin/app", () => ({ getApp: vi.fn() }));
-
-// Recorded rather than merely stubbed, as in stats-hospitals.test.ts: which
-// wrapper this route uses is the whole difference between an author seeing the
-// comment they just posted and being served the list from before it, and the
-// wrapping happens once, at import, before any `beforeEach`.
-const { wrappedWith } = vi.hoisted(() => ({ wrappedWith: [] as string[] }));
-vi.mock("~~/server/utils/handlers", () => ({
-  authCachedEventHandler: (fn: unknown) => {
-    wrappedWith.push("authCachedEventHandler");
-    return fn;
-  },
-  editorFreshCachedEventHandler: (fn: unknown) => {
-    wrappedWith.push("editorFreshCachedEventHandler");
-    return fn;
-  },
-}));
+vi.mock("~~/server/utils/auth", () => ({ getUser }));
 
 let query: Record<string, string> = {};
 (globalThis as Record<string, unknown>).getQuery = () => query;
 
+const setHeader = vi.fn();
 const call = () =>
-  (handler as unknown as (event: unknown) => Promise<{ id: string }[]>)({});
+  (handler as unknown as (event: unknown) => Promise<{ id: string }[]>)({
+    node: { res: { setHeader } },
+  });
 
 const comment = (id: string, createdAt: string) => ({
   id,
@@ -59,20 +48,21 @@ beforeEach(() => {
   wheres.length = 0;
   docs.length = 0;
   query = {};
+  setHeader.mockClear();
 });
 
 describe("/api/comments/list", () => {
-  it("reads a signed-in reader's list through the cache", () => {
-    // „Dodałem testowy komentarz, ale nie jest widoczny” - the reporter took
-    // it for moderation. Nothing moderates a comment: the list was held for
-    // six hours for everybody, its author included, because the plain cached
-    // wrapper never looks at who is asking. `editorFresh` answers the
-    // `latest=true` every signed-in request carries from Firestore, and still
-    // serves everybody else from the cache.
-    expect(wrappedWith).toEqual(["editorFreshCachedEventHandler"]);
+  it("answers nobody who is not signed in, and reads nothing for them", async () => {
+    getUser.mockRejectedValueOnce({ statusCode: 401 });
+    query = { onlyLeads: "true" };
+
+    await expect(call()).rejects.toMatchObject({ statusCode: 401 });
+    expect(wheres).toEqual([]);
   });
 
-  it("lists one page's comments, oldest first", async () => {
+  it("lists one page's comments, oldest first, from no cache", async () => {
+    // „Dodałem testowy komentarz, ale nie jest widoczny”: the list was held for
+    // six hours, for the comment's author too.
     query = { nodeId: "person-1" };
     docs.push(
       comment("later", "2026-09-18T11:42:10Z"),
@@ -83,5 +73,9 @@ describe("/api/comments/list", () => {
 
     expect(wheres).toEqual([["nodeId", "==", "person-1"]]);
     expect(comments.map((each) => each.id)).toEqual(["earlier", "later"]);
+    expect(setHeader).toHaveBeenCalledWith(
+      "Cache-Control",
+      "private, no-store",
+    );
   });
 });
