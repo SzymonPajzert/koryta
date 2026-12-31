@@ -277,6 +277,9 @@ const COUNTER_LABELS: Record<string, string> = {
   struck_off: "wykreślonych",
   not_found: "nieznalezionych",
   logged: "zapisanych w logu",
+  // rejestr_umow, with ok and not_found: one per contract read.
+  days_listed: "dni z nową listą umów",
+  waiting: "czekających na odczyt",
   // koryta_uploader --submit, per payload type; `failed`, `skipped` and
   // `facts` are named above. person (people_import): what each payload did
   // to its page, and in a --dry-run only how many there were.

@@ -343,6 +343,7 @@ describe("/admin/procesy", () => {
       "company_import",
       "people_import",
       "score_import",
+      "rejestr_umow",
     ]);
     expect(jobsIn("ongoing")).toEqual(["article_crawl"]);
     expect(jobsIn("others")).toEqual(["people_upload"]);
@@ -373,6 +374,7 @@ describe("/admin/procesy", () => {
       people_request: "never",
       krs_odpis: "never",
       krs_register_owners: "never",
+      rejestr_umow: "never",
       nightly: "never",
       people_import: "never",
       compressor: "stale",
@@ -409,7 +411,7 @@ describe("/admin/procesy", () => {
         .join(" ");
     expect(stat("running")).toBe("1 w toku");
     expect(stat("ok")).toBe("3 działa");
-    expect(stat("never")).toBe("8 brak raportów");
+    expect(stat("never")).toBe("9 brak raportów");
     // Only the counts that happen to be non-zero beyond the three always shown.
     expect(page.find('[data-stat="stopped"]').exists()).toBe(false);
     expect(page.find('[data-stat="partial"]').exists()).toBe(false);
@@ -788,7 +790,7 @@ describe("/admin/procesy", () => {
     expect(page.text()).toContain(
       "Nie udało się odświeżyć procesów: serwer nie odpowiedział w 30 s",
     );
-    expect(page.findAll("[data-job]")).toHaveLength(15);
+    expect(page.findAll("[data-job]")).toHaveLength(16);
 
     await vi.advanceTimersByTimeAsync(60_000);
     await flushPromises();
@@ -802,7 +804,7 @@ describe("/admin/procesy", () => {
     await page.get("[data-jobs-refresh]").trigger("click");
     await flushPromises();
     expect(page.text()).toContain("Nie udało się odświeżyć procesów: offline");
-    expect(page.findAll("[data-job]")).toHaveLength(15);
+    expect(page.findAll("[data-job]")).toHaveLength(16);
   });
 
   it("says so when the first load fails", async () => {

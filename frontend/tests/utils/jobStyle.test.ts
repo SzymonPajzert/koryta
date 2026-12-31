@@ -135,7 +135,8 @@ describe("plural", () => {
 describe("counters", () => {
   it("reads every counter the jobs write in Polish", () => {
     // What data/pipelines/src/jobs write: krs_scrape_free, krs_scrape_paid,
-    // krs_odpis, krs_register_owners and the crawl; people_import's request
+    // krs_odpis, krs_register_owners, rejestr_umow and the crawl;
+    // people_import's request
     // counts; what koryta_uploader
     // --submit writes for each payload type - person, company, score and
     // extraction, keys shared between them repeated; and the captures' facts.
@@ -145,6 +146,7 @@ describe("counters", () => {
       ...["bought", "skipped", "pln", "pln_planned"],
       ...["fetched", "absent", "gateway", "network"],
       ...["ok", "struck_off", "not_found", "logged"],
+      ...["ok", "not_found", "failed", "days_listed", "waiting"],
       ...["stored", "not_html", "errors", "rate_limited", "discovered"],
       ...["created", "updated", "unchanged", "employments_created"],
       ...["employments_published", "candidacies_created"],

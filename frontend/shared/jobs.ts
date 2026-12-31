@@ -647,6 +647,24 @@ export const JOBS: readonly JobDefinition[] = [
     ],
   },
   {
+    id: "rejestr_umow",
+    kind: "scheduled",
+    title: "Rejestr umów (CRU)",
+    summary:
+      "Czyta z rejestrumow.gov.pl umowy opublikowane i zmienione poprzedniego dnia, a potem zaległe dni: najpierw umowy od 100 tys. zł, na końcu najmniejsze. Odpowiedzi trafiają w całości do koryta-pl-sharedcache.",
+    runsOn:
+      "VM koryta-rejestr-umow (europe-central2), zawsze włączona: o 03:05, 09:05, 15:05 i 21:05 - data/rejestr_umow",
+    command: "koryta_rejestr_umow --max-minutes 345",
+    schedule: { dailyAt: "03:05", timeZone: WARSAW },
+    // Lista jednego dnia to kilkaset stron, w trakcie których nie daje znaku.
+    heartbeatMinutes: 45,
+    graceMinutes: 60,
+    notes: [
+      "Rejestr ogranicza tempo pytań, więc zaległości schodzą powoli: „niedokończony” to zwykły koniec uruchomienia, a następne czyta dalej.",
+      "Gdy nie ma już czego czytać, uruchomienie nic nie zgłasza.",
+    ],
+  },
+  {
     id: "article_crawl",
     kind: "ongoing",
     title: "Crawl artykułów",
