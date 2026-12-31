@@ -52,13 +52,14 @@ export type AuditEntry = {
   /** Why the suggestion was turned down, the entry removed or put back, or the
    * pages merged or split. Approving, publishing and hiding carry none. */
   reason?: string;
-  /** Where a merged page's relations went, and which ones.
+  /** Where a merged page's relations, notes and article facts went, and which
+   * ones.
    *
    * A merge is the one action whose undo cannot be read back off the documents
    * it touched: a relation moved onto the surviving page is indistinguishable
    * from one that was always there, so nothing on either page says which of
-   * them to hand back. Only the ids are kept - what each relation said is in
-   * its own revisions, which the move leaves alone.
+   * them to hand back, and so is a fact. Only the ids are kept - what each
+   * relation said is in its own revisions, which the move leaves alone.
    */
   merge?: {
     into: string;
@@ -67,6 +68,10 @@ export type AuditEntry = {
     /** Relations of the surviving page that were filled in from the
      * duplicate's poorer copy of the same fact, rather than left beside it. */
     enriched?: string[];
+    /** Notes by the ids they had on the duplicate, and facts. They follow in
+     * commits of their own, so one still on the duplicate did not go. */
+    notes?: string[];
+    facts?: string[];
   };
   /** The administrator whose press of „Opublikuj z kolejki” on
    * /admin/oswiadczenia put the page up, on a publish row whose `user` is the

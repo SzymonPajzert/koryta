@@ -8,7 +8,12 @@ import {
 import { z } from "zod";
 import { edgesTouching } from "../../server/utils/merge";
 import { sameStoredValue } from "../../server/utils/revisions";
-import { asArray, revisionCollection, type Revision } from "../../shared/model";
+import {
+  asArray,
+  revisionCollection,
+  type Note,
+  type Revision,
+} from "../../shared/model";
 import { sameParties } from "../../shared/pageParties";
 
 /**
@@ -25,7 +30,8 @@ const fieldsSchema = z.record(z.string(), z.unknown()).nullable();
 
 const documentSchema = z.object({
   path: z.string(),
-  /** The page or relation a revision is about. */
+  /** What goes back with it or not at all: the page or relation a revision is
+   * about, or the author of a note that moves between two pages. */
   of: z.string().optional(),
   before: fieldsSchema,
   after: fieldsSchema,
@@ -210,13 +216,14 @@ function changeOf(
             .map(([name, value]) => [name, encoded(value)]),
         )
       : null;
-  const revised = (now ?? stored ?? {}) as Partial<Revision>;
+  const revised = (now ?? stored ?? {}) as Partial<Revision & Note>;
   const about = revised.node_id ?? revised.nodeId;
   return {
     path,
     ...(path.startsWith("revisions/") && about
       ? { of: `${revisionCollection(revised)}/${about}` }
       : {}),
+    ...(path.startsWith("notes/") ? { of: `notes/${revised.userUid}` } : {}),
     before: only(stored, was),
     after: only(now, is),
   };

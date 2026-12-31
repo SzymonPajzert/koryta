@@ -40,6 +40,9 @@ import { pageIsPublic } from "../../shared/model";
  * stored tells two namesakes apart, and guessing from the name is exactly the
  * mistake being repaired.
  *
+ * Run `carry-merged-leftovers.ts` after it, for the notes and article facts of
+ * the pages that went.
+ *
  * What each merge does lives in `server/utils/merge.ts` and is not repeated
  * here. `planNodeMerge` works out where every relation of the duplicate ends
  * up, `applyNodeMerge` writes it, and the same pair backs `/api/nodes/merge` -

@@ -1,5 +1,6 @@
 import { getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
+import { logger } from "firebase-functions/logger";
 import { requireAdmin } from "~~/server/utils/auth";
 import {
   applyNodeMerge,
@@ -8,6 +9,7 @@ import {
   resolveMergedNode,
   type MergePlan,
 } from "~~/server/utils/merge";
+import { carryLeftovers, leftoversOn } from "~~/server/utils/mergeLeftovers";
 import { z } from "zod";
 
 const bodyValidator = z.object({
@@ -40,8 +42,8 @@ export type NodesMerged = {
  * is: this is not a claim somebody disagrees with, it is a page that should
  * never have existed, and making an admin file a proposal against themselves
  * adds a queue entry to a verdict that was never in doubt. What it does leave
- * behind is a merge entry in the audit log naming every relation it moved,
- * which is what an undo would need.
+ * behind is a merge entry in the audit log naming every relation, note and
+ * article fact it moved, which is what an undo would need.
  *
  * The survivor is resolved through its own `merged_into` first, so merging into
  * a page that was itself merged away lands on the page a reader would actually
@@ -103,6 +105,7 @@ export default defineEventHandler(async (event): Promise<NodesMerged> => {
     }
   }
 
+  const leftovers = await leftoversOn(db, body.duplicate_id);
   const batch = db.batch();
   applyNodeMerge(
     db,
@@ -113,8 +116,30 @@ export default defineEventHandler(async (event): Promise<NodesMerged> => {
     storedEdges,
     survivor.snapshot?.data(),
     storedVotes,
+    leftovers,
   );
   await batch.commit();
+
+  // Commits of their own, as a page can have hundreds of facts. The merge
+  // stands by now, so a failure here is logged and not answered with an error:
+  // scripts/migrate/carry-merged-leftovers.ts moves whatever stayed behind.
+  try {
+    await carryLeftovers(
+      db,
+      leftovers,
+      { id: survivor.id, name: String(survivor.snapshot?.data()?.name ?? "") },
+      () => {
+        const batch = db.batch();
+        return { batch, commit: () => batch.commit() };
+      },
+    );
+  } catch (error) {
+    logger.error("Notes or facts stayed on a merged page", {
+      // The logger writes an Error as `{}`.
+      error: error instanceof Error ? error.message : String(error),
+      page: body.duplicate_id,
+    });
+  }
 
   // The entity and graph endpoints are cached per handler for six hours, so
   // both pages would otherwise keep their old relations for the rest of the
