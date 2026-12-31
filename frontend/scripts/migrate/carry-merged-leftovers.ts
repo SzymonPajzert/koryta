@@ -17,9 +17,9 @@ import { reportRemaining } from "./remaining";
  * asks for notes and facts by its own id, so nobody saw these again: 18 notes
  * and 54 facts on 177 merged pages on that day's export.
  *
- * /api/nodes/merge carries them now. The scripts that merge from a list write
- * through `applyNodeMerge` alone, so run this after each of them; with nothing
- * left behind it writes nothing.
+ * /api/nodes/merge carries them now, and so does remove-namesake-jobs.ts. A
+ * script that merges through `applyNodeMerge` alone does not, so run this after
+ * it; with nothing left behind it writes nothing.
  *
  * Every page is saved to a receipt before it is written, and `--undo` puts back
  * what a receipt names. The receipts hold people's notes: they stay outside the
