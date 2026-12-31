@@ -1150,6 +1150,47 @@ def test_the_dry_run_names_the_rebuilds_due_and_records_nothing(world, capsys):
     assert world.ran() == [] and world.built_from() == before
 
 
+def test_a_dry_run_by_another_user_of_the_vm_reads_the_nights_record(
+    world, monkeypatch, capsys
+):
+    world.trees["data/pipelines/src/scrapers/pkw"] = "a-new-tree"
+    checkout = world.tmp / "checkout"
+    checkout.mkdir()
+    monkeypatch.delenv("STATE_DIRECTORY")
+    monkeypatch.delenv("KORYTA_NIGHTLY_LOGS")
+    monkeypatch.setattr(night, "VM_STATE", str(world.state))
+    monkeypatch.setattr(night, "PROJECT_ROOT", str(checkout))
+    # Both are the night's user's: others read them and write to neither.
+    world.state.chmod(0o555)
+    checkout.chmod(0o555)
+
+    assert night.main(["--dry-run", "--only", "rebuild_held"]) == 0
+
+    out = capsys.readouterr().out
+    assert "; now PeoplePKW (zmiana w data/pipelines/src/scrapers/pkw)\n" in out
+    assert list(checkout.iterdir()) == []
+
+
+def test_a_dry_run_says_what_it_could_not_read(world, capsys):
+    record = world.state / night.BUILT_FROM
+    record.unlink()
+
+    night.main(["--dry-run", "--only", "rebuild_held"])
+
+    out = capsys.readouterr().out
+    assert f"; no record of a build read from {record}\n" in out
+
+    world.record_built(*night.REBUILT_ON_CHANGE)
+    world.unreadable = "fatal: detected dubious ownership"
+
+    night.main(["--dry-run", "--only", "rebuild_held"])
+
+    names = ", ".join(night.REBUILT_ON_CHANGE)
+    assert (
+        f"; now none; cannot tell for {names}: fatal: detected dubious ownership\n"
+    ) in capsys.readouterr().out
+
+
 def test_source_trees_names_each_path_as_the_checked_out_commit_has_it(tmp_path):
     if shutil.which("git") is None:
         pytest.skip("no git")
