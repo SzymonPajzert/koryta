@@ -215,7 +215,11 @@ again. The step is then partial - "nie przebudowano: PeoplePKW (kod wyjścia 1)
 - zostają kopie z dysku" - which neither fails the night nor holds the people.
 The night's summary lists what was rebuilt and why (`rebuilt`) and what was
 due and was not (`not_rebuilt`); /admin/procesy counts the rebuilds
-(`przebudowane`) and shows a partial step among the run's errors.
+(`przebudowane`) and shows a partial step among the run's errors. A night
+killed in the middle of a rebuild leaves that copy beside the half-written
+output, as `<output>.held`; the next `rebuild_held` or `reprocess` puts it back
+first, in a run by hand too. An output rebuilt by hand in between goes with it:
+delete the `.held` file first.
 
 A rebuilt pipeline can change what the checks find, and a test that newly
 fails holds the people as any other would: that is the change somebody has to

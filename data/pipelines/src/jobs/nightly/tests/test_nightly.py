@@ -1098,6 +1098,30 @@ def test_a_copy_a_killed_night_moved_aside_is_put_back_first(world):
     assert not (out.parent / f"{out.name}.held").exists()
 
 
+@pytest.mark.parametrize("run", [["--only", "reprocess"], ["--skip", "rebuild_held"]])
+def test_a_run_by_hand_without_the_rebuilds_puts_that_copy_back_too(
+    world, monkeypatch, run
+):
+    out = world.output("PeoplePKW")
+    out.parent.mkdir(parents=True)
+    out.write_text("half")
+    (out.parent / f"{out.name}.held").write_text("held\n")
+    stream = night.stream
+    read = []
+
+    def reading(argv, env, timeout, log, on_start=lambda proc: None):
+        if argv[1] == "--all-pipelines":
+            read.append(out.read_text())
+        return stream(argv, env, timeout, log, on_start)
+
+    monkeypatch.setattr(night, "stream", reading)
+
+    assert night.main(run) == 0
+
+    assert read == ["held\n"]
+    assert not (out.parent / f"{out.name}.held").exists()
+
+
 def test_when_git_cannot_say_nothing_is_rebuilt_and_the_step_says_why(world):
     world.unreadable = "fatal: not a git repository"
     (world.state / night.BUILT_FROM).unlink()
