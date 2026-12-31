@@ -83,7 +83,7 @@ async function openPerson(
       await route.fulfill({ status: response.status(), headers, json });
     },
   );
-  await page.route("**/s2/favicons**", (route) =>
+  await page.route("**/api/icons/**", (route) =>
     route.fulfill({ contentType: "image/png", body: PLAIN_FAVICON }),
   );
   await openInApp(page, path);
