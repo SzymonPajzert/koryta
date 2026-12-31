@@ -207,14 +207,17 @@ By hand, against the emulator or wherever there are outputs to read: `koryta_job
 1. Asks once more about ten of the contracts that gave no answer before, the longest ago first, and leaves the rest of them for the next runs, so that one that never answers keeps no other waiting
 1. Stops at `--max-minutes` (exit 75), on SIGTERM or Ctrl+C, or after 20 answers in a row without a contract (exit 75, reported as failed); the next run works out what is left from the two logs. `--dry-run` says what that is
 
-Not part of the nightly: predator runs it at 03:05, 09:05, 15:05 and 21:05 (`koryta-rejestr-umow.timer` and
-`~/.local/bin/koryta-rejestr-umow.sh` there, not in the repo). The register limits how often it may be asked: a
-contract's details every 4.5 s is a pace it allows, some 18,000 a day, while a working day brings about 24,000 new
-contracts and 8,000 changed ones. So the listings are complete, and the details go by worth: 9,000 of a day's
-contracts are of 5,000 PLN or more, and the rest of the time goes to the backlog. Do not run it faster to catch up:
-at a request a second the register refuses. It needs IPv4 and the shared cache, nothing else, so any machine can take
-over, one at a time. `CruUmowy` folds the logs. The contracts of July to September come from the last dump of the
-database that was read before (`import_mirror`).
+Not part of the nightly: a small VM of its own, `koryta-rejestr-umow`, runs it at 03:05, 09:05, 15:05 and 21:05.
+[data/rejestr_umow](../../../rejestr_umow) has all of it: `create-vm.sh` makes the VM and starts the crawl, and
+`run.sh` takes the newest main before each run. It is always on, about $21 a month at list prices: the VM $14.80, its
+address $3.65, its disk $2.60. It needs IPv4 and the shared cache, nothing else, so any machine can take over, one at
+a time.
+
+The register limits how often it may be asked: a contract's details every 4.5 s is a pace it allows, some 18,000 a
+day, while a working day brings about 24,000 new contracts and 8,000 changed ones. So the listings are complete, and
+the details go by worth: 9,000 of a day's contracts are of 5,000 PLN or more, and the rest of the time goes to the
+backlog. Do not run it faster to catch up: at a request a second the register refuses. `CruUmowy` folds the logs. The
+contracts of July to September come from the last dump of the database that was read before (`import_mirror`).
 
 ## custom_scrapers
 1. Reads the front lists of Fakt, TVN24, Gazeta, WP, Onet and Nasze Miasto's cities, up to five pages of each, ending at the first page with an article the url store has

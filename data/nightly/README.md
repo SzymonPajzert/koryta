@@ -664,8 +664,9 @@ shared cache grows by the night's backups as `main`; how long it keeps them is
 - `test_rejestrio_coverage.py`: it walks the whole rejestr.io prefix twice, an
   hour and a half - by hand only, as in CI.
 - The article crawl.
-- The public contracts (`koryta_rejestr_umow`): predator reads them on a timer
-  of its own, and `CruUmowy` is built by hand, when wanted.
+- The public contracts (`koryta_rejestr_umow`): a small VM of their own reads
+  them all day (`data/rejestr_umow`), and `CruUmowy` is built by hand, when
+  wanted.
 - The BIP crawl (`koryta_scrape_bip`, by hand), nor the two pipelines that
   classify and parse what it fetched: they read its Postgres queue.
 - The declarations' crawl, cut and upload: by hand on predator, which writes a

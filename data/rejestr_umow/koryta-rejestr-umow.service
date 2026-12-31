@@ -1,0 +1,24 @@
+# One run of the contracts crawl, started by koryta-rejestr-umow.timer.
+#
+# Installed by setup-vm.sh. After changing this file run setup-vm.sh again:
+# systemd reads its own copy, not the checkout's.
+
+[Unit]
+Description=koryta: read the register of public contracts
+Documentation=https://github.com/SzymonPajzert/koryta/blob/main/data/pipelines/src/jobs/README.md#rejestr_umow
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+User=koryta
+Group=koryta
+Environment=KORYTA_JOB_TRIGGER=schedule PYTHONUNBUFFERED=1 TQDM_DISABLE=1
+ExecStart=/home/koryta/koryta/data/rejestr_umow/run.sh
+# 75: stopped with contracts left, which the next run reads.
+SuccessExitStatus=75
+# The job stops by itself after 345 minutes. On SIGTERM it stops after the
+# request in hand, which can wait out a refusal for five minutes, and writes
+# what it has read.
+TimeoutStartSec=6h
+TimeoutStopSec=6min

@@ -1,0 +1,14 @@
+# Starts the contracts crawl every six hours; a run is over ten minutes before
+# the next. The first one of the day reads the day before, the others go on with
+# the backlog.
+
+[Unit]
+Description=Read the register of public contracts at 03:05, 09:05, 15:05 and 21:05 Warsaw
+
+[Timer]
+OnCalendar=*-*-* 03,09,15,21:05:00 Europe/Warsaw
+# A start missed while the VM was off is made up for at the next boot.
+Persistent=true
+
+[Install]
+WantedBy=timers.target

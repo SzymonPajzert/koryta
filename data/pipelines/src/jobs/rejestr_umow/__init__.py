@@ -1,6 +1,6 @@
 """Read the register of public contracts, a day at a time.
 
-    koryta_rejestr_umow --max-minutes 345   # predator's timer, four times a day
+    koryta_rejestr_umow --max-minutes 345   # its VM's timer, four times a day
     koryta_rejestr_umow --dry-run           # what is left to read; asks nothing
 
 Public bodies publish their contracts in the Centralny Rejestr Umów (CRU,
