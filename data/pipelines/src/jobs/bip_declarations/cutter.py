@@ -20,7 +20,8 @@ Then the date is read, if anybody can read it but a person:
 - `ocr`: RapidOCR reads a valid date in the crop with a score of 0.9 or more -
   typed text mostly, and neat handwriting (6 of 24 checked on 10-29, all read
   right);
-- `handwritten`: pen strokes taller than the dotted line's dots, but no clean date;
+- `handwritten`: pen strokes taller than the dotted line's dots, or digits OCR is
+  not sure of, but no clean date;
 - `blank`: nothing on the line but the printed dots.
 
 A declaration of one person has its part A on one of the first pages, so those
@@ -38,7 +39,7 @@ from __future__ import annotations
 import io
 import re
 import zipfile
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Iterable, Iterator
 from dataclasses import dataclass, field
 from typing import Any, TypedDict
 
@@ -71,6 +72,9 @@ MAX_PNG_BYTES = 190_000
 #: A PDF page counts as a scan when one picture covers this much of it: its
 #: text, if any, is a scanner's OCR, not what the declarant typed.
 SCAN_COVER = 0.5
+#: A field OCR reads this many digits in is written on: it reads small or
+#: tilted type whose digits are too low to count as strokes.
+MIN_DIGITS = 3
 
 NAME_LABEL = re.compile(r"p\s?o\s?d\s?p\s?i\s?s\s?a\s?n")
 UNDER_NAME = re.compile(r"\(?\s?i\s?m\s?i\s?o\s?n|nazwisk")
@@ -347,6 +351,12 @@ def find_label(
 
 def has_label(lines: list[OcrLine]) -> bool:
     return find_label(lines, LABEL) is not None
+
+
+def _middle(line: OcrLine) -> float:
+    """How far down the page a line's middle is."""
+    _, y0, _, y1 = bounds(line["box"])
+    return (y0 + y1) / 2
 
 
 def looks_upright(lines: list[OcrLine]) -> bool:
@@ -871,11 +881,27 @@ def _field_strokes(grey: np.ndarray, band: Band) -> int:
     return strokes
 
 
+def _digits(texts: Iterable[str]) -> int:
+    return sum(char.isdigit() for text in texts for char in text)
+
+
+def _page_digits(lines: list[OcrLine], band: Band) -> int:
+    """How many digits the page's own OCR reads in the band, past the label."""
+    _, top, _, bottom = band.box
+    beside = []
+    for line in lines:
+        x0, _, x1, _ = bounds(line["box"])
+        if x1 > band.label[2] and x0 < band.right and top < _middle(line) < bottom:
+            beside.append(line["text"])
+    return _digits(beside)
+
+
 def _read_field(
     lines: list[OcrLine], grey: np.ndarray, band: Band, ocr: Ocr
-) -> tuple[str, float, list[str]]:
+) -> tuple[str, float, int, list[str]]:
     """The date the crop's OCR reads, with the score of the box it is in, else
-    a clean one the page's own OCR read inside the field."""
+    a clean one the page's own OCR read inside the field; and how many digits
+    the crop's OCR reads, a date or not."""
     h = band.height
     x0, top, x1, bottom = band.box
     left, right = band.label[2] + 0.3 * h, band.right - 0.2 * h
@@ -886,24 +912,26 @@ def _read_field(
         (int(left - 0.2 * h), top, int(right + 0.2 * h), bottom)
     )
     pieces = ocr.read(field_piece)
+    digits = _digits(text for text, _ in pieces)
     # The score of the box the date is in: a stray mark beside a typed date
     # reads with a low score and should not make it handwriting.
     dated = [
         (born, score) for born, score in ((date_in(t), s) for t, s in pieces) if born
     ]
     if dated:
-        return dated[0][0].isoformat(), dated[0][1], []
+        return dated[0][0].isoformat(), dated[0][1], digits, []
     whole = date_in(" ".join(text for text, _ in pieces))
     score = min((s for _, s in pieces), default=0.0)
     if whole:
-        return whole.isoformat(), score, []
+        return whole.isoformat(), score, digits, []
     for line in lines:
         ox0, oy0, ox1, oy1 = bounds(line["box"])
         if ox1 > left and ox0 < right and oy1 > top and oy0 < bottom:
             found = date_in(line["text"])
             if found and line["score"] >= 0.9:
-                return found.isoformat(), line["score"], ["date read in the page's OCR"]
-    return "", score, []
+                notes = ["date read in the page's OCR"]
+                return found.isoformat(), line["score"], digits, notes
+    return "", score, digits, []
 
 
 def cut_page(
@@ -923,7 +951,7 @@ def cut_page(
     crop = PageCrop(page, rotation, "handwritten", date_png=png(image.crop(band.box)))
     if band.baseline is None:
         crop.notes.append("no dotted line found")
-    read, crop.score, notes = _read_field(lines, grey, band, ocr)
+    read, crop.score, digits, notes = _read_field(lines, grey, band, ocr)
     crop.notes += notes
     typed, field_text = born_in_text(text) if text else (None, "")
     if typed and looks_typed(field_text) and read in ("", typed.isoformat()):
@@ -932,7 +960,11 @@ def cut_page(
         crop.sort, crop.birth_date = "ocr", read
         if typed:
             crop.notes.append(f"text layer reads {typed.isoformat()}")
-    elif _field_strokes(grey, band) == 0:
+    elif (
+        not read
+        and max(digits, _page_digits(lines, band)) < MIN_DIGITS
+        and _field_strokes(grey, band) == 0
+    ):
         crop.sort = "blank"
     names = name_band(lines, width, height)
     if names:

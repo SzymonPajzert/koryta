@@ -76,6 +76,28 @@ def test_one_persons_scan_stops_at_its_first_declaration(ocr):
     assert result.pages_read == 1
 
 
+class Doubting(Ocr):
+    """Reads as RapidOCR does, but sure of nothing: a faint or tilted scan."""
+
+    def read(self, piece):
+        return [(text, 0.5) for text, _ in super().read(piece)]
+
+
+@pytest.mark.parametrize(
+    ("born", "reader"),
+    [
+        ("12.03.1965", Doubting),
+        ("12..03..1965", Ocr),  # typed over the dots: digits, but no date
+    ],
+)
+def test_a_date_too_small_for_pen_strokes_is_no_empty_line(born, reader):
+    small = scan_page("Jan Testowy", born, place="", size=18)
+
+    [crop] = cut_file(scanned_pdf(small), URL, reader(threads=4)).crops
+
+    assert (crop.sort, crop.birth_date) == ("handwritten", "")
+
+
 def _zip(members: dict[str, bytes]) -> bytes:
     buffer = io.BytesIO()
     with zipfile.ZipFile(buffer, "w") as archive:
