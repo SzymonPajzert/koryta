@@ -2975,7 +2975,7 @@ STATUTE_PAY: dict[str, SeatPay] = {
             "Statut nie przewiduje wynagrodzenia, diet ani ryczałtu za funkcje"
             " w organach."
         ),
-        source="https://subregioncentralny.pl/static/upload/store/ZD/TJ_Statutu_Zwiazku_25.06.2024_r._ODCZYT_(1).pdf",
+        source="https://subregioncentralny.pl/static/upload/store/ZD/TJ_Statutu_Zwiazku_25.06.2024_r._ODCZYT_%281%29.pdf",
     ),
     "0000689669": SeatPay(  # ZWIĄZEK SAMORZĄDÓW POLSKICH
         paid=False,
