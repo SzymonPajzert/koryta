@@ -45,10 +45,8 @@ export async function getNoteRows(db: Firestore): Promise<NoteRow[]> {
     // Only fields the author writes. `doc.updateTime` used to stand in for a
     // missing date, but triaging a source *is* a write to the document, so
     // every note without one jumped to the top of the queue the moment an
-    // admin touched it - dated by the review rather than by the writing. Notes
-    // older than these fields get a `createdAt` from
-    // scripts/migrate/backfill-note-timestamps.ts; anything the migration has
-    // not reached is left undated rather than given a misleading date.
+    // admin touched it - dated by the review rather than by the writing. A note
+    // without a date is left undated rather than given a misleading one.
     const createdAt = normalizeUpdateTime(data.createdAt);
     const updatedAt = normalizeUpdateTime(data.updatedAt);
 
