@@ -6,7 +6,7 @@ import { QA_ITEMS } from "../../shared/qa";
  * a button too, named after its entry, so the entry about „Problemy” on /qa
  * matched the chip's name - and the chip's own name gains a count once
  * something has been reported. */
-const filterChip = (page: Page, value: "issue" | "all") =>
+const filterChip = (page: Page, value: "issue" | "unrated" | "all") =>
   page.locator(`[data-filter="${value}"]`);
 
 /** The newest entry is the one the page opens on, whatever it happens to be. */
@@ -15,6 +15,8 @@ const NEWEST = QA_ITEMS[0]!;
  * sign in as the same seeded account and run in parallel, so two verdicts on
  * one entry would overwrite each other's note. */
 const SECOND = QA_ITEMS[1]!;
+/** And a third, for the one that says it works. */
+const THIRD = QA_ITEMS[2]!;
 
 test.describe("QA changelog", () => {
   test("a contributor checks a change and reports what is wrong", async ({
@@ -128,6 +130,41 @@ test.describe("QA changelog", () => {
       await expect(report.locator("[data-row-panel]")).toContainText(
         "Coś nie działa",
       );
+    } finally {
+      await adminContext.close();
+    }
+  });
+
+  test("one verdict takes an entry off „Nikt nie sprawdził” for everybody, and off nobody else's own list", async ({
+    page,
+    browser,
+  }) => {
+    test.setTimeout(180_000);
+
+    await logIn(page, undefined, "/qa?widok=wszystkie");
+    await expect(page.locator('[data-qa-loaded="true"]')).toBeVisible({
+      timeout: 60_000,
+    });
+    const card = page.locator(`[data-qa-item="${THIRD.id}"]`);
+    await card.locator("[data-row-toggle]").click();
+    await card.getByRole("button", { name: "Działa", exact: true }).click();
+    await expect(page.getByText("Zapisane: działa")).toBeVisible({
+      timeout: 30_000,
+    });
+    await filterChip(page, "unrated").click();
+    await expect(page.locator("[data-qa-item]").first()).toBeVisible();
+    await expect(card).toHaveCount(0);
+
+    // Somebody who has not looked at it, in a browser of their own.
+    const adminContext = await browser.newContext();
+    try {
+      const adminPage = await adminContext.newPage();
+      await logIn(adminPage, USERS.admin, "/qa");
+      const theirs = adminPage.locator(`[data-qa-item="${THIRD.id}"]`);
+      await expect(theirs).toBeVisible({ timeout: 60_000 });
+      await filterChip(adminPage, "unrated").click();
+      await expect(adminPage.locator("[data-qa-item]").first()).toBeVisible();
+      await expect(theirs).toHaveCount(0);
     } finally {
       await adminContext.close();
     }

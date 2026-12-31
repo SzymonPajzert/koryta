@@ -66,7 +66,7 @@ const states: Record<string, QaItemState> = {
   "done-thing": "ok",
 };
 
-const checks: QaCheck[] = [
+const givenChecks: QaCheck[] = [
   {
     itemId: "broken-thing",
     userUid: "other",
@@ -75,6 +75,7 @@ const checks: QaCheck[] = [
   },
   { itemId: "done-thing", userUid: "me", status: "ok" },
 ];
+const checks = ref<QaCheck[]>(givenChecks);
 
 const saveCheck = vi.fn(
   async (): Promise<{ reported: boolean; forwarded: boolean }> => ({
@@ -102,7 +103,7 @@ vi.mock("~/composables/qa", () => ({
   }),
   useQaChecks: () => ({
     items,
-    checks: ref(checks),
+    checks,
     pending: ref(false),
     loaded,
     load,
@@ -110,9 +111,9 @@ vi.mock("~/composables/qa", () => ({
     reportedByOthers: (itemId: string) => itemId === "done-thing",
     counts: computed(() => ({ unchecked: 1, ok: 1, issue: 1 })),
     checksFor: (itemId: string) =>
-      checks.filter((check) => check.itemId === itemId),
+      checks.value.filter((check) => check.itemId === itemId),
     myCheck: (itemId: string) =>
-      checks.find(
+      checks.value.find(
         (check) => check.itemId === itemId && check.userUid === "me",
       ) ?? null,
     saveCheck,
@@ -203,6 +204,7 @@ const holdRereads = (serving: () => Feedback[]) => {
 beforeEach(() => {
   vi.clearAllMocks();
   loaded.value = true;
+  checks.value = givenChecks;
   released.value = items;
   orderReady.value = true;
   isAdmin.value = false;
@@ -220,7 +222,7 @@ afterEach(() => {
 });
 
 describe("QA page", () => {
-  it("opens on what nobody has checked yet", async () => {
+  it("opens on what this reader has not checked yet", async () => {
     const wrapper = await mountPage();
 
     expect(wrapper.text()).toContain("Nowa rzecz");
@@ -279,6 +281,50 @@ describe("QA page", () => {
     await pick(wrapper, "Wszystkie");
     expect(wrapper.text()).toContain("Sprawdzona rzecz");
     expect(wrapper.text()).toContain("Nowa rzecz");
+  });
+
+  describe("Nikt nie sprawdził", () => {
+    const chip = (wrapper: Wrapper) => button(wrapper, "Nikt nie sprawdził");
+
+    it("lists the entries nobody has given a verdict on, and how many", async () => {
+      const wrapper = await mountPage();
+      expect(chip(wrapper).text()).toMatch(/^Nikt nie sprawdził\s*1$/);
+      await pick(wrapper, "Nikt nie sprawdził");
+
+      expect(
+        wrapper
+          .findAll("[data-qa-item]")
+          .map((row) => row.attributes("data-qa-item")),
+      ).toEqual(["new-thing"]);
+      expect(wrapper.find("[data-section]").exists()).toBe(false);
+    });
+
+    it("leaves out what somebody else has checked, which this reader still has to", async () => {
+      checks.value = [
+        ...givenChecks,
+        { itemId: "new-thing", userUid: "other", status: "ok" },
+      ];
+      const wrapper = await mountPage();
+      expect(wrapper.text()).toContain("Nowa rzecz");
+      expect(chip(wrapper).text()).toBe("Nikt nie sprawdził");
+
+      await pick(wrapper, "Nikt nie sprawdził");
+      expect(wrapper.find("[data-qa-item]").exists()).toBe(false);
+      expect(wrapper.text()).toContain("Każdy wpis ktoś już sprawdził.");
+    });
+
+    it("drops an entry once this reader has checked it", async () => {
+      const wrapper = await mountPage("/?widok=nikt-nie-sprawdzil");
+      await settlesOn(wrapper, "Nikt nie sprawdził");
+      expect(wrapper.text()).toContain("Nowa rzecz");
+
+      checks.value = [
+        ...givenChecks,
+        { itemId: "new-thing", userUid: "me", status: "ok" },
+      ];
+      await nextTick();
+      expect(wrapper.text()).not.toContain("Nowa rzecz");
+    });
   });
 
   it("flags an entry somebody else has reported, without checking it off", async () => {

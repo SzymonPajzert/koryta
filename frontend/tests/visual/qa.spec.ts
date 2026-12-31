@@ -1,4 +1,5 @@
 import { test, expect } from "./test";
+import type { Page } from "@playwright/test";
 import { logIn, USERS } from "../e2e/helpers/auth";
 import { readyForFullPage } from "./fullPage";
 import { pageTag } from "./pageTags";
@@ -13,8 +14,8 @@ import { expectFitsThePhone } from "./phoneWidth";
  * once they are down the list. The rest are hidden with CSS rather than
  * removed, because Vue still owns those nodes.
  *
- * The one thing that still moves is the count on „Do sprawdzenia”, by a digit
- * per entry, which is far inside the 1% the comparison allows. */
+ * The one thing that still moves is the counts on the chips, by a digit per
+ * entry, which is far inside the 1% the comparison allows. */
 
 const QA = { tag: pageTag("qa") };
 
@@ -29,9 +30,9 @@ const KEPT = [
 /** Open, to show the steps and the two verdict buttons. */
 const OPENED = "reviewer-queue";
 
-test("qa", QA, async ({ page }, testInfo) => {
-  test.setTimeout(120_000);
-  await logIn(page, USERS.normal, "/qa");
+/** Signs a contributor in to /qa and puts all but KEPT out of sight. */
+async function openWithKept(page: Page, view = "") {
+  await logIn(page, USERS.normal, `/qa${view}`);
 
   // Set once the reader's verdicts have been read, which is also when the
   // rows are drawn in their real state rather than as a skeleton.
@@ -51,6 +52,11 @@ test("qa", QA, async ({ page }, testInfo) => {
       `[data-qa-item="${KEPT[0]}"] { border-top: none !important; }`,
     ].join("\n"),
   });
+}
+
+test("qa", QA, async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  await openWithKept(page);
 
   const opened = page.locator(`[data-qa-item="${OPENED}"]`);
   await opened.locator("[data-row-toggle]").click();
@@ -58,6 +64,26 @@ test("qa", QA, async ({ page }, testInfo) => {
 
   await readyForFullPage(page);
   await expect(page).toHaveScreenshot("qa.png", { fullPage: true });
+
+  await expectFitsThePhone(page, testInfo);
+});
+
+/** The entries nobody has checked, as round czekaja-naglowki-i-qa-r1 approved
+ * the view on 2026-12-31. */
+test("qa-nikt-nie-sprawdzil", QA, async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  await openWithKept(page, "?widok=nikt-nie-sprawdzil");
+  await expect(page.locator('[data-filter="unrated"]')).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+
+  // Off the rows: the pointer is left where the sign-in button was.
+  await page.mouse.move(0, 0);
+  await readyForFullPage(page);
+  await expect(page).toHaveScreenshot("qa-nikt-nie-sprawdzil.png", {
+    fullPage: true,
+  });
 
   await expectFitsThePhone(page, testInfo);
 });

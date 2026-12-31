@@ -171,7 +171,8 @@ answer "Działa" or "Coś nie działa" with a note. Those verdicts live in the
 Verification is **per person**: somebody else's verdict never checks an entry
 off for you - the value of the page is the second pair of eyes. What another
 reader found is still shown on the card, and an entry they reported a problem
-with is flagged, so you know what to look for before you start.
+with is flagged, so you know what to look for before you start. „Nikt nie
+sprawdził” narrows the list to the entries with no verdict from anybody.
 
 A verdict worth telling the team about also goes out as an ordinary report -
 the same `/api/feedback/create` the "Zgłoś" button posts to, so it reaches the

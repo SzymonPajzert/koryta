@@ -163,7 +163,11 @@ import { useQaChecks, useQaReleaseOrder } from "~/composables/qa";
 import { useAuthState } from "~/composables/auth";
 import { useFeedbackAdmin } from "~/composables/feedbackAdmin";
 import { useQueryFilters } from "~/composables/queryFilters";
-import type { QaCheckStatus, QaItemState } from "~~/shared/qa";
+import {
+  qaUnratedItems,
+  type QaCheckStatus,
+  type QaItemState,
+} from "~~/shared/qa";
 
 definePageMeta({
   middleware: "auth",
@@ -176,6 +180,7 @@ useHead({ title: "QA - zmiany do sprawdzenia" });
 
 const { user, isAdmin } = useAuthState();
 const {
+  checks,
   load,
   loaded,
   stateOf,
@@ -215,7 +220,7 @@ const {
 const route = useRoute();
 const router = useRouter();
 
-type Filter = "unchecked" | "issue" | "all";
+type Filter = "unchecked" | "issue" | "unrated" | "all";
 
 /** The tab, as the url names it: `/qa?widok=problemy` is where "Problemy z
  * QA" in the toolbar's "Zespół" menu leads, and the url always says which tab
@@ -224,6 +229,7 @@ type Filter = "unchecked" | "issue" | "all";
 const TAB_PARAMS: Record<Filter, string> = {
   unchecked: "do-sprawdzenia",
   issue: "problemy",
+  unrated: "nikt-nie-sprawdzil",
   all: "wszystkie",
 };
 
@@ -237,6 +243,9 @@ const filter = computed<Filter>({
     ) ?? "unchecked",
   set: (value) => (tabParam.value = TAB_PARAMS[value]),
 });
+
+/** The entries nobody has checked, this reader included. */
+const unrated = computed(() => qaUnratedItems(items.value, checks.value));
 
 const savingId = ref<string | null>(null);
 const snackbar = ref(false);
@@ -411,6 +420,11 @@ const filterOptions = computed(
       count: problemCount.value || undefined,
       tone: "danger",
     },
+    {
+      value: "unrated",
+      title: "Nikt nie sprawdził",
+      count: unrated.value.length || undefined,
+    },
     { value: "all", title: "Wszystkie" },
   ],
 );
@@ -422,6 +436,7 @@ const matches = (state: QaItemState) =>
 /** Nothing of an admin's own until the reports are in: listing every problem
  * first and taking most of them away a moment later would be a flicker. */
 const visibleItems = computed(() => {
+  if (filter.value === "unrated") return unrated.value;
   if (!ownProblemsAsReports.value) {
     return items.value.filter((item) => matches(stateOf(item.id)));
   }
@@ -433,6 +448,7 @@ const emptyText = computed(
     ({
       unchecked: "Wszystko sprawdzone. Dzięki!",
       issue: "Nie masz zgłoszonych problemów.",
+      unrated: "Każdy wpis ktoś już sprawdził.",
       all: "Nic tu nie ma.",
     })[filter.value],
 );
