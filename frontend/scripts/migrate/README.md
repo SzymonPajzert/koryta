@@ -111,10 +111,17 @@ snapshots of a page that a newer revision has replaced. The people import files
 a snapshot of a draft each time it learns something and leaves the last one
 pending, so a count there between runs is expected.
 
+`remove-namesake-jobs.ts` carries out a plan of page fixes that somebody has
+reviewed page by page (`--input`): a namesake's jobs and runs off, copies folded,
+double pages merged, what an admin would otherwise press one by one. It stays
+here: without a plan it has nothing to say. It leaves a receipt beside the plan,
+which `--undo` puts back.
+
 `carry-merged-leftovers.ts` moves the notes and the article facts a merge left on
-the page that went. `/api/nodes/merge` takes them along, `applyNodeMerge` does
-not: run it after `merge-duplicate-people.ts` and any other script that joins
-pages. With nothing left behind it writes nothing.
+the page that went. `/api/nodes/merge` and `remove-namesake-jobs.ts` take them
+along, `applyNodeMerge` by itself does not: run it after
+`merge-duplicate-people.ts` and any other script that joins pages. With nothing
+left behind it writes nothing.
 
 `move-article-facts.ts` takes facts off a namesake's page from a list
 (`--input`), and stays here: without a list it has nothing to say.
