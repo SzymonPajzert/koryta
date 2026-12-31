@@ -1407,6 +1407,13 @@ describe("sameStoredValue", () => {
     expect(sameStoredValue(stamp(1), stamp(2))).toBe(false);
     // And a plain map is not one of them, whichever side it is on.
     expect(sameStoredValue(stamp(1), { millis: 1 })).toBe(false);
+    class Stamp {
+      millis = 1;
+      isEqual(other: { millis: number }) {
+        return other.millis === this.millis;
+      }
+    }
+    expect(sameStoredValue({ millis: 1 }, new Stamp())).toBe(false);
   });
 });
 
