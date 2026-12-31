@@ -22,6 +22,7 @@
    once cut is not read again until `CUT_VERSION` changes, so a run stopped anywhere loses only the files in hand
 1. `upload`: sends `/api/ingest/declarations` every candidacy with a page on the site and the crops of their files,
    only what is new or changed since the last upload (`bip_decl_sent`), then calls `/api/declarations/sweep`.
+   A candidacy sent again takes its crops along, for a page tied to it since.
    A typed date inside every PKW window of the person's candidacies settles without readers; the rest go to
    /oswiadczenia. `--dry-run` says what would go and sends nothing. `--priority 1` keeps the candidacies the people
    mode ranked drafts with a birth date (0 drafts without one, 3 published pages), and `--sample 100` makes it a test
