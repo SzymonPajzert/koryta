@@ -1,5 +1,6 @@
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore } from "firebase-admin/firestore";
+import { reportRemaining } from "./remaining";
 
 /**
  * One-time migration: delete votes that are about nothing.
@@ -85,6 +86,7 @@ async function migrate() {
   console.log(
     `${commit ? "Deleted" : "Would delete"} ${doomed.length} vote(s).`,
   );
+  if (!commit) reportRemaining({ votes: doomed.length });
 }
 
 migrate()

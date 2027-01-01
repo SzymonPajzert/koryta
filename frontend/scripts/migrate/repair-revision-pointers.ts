@@ -1,6 +1,7 @@
 import { initializeApp } from "firebase-admin/app";
 import { getFirestore, Timestamp } from "firebase-admin/firestore";
 import { INTERNAL_FIELDS } from "../../server/utils/revisions";
+import { reportRemaining } from "./remaining";
 
 /**
  * One-time migration: give documents whose `revision_id` points nowhere a real
@@ -138,6 +139,7 @@ async function migrate() {
   console.log(
     `${commit ? "Repaired" : "Would repair"} ${nodes + edges} document(s).`,
   );
+  if (!commit) reportRemaining({ nodes, edges });
 }
 
 migrate()

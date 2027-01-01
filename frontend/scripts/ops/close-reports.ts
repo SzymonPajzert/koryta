@@ -9,6 +9,7 @@ import {
 } from "firebase-admin/firestore";
 import { z } from "zod";
 import type { Feedback } from "../../shared/model";
+import { reportRemaining } from "../migrate/remaining";
 
 /**
  * Closes the reports on /admin/opinie that a list somebody has read says are
@@ -207,7 +208,8 @@ async function main() {
   };
   const closed = await close(db, rows, commit ? save : undefined);
   console.log(`\n${commit ? "Closed" : "Would close"}: ${closed}`);
-  if (commit && closed > 0) console.log(`Receipt: ${file}`);
+  if (!commit) reportRemaining({ reports: closed });
+  else if (closed > 0) console.log(`Receipt: ${file}`);
 }
 
 // Importable by the tests, which check the planning without Firestore.
