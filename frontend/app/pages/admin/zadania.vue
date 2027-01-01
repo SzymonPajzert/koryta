@@ -67,8 +67,10 @@
         variant="outlined"
         hide-details
         clearable
+        :loading="searching"
         class="tasks-page__search"
         data-task-search
+        @update:focused="(focused) => focused && loadWords()"
       />
       <v-chip-group v-model="who" mandatory selected-class="text-ink-sage">
         <v-chip value="wszyscy" size="small" filter>Wszystkie</v-chip>
@@ -222,6 +224,8 @@
               v-for="task in section.items"
               :key="task.id"
               :task="task"
+              :whole="whole(task.id)"
+              :unread="unread[task.id]"
               :state="states.get(task.id)!"
               :section="section.key"
               :tasks="tasks"
@@ -230,8 +234,9 @@
               :when="order === 'najnowsze' ? rowWhen(task) : undefined"
               :expanded="openRows.has(task.id)"
               @update:expanded="(open) => setOpen(task.id, open)"
+              @read="read(task.id)"
               @update="(patch) => update(task.id, patch)"
-              @edit="openDialog(task)"
+              @edit="edit(task.id)"
               @select="goTo"
               @show-goal="showGoal"
               @show-on-map="showOnMap"
@@ -242,7 +247,7 @@
         </template>
       </template>
       <p
-        v-if="!pending && tasks.length > 0 && shownCount === 0"
+        v-if="!pending && !searching && tasks.length > 0 && shownCount === 0"
         class="text-body-2 text-medium-emphasis my-4"
       >
         Nic nie pasuje do tych filtrów.
@@ -314,13 +319,15 @@
                field when another is picked. -->
           <TasksDetails
             :key="selectedTask.id"
-            :task="selectedTask"
+            :task="whole(selectedTask.id) ?? selectedTask"
+            :unread="unread[selectedTask.id]"
             :state="states.get(selectedTask.id)!"
             :tasks="tasks"
             :saving="saving[selectedTask.id]"
             compact
+            @read="read(selectedTask!.id)"
             @update="(patch) => update(selectedTask!.id, patch)"
-            @edit="openDialog(selectedTask)"
+            @edit="edit(selectedTask!.id)"
             @select="select"
             @show-goal="showGoal(selectedTask!.id)"
             @connect="(a, b) => connect(a, b)"
@@ -384,6 +391,7 @@ import {
   priorityLevel,
   taskAncestors,
   taskAnchor,
+  type ListedTask,
   type Task,
   type TaskCreate,
   type TaskKind,
@@ -412,6 +420,12 @@ const {
   sections,
   pending,
   loadError,
+  whole,
+  unread,
+  read,
+  searchable,
+  wordsPending,
+  loadWords,
   saving,
   snackbar,
   snackbarText,
@@ -489,6 +503,13 @@ const order = computed<Order>({
 });
 /** Typed, so kept out of the url: a history entry per keystroke is noise. */
 const search = ref<string | null>("");
+/** The texts the search looks in as well are still on their way: what it has
+ * found so far is not all. */
+const searching = computed(() => wordsPending.value && !!search.value?.trim());
+// The field's focus has asked for them already, unless that failed.
+watch(search, (text) => {
+  if (text?.trim()) void loadWords();
+});
 
 const allTags = computed(() =>
   [...new Set(tasks.value.flatMap((t) => t.tags))].sort(),
@@ -507,7 +528,7 @@ const goalGroup = computed(() =>
     : null,
 );
 
-const matches = (task: Task, { anyKind = false } = {}) => {
+const matches = (task: ListedTask, { anyKind = false } = {}) => {
   if (goalGroup.value && !goalGroup.value.has(task.id)) return false;
   if (!anyKind && kind.value && task.kind !== KIND_FILTERS[kind.value]) {
     return false;
@@ -524,9 +545,7 @@ const matches = (task: Task, { anyKind = false } = {}) => {
   }
   const words = foldWords(search.value ?? "");
   if (words.length === 0) return true;
-  const haystack = foldWords(
-    [task.id, task.title, task.body, ...task.branches, ...task.tags].join(" "),
-  ).join(" ");
+  const haystack = searchable.value.get(task.id) ?? "";
   return words.every((word) => haystack.includes(word));
 };
 
@@ -604,7 +623,7 @@ const shownCount = computed(() =>
 
 /** What a row sorted newest first says at its end: how long ago it was added,
  * or - on the closed list, which is sorted by that - closed. */
-const rowWhen = (task: Task) =>
+const rowWhen = (task: ListedTask) =>
   isClosed(task)
     ? { at: task.closedAt ?? task.updatedAt, label: "Zamknięte" }
     : { at: task.createdAt, label: "Dodane" };
@@ -634,7 +653,7 @@ const focusedTask = computed(() =>
  * Focused on a task, it draws that task and what it waits on instead, all of
  * it: the filters fade what they would have left out. */
 const mapTasks = computed(() => {
-  const visible = (task: Task) => showClosed.value || !isClosed(task);
+  const visible = (task: ListedTask) => showClosed.value || !isClosed(task);
   const focused = focusedTask.value;
   if (focused) {
     // Walked over the tasks the map draws, so that each one shown leads to
@@ -753,6 +772,11 @@ const openDialog = (task: Task | null) => {
   editing.value = task;
   dialogOpen.value = true;
 };
+/** Only a whole task can be edited: the form holds its text. */
+const edit = (id: string) => {
+  const task = whole(id);
+  if (task) openDialog(task);
+};
 
 async function submitDialog(value: TaskCreate | TaskPatch): Promise<boolean> {
   if (editing.value) return update(editing.value.id, value as TaskPatch);
@@ -762,6 +786,9 @@ async function submitDialog(value: TaskCreate | TaskPatch): Promise<boolean> {
 }
 
 onMounted(async () => {
+  // A link's task is about to be opened: its text need not wait for the list.
+  const linked = hashTarget();
+  if (linked) void read(linked);
   await load();
   await focusTarget();
 });

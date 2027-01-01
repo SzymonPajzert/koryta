@@ -163,4 +163,13 @@ describe("taskContext", () => {
       "- [open] upload: Upload the names",
     ]);
   });
+
+  it("judges a task as given, where the list holds an older one", () => {
+    const listed = task("upload", { status: "parked" });
+    const first = task("deploy");
+    const now = { ...listed, status: "open" as const, dependsOn: ["deploy"] };
+    expect(taskContext(now, [listed, first])).toContain(
+      "status: open · blocked - waits on 1 of 1",
+    );
+  });
 });

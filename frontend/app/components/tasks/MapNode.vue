@@ -116,14 +116,14 @@ import {
 import { polishCounting } from "~/composables/polish";
 import { TASK_NODE_HEIGHT, TASK_NODE_WIDTH } from "~/utils/taskGraph";
 import { taskKindConfig, taskSectionConfig } from "~/utils/taskStyle";
-import type { Task, TaskSection, TaskState } from "~~/shared/tasks";
+import type { ListedTask, TaskSection, TaskState } from "~~/shared/tasks";
 
 /** A task's card on the map: its list's colour down the side, what it is,
  * whether it waits, and its title. A goal is a dark card instead: it is where
  * the arrows lead. */
 const props = defineProps<{
-  task: Task;
-  state: TaskState;
+  task: ListedTask;
+  state: TaskState<ListedTask>;
   section: TaskSection;
   /** For a goal: of the tasks that lead to it, how many are closed. */
   progress?: { closed: number; total: number } | null;

@@ -153,7 +153,7 @@ import {
   goalProgress,
   isClosed,
   taskSection,
-  type Task,
+  type ListedTask,
   type TaskState,
 } from "~~/shared/tasks";
 import type { TaskMark } from "./MapBar.vue";
@@ -181,10 +181,10 @@ type Point = { x: number; y: number };
 
 const props = defineProps<{
   /** The tasks on the map. */
-  tasks: readonly Task[];
+  tasks: readonly ListedTask[];
   /** Every task, for judging a new arrow against the whole list. */
-  all: readonly Task[];
-  states: Map<string, TaskState>;
+  all: readonly ListedTask[];
+  states: Map<string, TaskState<ListedTask>>;
   /** Shown only for context - joined to a task the filter kept, or on a
    * focused map, which a filter only fades. */
   faded?: ReadonlySet<string>;
@@ -588,7 +588,8 @@ watch(
 /** The goals on the map and the folded cards, to drop an arrow on from
  * anywhere: the goals first, then the folds, each by name. */
 const marks = computed<TaskMark[]>(() => {
-  const byTitle = (a: Task, b: Task) => a.title.localeCompare(b.title, "pl");
+  const byTitle = (a: ListedTask, b: ListedTask) =>
+    a.title.localeCompare(b.title, "pl");
   const goals = props.tasks
     .filter((task) => task.kind === "goal")
     .sort((a, b) => Number(isClosed(a)) - Number(isClosed(b)) || byTitle(a, b));

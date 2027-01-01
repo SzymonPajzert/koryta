@@ -1,6 +1,6 @@
 import type { Task } from "../../../shared/tasks";
 
-/** /api/ops/tasks/list for /admin/zadania's visual tests.
+/** The tasks of /admin/zadania's visual tests, whole.
  *
  * The tasks live in their own database, which the seed does not fill, so the
  * list is answered from here: something on every list the page has, and a

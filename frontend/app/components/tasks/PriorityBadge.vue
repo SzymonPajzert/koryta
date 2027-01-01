@@ -27,7 +27,7 @@
 import { computed } from "vue";
 import { mdiArrowUpThick, mdiExclamationThick } from "@mdi/js";
 import { taskPriorityBadge } from "~/utils/taskStyle";
-import type { Task, TaskPriority, TaskState } from "~~/shared/tasks";
+import type { ListedTask, TaskPriority, TaskState } from "~~/shared/tasks";
 
 /** A level as a sign, where there is no room for its word. */
 const SIGNS: Record<TaskPriority, string> = {
@@ -38,8 +38,8 @@ const SIGNS: Record<TaskPriority, string> = {
 /** A task's priority as a pill: filled for a level of its own, outlined for
  * one it takes from what it holds up. Nothing for a normal task. */
 const props = defineProps<{
-  task: Task;
-  state: Pick<TaskState, "priority" | "priorityFrom">;
+  task: ListedTask;
+  state: Pick<TaskState<ListedTask>, "priority" | "priorityFrom">;
   /** The level alone, sized for a map card. */
   compact?: boolean;
 }>();

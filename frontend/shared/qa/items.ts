@@ -364,6 +364,7 @@ export { default as zadania_blokuje_do_wyboru } from "./items/zadania-blokuje-do
 export { default as zadania_cele } from "./items/zadania-cele";
 export { default as zadania_kopiuj_dla_czatu } from "./items/zadania-kopiuj-dla-czatu";
 export { default as zadania_lista_i_mapa } from "./items/zadania-lista-i-mapa";
+export { default as zadania_lzejsza_lista } from "./items/zadania-lzejsza-lista";
 export { default as zadania_merge_decyzje_akcje_u_gory } from "./items/zadania-merge-decyzje-akcje-u-gory";
 export { default as zadania_najnowsze } from "./items/zadania-najnowsze";
 export { default as zadania_priorytet_i_cele } from "./items/zadania-priorytet-i-cele";

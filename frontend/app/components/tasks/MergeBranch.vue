@@ -102,7 +102,7 @@ import { computed, ref } from "vue";
 import { mdiOpenInNew } from "@mdi/js";
 import { polishCounting, polishCountingGenitive } from "~/composables/polish";
 import { formatTaskDate } from "~/utils/taskStyle";
-import type { MergeCheck, Task } from "~~/shared/tasks";
+import type { ListedTask, MergeCheck } from "~~/shared/tasks";
 
 /** A merge's branches: where to read them on GitHub, and how much of each
  * the last check of main found there. A branch lands on main as rewritten
@@ -114,7 +114,7 @@ const MAX_DOTS = 12;
 /** Branches shown before „+N”. */
 const FIRST = 3;
 
-const props = defineProps<{ task: Task }>();
+const props = defineProps<{ task: ListedTask }>();
 
 const showAll = ref(false);
 
