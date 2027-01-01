@@ -1364,6 +1364,60 @@ describe("a Wikipedia link", () => {
   });
 });
 
+describe("a namesake's register link with none to put in its place", () => {
+  const link = "https://rejestr.io/osoby/11111111";
+  const step = {
+    expect_link: link,
+    set_link: "",
+    expect_birth_date: "1969-09-09",
+    set_birth_date: "1971-01-01",
+  };
+  const says = ({ rejestrIo, birthDate }: Doc) => ({ rejestrIo, birthDate });
+
+  beforeEach(() => anna({ rejestrIo: link, birthDate: "1969-09-09" }));
+
+  it("comes off as an admin's edit takes it off", async () => {
+    const { report, byScript, byHand } = await both(step, () =>
+      press(editPage, {
+        node_id: "anna",
+        apply: true,
+        rejestrIo: "",
+        birthDate: "1971-01-01",
+      }),
+    );
+    expect(says(byScript.page)).toEqual(says(byHand.page));
+    expect(says(byScript.page)).toEqual({
+      rejestrIo: "",
+      birthDate: "1971-01-01",
+    });
+    expect(report).toContain(`link ${link} -> none`);
+    expect(report).toContain("Wrote: 1 links, 1 birth dates,");
+  });
+
+  it("is off for a second run, and back with --undo", async () => {
+    const before = state();
+    await migrate(plan(step), "--commit");
+    const again = await migrate(plan(step));
+    expect(remaining(again)).toEqual({});
+    expect(again).toContain("Already done: 2. Skipped: 0.");
+    await undo("--commit");
+    expect(state()).toEqual(before);
+  });
+
+  it("stays on a page that names no birth date", () => {
+    // The next upload would match that page by its name and link it again.
+    const { set_birth_date: _own, ...undated } = step;
+    const parse = (own: Doc) => planSchema.parse(plan(own));
+    expect(() => parse(undated)).not.toThrow();
+    expect(() => parse({ ...undated, expect_birth_date: null })).toThrow(
+      "needs its person's birth date",
+    );
+    expect(() => parse({ expect_link: link, set_link: "" })).toThrow(
+      "needs its person's birth date",
+    );
+  });
+});
+
 /** A step with every kind of fix, on relations that need more than one. */
 function everyFix(): Doc {
   anna({ parties: [], wikipedia: "https://pl.wikipedia.org/wiki/Ktoś" });

@@ -93,7 +93,9 @@ export { checkEdge } from "./person-merges";
  * Per page, in one commit, so no page is left half done:
  *   - `set_link`: an approved revision giving the page the register link of the
  *     person it is about, where its own was the namesake's or missing. Not
- *     where another live page already links that entry: that is a merge.
+ *     where another live page already links that entry: that is a merge. "" for
+ *     none, where the person has no entry: only beside a birth date, as the
+ *     next upload gives a page without one the same namesake's link again.
  *   - `set_birth_date`: the register entry's birth date, in that same revision
  *     (or one of its own), where the page stores another person's. The ingest
  *     only fills a date a page lacks (`updatedPerson`), so a corrected link
@@ -307,7 +309,8 @@ export const planSchema = z.object({
         page: z.string().min(1),
         /** The register link the page carried when it was reviewed. */
         expect_link: z.string().nullable(),
-        set_link: z.string().min(1).optional(),
+        /** The link to leave, "" for none. */
+        set_link: z.string().optional(),
         /** The birth date the page stored when it was reviewed. A page may be
          * held to it with none to set, as to its link. */
         expect_birth_date: z.string().nullable().optional(),
@@ -368,6 +371,12 @@ export const planSchema = z.object({
           step.set_birth_date === undefined ||
           step.expect_birth_date !== undefined,
         "A birth date to write needs the one the review saw (expect_birth_date, null for none).",
+      )
+      .refine(
+        (step) =>
+          step.set_link !== "" ||
+          !!(step.set_birth_date ?? step.expect_birth_date),
+        "A page left with no link needs its person's birth date (set_birth_date, or expect_birth_date where it is right).",
       )
       .refine(
         (step) =>
@@ -1172,7 +1181,7 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
       pageRef,
       {
         ...withoutInternalFields(now),
-        ...(linkToWrite ? { rejestrIo: linkToWrite } : {}),
+        ...(linkToWrite !== undefined ? { rejestrIo: linkToWrite } : {}),
         ...(birthDateToWrite ? { birthDate: birthDateToWrite } : {}),
         ...(contentToWrite !== undefined ? { content: contentToWrite } : {}),
         ...(wikipediaToWrite !== undefined
@@ -1203,10 +1212,10 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
       },
       batch,
     );
-    if (linkToWrite) {
+    if (linkToWrite !== undefined) {
       counts.link++;
       said.push(
-        `    link ${String(now.rejestrIo ?? "none")} -> ${linkToWrite}`,
+        `    link ${String(now.rejestrIo || "none")} -> ${linkToWrite || "none"}`,
       );
     }
     if (birthDateToWrite) {
@@ -1241,7 +1250,7 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
       said.push(`    ${field} ${was} -> ${JSON.stringify(value)}`);
     }
   }
-  if (step.set_link && !linkToWrite) counts.done++;
+  if (step.set_link !== undefined && linkToWrite === undefined) counts.done++;
   if (step.set_birth_date && !birthDateToWrite) counts.done++;
   if (step.set_content !== undefined && contentToWrite === undefined) {
     counts.done++;
