@@ -14,6 +14,7 @@ resource is for:
 | `nightly.tf` | the nightly service account, all of its grants, the VM and its schedule | `data/nightly` |
 | `extractor.tf` | the capture extractor, its queue, registry and service account | `data/pipelines/src/service` |
 | `ci.tf` | `koryta-pipelines`, the account GitHub Actions work as, and its grants | `.github/workflows` |
+| `dev.tf` | `dev-workflow`, the account of the dev box, and its grants | |
 | `project.tf`, `storage.tf`, `secrets.tf`, `firestore.tf`, `wif.tf` | resources shared by several components, one file per Google Cloud service | |
 | `imports.tf` | one-off `import` blocks for resources that already exist; deleted after the first apply | |
 

@@ -211,3 +211,50 @@ import {
   to = google_storage_bucket_iam_member.pipelines_crawled_viewer
   id = "b/koryta-pl-crawled roles/storage.objectViewer serviceAccount:koryta-pipelines@koryta-pl.iam.gserviceaccount.com"
 }
+
+# --- Dev workflow ---
+
+import {
+  to = google_service_account.dev_workflow
+  id = "projects/koryta-pl/serviceAccounts/dev-workflow@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_project_iam_member.dev_workflow_itds
+  id = "koryta-pl projects/koryta-pl/roles/koryta_pl_itds serviceAccount:dev-workflow@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_project_iam_member.dev_workflow_bigquery_data_viewer
+  id = "koryta-pl roles/bigquery.dataViewer serviceAccount:dev-workflow@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_project_iam_member.dev_workflow_bigquery_job_user
+  id = "koryta-pl roles/bigquery.jobUser serviceAccount:dev-workflow@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_project_iam_member.dev_workflow_cloudfunctions_viewer
+  id = "koryta-pl roles/cloudfunctions.viewer serviceAccount:dev-workflow@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_project_iam_member.dev_workflow_compute_viewer
+  id = "koryta-pl roles/compute.viewer serviceAccount:dev-workflow@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_project_iam_member.dev_workflow_logging_viewer
+  id = "koryta-pl roles/logging.viewer serviceAccount:dev-workflow@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_project_iam_member.dev_workflow_monitoring_viewer
+  id = "koryta-pl roles/monitoring.viewer serviceAccount:dev-workflow@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_project_iam_member.dev_workflow_run_viewer
+  id = "koryta-pl roles/run.viewer serviceAccount:dev-workflow@koryta-pl.iam.gserviceaccount.com"
+}
