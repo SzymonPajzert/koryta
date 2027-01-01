@@ -129,11 +129,13 @@
     </template>
 
     <TasksDetails
-      :task="task"
+      :task="whole ?? task"
       :state="state"
       :tasks="tasks"
+      :unread="unread"
       :saving="saving"
       map-button
+      @read="emit('read')"
       @update="(patch) => emit('update', patch)"
       @edit="emit('edit')"
       @select="(id) => emit('select', id)"
@@ -166,6 +168,7 @@ import {
   isClosed,
   isSettled,
   taskAnchor,
+  type ListedTask,
   type Task,
   type TaskPatch,
   type TaskSection,
@@ -176,10 +179,14 @@ import {
  * what waits on it, opening in place to the rest. */
 
 const props = defineProps<{
-  task: Task;
-  state: TaskState;
+  task: ListedTask;
+  /** The task with its text and history, once it has been opened. */
+  whole?: Task;
+  /** Why those did not come. */
+  unread?: string;
+  state: TaskState<ListedTask>;
   section: TaskSection;
-  tasks: readonly Task[];
+  tasks: readonly ListedTask[];
   saving?: boolean;
   highlighted?: boolean;
   /** How long ago the moment the list is sorted by was, at the end of the
@@ -188,6 +195,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+  /** It is open, and its text and history are wanted. */
+  read: [];
   update: [patch: TaskPatch];
   edit: [];
   select: [id: string];

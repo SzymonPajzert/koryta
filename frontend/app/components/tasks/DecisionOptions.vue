@@ -116,14 +116,14 @@ import {
   taskActorLabel,
   taskStatusConfig,
 } from "~/utils/taskStyle";
-import { isClosed, type Task, type TaskState } from "~~/shared/tasks";
+import { isClosed, type ListedTask, type TaskState } from "~~/shared/tasks";
 
 /** A decision's answers as buttons, picked with one click. Once one is
  * picked the decision is in progress, and the tasks waiting on it - what
  * follows from the answer - are listed under it until they are closed. */
 const props = defineProps<{
-  task: Task;
-  state: TaskState;
+  task: ListedTask;
+  state: TaskState<ListedTask>;
   saving?: boolean;
 }>();
 

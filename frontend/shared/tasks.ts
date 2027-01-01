@@ -178,6 +178,15 @@ export type Task = {
   log: TaskLogEntry[];
 };
 
+/** A task as /admin/zadania lists it: its text and its history, most of what
+ * a task weighs, come once it is opened. */
+export type ListedTask = Omit<Task, "body" | "log"> &
+  Partial<Pick<Task, "body" | "log">>;
+
+/** Whether a listed task's text and history are in. */
+export const isWhole = (task: ListedTask): task is Task =>
+  task.body !== undefined && task.log !== undefined;
+
 const isoTime = (value: unknown): string | undefined => {
   if (typeof value !== "string") return undefined;
   const date = new Date(value);
@@ -443,6 +452,11 @@ export function foldWords(text: string): string[] {
     .filter(Boolean);
 }
 
+/** The words of a text, each once: what the page's search looks for a word
+ * in, and a third shorter than the text. */
+export const searchWords = (text: string): string =>
+  [...new Set(foldWords(text))].join(" ");
+
 /** An id for a new task, from its title: the first words, cut at a word so
  * that it stays readable in a link. */
 export function taskSlug(text: string, max = 60): string {
@@ -471,21 +485,21 @@ export function uniqueTaskId(base: string, taken: ReadonlySet<string>): string {
  * - `closed`: done or dropped. */
 export type Readiness = "ready" | "blocked" | "parked" | "closed";
 
-export type TaskState = {
+export type TaskState<T extends ListedTask = Task> = {
   readiness: Readiness;
   /** What it waits for that is not closed yet. */
-  blockers: Task[];
+  blockers: T[];
   /** Dependencies naming no task that exists. Ignored for readiness - a task
    * waiting on nothing that can ever close would wait forever. */
   missing: string[];
   /** The tasks that wait for this one. */
-  dependents: Task[];
+  dependents: T[];
   /** What the lists sort it by: its own priority, or a higher one it takes
    * from what it holds up. Null is normal. */
   priority: TaskPriority | null;
   /** When `priority` is taken from elsewhere: the tasks and goals with that
    * level of their own that wait on this one, directly or through others. */
-  priorityFrom: Task[];
+  priorityFrom: T[];
 };
 
 /** The levels tasks take from what they hold up: from each open task with a
@@ -497,11 +511,11 @@ export type TaskState = {
  * nothing on. A parked one is put aside on purpose: it takes the level of
  * what it holds up, which is worth seeing, but passes nothing on - nobody is
  * to work on what it waits for until it is taken up again. */
-function passedPriorities(
-  tasks: readonly Task[],
-  byId: ReadonlyMap<string, Task>,
-): Map<string, { level: TaskPriority; from: Task[] }> {
-  const passed = new Map<string, { level: TaskPriority; from: Task[] }>();
+function passedPriorities<T extends ListedTask>(
+  tasks: readonly T[],
+  byId: ReadonlyMap<string, T>,
+): Map<string, { level: TaskPriority; from: T[] }> {
+  const passed = new Map<string, { level: TaskPriority; from: T[] }>();
   for (const source of tasks) {
     const level = source.priority;
     if (!level || isSettled(source) || source.status === "parked") continue;
@@ -523,9 +537,11 @@ function passedPriorities(
   return passed;
 }
 
-export function taskStates(tasks: readonly Task[]): Map<string, TaskState> {
+export function taskStates<T extends ListedTask>(
+  tasks: readonly T[],
+): Map<string, TaskState<T>> {
   const byId = new Map(tasks.map((task) => [task.id, task]));
-  const dependents = new Map<string, Task[]>();
+  const dependents = new Map<string, T[]>();
   for (const task of tasks) {
     for (const dep of task.dependsOn) {
       if (!dependents.has(dep)) dependents.set(dep, []);
@@ -533,7 +549,7 @@ export function taskStates(tasks: readonly Task[]): Map<string, TaskState> {
     }
   }
   const passed = passedPriorities(tasks, byId);
-  const states = new Map<string, TaskState>();
+  const states = new Map<string, TaskState<T>>();
   for (const task of tasks) {
     const known = task.dependsOn.flatMap((dep) => byId.get(dep) ?? []);
     const blockers = known.filter((dep) => !isSettled(dep));
@@ -580,7 +596,7 @@ export function taskAncestors(
  * closed. Goals among them are not counted - they are milestones on the way,
  * with nothing to do in themselves. */
 export function goalProgress(
-  tasks: readonly Task[],
+  tasks: readonly ListedTask[],
   goalId: string,
 ): { closed: number; total: number } {
   const ancestors = taskAncestors(tasks, goalId);
@@ -1012,11 +1028,11 @@ export function similarTasks(
  * take from what it holds up, or without them by its own - then hand-set
  * rank, then the older task, so a list reads the same way on every load. */
 export function compareTasks(
-  a: Task,
-  b: Task,
+  a: ListedTask,
+  b: ListedTask,
   states?: ReadonlyMap<string, Pick<TaskState, "priority">>,
 ): number {
-  const level = (task: Task) =>
+  const level = (task: ListedTask) =>
     priorityLevel(states ? states.get(task.id)?.priority : task.priority);
   const priority = level(b) - level(a);
   if (priority !== 0) return priority;
@@ -1027,7 +1043,7 @@ export function compareTasks(
 
 /** The newest task first, whatever its rank: for going through what was
  * added lately and seeing that each one is acted on or closed. */
-export function compareNewest(a: Task, b: Task): number {
+export function compareNewest(a: ListedTask, b: ListedTask): number {
   return b.createdAt.localeCompare(a.createdAt) || a.id.localeCompare(b.id);
 }
 
@@ -1045,7 +1061,10 @@ export type TaskSection =
  * whatever they wait for: nobody committed to them, so they should not crowd
  * the lists of what is to be done. Goals too: there is nothing to do in one,
  * only in the tasks that lead to it. */
-export function taskSection(task: Task, state: TaskState): TaskSection {
+export function taskSection(
+  task: ListedTask,
+  state: Pick<TaskState, "readiness">,
+): TaskSection {
   if (state.readiness === "closed") return "closed";
   if (state.readiness === "parked") return "parked";
   // Answered: what follows from it is under way, and it is kept in sight

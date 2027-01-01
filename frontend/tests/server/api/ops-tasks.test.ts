@@ -1,5 +1,7 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import listHandler from "../../../server/api/ops/tasks/list.get";
+import readHandler from "../../../server/api/ops/tasks/read.get";
+import wordsHandler from "../../../server/api/ops/tasks/words.get";
 import createHandler from "../../../server/api/ops/tasks/create.post";
 import updateHandler from "../../../server/api/ops/tasks/update.post";
 import { requireOwner } from "../../../server/utils/auth";
@@ -36,6 +38,10 @@ vi.mock("h3", async (importOriginal) => {
       event: { body: unknown },
       parser: (b: unknown) => unknown,
     ) => parser(event.body),
+    getValidatedQuery: async (
+      event: { query: unknown },
+      parser: (q: unknown) => unknown,
+    ) => parser(event.query),
   };
 });
 
@@ -49,15 +55,23 @@ vi.mock("firebase-admin/firestore", () => ({
 }));
 
 /** The part of Firestore the routes use, over `docs`: reading the whole
- * collection, and a transaction that reads it and creates or sets one
- * document. Writes land when the transaction function returns, as they do. */
+ * collection, or one field of it, and one document; and a transaction that
+ * reads it and creates or sets one document. Writes land when the transaction
+ * function returns, as they do. */
 function fakeDb() {
-  const snapshot = () => ({
-    docs: [...docs].map(([id, data]) => ({ id, data: () => data })),
+  const document = (id: string, data?: Record<string, unknown>) => ({
+    id,
+    data: () => data,
+  });
+  const snapshot = (only?: string) => ({
+    docs: [...docs].map(([id, data]) =>
+      document(id, only ? { [only]: data[only] } : data),
+    ),
   });
   const collection = {
     get: async () => snapshot(),
-    doc: (id: string) => ({ id }),
+    select: (field: string) => ({ get: async () => snapshot(field) }),
+    doc: (id: string) => ({ id, get: async () => document(id, docs.get(id)) }),
   };
   return {
     collection: vi.fn(() => collection),
@@ -79,8 +93,11 @@ function fakeDb() {
   };
 }
 
-const call = (handler: unknown, body?: unknown) =>
-  (handler as (event: unknown) => Promise<Record<string, unknown>>)({ body });
+const call = (handler: unknown, body?: unknown, query?: unknown) =>
+  (handler as (event: unknown) => Promise<Record<string, unknown>>)({
+    body,
+    query,
+  });
 
 const at = (iso: string) => Timestamp.fromDate(new Date(iso));
 
@@ -117,6 +134,8 @@ describe("/api/ops/tasks", () => {
     );
     for (const [handler, body] of [
       [listHandler, undefined],
+      [readHandler, undefined],
+      [wordsHandler, undefined],
       [createHandler, { title: "x" }],
       [updateHandler, { id: "x", patch: { status: "done" } }],
     ] as const) {
@@ -128,18 +147,64 @@ describe("/api/ops/tasks", () => {
   });
 
   it("lists the tasks from the agent-tasks database, times as ISO strings", async () => {
-    stored("merge-x", {
-      log: [{ at: at("2026-09-28T09:00:00Z"), by: "owner", text: "Hi." }],
-    });
+    stored("merge-x");
     const { tasks } = await call(listHandler);
     expect(mockGetFirestore).toHaveBeenCalledWith("agent-tasks");
     expect(tasks).toEqual([
       expect.objectContaining({
         id: "merge-x",
         createdAt: "2026-09-28T08:00:00.000Z",
-        log: [{ at: "2026-09-28T09:00:00.000Z", by: "owner", text: "Hi." }],
       }),
     ]);
+  });
+
+  it("lists them without their texts and histories", async () => {
+    stored("merge-x", {
+      body: "The whole story.",
+      log: [{ at: at("2026-09-28T09:00:00Z"), by: "owner", text: "Hi." }],
+    });
+    const { tasks } = await call(listHandler);
+    const [listed] = tasks as Record<string, unknown>[];
+    expect(listed).toMatchObject({ id: "merge-x", title: "Task merge-x" });
+    expect(listed).not.toHaveProperty("body");
+    expect(listed).not.toHaveProperty("log");
+  });
+
+  it("gives one task whole, its history's times as ISO strings", async () => {
+    stored("other");
+    stored("merge-x", {
+      body: "The whole story.",
+      log: [{ at: at("2026-09-28T09:00:00Z"), by: "owner", text: "Hi." }],
+    });
+    const { task } = await call(readHandler, undefined, { id: "merge-x" });
+    expect(task).toMatchObject({
+      id: "merge-x",
+      title: "Task merge-x",
+      body: "The whole story.",
+      log: [{ at: "2026-09-28T09:00:00.000Z", by: "owner", text: "Hi." }],
+    });
+  });
+
+  it("answers 404 for reading a task that is not there", async () => {
+    await expect(
+      call(readHandler, undefined, { id: "nope" }),
+    ).rejects.toMatchObject({
+      statusCode: 404,
+      message: expect.stringMatching(/nope/),
+    });
+  });
+
+  it("gives the search the words of every text, folded, each once", async () => {
+    stored("leak", {
+      body: "Spółka wodociągowa: wodociągi, wodociągi!",
+      status: "done",
+    });
+    stored("bare", { body: undefined });
+    const { words } = await call(wordsHandler);
+    expect(words).toEqual({
+      leak: "spolka wodociagowa wodociagi",
+      bare: "",
+    });
   });
 
   it("adds a task as the owner, under an id made from its title", async () => {

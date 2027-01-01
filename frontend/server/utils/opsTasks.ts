@@ -13,6 +13,7 @@ import {
   newTask,
   taskProblem,
   patchedDependsOn,
+  searchWords,
   taskFromData,
   taskSlug,
   uniqueTaskId,
@@ -150,4 +151,22 @@ export async function updateTask(
     }
     return { task, also };
   });
+}
+
+/** One task, whole. */
+export async function readTask(id: string, db = opsDb()): Promise<Task> {
+  const data = (await db.collection(TASKS_COLLECTION).doc(id).get()).data();
+  if (!data) throw refuse(`Nie ma zadania ${id}.`, 404);
+  return fromDoc(id, data);
+}
+
+/** The words of every task's text, by task, for the page's search. */
+export async function taskWords(db = opsDb()): Promise<Record<string, string>> {
+  const snap = await db.collection(TASKS_COLLECTION).select("body").get();
+  return Object.fromEntries(
+    snap.docs.map((doc) => [
+      doc.id,
+      searchWords(fromDoc(doc.id, doc.data()).body),
+    ]),
+  );
 }

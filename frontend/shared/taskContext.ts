@@ -4,7 +4,13 @@
  * history, the reports it answers - so that a new session can pick it up
  * without asking. In English, like the rest of what agents read.
  */
-import { taskStates, taskUrl, type Task, type TaskState } from "./tasks";
+import {
+  taskStates,
+  taskUrl,
+  type ListedTask,
+  type Task,
+  type TaskState,
+} from "./tasks";
 
 /** `2026-09-28 14:05 UTC`: to the minute, and in one zone whoever reads it. */
 const when = (iso: string) => `${iso.slice(0, 16).replace("T", " ")} UTC`;
@@ -68,8 +74,11 @@ export function taskReports(task: Pick<Task, "body" | "links">): string[] {
 }
 
 /** The goals a task leads to, through whatever waits on it. */
-function goalsOf(task: Task, states: Map<string, TaskState>): Task[] {
-  const goals: Task[] = [];
+function goalsOf(
+  task: Task,
+  states: Map<string, TaskState<ListedTask>>,
+): ListedTask[] {
+  const goals: ListedTask[] = [];
   const seen = new Set([task.id]);
   const queue = [...states.get(task.id)!.dependents];
   while (queue.length > 0) {
@@ -91,11 +100,12 @@ const READINESS: Record<TaskState["readiness"], string> = {
 
 /** The text itself. `tasks` is the whole list, for what it waits on and what
  * waits on it. */
-export function taskContext(task: Task, tasks: readonly Task[]): string {
+export function taskContext(task: Task, tasks: readonly ListedTask[]): string {
   const byId = new Map(tasks.map((t) => [t.id, t]));
-  const states = taskStates(byId.has(task.id) ? tasks : [...tasks, task]);
+  // By the task as given: the list can hold an older one.
+  const states = taskStates([...tasks.filter((t) => t.id !== task.id), task]);
   const state = states.get(task.id)!;
-  const brief = (t: Task) => `- [${t.status}] ${t.id}: ${t.title}`;
+  const brief = (t: ListedTask) => `- [${t.status}] ${t.id}: ${t.title}`;
 
   const readiness =
     state.readiness === "blocked"

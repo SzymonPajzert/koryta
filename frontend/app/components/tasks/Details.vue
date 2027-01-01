@@ -162,6 +162,21 @@
       </div>
     </div>
 
+    <!-- The text and the history are asked for as the task opens. -->
+    <div v-if="unread && !isWhole(task)" class="mb-3" data-task-unread>
+      <v-alert type="error" variant="tonal" density="compact">
+        {{ unread }}
+      </v-alert>
+      <v-btn class="mt-2" size="small" variant="tonal" @click="emit('read')">
+        Spróbuj ponownie
+      </v-btn>
+    </div>
+    <v-progress-linear
+      v-else-if="!isWhole(task)"
+      indeterminate
+      class="task-details__reading"
+      data-task-reading
+    />
     <p v-if="task.body" class="task-details__body text-body-2 mb-3">
       <template v-for="(part, index) in linkify(task.body)" :key="index">
         <a v-if="part.href" :href="part.href" target="_blank" rel="noopener">{{
@@ -328,18 +343,18 @@
       </li>
     </ol>
     <v-btn
-      v-if="task.log.length > history.length"
+      v-if="log.length > history.length"
       size="small"
       variant="text"
       @click="showAll = true"
     >
-      Cała historia ({{ task.log.length }})
+      Cała historia ({{ log.length }})
     </v-btn>
   </div>
 </template>
 
 <script setup lang="ts">
-import { computed, nextTick, ref, watch } from "vue";
+import { computed, nextTick, onMounted, ref, watch } from "vue";
 import { useDisplay } from "vuetify";
 import {
   mdiArrowUpThick,
@@ -369,9 +384,11 @@ import {
   dependencyChange,
   goalProgress,
   isClosed,
+  isSettled,
+  isWhole,
   taskAnchor,
+  type ListedTask,
   type PriorityChoice,
-  type Task,
   type TaskPatch,
   type TaskState,
   type TaskStatus,
@@ -385,10 +402,13 @@ import { taskContext } from "~~/shared/taskContext";
 const REPO = "https://github.com/SzymonPajzert/koryta";
 
 const props = defineProps<{
-  task: Task;
-  state: TaskState;
+  /** As listed, until its text and history are in. */
+  task: ListedTask;
+  state: TaskState<ListedTask>;
   /** Every task, for picking what this one waits on. */
-  tasks: readonly Task[];
+  tasks: readonly ListedTask[];
+  /** Why the text and the history did not come. */
+  unread?: string;
   saving?: boolean;
   /** Offer „Na mapie”: on the list, not beside the map. */
   mapButton?: boolean;
@@ -397,6 +417,8 @@ const props = defineProps<{
 }>();
 
 const emit = defineEmits<{
+  /** The task's text and history are wanted. */
+  read: [];
   update: [patch: TaskPatch];
   edit: [];
   /** Another task was clicked, to be opened instead. */
@@ -410,6 +432,11 @@ const emit = defineEmits<{
   connect: [prerequisite: string, dependent: string];
   disconnect: [prerequisite: string, dependent: string];
 }>();
+
+onMounted(() => {
+  if (!isWhole(props.task)) emit("read");
+});
+const log = computed(() => props.task.log ?? []);
 
 const isGoal = computed(() => props.task.kind === "goal");
 
@@ -454,7 +481,7 @@ const tools = computed(() => {
       title: "Edytuj",
       icon: mdiPencilOutline,
       data: "data-task-edit",
-      disabled: props.saving,
+      disabled: props.saving || !isWhole(props.task),
       run: () => emit("edit"),
     },
     {
@@ -464,6 +491,7 @@ const tools = computed(() => {
       icon: copied.value ? mdiCheck : mdiContentCopy,
       color: copied.value ? "ink-success" : undefined,
       data: "data-task-copy",
+      disabled: !isWhole(props.task),
       run: () => void copyContext(),
     },
   );
@@ -507,9 +535,16 @@ const candidates = computed(() =>
   taskChoices(props.tasks.filter((t) => t.id !== props.task.id)),
 );
 
-const blockerIds = computed(
-  () => new Set(props.state.blockers.map((t) => t.id)),
-);
+/** What it still waits on, by the task as it opened: that can be newer than
+ * its line on the list, and name a task the list does not know yet. */
+const blockerIds = computed(() => {
+  const met = new Set(props.tasks.filter(isSettled).map((t) => t.id));
+  return new Set(
+    props.task.dependsOn.filter(
+      (id) => !met.has(id) && !props.state.missing.includes(id),
+    ),
+  );
+});
 
 const waitingHint = computed(() => {
   if (isGoal.value) {
@@ -519,7 +554,7 @@ const waitingHint = computed(() => {
     if (total === 0) return "Dodaj zadania, które prowadzą do tego celu.";
     return `Zamknięte ${closed} z ${total} zadań, które do niego prowadzą.`;
   }
-  const open = props.state.blockers.length;
+  const open = blockerIds.value.size;
   if (props.task.dependsOn.length === 0) return "Nic - można zaczynać.";
   if (open === 0) return "Wszystko, na co czekało, jest zamknięte.";
   return `Jeszcze ${open} z ${props.task.dependsOn.length} otwarte.`;
@@ -594,7 +629,7 @@ const saveNote = () => {
   emit("update", { note: text });
 };
 watch(
-  () => props.task.log.at(-1)?.text,
+  () => log.value.at(-1)?.text,
   (latest) => {
     if (sent.value !== null && latest === sent.value) {
       if (note.value.trim() === sent.value) note.value = "";
@@ -609,6 +644,7 @@ const manualCopy = ref("");
 let copiedTimer: ReturnType<typeof setTimeout> | undefined;
 
 async function copyContext() {
+  if (!isWhole(props.task)) return;
   const text = taskContext(props.task, props.tasks);
   try {
     // Inside the try: on an insecure origin `navigator.clipboard` is
@@ -632,7 +668,7 @@ async function copyContext() {
 const showAll = ref(false);
 /** Newest first; the last ten unless asked for the rest. */
 const history = computed(() => {
-  const newest = [...props.task.log].reverse();
+  const newest = [...log.value].reverse();
   return showAll.value ? newest : newest.slice(0, 10);
 });
 
@@ -731,6 +767,12 @@ const actions = computed(() => {
 .task-details__permalink {
   color: inherit;
   text-decoration: underline dotted;
+}
+
+/* What follows the text waits for it, rather than be pushed down by it. Over
+ * Vuetify's own `!important` on `d-flex`. */
+.task-details__reading ~ * {
+  display: none !important;
 }
 
 .task-details__body {

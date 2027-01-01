@@ -11,9 +11,9 @@ import {
 import type { RowTone } from "~/composables/rowTone";
 import {
   isClosed,
+  type ListedTask,
   type MergeState,
   type PriorityChoice,
-  type Task,
   type TaskKind,
   type TaskPriority,
   type TaskSection,
@@ -86,8 +86,8 @@ export type TaskPriorityBadge = {
 
 /** What a task's priority says on a row or a card, or null for normal. */
 export function taskPriorityBadge(
-  task: Task,
-  state: Pick<TaskState, "priority" | "priorityFrom">,
+  task: ListedTask,
+  state: Pick<TaskState<ListedTask>, "priority" | "priorityFrom">,
 ): TaskPriorityBadge | null {
   const level = state.priority;
   if (!level) return null;
@@ -187,7 +187,7 @@ export const mergeStateConfig: Record<
 
 /** A merge's title without the „Merge <branch>:” its branch already says,
  * for a line that shows the branch beside it. Other titles stay whole. */
-export function mergeTitle(task: Task): string {
+export function mergeTitle(task: ListedTask): string {
   const branch = task.branches[0];
   if (task.kind !== "merge" || !branch) return task.title;
   const escaped = branch.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -204,7 +204,7 @@ export function mergeTitle(task: Task): string {
 /** Tasks to pick from in a field, as its items. Closed ones stay pickable -
  * a dependency on something done is a record of the order things happened
  * in - but after the open ones. */
-export const taskChoices = (tasks: readonly Task[]) =>
+export const taskChoices = (tasks: readonly ListedTask[]) =>
   [...tasks]
     .sort((a, b) => Number(isClosed(a)) - Number(isClosed(b)))
     .map((t) => ({ id: t.id, title: t.title }));

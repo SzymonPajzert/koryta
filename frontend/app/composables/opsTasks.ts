@@ -3,8 +3,11 @@ import { authRequest } from "~/composables/auth";
 import {
   compareTasks,
   dependencyProblem,
+  isWhole,
+  searchWords,
   taskSection,
   taskStates,
+  type ListedTask,
   type Task,
   type TaskCreate,
   type TaskPatch,
@@ -21,9 +24,13 @@ function reason(error: unknown): string {
 /** The owner's task list for /admin/zadania: the tasks, what each waits on,
  * the page's lists, and the writes. Every write shows what the server wrote
  * back rather than what was asked for, so a refused dependency (a loop, say)
- * never shows as drawn. */
+ * never shows as drawn.
+ *
+ * The list comes without the tasks' texts and histories, four fifths of its
+ * weight: `read` fetches them for a task being opened, and `loadWords` the
+ * words of every text for the search. */
 export function useOpsTasks() {
-  const tasks = ref<Task[]>([]);
+  const tasks = ref<ListedTask[]>([]);
   const pending = ref(true);
   const loadError = ref("");
   const saving = ref<Record<string, boolean>>({});
@@ -39,7 +46,7 @@ export function useOpsTasks() {
   const byId = computed(() => new Map(tasks.value.map((t) => [t.id, t])));
 
   const sections = computed(() => {
-    const lists: Record<TaskSection, Task[]> = {
+    const lists: Record<TaskSection, ListedTask[]> = {
       goals: [],
       mine: [],
       agents: [],
@@ -66,7 +73,7 @@ export function useOpsTasks() {
     pending.value = true;
     loadError.value = "";
     try {
-      const answer = await authRequest<{ tasks: Task[] }>(
+      const answer = await authRequest<{ tasks: ListedTask[] }>(
         "/api/ops/tasks/list",
         { method: "GET" },
       );
@@ -77,6 +84,75 @@ export function useOpsTasks() {
       pending.value = false;
     }
   }
+
+  // ---- a task opened ----
+
+  const fetched = ref<Record<string, Task>>({});
+  /** Why a task opened has no text, by its id; "" while it is asked again. */
+  const unread = ref<Record<string, string>>({});
+  const reading = new Set<string>();
+
+  /** A task with its text and history, once they are in. Kept beside the
+   * list: it may be newer than the line opened, which stays where it is. */
+  const whole = (id: string): Task | undefined => {
+    const listed = byId.value.get(id);
+    return listed && isWhole(listed) ? listed : fetched.value[id];
+  };
+
+  async function read(id: string) {
+    if (reading.has(id)) return;
+    reading.add(id);
+    unread.value[id] = "";
+    try {
+      const { task } = await authRequest<{ task: Task }>(
+        "/api/ops/tasks/read",
+        { method: "GET", query: { id }, timeout: 20_000 },
+      );
+      fetched.value[id] = task;
+    } catch (error) {
+      unread.value[id] = `Nie udało się wczytać zadania: ${reason(error)}`;
+    } finally {
+      reading.delete(id);
+    }
+  }
+
+  // ---- the search ----
+
+  const words = ref<Record<string, string> | null>(null);
+  const wordsPending = ref(false);
+
+  /** Asked for as somebody starts to search, and once. */
+  async function loadWords() {
+    if (words.value || wordsPending.value) return;
+    wordsPending.value = true;
+    try {
+      const answer = await authRequest<{ words: Record<string, string> }>(
+        "/api/ops/tasks/words",
+        { method: "GET", timeout: 20_000 },
+      );
+      words.value = answer.words;
+    } catch (error) {
+      fail(`Nie udało się wczytać treści zadań: ${reason(error)}`);
+    } finally {
+      wordsPending.value = false;
+    }
+  }
+
+  /** What the search looks for a word in, by task: its id, title, branches,
+   * tags and text, which a task changed here came back with. */
+  const searchable = computed(
+    () =>
+      new Map(
+        tasks.value.map((task) => {
+          const { id, title, body, branches, tags } = task;
+          const own = [id, title, body ?? "", ...branches, ...tags].join(" ");
+          const text = body === undefined ? words.value?.[id] : "";
+          return [id, `${searchWords(own)} ${text ?? ""}`];
+        }),
+      ),
+  );
+
+  // ---- the writes ----
 
   const put = (task: Task) => {
     const index = tasks.value.findIndex((t) => t.id === task.id);
@@ -146,6 +222,12 @@ export function useOpsTasks() {
     sections,
     pending,
     loadError,
+    whole,
+    unread,
+    read,
+    searchable,
+    wordsPending,
+    loadWords,
     saving,
     snackbar,
     snackbarText,

@@ -1,3 +1,4 @@
+import type { Page } from "@playwright/test";
 import { test, expect } from "./test";
 import { logIn, USERS } from "../e2e/helpers/auth";
 import { freezeClock } from "./clock";
@@ -13,22 +14,39 @@ import { expectFitsThePhone } from "./phoneWidth";
  * and the map focused on one task.
  *
  * The tasks live in their own database, which the seed leaves empty, so the
- * list is answered from ./fixtures/opsTasks.ts. The page is rendered in the
- * browser only (`ssr: false` on /admin/**), which is what lets a route handler
- * answer it. The seeded admin carries the `owner` claim the page asks for. */
+ * list, and the text and history of a task that is opened, are answered from
+ * ./fixtures/opsTasks.ts. The page is rendered in the browser only
+ * (`ssr: false` on /admin/**), which is what lets a route handler answer it.
+ * The seeded admin carries the `owner` claim the page asks for. */
 
 const ZADANIA = { tag: pageTag("admin/zadania") };
 
 test.beforeEach(async ({ page }) => {
   await freezeClock(page);
-  // Only a GET is answered, as by the real route: a page asking any other
-  // way would get Nuxt's 404 in production, and must not pass here.
-  await page.route("**/api/ops/tasks/list**", (route) =>
-    route.request().method() === "GET"
-      ? route.fulfill({ json: { tasks: opsTasks } })
-      : route.fulfill({ status: 404, json: { message: "Page not found" } }),
-  );
+  await page.route("**/api/ops/tasks/**", (route) => {
+    const url = new URL(route.request().url());
+    const answers: Record<string, unknown> = {
+      "/api/ops/tasks/list": {
+        tasks: opsTasks.map(({ body: _body, log: _log, ...listed }) => listed),
+      },
+      "/api/ops/tasks/read": {
+        task: opsTasks.find((task) => task.id === url.searchParams.get("id")),
+      },
+    };
+    const answer = answers[url.pathname];
+    // Only a GET is answered, as by the real routes: a page asking any other
+    // way would get Nuxt's 404 in production, and must not pass here.
+    return answer && route.request().method() === "GET"
+      ? route.fulfill({ json: answer })
+      : route.fulfill({ status: 404, json: { message: "Page not found" } });
+  });
 });
+
+/** The texts and histories of the open tasks are in. */
+const textsAreIn = async (page: Page) => {
+  await expect(page.locator("[data-task-details]").first()).toBeVisible();
+  await expect(page.locator("[data-task-reading]")).toHaveCount(0);
+};
 
 test("zadania", ZADANIA, async ({ page }, testInfo) => {
   test.setTimeout(120_000);
@@ -63,7 +81,9 @@ test("zadania", ZADANIA, async ({ page }, testInfo) => {
   const own = upload.locator("[data-task-actions] [data-task-priority-menu]");
   await expect(own).toHaveText("Pilne");
   await expect(own).toHaveAttribute("title", /ustawił agent/);
+  await expect(upload).toContainText("Plik sprawdzony, 5 spółek.");
 
+  await textsAreIn(page);
   await readyForFullPage(page);
   await expect(page).toHaveScreenshot("zadania.png", { fullPage: true });
 
@@ -106,6 +126,7 @@ test("zadania-rodzaje", ZADANIA, async ({ page }, testInfo) => {
     "Wynikają z niej 2 zadania, zamknięte 1.",
   );
 
+  await textsAreIn(page);
   await readyForFullPage(page);
   await expect(page).toHaveScreenshot("zadania-rodzaje.png", {
     fullPage: true,
@@ -131,15 +152,19 @@ test("zadania-na-mapie", ZADANIA, async ({ page }, testInfo) => {
   await expect(
     page.locator('[data-task-panel] [data-task-details="decyzja-widocznosc"]'),
   ).toBeVisible();
-  const map = await page.locator("[data-task-map]").boundingBox();
-  const box = await card.boundingBox();
-  expect(
-    Math.abs(box!.x + box!.width / 2 - (map!.x + map!.width / 2)),
-  ).toBeLessThan(2);
-  expect(
-    Math.abs(box!.y + box!.height / 2 - (map!.y + map!.height / 2)),
-  ).toBeLessThan(2);
+  // The map moves to the card a few frames after it is drawn.
+  await expect(async () => {
+    const map = (await page.locator("[data-task-map]").boundingBox())!;
+    const box = (await card.boundingBox())!;
+    expect(
+      Math.abs(box.x + box.width / 2 - (map.x + map.width / 2)),
+    ).toBeLessThan(2);
+    expect(
+      Math.abs(box.y + box.height / 2 - (map.y + map.height / 2)),
+    ).toBeLessThan(2);
+  }).toPass({ timeout: 10_000 });
 
+  await textsAreIn(page);
   await readyForFullPage(page);
   await expect(page).toHaveScreenshot("zadania-na-mapie.png", {
     fullPage: true,
@@ -169,6 +194,7 @@ test("zadania-mapa", ZADANIA, async ({ page }, testInfo) => {
     page.locator('[data-task-panel] [data-task-details="deploy-indeksow"]'),
   ).toBeVisible();
 
+  await textsAreIn(page);
   await readyForFullPage(page);
   await expect(page).toHaveScreenshot("zadania-mapa.png", { fullPage: true });
 

@@ -249,6 +249,7 @@ import {
 } from "~/utils/taskStyle";
 import {
   taskEditPatch,
+  type ListedTask,
   type PriorityChoice,
   type Task,
   type TaskCreate,
@@ -263,7 +264,7 @@ import {
 const props = defineProps<{
   /** The task being changed; none to add one. */
   task?: Task | null;
-  tasks: readonly Task[];
+  tasks: readonly ListedTask[];
   /** Resolves true once saved, so the dialog knows to close. */
   submit: (value: TaskCreate | TaskPatch) => Promise<boolean>;
 }>();
