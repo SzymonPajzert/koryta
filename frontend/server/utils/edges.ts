@@ -374,6 +374,7 @@ export type EdgeRelation = "conflict" | "same" | "enriches";
  * out of PKW's files, and what it still sends where the files do not say (see
  * the `election` entry above) - so it is what nearly every stored local
  * candidacy says. */
+// TODO remove it from the codebase once we have all the offices
 export const UNNAMED_LOCAL_OFFICE = "Samorząd";
 
 /** The offices a local election fills - everything in `electionPositions`
