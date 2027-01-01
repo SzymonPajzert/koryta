@@ -103,6 +103,8 @@
           v-model="pickedLabel"
           :items="labels"
           label="Etykieta"
+          placeholder="wybierz lub wpisz"
+          persistent-placeholder
           density="compact"
           variant="outlined"
           hide-details

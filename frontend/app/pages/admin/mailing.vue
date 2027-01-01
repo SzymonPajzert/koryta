@@ -40,10 +40,9 @@
       </v-btn>
     </div>
 
-    <v-row>
-      <v-col cols="12" md="6">
-        <v-card rounded="lg" class="mb-4">
-          <v-card-title>Treść</v-card-title>
+    <AdminEditorPanes class="mb-8">
+      <template #form>
+        <v-card rounded="lg">
           <v-card-text>
             <v-text-field
               v-model="form.subject"
@@ -96,37 +95,11 @@
               data-campaign-stats
             />
           </v-card-text>
-          <v-card-actions class="px-4 pb-4 flex-wrap ga-2">
-            <v-btn
-              color="ink-sage"
-              variant="flat"
-              :loading="busy === 'save'"
-              :disabled="busy !== null || (!dirty && !!selectedId)"
-              data-campaign-save
-              @click="saveDraft"
-            >
-              {{ selectedId ? "Zapisz zmiany" : "Zapisz szkic" }}
-            </v-btn>
-            <v-btn
-              variant="tonal"
-              :prepend-icon="mdiEmailCheckOutline"
-              :loading="busy === 'test'"
-              :disabled="busy !== null"
-              data-campaign-test
-              @click="test"
-            >
-              Wyślij test do mnie
-            </v-btn>
-            <span v-if="dirty" class="text-caption text-medium-emphasis">
-              Niezapisane zmiany
-            </span>
-          </v-card-actions>
         </v-card>
-      </v-col>
+      </template>
 
-      <v-col cols="12" md="6">
-        <v-card rounded="lg" class="mb-4">
-          <v-card-title>Podgląd</v-card-title>
+      <template #preview>
+        <v-card rounded="lg">
           <v-card-text>
             <v-select
               v-model="previewUid"
@@ -151,8 +124,8 @@
               mandatory
               class="mb-2"
             >
-              <v-btn value="html">Wiadomość</v-btn>
-              <v-btn value="text">Sam tekst</v-btn>
+              <v-btn value="html" class="text-none">Wiadomość</v-btn>
+              <v-btn value="text" class="text-none">Sam tekst</v-btn>
             </v-btn-toggle>
             <v-alert
               v-if="preview.error"
@@ -187,8 +160,34 @@
             </div>
           </v-card-text>
         </v-card>
-      </v-col>
-    </v-row>
+      </template>
+
+      <div class="d-flex align-center flex-wrap ga-2 mt-4">
+        <v-btn
+          color="ink-sage"
+          variant="flat"
+          :loading="busy === 'save'"
+          :disabled="busy !== null || (!dirty && !!selectedId)"
+          data-campaign-save
+          @click="saveDraft"
+        >
+          {{ selectedId ? "Zapisz zmiany" : "Zapisz szkic" }}
+        </v-btn>
+        <v-btn
+          variant="tonal"
+          :prepend-icon="mdiEmailCheckOutline"
+          :loading="busy === 'test'"
+          :disabled="busy !== null"
+          data-campaign-test
+          @click="test"
+        >
+          Wyślij test do mnie
+        </v-btn>
+        <span v-if="dirty" class="text-caption text-medium-emphasis">
+          Niezapisane zmiany
+        </span>
+      </div>
+    </AdminEditorPanes>
 
     <v-card rounded="lg" class="mb-4">
       <v-card-title>Odbiorcy</v-card-title>

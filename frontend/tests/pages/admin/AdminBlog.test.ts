@@ -211,36 +211,29 @@ describe("/admin/blog", () => {
     );
   });
 
-  it("shows the form and the preview one at a time on a narrow screen", async () => {
-    const width = window.innerWidth;
-    window.innerWidth = 375;
-    window.dispatchEvent(new Event("resize"));
-    try {
-      const wrapper = await mountPage();
-      const column = (selector: string) =>
-        wrapper.get(selector).element.closest("[class*=v-col]") as HTMLElement;
-      const panes = wrapper.get("[data-blog-panes]");
-      expect(panes.findAll("button").map((b) => b.text())).toEqual([
-        "Edycja",
-        "Podgląd",
-      ]);
-      expect(column("[data-blog-preview]").style.display).toBe("none");
-
-      await panes.findAll("button")[1]!.trigger("click");
-      await flushPromises();
-      expect(column("[data-blog-preview]").style.display).toBe("");
-      expect(column("textarea").style.display).toBe("none");
-    } finally {
-      window.innerWidth = width;
-      window.dispatchEvent(new Event("resize"));
-    }
-  });
-
-  it("puts the form beside the preview on a wide screen", async () => {
+  it("shows the form or the preview, and the buttons under either", async () => {
     const wrapper = await mountPage();
-    expect(wrapper.find("[data-blog-panes]").exists()).toBe(false);
-    expect(wrapper.text()).toContain("Edycja");
-    expect(wrapper.text()).toContain("Podgląd");
+    const shown = () =>
+      ["form", "preview"].filter(
+        (pane) =>
+          wrapper.get<HTMLElement>(`[data-editor-${pane}]`).element.style
+            .display !== "none",
+      );
+    const [form, preview] = wrapper.findAll("[data-editor-panes] button");
+    expect([form!.text(), preview!.text()]).toEqual(["Edycja", "Podgląd"]);
+    expect(shown()).toEqual(["form"]);
+
+    await preview!.trigger("click");
+    await flushPromises();
+    expect(shown()).toEqual(["preview"]);
+    expect(
+      wrapper.find("[data-editor-preview] [data-blog-preview]").exists(),
+    ).toBe(true);
+    for (const pane of ["form", "preview"]) {
+      expect(
+        wrapper.find(`[data-editor-${pane}] [data-blog-save]`).exists(),
+      ).toBe(false);
+    }
   });
 
   it("draws the post's group in the preview from what the panel read", async () => {

@@ -237,7 +237,8 @@ test("leaves the group to the editor, which shows who is waiting", async ({
     page.locator(`[data-group-member="${id("Draft")}"]`),
   ).toContainText("szkic strony");
   // The preview draws the panel's group.
-  await expect(
-    page.locator("[data-blog-preview]").getByTestId("blog-group-row"),
-  ).toContainText(name("Tied"));
+  await page.getByRole("button", { name: "Podgląd", exact: true }).click();
+  const row = page.locator("[data-blog-preview]").getByTestId("blog-group-row");
+  await expect(row).toBeVisible();
+  await expect(row).toContainText(name("Tied"));
 });
