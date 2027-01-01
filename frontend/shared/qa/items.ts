@@ -267,6 +267,7 @@ export { default as rewizje_jedna_strona } from "./items/rewizje-jedna-strona";
 export { default as rewizje_kolejka_wedlug_wpisu } from "./items/rewizje-kolejka-wedlug-wpisu";
 export { default as rewizje_w_panelu_tym_samym_przyciskiem } from "./items/rewizje-w-panelu-tym-samym-przyciskiem";
 export { default as rozbicie_wyniku_w_tabeli } from "./items/rozbicie-wyniku-w-tabeli";
+export { default as rozszerzenie_fakty_bez_zapisu } from "./items/rozszerzenie-fakty-bez-zapisu";
 export { default as rozszerzenie_link_do_procesu } from "./items/rozszerzenie-link-do-procesu";
 export { default as sama_rada_spoleczna_ponizej_progu_kolejki } from "./items/sama-rada-spoleczna-ponizej-progu-kolejki";
 export { default as scalanie_duplikatow_osob } from "./items/scalanie-duplikatow-osob";
