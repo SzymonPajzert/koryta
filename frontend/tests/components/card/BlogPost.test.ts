@@ -25,18 +25,21 @@ describe("CardBlogPost", () => {
     const title = (await mount()).find("h3");
 
     expect(title.text()).toBe("Rady nadzorcze szpitali powiatowych");
-    expect(title.attributes("id")).toBe("blog-insert-rady-szpitali-title");
+    expect(title.attributes("id")).toBe("blog-card-rady-szpitali-title");
   });
 
-  it("links to the post, named by the flag and the title alone", async () => {
-    const link = (await mount()).find("a");
+  it("links to the post, named by the title alone", async () => {
+    const wrapper = await mount();
+    const link = wrapper.find("a");
 
-    expect(link.attributes("href")).toBe("/blog/rady-szpitali");
+    expect(wrapper.findComponent({ name: "VCard" }).props("to")).toBe(
+      "/blog/rady-szpitali",
+    );
     expect(link.attributes("aria-labelledby")).toBe(
-      "blog-insert-rady-szpitali-kicker blog-insert-rady-szpitali-title",
+      "blog-card-rady-szpitali-title",
     );
     expect(link.attributes("aria-describedby")).toBe(
-      "blog-insert-rady-szpitali-when blog-insert-rady-szpitali-lead blog-insert-rady-szpitali-authors",
+      "blog-card-rady-szpitali-lead blog-card-rady-szpitali-meta",
     );
   });
 
@@ -51,24 +54,32 @@ describe("CardBlogPost", () => {
 
   it("states no reading time where the post has none", async () => {
     const when = (await mount({ readingMinutes: null })).find(
-      "#blog-insert-rady-szpitali-when",
+      ".blog-card__when",
     );
 
     expect(when.text()).toBe("24 października 2026");
   });
 
-  it("is the text-only insert without a picture", async () => {
+  it("is the text-only card without a picture", async () => {
     const wrapper = await mount();
 
     expect(wrapper.find("figure").exists()).toBe(false);
-    expect(wrapper.find("a").classes()).toContain("blog-insert--text-only");
+    expect(wrapper.find("a").classes()).toContain("blog-card--text-only");
   });
 
   it("frames the picture when the post names one", async () => {
     const wrapper = await mount({ image: "/social-card.png" });
 
     expect(wrapper.find("figure").exists()).toBe(true);
-    expect(wrapper.find("a").classes()).not.toContain("blog-insert--text-only");
+    expect(wrapper.find("a").classes()).not.toContain("blog-card--text-only");
+  });
+
+  it("is the text-only card once its picture fails to load", async () => {
+    const wrapper = await mount({ image: "/blog/nie-ma.png" });
+    await wrapper.find("img").trigger("error");
+
+    expect(wrapper.find("figure").exists()).toBe(false);
+    expect(wrapper.find("a").classes()).toContain("blog-card--text-only");
   });
 
   it("names two authors and shortens three", async () => {

@@ -7,6 +7,21 @@ import type { BlogPostSummary } from "../../../shared/blog";
 import { warsawDate } from "../../../shared/dates";
 import { NOW } from "../clock";
 
+/** A chart for a post's picture, of a link preview's size. Drawn here, and
+ * without text, which each machine would set in a font of its own. */
+const chart = `data:image/svg+xml,${encodeURIComponent(
+  `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630">
+    <rect width="1200" height="630" fill="#f5faf3" />
+    <rect y="614" width="1200" height="16" fill="#a8c79f" />
+    ${[90, 130, 120, 190, 240, 220, 300, 330, 400, 450]
+      .map(
+        (height, i) =>
+          `<rect x="${80 + i * 106}" y="${560 - height}" width="76" height="${height}" fill="${i < 7 ? "#a8c79f" : "#46673c"}" />`,
+      )
+      .join("")}
+  </svg>`,
+)}`;
+
 /** What /api/blog answers the home page's „Co nowego”: a post with a picture
  * and one without.
  *
@@ -21,7 +36,7 @@ export const feedPosts: BlogPostSummary[] = [
       "Policzyliśmy radnych, którzy pracują w spółkach należących do gmin, w których zasiadają, i sprawdziliśmy, z jakich są komitetów.",
     date: "2026-08-20",
     authors: ["Zespół Koryta.pl"],
-    image: "/social-card.png",
+    image: chart,
     draft: false,
     readingMinutes: 6,
   },
