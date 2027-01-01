@@ -10,19 +10,40 @@ export function withHttpScheme(url: string): string {
   return /^https?:\/\//i.test(url) ? url : `https://${url}`;
 }
 
+/** Query parameters that say how a reader came to a page, never which page it
+ * is: of campaigns, adverts and social networks, of the readership counters of
+ * Google and Marfeel, and of the newsletters of Onet (`tpcc`, `smclient`) and
+ * Agora (`NLID`, `disableRedirects`). */
+const TRACKING =
+  /^(utm_\w+|fbclid|gclid|gbraid|wbraid|msclkid|_ga|_gl|mrfcid|tpcc|smclient|NLID|disableRedirects)=/;
+
+/** The address without the query parameters that `dropped` matches. */
+function withoutParameters(address: string, dropped: RegExp): string {
+  const start = address.indexOf("?");
+  if (start < 0) return address;
+  const page = address.slice(0, start);
+  const kept = address
+    .slice(start + 1)
+    .split("&")
+    .filter((part) => part !== "" && !dropped.test(part));
+  return kept.length > 0 ? `${page}?${kept.join("&")}` : page;
+}
+
 /** A url reduced to what identifies the page, for comparing two of them.
  *
  * The same article reaches the database written several ways: the crawler
  * stores `https://www.example.pl/a/`, while the extraction pipeline stores
  * `example.pl/a` with no scheme at all. Compared as strings those are three
  * different articles, which is why not one of the 269 extracted facts managed
- * to link itself to an article node.
+ * to link itself to an article node. A query compares strings too: it asks for
+ * `addressSpellings`.
  *
  * Mirrors `NormalizedParse.parse` in `data/pipelines/src/entities/util.py`, the
  * rule the scrapers already normalise by: supply the missing scheme, lowercase
- * the host, drop a leading `www.` and a trailing slash. The query string is
- * kept — for most Polish news sites it is tracking noise, but for some it is
- * the article id, and dropping it would merge different pages.
+ * the host, drop a leading `www.` and a trailing slash. Here the parameters
+ * known to be tracking go as well. The rest of the query string is kept: for
+ * some Polish news sites it is the article id, and dropping it would merge
+ * different pages.
  *
  * The fragment goes, as it does from what the extension captures: it is never
  * sent to the server, so it points into a page rather than fetching another -
@@ -44,7 +65,27 @@ export function normalizeUrl(url: string): string {
 
   const host = parsed.hostname.toLowerCase().replace(/^www\./, "");
   const path = parsed.pathname.replace(/\/$/, "");
-  return `${host}${path}${parsed.search}`;
+  return withoutParameters(`${host}${path}${parsed.search}`, TRACKING);
+}
+
+/** The ways an address may be stored that `normalizeUrl` reads as this one: as
+ * given, and with or without a scheme, `www.` and a trailing slash. For a
+ * query, whose `in` takes 30 values. It cannot name a stored address that
+ * carries tracking of its own. */
+export function addressSpellings(url: string): string[] {
+  const normalized = normalizeUrl(url);
+  const end = normalized.search(/\?|$/);
+  const page = normalized.slice(0, end);
+  const query = normalized.slice(end);
+  const spellings = new Set([url]);
+  for (const scheme of ["", "https://", "http://"]) {
+    for (const www of ["", "www."]) {
+      for (const slash of ["", "/"]) {
+        spellings.add(`${scheme}${www}${page}${slash}${query}`);
+      }
+    }
+  }
+  return [...spellings].filter((one) => normalizeUrl(one) === normalized);
 }
 
 /** `normalizeUrl`, with a numeric `page` parameter set aside.
@@ -57,16 +98,8 @@ export function normalizeUrl(url: string): string {
  * CMS uses the name, but a site may still number its pages that way, so this
  * is only half of the test: `/api/nodes/[id]/mentions` asks for the same title
  * too. Not a rule for matching an article when it is stored - that is
- * `normalizeUrl`'s, which the pipelines share.
+ * `normalizeUrl`'s.
  */
 export function normalizeUrlIgnoringPage(url: string): string {
-  const normalized = normalizeUrl(url);
-  const start = normalized.indexOf("?");
-  if (start < 0) return normalized;
-  const kept = normalized
-    .slice(start + 1)
-    .split("&")
-    .filter((part) => !/^page=\d+$/.test(part));
-  const address = normalized.slice(0, start);
-  return kept.length > 0 ? `${address}?${kept.join("&")}` : address;
+  return withoutParameters(normalizeUrl(url), /^page=\d+$/);
 }
