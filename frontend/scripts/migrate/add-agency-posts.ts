@@ -11,6 +11,7 @@ import { parseArticleDate } from "../../server/utils/articles";
 import { recordAudit } from "../../server/utils/audit";
 import { edgeDocumentId } from "../../server/utils/edges";
 import { createRevisionTransaction } from "../../server/utils/revisions";
+import { isValidRegon } from "../../shared/identifiers";
 import { pageIsPublic, type Edge } from "../../shared/model";
 import { normalizeUrl } from "../../shared/url";
 import {
@@ -76,6 +77,11 @@ const officeSchema = z.object({
   aliases: z.array(z.string().min(1)),
   /** The page of what it is a part of, where that has one. */
   owner: z.string().min(1).optional(),
+  /** Which office it is, whatever it is called: the post dialog looks an
+   * urząd up by this number. */
+  regon: z.string().refine(isValidRegon, "a REGON").optional(),
+  /** The page of the region it is seated in. */
+  region: z.string().min(1).optional(),
 });
 
 const articleSchema = z.object({
@@ -273,25 +279,38 @@ async function openOffice(run: Run, id: string): Promise<string | null> {
   }
   const office = list.offices.find((one) => one.id === id);
   if (!office) return `no page ${id}`;
-  const { name, aliases, owner } = office;
-  const named = await db.collection("nodes").where("name", "==", name).get();
-  const twin = named.docs.find((doc) => doc.data().type === "place");
+  const { name, aliases, owner, regon, region } = office;
+  const nodes = db.collection("nodes");
+  const alike = [nodes.where("name", "==", name)];
+  if (regon) alike.push(nodes.where("regonNumber", "==", regon));
+  const found = await Promise.all(alike.map((query) => query.get()));
+  const twin = found
+    .flatMap(({ docs }) => docs)
+    .find((doc) => doc.data().type === "place");
   if (twin) return `${name} has a page: ${twin.id}`;
   const above = owner ? await openOffice(run, owner) : null;
   if (above) return above;
+  if (region) {
+    const seat = (await nodeRef(db, region).get()).data();
+    if (seat?.type !== "region") return `no region ${region}`;
+  }
 
   const { batch, commit } = recording(db);
   const fields = {
     type: "place",
     name,
     ...(aliases.length > 0 ? { aliases } : {}),
+    ...(regon ? { regonNumber: regon } : {}),
     isPublic: true,
     isPublicSource: "manual",
     nameSource: "manual",
   };
   createRevisionTransaction(db, batch, AUTHOR, nodeRef(db, id), fields, LIVE);
-  if (owner) {
-    const link = { source: owner, target: id, type: "owns" } as const;
+  const links = [
+    ...(owner ? [{ source: owner, target: id, type: "owns" as const }] : []),
+    ...(region ? [{ source: region, target: id, type: "seat" as const }] : []),
+  ];
+  for (const link of links) {
     const linkRef = edgeRef(db, edgeDocumentId(link));
     createRevisionTransaction(db, batch, AUTHOR, linkRef, link, LIVE);
   }

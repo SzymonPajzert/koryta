@@ -109,6 +109,8 @@ const person = (id: string, name: string, own: Doc = {}) =>
 const PRESS = "https://gazeta.example/nowy-dyrektor";
 const STAFF = "https://agencja.example/kierownictwo";
 
+const HALLS_REGON = "000000017";
+
 const post = (own: Doc = {}) => ({
   office: "north",
   role: "dyrektor",
@@ -125,6 +127,8 @@ const EWA = {
   posts: [post({ role: "zastępca dyrektora", start_date: undefined })],
 };
 
+const AT_HALL = { ...JAN, posts: [post({ office: "hall" })] };
+
 const listOf = (...rows: unknown[]) => ({
   offices: [
     { id: "agency", name: "Agencja Zmyślona", aliases: [], owner: "ministry" },
@@ -135,6 +139,13 @@ const listOf = (...rows: unknown[]) => ({
       owner: "agency",
     },
     { id: "south", name: "Fundusz Zmyślony", aliases: [] },
+    {
+      id: "hall",
+      name: "Urząd Gminy Zmyślona",
+      aliases: [],
+      regon: HALLS_REGON,
+      region: "gmina",
+    },
   ],
   articles: [
     { url: PRESS, name: "Agencja ma nowego dyrektora", date: "2024-03-12" },
@@ -205,6 +216,7 @@ beforeEach(() => {
     name: "Ministerstwo Zmyślone",
     published: true,
   });
+  stored.set("nodes/gmina", { type: "region", name: "Zmyślona" });
   person("jan", "Jan Przykładowy");
   person("ewa", "Ewa Zmyślona", { published: false });
 });
@@ -265,6 +277,45 @@ describe("add-agency-posts", () => {
     expect([...stored.values()].some(({ type }) => type === "owns")).toBe(
       false,
     );
+  });
+
+  it("gives an office its REGON and its region", async () => {
+    await migrate(listOf(AT_HALL), "--commit");
+
+    expect(stored.get("nodes/hall")).toMatchObject({
+      regonNumber: HALLS_REGON,
+      published: true,
+    });
+    expect(edge("edge_gmina_hall_seat")).toMatchObject({
+      source: "gmina",
+      target: "hall",
+      type: "seat",
+      published: true,
+    });
+  });
+
+  it.each([
+    [
+      "has a page under another name",
+      () =>
+        stored.set("nodes/proposed", {
+          type: "place",
+          name: "Gmina Zmyślona, urząd",
+          regonNumber: HALLS_REGON,
+        }),
+      "has a page: proposed",
+    ],
+    [
+      "is in no region of the site",
+      () => stored.delete("nodes/gmina"),
+      "no region gmina",
+    ],
+  ])("makes no office that %s", async (_what, arrange, why) => {
+    arrange();
+    const before = new Map(stored);
+
+    expect(await migrate(listOf(AT_HALL), "--commit")).toContain(why);
+    expect(stored).toEqual(before);
   });
 
   it("files the post as one entered by hand, and its going up", async () => {
@@ -448,6 +499,16 @@ describe("add-agency-posts", () => {
       "a source that is no article of it",
       listOf({ ...JAN, posts: [post({ sources: ["https://b.example"] })] }),
       "Row 1: https://b.example is no article",
+    ],
+    [
+      "a slip in a REGON",
+      {
+        ...listOf(JAN),
+        offices: [
+          { id: "hall", name: "Urząd", aliases: [], regon: "000000018" },
+        ],
+      },
+      "offices.0.regon: a REGON",
     ],
   ])("refuses a list with %s", async (_what, list, message) => {
     await expect(migrate(list)).rejects.toThrow(message);
