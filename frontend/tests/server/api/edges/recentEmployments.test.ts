@@ -250,6 +250,32 @@ describe("api/edges/recentEmployments", () => {
     expect((await call()).employments).toEqual([]);
   });
 
+  it("leaves out a seat on a body that pays nobody, and keeps the jobs beside it", async () => {
+    nodes.szpital = {
+      name: "Szpital Powiatowy",
+      type: "place",
+      published: true,
+      supervisoryBody: "rada-spoleczna",
+    };
+    edges.seat = employment({ target: "szpital", name: "Rada Nadzorcza" });
+    edges.director = employment({ target: "szpital", name: "Dyrektor" });
+
+    expect((await call()).employments.map((e) => e.id)).toEqual(["director"]);
+  });
+
+  it("leaves out every post where the statute pays nobody", async () => {
+    nodes.stowarzyszenie = {
+      name: "Stowarzyszenie Gmin",
+      type: "place",
+      published: true,
+      paidSeats: false,
+    };
+    edges.board = employment({ target: "stowarzyszenie", name: "Zarząd" });
+    edges.paid = employment({ start_date: "2020-01-01" });
+
+    expect((await call()).employments.map((e) => e.id)).toEqual(["paid"]);
+  });
+
   it("leaves out an edge that does not run from a person to a place", async () => {
     // A mislabelled row has nowhere to send a click.
     edges.backwards = employment({ source: "orlen", target: "anna" });
