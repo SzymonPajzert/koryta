@@ -63,6 +63,7 @@ export { default as extraction_matched_person } from "./items/extraction-matched
 export { default as fakt_do_notatki } from "./items/fakt-do-notatki";
 export { default as fakt_do_powiazania_na_stronie_osoby } from "./items/fakt-do-powiazania-na-stronie-osoby";
 export { default as fakt_na_powiazanie } from "./items/fakt-na-powiazanie";
+export { default as fakty_na_stronie_artykulu } from "./items/fakty-na-stronie-artykulu";
 export { default as fakty_po_odswiezeniu_strony } from "./items/fakty-po-odswiezeniu-strony";
 export { default as fakty_potwierdzone_na_gorze } from "./items/fakty-potwierdzone-na-gorze";
 export { default as fakty_rozwijane } from "./items/fakty-rozwijane";
