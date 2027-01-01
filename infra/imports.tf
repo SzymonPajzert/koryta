@@ -103,3 +103,20 @@ import {
   to = google_secret_manager_secret.rejestr_io_key
   id = "projects/koryta-pl/secrets/rejestr-io-key"
 }
+
+# --- Storage ---
+
+import {
+  to = google_storage_bucket.crawled
+  id = "koryta-pl/koryta-pl-crawled"
+}
+
+import {
+  to = google_storage_bucket.compressed
+  id = "koryta-pl/koryta-pl-compressed"
+}
+
+import {
+  to = google_storage_bucket.sharedcache
+  id = "koryta-pl/koryta-pl-sharedcache"
+}
