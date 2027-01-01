@@ -120,3 +120,65 @@ import {
   to = google_storage_bucket.sharedcache
   id = "koryta-pl/koryta-pl-sharedcache"
 }
+
+# --- Project APIs ---
+
+import {
+  to = google_project_service.artifactregistry
+  id = "koryta-pl/artifactregistry.googleapis.com"
+}
+
+import {
+  to = google_project_service.cloudbuild
+  id = "koryta-pl/cloudbuild.googleapis.com"
+}
+
+import {
+  to = google_project_service.cloudresourcemanager
+  id = "koryta-pl/cloudresourcemanager.googleapis.com"
+}
+
+import {
+  to = google_project_service.cloudtasks
+  id = "koryta-pl/cloudtasks.googleapis.com"
+}
+
+import {
+  to = google_project_service.compute
+  id = "koryta-pl/compute.googleapis.com"
+}
+
+import {
+  to = google_project_service.iam
+  id = "koryta-pl/iam.googleapis.com"
+}
+
+import {
+  to = google_project_service.iamcredentials
+  id = "koryta-pl/iamcredentials.googleapis.com"
+}
+
+import {
+  to = google_project_service.run
+  id = "koryta-pl/run.googleapis.com"
+}
+
+import {
+  to = google_project_service.secretmanager
+  id = "koryta-pl/secretmanager.googleapis.com"
+}
+
+import {
+  to = google_project_service.serviceusage
+  id = "koryta-pl/serviceusage.googleapis.com"
+}
+
+import {
+  to = google_project_service.storage
+  id = "koryta-pl/storage.googleapis.com"
+}
+
+import {
+  to = google_project_service.sts
+  id = "koryta-pl/sts.googleapis.com"
+}
