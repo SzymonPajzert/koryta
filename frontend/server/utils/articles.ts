@@ -1,7 +1,7 @@
 import type { Firestore, WriteBatch } from "firebase-admin/firestore";
 import { Timestamp } from "firebase-admin/firestore";
 import { pageIsPublic, type Article } from "~~/shared/model";
-import { normalizeUrl } from "~~/shared/url";
+import { addressSpellings, normalizeUrl } from "~~/shared/url";
 import { composedArticleTitle, isUrlShapedName } from "~~/shared/articleTitle";
 import { createRevisionTransaction } from "~~/server/utils/revisions";
 
@@ -130,5 +130,25 @@ export async function ensureArticleNode(
     published: true,
   });
 
+  await nameOnItsFacts(db, batch, article.url, articleRef.id);
+
   return { nodeId: articleRef.id, created: true };
+}
+
+/** Puts a new page's id on the facts read out of the article before it had
+ * one, so that a person's page leads from such a fact to the article. */
+async function nameOnItsFacts(
+  db: Firestore,
+  batch: WriteBatch,
+  url: string,
+  articleNodeId: string,
+) {
+  const facts = await db
+    .collection("extractions")
+    .where("articleUrl", "in", addressSpellings(url))
+    .limit(300)
+    .get();
+  for (const fact of facts.docs) {
+    if (!fact.data().articleNodeId) batch.update(fact.ref, { articleNodeId });
+  }
 }

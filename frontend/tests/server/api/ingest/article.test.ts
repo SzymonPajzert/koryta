@@ -34,13 +34,13 @@ const mockDb = {
     where: vi.fn(function chain(
       this: unknown,
       field: string,
-      _op: string,
+      op: string,
       value: unknown,
     ) {
-      const filters: [string, unknown][] = [[field, value]];
+      const filters: [string, string, unknown][] = [[field, op, value]];
       const build = () => ({
-        where: (nextField: string, _nextOp: string, nextValue: unknown) => {
-          filters.push([nextField, nextValue]);
+        where: (nextField: string, nextOp: string, nextValue: unknown) => {
+          filters.push([nextField, nextOp, nextValue]);
           return build();
         },
         select: () => build(),
@@ -48,7 +48,13 @@ const mockDb = {
         get: async () => {
           const docs = Object.entries(stored)
             .filter(([path]) => path.startsWith(`${collection}/`))
-            .filter(([, data]) => filters.every(([f, v]) => data?.[f] === v))
+            .filter(([, data]) =>
+              filters.every(([f, how, v]) =>
+                how === "in"
+                  ? (v as unknown[]).includes(data?.[f])
+                  : data?.[f] === v,
+              ),
+            )
             .map(([path, data]) => ({
               id: path.slice(collection.length + 1),
               ref: docRef(collection, path.slice(collection.length + 1)),
@@ -71,6 +77,9 @@ const mockDb = {
     set: vi.fn((ref: { path: string }, data: Record<string, unknown>) => {
       writes.push({ path: ref.path, data });
       stored[ref.path] = data;
+    }),
+    update: vi.fn((ref: { path: string }, data: Record<string, unknown>) => {
+      stored[ref.path] = { ...stored[ref.path], ...data };
     }),
     commit: vi.fn(async () => {
       committed += 1;
@@ -214,6 +223,23 @@ describe("POST /api/ingest/article", () => {
 
     expect(second.nodeId).toBe(first.nodeId);
     expect(second.created).toBe(false);
+  });
+
+  it("puts the new page on the facts read out of the article before", async () => {
+    stored["extractions/bare"] = { articleUrl: "example.pl/a" };
+    stored["extractions/slash"] = { articleUrl: "https://www.example.pl/a/" };
+    stored["extractions/named"] = {
+      articleUrl: "https://example.pl/a",
+      articleNodeId: "older",
+    };
+    stored["extractions/other"] = { articleUrl: "example.pl/ab" };
+    body = { url: "https://example.pl/a", name: "T" };
+    const { nodeId } = await handler({} as never);
+
+    expect(stored["extractions/bare"].articleNodeId).toBe(nodeId);
+    expect(stored["extractions/slash"].articleNodeId).toBe(nodeId);
+    expect(stored["extractions/named"].articleNodeId).toBe("older");
+    expect(stored["extractions/other"]).not.toHaveProperty("articleNodeId");
   });
 
   it("stores a url pasted without a scheme as an absolute address", async () => {
