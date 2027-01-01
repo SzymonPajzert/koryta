@@ -240,11 +240,12 @@ describe("groupFacts", () => {
     it("is one source, whatever form its url was stored in", () => {
       const first = fact({ articleUrl: "https://tvn24.pl/polska/a/" });
       const second = fact({ articleUrl: "tvn24.pl/polska/a" });
+      const third = fact({ articleUrl: "www.tvn24.pl/polska/a" });
 
-      const [group] = groupFacts([first, second]);
+      const [group] = groupFacts([first, second, third]);
 
       expect(group!.sources).toHaveLength(1);
-      expect(group!.sources[0]!.twins).toEqual([second]);
+      expect(group!.sources[0]!.twins).toEqual([second, third]);
     });
 
     it("is shown through the extraction readers judged", () => {

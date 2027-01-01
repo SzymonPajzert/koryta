@@ -200,7 +200,7 @@ import {
 } from "vuefire";
 import { useExtraction, useExtractions } from "~/composables/extractions";
 import { castVoteOnce } from "~/composables/votes";
-import { factSubject } from "~/utils/extraction";
+import { factArticleKey, factSubject } from "~/utils/extraction";
 import type { ExtractionFact, VoteDocument } from "~~/shared/model";
 
 definePageMeta({
@@ -349,11 +349,12 @@ const relatedFacts = computed<ExtractionFact[]>(() => {
   if (!fact || activeFilters.value.length === 0) return [];
   const byArticle = activeFilters.value.includes("article");
   const byPerson = activeFilters.value.includes("person");
+  const article = factArticleKey(fact);
   return allFacts.value.filter(
     (f) =>
       f.id !== fact.id &&
       !votedIds.value.has(f.id!) &&
-      ((byArticle && f.articleUrl === fact.articleUrl) ||
+      ((byArticle && factArticleKey(f) === article) ||
         (byPerson && sameSubject(f, fact))),
   );
 });

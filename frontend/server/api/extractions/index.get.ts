@@ -4,7 +4,7 @@ import { getApp } from "firebase-admin/app";
 import { readerAwareCachedEventHandler } from "~~/server/utils/handlers";
 import { toExtractionFact } from "~~/server/utils/extractions";
 import type { ExtractionFact } from "~~/shared/model";
-import { addressSpellings } from "~~/shared/url";
+import { addressSpellings, normalizeUrl } from "~~/shared/url";
 
 // The collection grows with every ingest, so a page is always served — no
 // caller needs the whole backlog, and `total` tells them how much they missed.
@@ -164,7 +164,8 @@ export default readerAwareCachedEventHandler(
         { domain: string; facts: ExtractionFact[] }
       > = {};
       for (const fact of facts) {
-        const url = fact.articleUrl;
+        // One article however its facts spell the address.
+        const url = normalizeUrl(fact.articleUrl);
         if (!articles[url]) {
           articles[url] = {
             domain: fact.articleDomain || "",
