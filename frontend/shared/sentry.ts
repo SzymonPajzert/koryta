@@ -11,7 +11,7 @@ const SEARCH = /((?:^|[?&]|%3F|%26)q(?:=|%3D))[^&#\s]+/gi;
 const TITLE = /\[title="[^]*?(?:"\](?=[[\]]| > |$)|$)/g;
 
 /** A `JSON.stringify` replacer: leaves out of what goes to Sentry the text
- * readers typed. */
+ * readers typed. The server's own log lines pass their addresses through it. */
 export function withoutTypedText(key: string, value: unknown): unknown {
   // Vue Router's instrumentation sends a page's parameters one by one.
   if (key === "query.q") return FILTERED;
