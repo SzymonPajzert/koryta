@@ -363,6 +363,26 @@ describe("QA page", () => {
     expect(said).not.toContain("działa");
   });
 
+  it.each([
+    [true, "Zgłoszone - problem trafił do zespołu"],
+    [false, "Zapisane, ale nie udało się wysłać do zespołu"],
+  ])(
+    "says whether a problem reached the team: %s",
+    async (forwarded, words) => {
+      saveCheck.mockResolvedValueOnce({ reported: true, forwarded });
+      const wrapper = await mountPage();
+
+      await wrapper.get("#qa-new-thing [data-row-toggle]").trigger("click");
+      const issue = wrapper
+        .findAll("button")
+        .find((b) => b.text() === "Coś nie działa")!;
+      await issue.trigger("click");
+      await flushPromises();
+
+      expect(wrapper.get("[data-snackbar]").text()).toBe(words);
+    },
+  );
+
   describe("Problemy", () => {
     /** A report filed from /qa, as the list endpoint returns it. */
     const report = (
