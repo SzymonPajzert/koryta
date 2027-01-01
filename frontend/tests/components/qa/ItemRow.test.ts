@@ -25,12 +25,13 @@ const mount = async (
     reportedByOthers: boolean;
     reportIds: string[];
     expanded: boolean;
+    link: string;
   }> = {},
 ) =>
   await mountSuspended(ItemRow, {
     global: { plugins: [vuetify] },
     props: {
-      item,
+      item: overrides.link ? { ...item, link: overrides.link } : item,
       state,
       myCheck: overrides.myCheck ?? null,
       otherChecks: overrides.otherChecks ?? [],
@@ -67,6 +68,21 @@ describe("QaItemRow", () => {
     await line(wrapper).trigger("click");
     expect(panel(wrapper).text()).toContain("Kliknij przycisk");
     expect(panel(wrapper).text()).toContain("Co się zmieniło.");
+  });
+
+  it("opens a page through the router and a file as the browser does", async () => {
+    const button = async (link: string) => {
+      const wrapper = await mount("unchecked", { expanded: true, link });
+      return wrapper
+        .findAllComponents(components.VBtn)
+        .find((btn) => btn.text() === "Otwórz")!;
+    };
+
+    const page = await button("/eksploruj/tabela");
+    expect(page.props()).toMatchObject({ to: "/eksploruj/tabela" });
+    const file = await button("/sitemap.xml");
+    expect(file.props()).toMatchObject({ href: "/sitemap.xml", to: undefined });
+    expect(file.attributes("href")).toBe("/sitemap.xml");
   });
 
   it("says where the reader stands in words, not only in colour", async () => {

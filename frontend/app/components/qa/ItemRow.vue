@@ -66,7 +66,7 @@
         variant="tonal"
         color="ink-sage"
         :prepend-icon="mdiOpenInNew"
-        :to="item.link"
+        v-bind="isFile(item.link) ? { href: item.link } : { to: item.link }"
       >
         Otwórz
       </v-btn>
@@ -192,6 +192,10 @@ const props = defineProps<{
 const emit = defineEmits<{
   save: [status: QaCheckStatus, feedback: string];
 }>();
+
+/** /sitemap.xml and /robots.txt are no pages: the router has only its 404 for
+ * them, so the browser asks for them itself. */
+const isFile = (link: string) => /\.(?:xml|txt)$/.test(link);
 
 /** Held by the page, so a link to an entry can open it. */
 const expanded = defineModel<boolean>("expanded", { default: false });
