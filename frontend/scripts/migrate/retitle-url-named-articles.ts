@@ -89,7 +89,7 @@ import { reportRemaining } from "./remaining";
  * Against production:
  *   npx tsx scripts/migrate/retitle-url-named-articles.ts --prod --csv proposals.csv
  *   npx tsx scripts/migrate/retitle-url-named-articles.ts --prod --commit --csv committed.csv
- *   ... --skip <id>,<id>    leaves those articles as they are
+ *   ... --skip <id>,<id>    leaves those articles as they are, and can be given again
  * --commit fetches every page again, so its own --csv is the record of what
  * was written, which can differ from the dry run's where a site answers
  * differently the second time.
@@ -524,17 +524,21 @@ function argValue(flag: string): string | undefined {
   return index >= 0 ? process.argv[index + 1] : undefined;
 }
 
+/** The ids every `--skip` names. */
+export function skippedIds(argv: readonly string[]): string[] {
+  return argv
+    .filter((_, i) => argv[i - 1] === "--skip")
+    .flatMap((ids) => ids.split(","))
+    .map((id) => id.trim())
+    .filter(Boolean);
+}
+
 async function main() {
   const isProd = process.argv.includes("--prod");
   const commit = process.argv.includes("--commit");
   const fetchPages = !process.argv.includes("--no-fetch");
   const csvPath = argValue("--csv");
-  const skip = new Set(
-    (argValue("--skip") ?? "")
-      .split(",")
-      .map((id) => id.trim())
-      .filter(Boolean),
-  );
+  const skip = new Set(skippedIds(process.argv));
 
   if (!isProd) {
     process.env.FIRESTORE_EMULATOR_HOST =
