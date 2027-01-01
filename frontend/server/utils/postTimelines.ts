@@ -98,8 +98,7 @@ const SCAN_PAGE = 500;
  * Field-masked because it fetches every node the published employments touch -
  * roughly 2,500 documents - and then holds the result in nitro's cache;
  * `activity`, `stats` and the revision pointers are no part of the answer. The
- * read count is the same either way. Same argument /api/edges/serviceMilestones
- * makes at greater length.
+ * read count is the same either way.
  */
 const NODE_FIELDS = [
   "type",
@@ -194,10 +193,9 @@ async function seatsByCompany(
 /** Every published employment, as posts a timeline can count.
  *
  * The whole collection, because a monthly count is a fact about every post open
- * in that month and no query returns "the ones open in March 2016". That is the
- * same scan /api/edges/serviceMilestones does, for the same reason, and it is
- * why the result is cached for a day rather than computed per request: the
- * numbers only move when somebody publishes a page.
+ * in that month and no query returns "the ones open in March 2016". That is why
+ * the result is cached for a day rather than computed per request: the numbers
+ * only move when somebody publishes a page.
  *
  * Both ends are checked against the nodes rather than trusted from the edge.
  * The publish rule already refuses an edge whose ends are not both live and

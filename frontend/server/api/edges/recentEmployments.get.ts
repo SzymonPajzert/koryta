@@ -34,7 +34,7 @@ export type RecentEmployment = {
   /** The categories the company is filed under (its sectors, then its owner),
    * for `ChipCompanyCategories`.
    * Already unwrapped from the sanitized-array form, and omitted rather than
-   * sent empty - most companies have none, and this is twenty cards. */
+   * sent empty - most companies have none, and this is a page of cards. */
   companyCategories?: string[];
   /** The role, as the edge names it - except that a supervisory seat is named
    * after the organ the company actually has, which the edge cannot be: see

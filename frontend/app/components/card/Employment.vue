@@ -116,8 +116,8 @@ const period = computed(() => {
 </script>
 
 <style scoped>
-/* A feed of twenty of these, so the card is a quiet white surface with one
-   accent rather than the tonal block the rest of the home page uses: stacked,
+/* A feed of these, so the card is a quiet white surface with one accent
+   rather than the tonal block the rest of the home page uses: stacked,
    those read as a wall. Depth is kept for the hover, which is the only thing
    here that has to say "this is a link". */
 .employment-card {

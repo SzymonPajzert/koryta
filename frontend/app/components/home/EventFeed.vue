@@ -1,7 +1,7 @@
 <template>
   <HomeHeading
     title="Co nowego"
-    subtitle="Ostatnie stanowiska, okrągłe staże i wpisy na blogu, od najświeższego."
+    subtitle="Ostatnie stanowiska i wpisy na blogu, od najświeższego."
   />
 
   <!-- Always a button, never an intersect sentinel. An auto-loading feed makes
@@ -34,12 +34,6 @@
           :employment="item.employment"
           :class="{ 'event-feed__card--folded': folded && index >= ROWS }"
         />
-        <CardServiceMilestone
-          v-else-if="item.kind === 'milestone'"
-          :milestone="item.milestone"
-          festive
-          :class="{ 'event-feed__card--folded': folded && index >= ROWS }"
-        />
         <!-- Across both columns: a post is the one card here that is not
              about a single person, and the one with a picture. -->
         <CardBlogPost
@@ -65,7 +59,7 @@
   <v-alert
     v-else
     data-testid="home-event-feed-empty"
-    text="Nie znamy jeszcze żadnego zatrudnienia z datą rozpoczęcia ani okrągłego stażu."
+    text="Nie znamy jeszcze żadnego zatrudnienia z datą rozpoczęcia."
     type="info"
     variant="tonal"
   />
@@ -83,33 +77,21 @@ import type {
   RecentEmployment,
   RecentEmployments,
 } from "~~/server/api/edges/recentEmployments.get";
-import type {
-  ServiceMilestone,
-  ServiceMilestones,
-} from "~~/server/api/edges/serviceMilestones.get";
 import type { BlogPostSummary } from "~~/shared/blog";
 
 /** Everything the feed can draw.
  *
  * A discriminated union rather than a common card shape, because the cards do
- * not have a common shape: an employment says who took which post, a milestone
- * says how many years somebody has now served across all of them, and flatting
- * both into one row type would mean a card full of fields that are null for
- * every other kind. The next event we find gets a `kind` of its own and a
- * branch in the template above.
+ * not have a common shape: an employment says who took which post, a blog post
+ * has a title and a picture, and flatting both into one row type would mean a
+ * card full of fields that are null for every other kind. The next event we
+ * find gets a `kind` of its own and a branch in the template above.
  */
 type FeedItem = DatedEvent &
   (
     | { kind: "employment"; employment: RecentEmployment }
-    | { kind: "milestone"; milestone: ServiceMilestone }
     | { kind: "post"; post: BlogPostSummary }
   );
-
-/** How many employments one request asks for. More than the first page
- * shows (`FIRST_PAGE`), so that the first page always has the cards to fill
- * its rows whatever the milestones add, and a desktop's first „Pokaż więcej”
- * has some in hand before it has to ask for more. */
-const PAGE_SIZE = 20;
 
 /** Rows of cards the feed opens on, and rows each „Pokaż więcej” adds - on a
  * desktop's two columns and a phone's one alike. Rows rather than cards,
@@ -123,36 +105,23 @@ const ROWS = 8;
  * and a narrow screen folds the half it has no rows for out of sight. */
 const FIRST_PAGE = ROWS * 2;
 
+/** How many employments one request asks for: two first pages, so that the
+ * first „Pokaż więcej” has its cards in hand. The endpoint reads sixty posts
+ * at a time whatever the limit, so the second half costs no reads. */
+const PAGE_SIZE = FIRST_PAGE * 2;
+
 /** The width the grid below drops to one column at: under Vuetify's `md`, as
  * in the style block, which has to say it again because css cannot read this.
  * Only ever asked in the click handler, where there is a window to answer. */
 const ONE_COLUMN = "(max-width: 959.98px)";
 
 const EMPLOYMENTS_ENDPOINT = "/api/edges/recentEmployments";
-const MILESTONES_ENDPOINT = "/api/edges/serviceMilestones";
 const POSTS_ENDPOINT = "/api/blog";
 
 /** The `useAsyncData` keys the first page is stored under, and so what the
  * server hands the browser in the payload. */
 const EMPLOYMENTS_KEY = "home-recent-employments";
-const MILESTONES_KEY = "home-service-milestones";
 const POSTS_KEY = "home-blog-posts";
-
-/** Every milestone in one request, because there are never many: the endpoint
- * computes a window a month either side of today and „recent” is the half of
- * that behind us - 19 of them on the 2026-09-09 export.
- *
- * It is also all of them the feed can ever need, however far the reader
- * scrolls. The window stops thirty days back, so no page of employments
- * reaching further can turn up a milestone this request did not already carry;
- * a milestone still held back is one waiting for the spine to reach its date,
- * not one waiting to be fetched.
- *
- * 50 is the endpoint's own ceiling. Past it the feed would quietly miss the
- * oldest few, which beats paging a second cursor through a component for a
- * case a month of anniversaries has never come close to.
- */
-const MILESTONE_LIMIT = 50;
 
 const route = useRoute();
 
@@ -179,28 +148,12 @@ const { data, status } = authFetch<RecentEmployments>(EMPLOYMENTS_ENDPOINT, {
   key: EMPLOYMENTS_KEY,
 });
 
-// Deliberately not awaited and deliberately not guarded: `useFetch` puts a
-// failure in `error` rather than throwing, so a milestone endpoint that is
-// down leaves `data` null, `milestones` empty and a home page that is still a
-// feed of jobs. The employments are the spine; the anniversaries are garnish
-// and must not be able to take the section with them.
-const { data: milestoneData } = authFetch<ServiceMilestones>(
-  MILESTONES_ENDPOINT,
-  {
-    query: computed(() => ({
-      limit: MILESTONE_LIMIT,
-      scope: "recent",
-      ...latest.value,
-    })),
-    key: MILESTONES_KEY,
-  },
-);
-
-// The blog's posts, the second guest, and garnish in the same way: a blog that
-// cannot be read leaves the feed as it was. All of them at once, as /blog
-// lists them - there are a handful, and only the ones the employments have
-// reached are drawn. In a local build that includes the drafts, which is how
-// a post is seen on the home page before it goes out.
+// The blog's posts. The employments are the spine and these are garnish: not
+// guarded, because `useFetch` puts a failure in `error` rather than throwing,
+// so a blog that cannot be read leaves a feed of jobs. All of them at once, as
+// /blog lists them - there are a handful, and only the ones the employments
+// have reached are drawn. In a local build that includes the drafts, which is
+// how a post is seen on the home page before it goes out.
 const { data: postData } = useFetch<BlogPostSummary[]>(POSTS_ENDPOINT, {
   key: POSTS_KEY,
 });
@@ -238,19 +191,8 @@ const employmentEvents = computed<FeedItem[]>(() =>
   })),
 );
 
-/** The guests. Keyed on the milestone's own id, which is already
- * `${personId}:${years}` - prefixed anyway, because a feed keyed across two
- * collections cannot rely on two id schemes never meeting. */
-const milestoneEvents = computed<FeedItem[]>(() =>
-  (milestoneData.value?.milestones ?? []).map((milestone) => ({
-    kind: "milestone",
-    key: `milestone:${milestone.id}`,
-    date: milestone.date,
-    milestone,
-  })),
-);
-
-/** Keyed on the slug, which is the post's url and so unique among posts. */
+/** The guests. Keyed on the slug, which is the post's url and so unique among
+ * posts. */
 const postEvents = computed<FeedItem[]>(() =>
   (postData.value ?? []).map((post) => ({
     kind: "post",
@@ -261,22 +203,17 @@ const postEvents = computed<FeedItem[]>(() =>
 );
 
 const merged = computed(() =>
-  interleaveByDate(
-    employmentEvents.value,
-    [...milestoneEvents.value, ...postEvents.value],
-    {
-      // No cursor left means the employments have run out, which is when the
-      // milestones and posts older than the last of them are finally safe to
-      // draw.
-      //
-      // `pending` has to be excluded or the feed says "exhausted" before it has
-      // asked anything: `cursor` starts null and only gets its value when the
-      // first page lands. Whichever response arrives first would then be drawn
-      // alone for a frame, and on a client-side navigation into the home page
-      // that frame is a screen of nothing but anniversaries.
-      spineExhausted: cursor.value === null && status.value !== "pending",
-    },
-  ),
+  interleaveByDate(employmentEvents.value, postEvents.value, {
+    // No cursor left means the employments have run out, which is when the
+    // posts older than the last of them are finally safe to draw.
+    //
+    // `pending` has to be excluded or the feed says "exhausted" before it has
+    // asked anything: `cursor` starts null and only gets its value when the
+    // first page lands. Whichever response arrives first would then be drawn
+    // alone for a frame, and on a client-side navigation into the home page
+    // that frame is a screen of nothing but blog posts.
+    spineExhausted: cursor.value === null && status.value !== "pending",
+  }),
 );
 
 const isWide = (item: FeedItem) => item.kind === "post";
@@ -295,10 +232,8 @@ const placesInHand = () => filled.value.at(-1) ?? 0;
  * server and in the browser until somebody clicks, so hydration finds the
  * document it would have drawn itself.
  *
- * A cut through the merged list rather than a smaller `PAGE_SIZE`, because the
- * anniversaries are what make a page long or short. The cut is also always
- * stable: the merge only ever adds below the last employment it has, so the
- * top of the feed never moves under it. */
+ * The cut is always stable: the merge only ever adds below the last employment
+ * it has, so the top of the feed never moves under it. */
 const shown = ref(FIRST_PAGE);
 
 /** Whether a narrow screen still holds back the second half of the first page.
@@ -332,9 +267,7 @@ const MAX_REQUESTS_PER_LOAD = 3;
 /** `ROWS` more rows, once the reader has asked for them: from the cards already
  * in hand first, and from the next page of employments when those run short.
  *
- * Only the employments page is ever fetched. The milestones came whole and are
- * already placed; scrolling reaches further back in time, and there is nothing
- * behind the window they were computed over.
+ * Only the employments page is ever fetched: the posts came whole.
  *
  * Plain `$fetch` rather than `authFetch`, which is a `useFetch` and so cannot
  * be called for a page somebody asked for with a click. Nothing is lost by it:
