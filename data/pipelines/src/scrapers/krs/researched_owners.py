@@ -672,6 +672,25 @@ RESEARCHED_OWNERS: dict[str, Researched] = {
         ),
         "https://www.wprost.pl/kraj/62862/sledztwo-w-sprawie-wfos-zmierza-ku-koncowi.html",
     ),
+    # ZAKŁAD GOSPODARKI KOMUNALNEJ in Skwierzyna, struck off 2018-09-19: the
+    # gmina's from its first entry to the last.
+    "0000193858": Researched(
+        (ResearchedOwner("GMINA SKWIERZYNA", share="100%"),),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000193858?rejestr=P&format=json",
+    ),
+    # USŁUGI KOMUNALNE in Kędzierzyn-Koźle, struck off 2019-05-31: the gmina's
+    # until 2017-10-25, then the gminas' union's, and at the end its company's.
+    "0000130533": Researched(
+        (
+            ResearchedOwner(
+                "REGIONALNE CENTRUM ZAGOSPODAROWANIA I UNIESZKODLIWIANIA ODPADÓW "
+                "CZYSTY REGION",
+                "0000443968",
+                "100%",
+            ),
+        ),
+        "https://api-krs.ms.gov.pl/api/krs/OdpisPelny/0000130533?rejestr=P&format=json",
+    ),
     # A state enterprise, an SPZOZ or a research institute struck off: its
     # founding organ (organ założycielski) is what it belongs to, and only the
     # odpis pełny names it, the odpis aktualny of a struck-off entry being
