@@ -13,6 +13,11 @@ import { test, expect } from "@playwright/test";
  */
 const PHONE = { width: 375, height: 667 };
 
+/** The page's one headline, the same at every width. `\s` where a no-break
+ * space keeps two words together, which a literal space would not match. */
+const HEADLINE =
+  /^Sprawdzamy, którymi\sstanowiskami w\spublicznych spółkach podzielili się politycy$/;
+
 test.describe("the home page on a phone", () => {
   test.use({ viewport: PHONE });
 
@@ -21,19 +26,17 @@ test.describe("the home page on a phone", () => {
   }) => {
     await page.goto("/", { waitUntil: "load" });
 
-    const intro = page.getByText(
-      /Sprawdzamy, którymi stanowiskami w publicznych spółkach/,
-    );
-    await expect(intro).toBeVisible();
+    const headline = page.getByRole("heading", { level: 1, name: HEADLINE });
+    await expect(headline).toBeVisible();
 
     // Above the search field, not tucked in beside it.
     const search = page
       .getByLabel("Szukaj osób, spółek, regionów...", { exact: true })
       .first();
     await expect(search).toBeVisible();
-    const introBox = await intro.boundingBox();
+    const headlineBox = await headline.boundingBox();
     const searchBox = await search.boundingBox();
-    expect(introBox!.y).toBeLessThan(searchBox!.y);
+    expect(headlineBox!.y).toBeLessThan(searchBox!.y);
 
     // Under the search and exactly as wide: a few pixels off its edge is what
     // read as „dziwnie po lewej” the first time round. The edges are the
@@ -105,18 +108,23 @@ test.describe("the home page on a phone", () => {
 test.describe("the home page on a desktop", () => {
   test.use({ viewport: { width: 1280, height: 800 } });
 
-  test("keeps the headline and the button beside the search", async ({
+  test("leads with the same sentence, the search under it at its edge", async ({
     page,
   }) => {
     await page.goto("/", { waitUntil: "load" });
 
-    await expect(
-      page.getByRole("heading", { name: /największym, ogólnopolskim/ }),
-    ).toBeVisible();
-    await expect(page.getByTestId("home-cta")).toBeVisible();
-    // The phone-only sentence would repeat the headline here.
-    await expect(
-      page.getByText(/Sprawdzamy, którymi stanowiskami w publicznych spółkach/),
-    ).toBeHidden();
+    const headline = page.getByRole("heading", { level: 1, name: HEADLINE });
+    await expect(headline).toBeVisible();
+    await expect(page.locator("h1")).toHaveCount(1);
+
+    const field = page.locator(".home-actions .v-field");
+    const headlineBox = (await headline.boundingBox())!;
+    const fieldBox = (await field.boundingBox())!;
+    const ctaBox = (await page.getByTestId("home-cta").boundingBox())!;
+    expect(fieldBox.y).toBeGreaterThan(headlineBox.y + headlineBox.height);
+    expect(Math.abs(fieldBox.x - headlineBox.x)).toBeLessThanOrEqual(1);
+    // On the search's line, after it.
+    expect(ctaBox.x).toBeGreaterThan(fieldBox.x + fieldBox.width);
+    expect(ctaBox.y).toBeLessThan(fieldBox.y + fieldBox.height);
   });
 });

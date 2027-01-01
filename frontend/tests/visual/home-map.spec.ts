@@ -86,4 +86,20 @@ test.describe("home map", () => {
     await readyForElementShot(page);
     await expect(map).toHaveScreenshot("home-map-party.png");
   });
+
+  test("home-map-lista", { tag: pageTag("index") }, async ({ page }) => {
+    await expect(page.getByTestId("home-region-row").first()).toBeVisible();
+    await readyForElementShot(page);
+    await expect(page.getByTestId("home-explorer")).toHaveScreenshot(
+      "home-map-lista.png",
+    );
+  });
+
+  test("home-map-lista-partia", { tag: pageTag("index") }, async ({ page }) => {
+    await page.locator(".map-switch__chip", { hasText: "PiS" }).click();
+    const list = page.getByTestId("home-side-panel");
+    await expect(list.getByRole("heading")).toContainText("PiS");
+    await readyForElementShot(page);
+    await expect(list).toHaveScreenshot("home-map-lista-partia.png");
+  });
 });

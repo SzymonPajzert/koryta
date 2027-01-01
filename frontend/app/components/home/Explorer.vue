@@ -1,5 +1,8 @@
 <template>
-  <v-container :style="{ background: 'white' }">
+  <!-- `fluid`: a container caps itself at 900px from 960 to 1279, where the
+       sections around this one do not. No padding over it below 960, so that
+       the map starts higher. -->
+  <v-container fluid class="pt-0 pt-md-4" :style="{ background: 'white' }">
     <v-row
       :class="{ 'explorer--pending': !assigned }"
       data-testid="home-explorer"
@@ -49,7 +52,11 @@
           </v-tabs-window-item>
           <v-tabs-window-item value="map">
             <HomeHeading title="Mapa koryciarstwa" center />
-            <ChartPolandMap :picked="region" @click="pickRegion" />
+            <ChartPolandMap
+              v-model:mode="mapMode"
+              :picked="region"
+              @click="pickRegion"
+            />
           </v-tabs-window-item>
           <v-tabs-window-item v-if="people" value="oswiadczenia">
             <HomeHeading
@@ -122,9 +129,16 @@
           :people="people"
         />
         <CardPeopleList
-          v-show="tab === 'map'"
+          v-show="tab === 'map' && region"
           :region="region"
-          @close="region = undefined"
+          @close="closeRegion"
+        />
+        <HomeRegionsTop
+          v-show="tab === 'map' && !region"
+          ref="regionsTop"
+          :mode="mapMode"
+          :ask="tab === 'map'"
+          @pick="pickFromList"
         />
       </v-col>
     </v-row>
@@ -141,6 +155,7 @@ import {
   panelNamedBy,
   type HomePanel,
 } from "~/composables/homeExplorer";
+import { ALL_PARTIES } from "~/utils/regionMap";
 import {
   experimentIsLive,
   HOME_DEFAULT_EXPERIMENT,
@@ -224,6 +239,10 @@ const pinned = canOpen(props.first) ? props.first : null;
 
 const tab = ref<Panel>(linked ?? pinned ?? "map");
 const region = ref<Powiat | undefined>(undefined);
+
+/** What the map is coloured by, its party chips' choice. The list beside the
+ * map counts the same. */
+const mapMode = ref(ALL_PARTIES);
 
 /** The chart's two settings, held here rather than in either component that
  * uses them: the controls are in the right hand column and the chart is in the
@@ -327,6 +346,24 @@ function pickRegion(picked: Powiat) {
   }
   region.value = picked;
   trackGoal("home-explorer:pick", { panel: "map", value: picked.teryt });
+}
+
+/** The same pick from the list beside the map. */
+function pickFromList(picked: Powiat) {
+  region.value = picked;
+  trackGoal("home-explorer:pick", { panel: "map-list", value: picked.teryt });
+}
+
+const regionsTop = useTemplateRef<{ focusRow: (teryt?: string) => void }>(
+  "regionsTop",
+);
+
+/** The card's way back to the list. */
+async function closeRegion() {
+  const left = region.value?.teryt;
+  region.value = undefined;
+  await nextTick();
+  regionsTop.value?.focusRow(left);
 }
 </script>
 

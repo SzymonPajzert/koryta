@@ -1,10 +1,11 @@
-import { describe, it, expect, vi } from "vitest";
-import { mount, flushPromises } from "@vue/test-utils";
+import { afterEach, describe, it, expect, vi } from "vitest";
+import { enableAutoUnmount, mount, flushPromises } from "@vue/test-utils";
 import { ref, type Ref } from "vue";
 import { createVuetify } from "vuetify";
 import * as components from "vuetify/components";
 import * as directives from "vuetify/directives";
 import PeopleList from "../../../app/components/card/PeopleList.vue";
+import { useListWithStats } from "../../../app/composables/entity/listWithStats";
 
 const vuetify = createVuetify({ components, directives });
 
@@ -35,11 +36,14 @@ const listResult = {
 };
 state.list = listResult;
 
+const reader = vi.hoisted(() => ({ user: null as { uid: string } | null }));
 vi.mock("vuefire", () => ({
-  useCurrentUser: vi.fn(() => ref(null)),
+  useCurrentUser: vi.fn(() => ref(reader.user)),
   useFirestore: vi.fn(() => ({})),
   useFirebaseAuth: vi.fn(() => ({})),
 }));
+
+enableAutoUnmount(afterEach);
 
 function mountCard() {
   return mount(
@@ -57,6 +61,25 @@ function mountCard() {
     },
   );
 }
+
+const TARNOW = { teryt: "1263", id: "1263", d: "M 0 0", name: "Tarnów" };
+
+/** The card with the powiat picked and let go in the page around it. */
+const mountPicking = (region?: typeof TARNOW & { people?: number }) =>
+  mount(
+    {
+      components: { PeopleList },
+      data: () => ({ region }),
+      template: `<Suspense><PeopleList :region="region" /></Suspense>`,
+    },
+    {
+      attachTo: document.body,
+      global: {
+        plugins: [vuetify],
+        stubs: { PartyChip: true, NuxtLink: { template: "<a><slot /></a>" } },
+      },
+    },
+  );
 
 describe("CardPeopleList", () => {
   it("counts the region link off the same query that fills the list", async () => {
@@ -93,8 +116,94 @@ describe("CardPeopleList", () => {
 
     const wrapper = mountCard();
     await flushPromises();
-    await wrapper.find('[data-testid="people-list-close"]').trigger("click");
+    const close = wrapper.get('[data-testid="people-list-close"]');
+    expect(close.attributes("aria-label")).toBe("Wróć do listy powiatów");
+    await close.trigger("click");
 
     expect(wrapper.findComponent(PeopleList).emitted("close")).toHaveLength(1);
+  });
+
+  it("gives a person's work in whole years", async () => {
+    listResult.tableItems.value = [
+      { id: "a", name: "Jan Kowalski", experience: 21.8 },
+      { id: "b", name: "Anna Nowak", experience: 0.4 },
+    ];
+
+    const wrapper = mountCard();
+    await flushPromises();
+
+    expect(wrapper.text()).toContain("22 lata pracy");
+    expect(wrapper.text()).toContain("poniżej roku pracy");
+  });
+
+  it("holds the height of the rows that are coming", async () => {
+    listResult.pending.value = true;
+    const rows = async (people?: number) => {
+      const wrapper = mountPicking({ ...TARNOW, people });
+      await flushPromises();
+      return wrapper.findAll(".v-skeleton-loader").length;
+    };
+
+    expect(await rows(125)).toBe(9);
+    expect(await rows(3)).toBe(3);
+    expect(await rows(0)).toBe(1);
+
+    // A signed-in reader's list has the drafts, which `people` leaves out.
+    reader.user = { uid: "u1" };
+    expect(await rows(3)).toBe(9);
+    reader.user = null;
+    listResult.pending.value = false;
+  });
+
+  it("says nothing of the rows that are coming to a screen reader", async () => {
+    listResult.pending.value = true;
+    const wrapper = mountPicking({ ...TARNOW, people: 2 });
+    await flushPromises();
+
+    const loaders = wrapper.findAll(".v-skeleton-loader");
+    expect(loaders.map((row) => row.attributes("aria-hidden"))).toEqual([
+      "true",
+      "true",
+    ]);
+    listResult.pending.value = false;
+  });
+
+  it.each([
+    ["over the screen", -82, 1],
+    ["on the screen", 300, 0],
+  ])(
+    "brings the powiat's name into view when it is %s",
+    async (_, top, times) => {
+      const scroll = vi
+        .spyOn(Element.prototype, "scrollIntoView")
+        .mockImplementation(() => {});
+      vi.spyOn(Element.prototype, "getBoundingClientRect").mockReturnValue({
+        top,
+      } as DOMRect);
+      const wrapper = mountPicking();
+      await flushPromises();
+      await wrapper.setData({ region: TARNOW });
+      await flushPromises();
+
+      expect(scroll).toHaveBeenCalledTimes(times);
+      vi.restoreAllMocks();
+    },
+  );
+
+  it("shows nothing and asks for nobody until a powiat is picked", async () => {
+    vi.mocked(useListWithStats).mockClear();
+    const wrapper = mountPicking();
+    await flushPromises();
+    const asks = vi.mocked(useListWithStats).mock.calls[0]![2]!
+      .enabled as () => boolean;
+
+    expect(wrapper.find(".v-card").exists()).toBe(false);
+    expect(asks()).toBe(false);
+
+    await wrapper.setData({ region: TARNOW });
+    expect(asks()).toBe(true);
+    // The row it was picked from is gone: the reader is put on its name.
+    await flushPromises();
+    expect(document.activeElement?.textContent.trim()).toBe("Tarnów");
   });
 });

@@ -93,3 +93,17 @@ export function polishCountingGrouped(
 ): string {
   return `${polishNumber(number)} ${nominativeNoun(number, form_singular, form_plural, form_genitive)}`;
 }
+
+/** „22 lata pracy”: a person's years in public companies, whole ones, as
+ * /eksploruj/tabela gives them. The stored tenth rests on dates that miss a
+ * day here and a month there, and the noun goes with a whole number. Under a
+ * year it says so, as rounding would make it none. */
+export function yearsOfWork(years: number): string {
+  if (years < 1) return "poniżej roku pracy";
+  return polishCounting(
+    Math.round(years),
+    "rok pracy",
+    "lata pracy",
+    "lat pracy",
+  );
+}

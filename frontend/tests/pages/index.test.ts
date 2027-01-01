@@ -59,13 +59,19 @@ beforeEach(() => {
 });
 
 describe("IndexPage", () => {
-  it("renders correctly", async () => {
+  it("leads with one headline at every width", async () => {
     const wrapper = await mount();
     await flushPromises();
     expect(wrapper.html()).not.toContain("fallback");
-    expect(wrapper.html()).toContain(
-      "Jesteśmy największym, ogólnopolskim i niezależnym agregatorem",
+
+    const headlines = wrapper.findAll("h1");
+    expect(headlines).toHaveLength(1);
+    // No-break spaces keep „w” off a line's end and „którymi stanowiskami”
+    // together on a phone.
+    expect(headlines[0]!.text()).toBe(
+      "Sprawdzamy, którymi\u00a0stanowiskami w\u00a0publicznych spółkach podzielili się politycy",
     );
+    expect(headlines[0]!.classes().join(" ")).not.toMatch(/\bd-/);
   });
 
   it("hands the explorer the night's people count", async () => {

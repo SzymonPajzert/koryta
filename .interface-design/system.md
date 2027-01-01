@@ -58,8 +58,9 @@ Colour values never go here. They live in `frontend/shared/colors.ts`.
   the label („możliwe powiązania”, „partia”, then „???”), the backdrop (blur,
   party-colour gradients, bands, pie, dense dots) and the icon (lock, question
   mark, shield, eye).
-- **Redesign round 1 is accepted, site-wide changes first** (2026-10-15). The
-  six directions rendered on 10-14/15 go in, in this order:
+- **Redesign round 1 is accepted** (2026-10-15). **It goes in in pieces on
+  today's main**: the home page, then the company page, then type and lines;
+  the admin pages not (2027-01-01). It was to go in in this order:
   1. the site-wide changes: type system, one edge style, header and footer;
   2. then page by page: chips on feed and history, the company page, the
      table, home.
@@ -70,6 +71,9 @@ Colour values never go here. They live in `frontend/shared/colors.ts`.
   podzielili się politycy”, with no full stop. It replaces „Jesteśmy
   największym, ogólnopolskim i niezależnym agregatorem koryciarstwa”
   (2026-10-15).
+- **Beside the home map, until a powiat is picked: the ten powiaty with the
+  most people**, each row picking its powiat as a click on the map does.
+  Picked 2026-10-23 over a list of people from all of Poland.
 - **The person page's graph opens on „2 kroki”**, as today. Szymon: "it looks
   cooler, we can change it later" (2026-10-15).
 - **A long person bio folds on phones**: it shows four lines, followed by

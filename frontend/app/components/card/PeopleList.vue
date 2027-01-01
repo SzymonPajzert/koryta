@@ -1,34 +1,46 @@
 <template>
   <v-card
-    v-if="!props.region"
+    v-if="props.region"
     border
     class="pt-2 mt-2 mx-auto"
     max-width="400"
     rounded="lg"
   >
-    <v-card-title>{{ emptyState.title }}</v-card-title>
-    <v-card-text>
-      <span class="d-none d-md-inline">{{ emptyState.wide }}</span>
-      <span class="d-md-none">{{ emptyState.narrow }}</span>
-    </v-card-text>
-  </v-card>
-  <v-card v-else border class="pt-2 mt-2 mx-auto" max-width="400" rounded="lg">
-    <v-card-title class="d-flex align-center ga-2">
-      <span class="flex-grow-1 text-wrap">{{ props.region.name }}</span>
+    <v-card-title class="d-flex align-start pe-2">
+      <!-- Takes the focus when a powiat is picked, as the row it was picked
+           from is gone. No control, so no ring round it. -->
+      <h3
+        ref="name"
+        tabindex="-1"
+        class="text-h6 text-wrap flex-grow-1"
+        style="outline: none; scroll-margin-top: 88px"
+      >
+        {{ props.region.name }}
+      </h3>
       <v-btn
         :icon="mdiClose"
         variant="text"
         size="small"
-        aria-label="Odznacz powiat"
-        title="Odznacz"
+        class="my-n1"
+        aria-label="Wróć do listy powiatów"
+        title="Wróć do listy powiatów"
         data-testid="people-list-close"
         @click="emit('close')"
       />
     </v-card-title>
     <v-divider />
 
+    <!-- As many rows as are coming, so the card does not grow under them. -->
     <template v-if="loading">
-      <v-progress-circular indeterminate />
+      <template v-for="row in expected" :key="row">
+        <!-- Hidden: each loader is an alert of its own to a screen reader. -->
+        <v-skeleton-loader
+          type="list-item-two-line"
+          height="64"
+          aria-hidden="true"
+        />
+        <v-divider />
+      </template>
     </template>
     <v-card-text v-else-if="people.length === 0">
       Nie znaleźliśmy jeszcze osób w tym regionie.
@@ -96,11 +108,12 @@
 
 <script lang="ts" setup>
 import { mdiChevronRight, mdiClose } from "@mdi/js";
-import { computed } from "vue";
+import { computed, nextTick, useTemplateRef, watch } from "vue";
+import { useCurrentUser } from "vuefire";
 import type { Powiat } from "~/composables/entity/regions";
 import type { PersonRich } from "~~/shared/model";
 import { useListWithStats } from "~/composables/entity/listWithStats";
-import { polishCounting } from "~/composables/polish";
+import { polishCounting, yearsOfWork } from "~/composables/polish";
 import type { Query } from "~~/server/api/nodes/index.get";
 import { generateEntityUrl } from "~~/shared/slugs";
 import { listedChips } from "~~/shared/mainParty";
@@ -112,25 +125,32 @@ const props = defineProps<{
 /** The reader unpicked the powiat. */
 const emit = defineEmits<{ close: [] }>();
 
-/** What the card says before a region has been picked.
- *
- * One wording now: the card used to be mounted beside the party treemap too and
- * needed a second one there, because telling a reader to pick a region off a
- * map that was not on the screen was a lie. That panel is gone, and the chart
- * panel that replaced it puts its own controls in this column rather than this
- * card.
- *
- * Byte-for-byte what it was - tests/e2e/map_stats.spec.ts waits for "Wybierz
- * region z mapy" to disappear as its proof that a powiat was picked. */
-const emptyState = {
-  title: "Analizuj powiązania",
-  wide: "Wybierz region z mapy po lewej stronie, by zobaczyć powiązane osoby.",
-  narrow: "Wybierz region z mapy na górze, by zobaczyć powiązane osoby.",
-};
+const name = useTemplateRef<HTMLElement>("name");
+watch(
+  () => props.region,
+  async (region) => {
+    if (!region) return;
+    await nextTick();
+    const head = name.value;
+    // A row tapped near the top of a phone leaves the name over the screen.
+    if (head && head.getBoundingClientRect().top < 64)
+      head.scrollIntoView({ block: "start" });
+    head?.focus({ preventScroll: true });
+  },
+);
+
+const SHOWN = 9;
+/** `people` leaves out the drafts a signed-in reader's list has too. */
+const user = useCurrentUser();
+const expected = computed(() =>
+  user.value
+    ? SHOWN
+    : Math.min(SHOWN, Math.max(1, props.region?.people ?? SHOWN)),
+);
 
 function subtitle(person: Partial<PersonRich>) {
   if (person.experience) {
-    return `${person.experience} lat pracy`;
+    return yearsOfWork(person.experience);
   }
   if (person.stats?.nodeGroupSize) {
     return `${person.stats.nodeGroupSize} powiązanych osób`;
@@ -141,7 +161,7 @@ function subtitle(person: Partial<PersonRich>) {
 const apiQuery = computed(() => {
   return {
     type: "person",
-    limit: 9,
+    limit: SHOWN,
     page: 1,
     teryt: props.region?.id ? props.region.id : undefined,
     sortBy: "experience",
@@ -153,7 +173,9 @@ const {
   tableItems: people,
   totalItems,
   pending: loading,
-} = await useListWithStats(apiQuery, "people-list-data");
+} = await useListWithStats(apiQuery, "people-list-data", {
+  enabled: () => !!props.region,
+});
 
 /** Counted from the same query that fills the list above, not from the map's
  * `region.people`. That stat is precomputed over approved people and approved

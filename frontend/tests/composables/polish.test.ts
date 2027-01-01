@@ -5,6 +5,7 @@ import {
   polishCountingGrouped,
   nominativeNoun,
   polishNumber,
+  yearsOfWork,
 } from "../../app/composables/polish";
 
 /** The separator `Intl` groups thousands with in Polish. Spelled out so a
@@ -124,5 +125,22 @@ describe("nominativeNoun", () => {
   it("returns the noun alone, with no numeral in it", () => {
     expect(posada(5)).toBe("obecnych posad");
     expect(posada(5)).not.toContain("5");
+  });
+});
+
+describe("yearsOfWork", () => {
+  it("gives whole years, in the form the number takes", () => {
+    expect([1, 2, 5, 21.8, 30.1].map(yearsOfWork)).toEqual([
+      "1 rok pracy",
+      "2 lata pracy",
+      "5 lat pracy",
+      "22 lata pracy",
+      "30 lat pracy",
+    ]);
+  });
+
+  it("says less than a year rather than none", () => {
+    expect(yearsOfWork(0.4)).toBe("poniżej roku pracy");
+    expect(yearsOfWork(0.9)).toBe("poniżej roku pracy");
   });
 });
