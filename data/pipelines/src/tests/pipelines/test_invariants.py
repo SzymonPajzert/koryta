@@ -909,17 +909,9 @@ def test_publishing_an_edge_approves_only_what_the_edge_says(
     and keeps doing so until
     scripts/migrate/repair-unapplied-proposal-approvals.ts has run on prod.
     """
-    # 21 on the 2026-10-25T03:00:33.098Z export, 21 on the 10-24 one: the 23
-    # edge proposals publishing marked approved between 2026-08-29 and 10-09,
-    # bar Gm2XbS1oTAmdH7GP1yEi, removed as a duplicate on 08-30, and
-    # WQ6rgpfnBmCxk3GdUEpw, which the night of 10-10 wrote to. Every one lacks
-    # its proposal's `committee`; 20 were filed by an upload, and one,
-    # hXj75PkY7O5jf4RI8qSP, is a contributor's correction of one of Michał
-    # Rado's candidacies. Nothing can add to them since the fix, so this only
-    # goes down, and to zero once
-    # scripts/migrate/repair-unapplied-proposal-approvals.ts has put them back
-    # in the queue.
-    UNAPPLIED_APPROVALS = 21
+    # 1 on the 2026-12-31 export and on every one since 12-20, 21 on the
+    # 10-25 one. Nothing can add to them since the fix.
+    UNAPPLIED_APPROVALS = 1
 
     edges_by_id = {edge["id"]: edge for edge in edges}
     by_document: dict[str, list[dict]] = collections.defaultdict(list)
@@ -1847,25 +1839,11 @@ def test_nobody_stands_in_two_places_at_once(edges, nodes, within_budget):
     a by-election, and files a run with no office in a year of two elections
     under the one `candidacyElection` reads it as.
     """
-    # 29 on the 2026-10-25T03:00:33.098Z export, 29 on the 10-24 one. 24 of
-    # them are the clashes the office key counted, on 18 published pages on the
-    # 2026-10-08 export, among them Mariusz Michał Wiśniewski, whose two June
-    # candidacies for 2014 (Poznań, powiat grójecki) were approved on
-    # 2026-10-07. The other five only the election key sees: Michał Bieda
-    # 5rbdMT3pAeKIaqQyp4XG 2018 (Rada miasta Bytom and „Samorząd” in powiat
-    # poznański), Adam Dziedzic t0cokSaabblva2ROLqKC 2014 (Wójt in powiat
-    # rzeszowski, the podkarpackie sejmik and Rada powiatu kartuskiego), and
-    # Tomasz Wiśniewski 4HydyClSHkXhj48tVC55 2010, Paweł Stolarczyk
-    # 7Sy7yo2Uh768n74xEcnR 2010 and Sebastian Lorenc iHoGSMlr6ebLTChHErKD 2018,
-    # each a run with no office beside a „Samorząd” one in another województwo.
-    # In each, one of the places is somebody else's; the count goes down as
-    # reviewers unpublish them. Four of the 29 are runs with no office in a
-    # year of two elections, from the March 2026 upload, and may be a european
-    # run beside a local one rather than a clash: Górski 7YCsfPftvPtrOyA2fOlJ
-    # 2024 (0801, 2007), Mazur GWgzZD52BLymQwWCQ4Qf 2014 (0206, 0807), Mucha
-    # aWxbUBV1x7YjXjus2Egf 2014 (1208, 3206) and Adamski VBeJC8Q0WNCAbHhGBV00
-    # 2014 (3008, 3027). The office key pooled them the same way.
-    KNOWN_CONTRADICTIONS = 29
+    # 3 on the 2026-12-31 export, 29 on the 10-25 one. In each, one of the
+    # places is somebody else's; the count goes down as reviewers unpublish
+    # them. A run with no office in a year of two elections may be a european
+    # run beside a local one rather than a clash.
+    KNOWN_CONTRADICTIONS = 3
 
     nodes_by_id = {node["id"]: node for node in nodes}
     regions: dict[tuple, set[str]] = collections.defaultdict(set)
@@ -2159,12 +2137,9 @@ def test_a_national_run_is_filed_under_its_district(edges, nodes, within_budget)
     fifth left on purpose, Cieślukowski's Senat run JKqh2x1GW6DbQnVWik4u, has
     no office, so it is not counted here.
     """
-    # 281 on the 2026-10-25T03:00:33.098Z export: Sejm 199, European
-    # Parliament 60, Senat 22, 17 of them published. 300 on the 10-24 export,
-    # 299 of them written by the bulk uploads of 2026 (234 in June) and one by
-    # the night of 10-07; nothing has written one since. The 10-24 night's
-    # sends moved 19 to their district. Expected only to fall.
-    KNOWN_UNDER_HOME = 281
+    # 13 on the 2026-12-31 export and on every one since 12-20, 281 on the
+    # 10-25 one. Nothing has written one since October; expected only to fall.
+    KNOWN_UNDER_HOME = 13
 
     teryt_of = {
         node["id"]: node.get("teryt") or ""
@@ -2207,13 +2182,10 @@ def test_a_candidacy_names_its_office(edges, entered_by_hand, within_budget):
     upload over. The revision side, counted since 2026-05-01, is
     `test_required_field_present[election.position]` in test_revisions.py.
     """
-    # 1,440 on the 2026-10-25T03:00:33.098Z export, 1,017 of them published,
-    # down from 1,620 on 10-09 and 1,478 on 10-24 as the nights' sends named
-    # them. Every one was first written by the uploads of March (986) and April
-    # 2026 (454); by year 2010 272, 2014 255, 2002 252, 2018 160, 2024 153,
-    # 2006 116 and fewer in the rest. Expected only to fall. 15 more live
-    # candidacies have no office and were typed in.
-    KNOWN_OFFICELESS = 1440
+    # 420 on the 2026-12-31 export, 454 on 12-20, 1,440 on 10-25: the nights'
+    # sends name them. Every one was first written by the uploads of March and
+    # April 2026. Expected only to fall.
+    KNOWN_OFFICELESS = 420
 
     officeless = [
         edge
@@ -2393,16 +2365,9 @@ def test_employment_says_what_the_person_did(edges, entered_by_hand, within_budg
     often names the company and not the post - and a role nobody knew is not a
     regression that should hold the night's upload.
     """
-    # Written before KRS_RELATION_ROLES existed. 240 on the 2026-07-28 export,
-    # 246 on the 2026-08-02 one - the table decides nothing until it ships, so
-    # every nightly run still writes a few more.
-
-    #
-    # 193 of them on 2026-10-09 came from an ingest and are still live: 249
-    # counted everything, three of them removed since (two by
-    # merge-duplicate-people) and 53 entered by hand - 42 typed in in December
-    # 2025, 8 in January 2026 and three facts from articles in August.
-    KNOWN_ROLELESS = 193
+    # 182 on the 2026-12-31 export, 193 on the 2026-10-09 one. Written by
+    # ingests before KRS_RELATION_ROLES existed.
+    KNOWN_ROLELESS = 182
 
     roleless = [
         edge["id"]
@@ -2579,18 +2544,12 @@ def test_a_job_does_not_end_on_the_day_a_crawl_ran(edges, within_budget):
     `frontend/scripts/migrate/archive/clear-crawl-stamp-job-ends.ts` puts back the
     register's answer on 991 of them. The rest it lists for a reviewer by id.
     """
-    # 1,048 on the 2026-10-25 15:12 export, the one the production run of that
-    # day started from. Its dry run there, with that day's register, left 61
-    # for a reviewer, 60 of them live: 48 the register has no row for (33
-    # spells from before 05-05 under another role or start, 12 pages linking a
-    # rejestr.io entry other than the one whose row fits, 3 people the register
-    # does not place at the company), 5 old spells whose person's open spell
-    # has no edge, 1 contributor's proposal clearing the end that waits at
-    # /admin/rewizje, and 6 posts the register really ends on a stamp day.
-    # (52 by the dry run against the 2026-10-14 export.) Lower it as reviewers
-    # resolve them; a re-run of the migration against a newer register picks
-    # up any its rows now answer.
-    STAMPED_ENDS = 60
+    # 51 on the 2026-12-31 export, 60 on the 2026-10-25 15:12 one, which is what
+    # the migration left for a reviewer: mostly spells the register has no row
+    # for, and 6 posts it really ends on a stamp day. Lower it as reviewers
+    # resolve them; a re-run of the migration against a newer register picks up
+    # any its rows now answer.
+    STAMPED_ENDS = 51
 
     stamped = sorted(
         edge["id"]
@@ -3128,9 +3087,9 @@ def test_a_published_candidate_with_a_paid_post_names_a_party(
     may change it (`test_a_party_list_a_person_pinned_is_changed_only_by_a_person`):
     it waits for a person.
     """
-    # 260 on the 2026-11-18T03:00:42 export, before the migration: the 244 it
-    # gives „Inne”, and 16 lists a person set, each of them empty all along.
-    KNOWN_WITHOUT = 260
+    # 31 on the 2026-12-31 export, 18 until 12-29, 260 on the 2026-11-18 one,
+    # before the migration.
+    KNOWN_WITHOUT = 31
 
     nodes_by_id = {node["id"]: node for node in nodes}
     shown: dict[str, set[str]] = collections.defaultdict(set)

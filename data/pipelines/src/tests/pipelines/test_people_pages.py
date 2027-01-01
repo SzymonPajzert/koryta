@@ -195,17 +195,9 @@ def test_a_page_stores_its_register_entry_s_birth_date(site, register, within_bu
     any day. An entry the register gives no date, and a page storing none,
     contradict nothing.
     """
-    # 9 on the 2026-10-25 export against that night's person_krs_combined, the
-    # same 9 as on 10-24 (4 published on both days):
-    # Nadbereżny 0X7979cKKZjvbn8eVlA2 (1985-05-12, the register 05-21) and
-    # Prządka 7bO5InrOtNrgV3dOTTh1 (1962 for 1969), typed on 10-19 and 10-21;
-    # Marszałek ODCjdfkn5xpC7SF13zis and Sobolewska sJpYDxkYqXYaWUTO2p8X, typed
-    # with the month off; Brodziak-Cisak 5lKDCByJCTLePHRAYIKH, made by hand; and
-    # Miłosz 73sYeefSoL6z6TKDjil1, Grzegorczyk E5qr4a7lr3esvSaBu6Ks, Pawlicki
-    # oJjR5rI7QQyXbULpAI6t and Konarski PdPDfZ4uDW0boJuABV2r, from uploads of
-    # 09-13 to 10-06. Goes down as reviewers correct the dates or the links,
-    # and up with a typo.
-    KNOWN_CONTRADICTED = 9
+    # 4 on the 2026-12-31 export, 9 on the 10-25 one. Goes down as reviewers
+    # correct the dates or the links, and up with a typo.
+    KNOWN_CONTRADICTED = 4
 
     contradicted = contradicted_birth_dates(site, register)
 
@@ -284,13 +276,9 @@ def test_a_page_holds_no_namesake_s_job(site, companies, register, within_budget
     The strict check needs the ingest to record the entry each job came from,
     which no edge stores yet.
     """
-    # 275 on 127 pages on the 2026-10-25 export against that night's
-    # person_krs_combined, the same jobs as on 10-24: 33 published jobs, and 38
-    # jobs on 20 published pages. It was 268 on 10-15: it drifts up by about one
-    # a day, so the 10 of room last about two weeks. Expected to fall to about
-    # 134 once remove-namesake-jobs has run, which removes or moves the 141 jobs
-    # in its plan (111 removals, 30 moves).
-    KNOWN_NAMESAKE_JOBS = 275
+    # 23 on the 2026-12-31 export, 164 until remove-namesake-jobs took its plan
+    # off on 12-29, 275 on the 10-25 one.
+    KNOWN_NAMESAKE_JOBS = 23
 
     jobs = namesake_jobs(site, companies, register)
     pages = {job[1] for job in jobs}
