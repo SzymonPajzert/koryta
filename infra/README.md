@@ -37,14 +37,19 @@ Two rules decide where something goes:
 cd infra
 terraform init
 terraform fmt -recursive && terraform validate
-terraform plan        # a viewer role is enough; it must show only imports
+terraform plan        # it must show only imports
 ```
+
+`plan` takes a lock, an object in the state bucket, so it needs
+`roles/storage.objectAdmin` there. With a viewer role alone, run
+`terraform plan -lock=false`.
 
 `terraform apply` and anything else that changes the project needs the rights
 to change what it touches, IAM policies included, and to write to the state
-bucket; today the project owner has them. State lives in a GCS bucket. Secret
-values and people's e-mail addresses never go in this directory, the repo is
-public.
+bucket; today the project owner has them. State lives in the GCS bucket named
+in `versions.tf`.
+Secret values and people's e-mail addresses never go in this directory, the
+repo is public.
 
 ## Extending
 
