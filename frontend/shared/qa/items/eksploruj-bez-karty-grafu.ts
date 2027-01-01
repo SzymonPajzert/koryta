@@ -5,7 +5,7 @@ export default {
   title: "Na /eksploruj nie ma już karty „Graf połączeń”",
   description:
     "Karta otwierała /graf bez wybranej instytucji, gdzie był tylko napis „Wybierz miejsce”. Graf instytucji dalej otwiera przycisk „Graf połączeń” na jej stronie.",
-  steps: ["Otwórz /eksploruj: jest osiem kart, bez „Graf połączeń”."],
+  steps: ["Otwórz /eksploruj: nie ma karty „Graf połączeń”."],
   link: "/eksploruj",
   area: "public",
 } satisfies QaItem;

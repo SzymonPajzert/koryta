@@ -56,9 +56,6 @@ export interface StoredAggregateOptions<T> {
    * computes again. */
   period: string;
   compute: () => Promise<T>;
-  /** What a stored copy goes through before it is served, for a value that
-   * can go out of date within its period. A fresh compute does not. */
-  recheck?: (stored: T) => Promise<T>;
   /** The site's database unless given. */
   db?: Firestore;
 }
@@ -187,7 +184,7 @@ export async function writeStoredAggregate(
 export async function storedAggregate<T>(
   options: StoredAggregateOptions<T>,
 ): Promise<T> {
-  const { name, period, compute, recheck } = options;
+  const { name, period, compute } = options;
   const where = storedAggregateKey(name, period);
   if (!where) return compute();
   const db = options.db ?? getFirestore("koryta-pl");
@@ -201,9 +198,7 @@ export async function storedAggregate<T>(
       error: error instanceof Error ? error.message : String(error),
     });
   }
-  // Outside the try: a failed recheck fails this reader rather than computing
-  // the whole aggregate again.
-  if (stored !== undefined) return recheck ? recheck(stored) : stored;
+  if (stored !== undefined) return stored;
 
   const value = await compute();
   // A failed write costs the next instance a compute, not this reader an answer.

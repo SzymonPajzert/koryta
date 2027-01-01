@@ -59,7 +59,6 @@ describe("/eksploruj", () => {
     ).toEqual([
       "explore-way-tabela",
       "explore-way-nowe",
-      "explore-way-staz",
       "explore-way-szpitale",
       "explore-way-statystyki",
       "explore-way-autograf",
@@ -78,7 +77,6 @@ describe("/eksploruj", () => {
     ).toEqual([
       { href: "/eksploruj/tabela", heading: true },
       { href: "/eksploruj/nowe", heading: true },
-      { href: "/eksploruj/staz", heading: true },
       { href: "/eksploruj/szpitale", heading: true },
       { href: "/eksploruj/statystyki", heading: true },
       { href: "/eksploruj/autograf/spolki-partie", heading: true },
@@ -103,7 +101,6 @@ describe("/eksploruj", () => {
     expect(counted).toEqual({
       "explore-way-tabela": "10 348 osób w bazie",
       "explore-way-nowe": null,
-      "explore-way-staz": null,
       "explore-way-szpitale": null,
       "explore-way-statystyki": "17 292 strony w serwisie",
       // pl-PL groups from five digits (CLDR minimumGroupingDigits 2)
@@ -144,7 +141,7 @@ describe("/eksploruj", () => {
     response = null;
     const wrapper = await mountSuspended(EksplorujPage);
 
-    expect(wrapper.findAll("[data-testid^='explore-way-']")).toHaveLength(8);
+    expect(wrapper.findAll("[data-testid^='explore-way-']")).toHaveLength(7);
     // No dash, no "undefined", no empty count line: a card with no figure to
     // show simply has none.
     expect(wrapper.findAll(".way__count")).toHaveLength(0);

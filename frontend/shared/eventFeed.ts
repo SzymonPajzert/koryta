@@ -1,13 +1,12 @@
 /** Merging several streams of dated events into the one feed the home page
  * draws.
  *
- * The home page used to be a list of employments and nothing else, which made
- * its order the endpoint's problem: one Firestore query, `start_date`
- * descending, paged by a cursor. It is now a feed of *events* - a post taken
- * up, a round number of years served, and whatever gets found next - and those
- * come from different endpoints with different shapes and different costs.
+ * A list of employments alone leaves its order to the endpoint: one Firestore
+ * query, `start_date` descending, paged by a cursor. A feed of *events* takes
+ * them from different endpoints with different shapes and different costs.
  * Merging them server side would mean one query that cannot exist; merging
- * them here costs a comparison per card.
+ * them here costs a comparison per card. What joins the employments is the
+ * blog's posts (decision on 2026-12-05).
  *
  * The vocabulary is deliberately thin: a spine and its guests. The spine is
  * the stream that pages - it is what the infinite scroll asks for more of, and

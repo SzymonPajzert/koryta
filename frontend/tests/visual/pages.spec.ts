@@ -2,7 +2,7 @@ import { test, expect } from "./test";
 import type { Page } from "@playwright/test";
 import { WITH_CHROME } from "./chrome";
 import { freezeClock } from "./clock";
-import { feedPosts, noMilestones } from "./fixtures/homeFeed";
+import { feedPosts } from "./fixtures/homeFeed";
 import { openInApp } from "./openInApp";
 import { expectFitsThePhone } from "./phoneWidth";
 import { pageTag } from "./pageTags";
@@ -42,14 +42,9 @@ const pages: {
     path: "/?widok=mapa",
     file: "index",
     chrome: true,
-    // In the app, so the feed's staż cards are `noMilestones` rather than
-    // what the server counts from its today, and its blog posts are not the
-    // build's.
+    // In the app, so the feed's blog posts are not the build's.
     inApp: true,
-    answers: {
-      "**/api/edges/serviceMilestones**": noMilestones,
-      "**/api/blog": feedPosts,
-    },
+    answers: { "**/api/blog": feedPosts },
     // Fetched once the page is open: the feed, and the call to action's
     // figures.
     settled: ["Osoba Testowa", feedPosts[0]!.title, "Sprawdziliśmy już"],

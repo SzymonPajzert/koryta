@@ -99,16 +99,14 @@ export function monthYear(
 
 /** The Warsaw calendar date, `YYYY-MM-DD`.
  *
- * Lived in `server/utils/crawledBucket.ts`, which is where the crawler needs
- * it to partition a bucket; `/api/edges/anniversaries` needs the same answer
- * to decide which day's anniversaries it is listing, and importing a module
- * that pulls in `firebase-admin/storage` and half of `node:fs` to ask what day
- * it is was the wrong dependency.
+ * Here rather than in `server/utils/crawledBucket.ts`, where the crawler needs
+ * it to partition a bucket: importing a module that pulls in
+ * `firebase-admin/storage` and half of `node:fs` to ask what day it is would be
+ * the wrong dependency.
  *
  * The zone is the whole point. App Hosting runs in UTC, so between midnight
- * and 02:00 Warsaw time a UTC date is still yesterday - which for a feed keyed
- * on "today" means the page shows the wrong day's list for the first two hours
- * of it.
+ * and 02:00 Warsaw time a UTC date is still yesterday - and whatever is keyed
+ * on "today" is a day behind for the first two hours of it.
  */
 export function warsawDate(now: Date = new Date()): string {
   // en-CA gives YYYY-MM-DD, which is the format every caller compares against.

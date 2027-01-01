@@ -64,7 +64,6 @@
 <script setup lang="ts">
 import {
   mdiAccountPlusOutline,
-  mdiCakeVariantOutline,
   mdiChartBoxOutline,
   mdiChartDonut,
   mdiHospitalBuilding,
@@ -88,7 +87,7 @@ import type { DatabaseStats } from "~~/server/api/stats/database.get";
 definePageMeta({ maxWidth: 1200 });
 
 const description =
-  "Wszystkie sposoby przeglądania koryta.pl w jednym miejscu: tabela ludzi i ich stanowisk, rady szpitali, okrągłe staże, statystyki, wizualizacje i źródła.";
+  "Wszystkie sposoby przeglądania koryta.pl w jednym miejscu: tabela ludzi i ich stanowisk, rady szpitali, statystyki, wizualizacje i źródła.";
 
 useSeoMeta({
   title: "Eksploruj dane - koryta.pl",
@@ -173,14 +172,6 @@ const ways = computed<Way[]>(() => {
       // who taps this card is bounced to /login with a `reason=unauthorized`.
       // Saying so on the card is cheaper than the bounce.
       badge: { label: "po zalogowaniu", class: "bg-surface-muted" },
-    },
-    {
-      key: "staz",
-      to: "/eksploruj/staz",
-      icon: mdiCakeVariantOutline,
-      title: "Okrągły staż",
-      description:
-        "Komu w tym miesiącu wypada równa rocznica w instytucjach publicznych: 10, 15 albo 25 lat.",
     },
     {
       key: "szpitale",

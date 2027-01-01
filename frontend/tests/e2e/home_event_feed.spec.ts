@@ -10,11 +10,8 @@ process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
  * day a post was taken, and sends a click to the person rather than the
  * institution.
  *
- * Only the employment half of the feed. The anniversaries interleaved into it
- * are computed from a window a month either side of *today*, so a spec that
- * seeded one would be asserting on a date that moves - which is why the
- * ordering checks below name the cards this spec seeded rather than reading
- * whatever is at the top of the feed.
+ * Only the employment half of the feed: the posts among them are the build's,
+ * so the checks below name the cards this spec seeded.
  *
  * It seeds its own people because the emulator fixtures hold two published
  * employments between them - enough to draw the section, nowhere near enough
@@ -23,11 +20,11 @@ process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
  * url on the last one and would read half of it as the node id.
  */
 const RUN = Date.now();
-const COUNT = 25;
+const COUNT = 37;
 
-/** One more than a page, so the last of these is only reachable by loading a
- * second one. Kept in step with `PAGE_SIZE` in the feed component. */
-const PAGE_SIZE = 20;
+/** What one request brings, so the last of these is only reachable by loading
+ * a second one. Kept in step with `PAGE_SIZE` in the feed component. */
+const PAGE_SIZE = 32;
 
 const personId = (i: number) => `recentemp${RUN}p${String(i).padStart(2, "0")}`;
 const personName = (i: number) =>
@@ -37,7 +34,7 @@ const companyId = `recentemp${RUN}co`;
 /** Index 0 began most recently, so it is what the top of the feed must show
  * and index COUNT-1 is what only a second page can reach. */
 const startDate = (i: number) =>
-  `2026-07-${String(COUNT - i).padStart(2, "0")}`;
+  new Date(Date.UTC(2026, 6, COUNT - i)).toISOString().slice(0, 10);
 
 const db = () =>
   getFirestore(
@@ -167,10 +164,8 @@ test.describe("Home - kanał wydarzeń", () => {
     await expect(feed).toBeVisible({ timeout: 30_000 });
 
     // These carry the newest start dates in the database, so index 0 is the
-    // first employment in the feed. Not the first card in it: an anniversary
-    // dated after the newest employment sorts above every one of them, and
-    // whether there is one today is a property of the fixtures' dates against
-    // the calendar rather than of anything this spec controls.
+    // first employment in the feed. Not the first card in it: a blog post dated
+    // after the newest employment stands above it.
     await expect(
       page.locator('[data-testid^="recent-employment-"]').first(),
     ).toContainText(personName(0));
@@ -200,8 +195,8 @@ test.describe("Home - kanał wydarzeń", () => {
             .size,
       );
 
-    // Two columns: eight rows, although the first request brought twenty
-    // people. Sixteen cards, less one for each blog post, which is a row on
+    // Two columns: eight rows, although the first request brought twice
+    // as many people. Sixteen cards, less one for each blog post, which is a row on
     // its own: a build holds as many posts as it holds.
     await expect.poll(rows).toBe(8);
     const posts = await feed.locator(".event-feed__wide").count();

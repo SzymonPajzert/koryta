@@ -6,10 +6,6 @@ import type {
   RecentEmployment,
   RecentEmployments as Response,
 } from "../../../server/api/edges/recentEmployments.get";
-import type {
-  ServiceMilestone,
-  ServiceMilestones,
-} from "../../../server/api/edges/serviceMilestones.get";
 import type { BlogPostSummary } from "../../../shared/blog";
 
 /** The pages the endpoint will hand out, keyed by the cursor that asks for
@@ -20,15 +16,11 @@ let pages: Record<string, Response> = {};
  * asked twice for the same page. */
 const asked: (string | null)[] = [];
 
-/** What the milestone endpoint will answer with. Empty by default, so every
- * test that is about the employment paging stays about that. */
-let milestones: ServiceMilestone[] = [];
-
-/** Set by the one test about the endpoint being down. */
-let milestonesFail = false;
+/** How many jobs the last request asked for. */
+let limit: string | null = null;
 
 /** What /api/blog will answer with, and whether it is down. Empty by default,
- * for the same reason the milestones are. */
+ * so every test that is about the employment paging stays about that. */
 let posts: BlogPostSummary[] = [];
 let postsFail = false;
 
@@ -37,24 +29,10 @@ registerEndpoint("/api/blog", (): BlogPostSummary[] => {
   return posts;
 });
 
-registerEndpoint("/api/edges/serviceMilestones", (): ServiceMilestones => {
-  if (milestonesFail) throw new Error("milestones are down");
-  return {
-    milestones,
-    scope: "recent",
-    total: milestones.length,
-    upcoming: 0,
-    past: milestones.length,
-    nextOffset: null,
-    today: "2026-09-10",
-  };
-});
-
 registerEndpoint("/api/edges/recentEmployments", (event) => {
-  const cursor =
-    new URL(event.node.req.url ?? "/", "http://test").searchParams.get(
-      "cursor",
-    ) ?? null;
+  const query = new URL(event.node.req.url ?? "/", "http://test").searchParams;
+  const cursor = query.get("cursor");
+  limit = query.get("limit");
   asked.push(cursor);
   return pages[cursor ?? "first"] ?? { employments: [], nextCursor: null };
 });
@@ -70,30 +48,6 @@ function employment(id: string, start = "2024-01-01"): RecentEmployment {
     role: "Prezes zarządu",
     start_date: start,
     end_date: null,
-  };
-}
-
-function milestone(
-  id: string,
-  date: string,
-  fields: Partial<ServiceMilestone> = {},
-): ServiceMilestone {
-  return {
-    id,
-    personId: `m-${id}`,
-    personName: `Jubilat ${id}`,
-    parties: [],
-    years: 10,
-    date,
-    daysFromToday: -1,
-    companyId: "orlen",
-    companyName: "Orlen",
-    role: "Prezes zarządu",
-    alsoHeld: 0,
-    institutions: 1,
-    spells: 1,
-    projected: false,
-    ...fields,
   };
 }
 
@@ -135,7 +89,7 @@ async function mountFeed() {
 function cardIds(wrapper: Awaited<ReturnType<typeof mountSuspended>>) {
   return wrapper
     .findAll(
-      '[data-testid^="recent-employment-"], [data-testid^="service-milestone-"], [data-testid^="blog-post-card-"]',
+      '[data-testid^="recent-employment-"], [data-testid^="blog-post-card-"]',
     )
     .map((card) => card.attributes("data-testid"));
 }
@@ -161,8 +115,6 @@ describe("HomeEventFeed", () => {
   beforeEach(() => {
     asked.length = 0;
     pages = {};
-    milestones = [];
-    milestonesFail = false;
     posts = [];
     postsFail = false;
     // One Nuxt app serves the whole file, so the first page the previous test
@@ -284,96 +236,72 @@ describe("HomeEventFeed", () => {
     expect(scroll.props("emptyText")).toBe("To już wszystko, co wiemy.");
   });
 
-  it("slots an anniversary between the employments it falls between", async () => {
-    pages.first = {
-      employments: [
-        employment("a", "2026-09-08"),
-        employment("b", "2026-09-02"),
-      ],
-      nextCursor: null,
-    };
-    milestones = [milestone("m", "2026-09-05")];
-
-    const wrapper = await mountFeed();
-
-    expect(cardIds(wrapper)).toEqual([
-      "recent-employment-a",
-      "service-milestone-m",
-      "recent-employment-b",
-    ]);
-  });
-
-  it("puts an anniversary above the employments of its own day", async () => {
+  it("puts a post above the employments of its own day", async () => {
     pages.first = {
       employments: [employment("a", "2026-09-05")],
       nextCursor: null,
     };
-    milestones = [milestone("m", "2026-09-05")];
+    posts = [post("analiza", "2026-09-05")];
 
     const wrapper = await mountFeed();
 
     expect(cardIds(wrapper)).toEqual([
-      "service-milestone-m",
+      "blog-post-card-analiza",
       "recent-employment-a",
     ]);
   });
 
-  it("holds an anniversary back until the employments have reached its date", async () => {
+  it("holds a post back until the employments have reached its date", async () => {
     // Drawn at the bottom of the first page it would be correct for one
     // moment, and would then jump *up* the page as the next page arrived
     // underneath it - while somebody was reading it.
     pages.first = {
-      employments: [employment("a", "2026-09-08")],
+      employments: [
+        employment("a", "2026-09-08"),
+        employment("b", "2026-09-07"),
+      ],
       nextCursor: "c1",
     };
     pages.c1 = {
-      employments: [employment("b", "2026-09-02")],
+      employments: [employment("c", "2026-09-02")],
       nextCursor: null,
     };
-    milestones = [milestone("m", "2026-09-05")];
+    posts = [post("analiza", "2026-09-05")];
 
     const wrapper = await mountFeed();
-    expect(cardIds(wrapper)).toEqual(["recent-employment-a"]);
+    expect(cardIds(wrapper)).toEqual([
+      "recent-employment-a",
+      "recent-employment-b",
+    ]);
 
     await scrollToEnd(wrapper);
 
     expect(cardIds(wrapper)).toEqual([
       "recent-employment-a",
-      "service-milestone-m",
       "recent-employment-b",
+      "blog-post-card-analiza",
+      "recent-employment-c",
     ]);
   });
 
-  it("draws the anniversaries the employments never reach once the feed ends", async () => {
+  it("draws the posts the employments never reach once the feed ends", async () => {
     pages.first = {
       employments: [employment("a", "2026-09-08")],
       nextCursor: null,
     };
-    milestones = [milestone("m", "2026-08-20")];
+    posts = [post("analiza", "2026-08-20")];
 
     const wrapper = await mountFeed();
 
     expect(cardIds(wrapper)).toEqual([
       "recent-employment-a",
-      "service-milestone-m",
+      "blog-post-card-analiza",
     ]);
   });
 
-  it("gives the anniversary card its flare", async () => {
-    // The whole reason it is on this page rather than only on /eksploruj/staz:
-    // beside a column of appointments it has to read as the one piece of good
-    // news on it.
-    pages.first = { employments: [], nextCursor: null };
-    milestones = [milestone("m", "2026-09-05")];
-
-    const wrapper = await mountFeed();
-
-    expect(wrapper.find(".milestone-card--festive").exists()).toBe(true);
-  });
-
   describe("how much of it is on the page", () => {
-    /** A first page as long as the endpoint's: twenty employments, a day
-     * apart and newest first, with a cursor behind them. */
+    /** Twenty employments, a day apart and newest first, with a cursor behind
+     * them. */
     const twenty = (cursor: string | null = "c1") => ({
       employments: Array.from({ length: 20 }, (_, i) =>
         employment(`e${String(i).padStart(2, "0")}`, day(20 - i)),
@@ -381,6 +309,14 @@ describe("HomeEventFeed", () => {
       nextCursor: cursor,
     });
     const day = (n: number) => `2026-08-${String(n).padStart(2, "0")}`;
+
+    /** The page behind it: twenty more, each a month earlier. */
+    const twentyMore = (cursor: string | null) => ({
+      employments: twenty().employments.map((row) =>
+        employment(`${row.id}b`, row.start_date.replace("2026-08", "2026-07")),
+      ),
+      nextCursor: cursor,
+    });
 
     /** The cards a narrow screen keeps out of sight until „Pokaż więcej”. */
     const folded = (wrapper: Awaited<ReturnType<typeof mountSuspended>>) =>
@@ -408,27 +344,6 @@ describe("HomeEventFeed", () => {
       expect(cardIds(wrapper)).toHaveLength(16);
       expect(cardIds(wrapper).at(-1)).toBe("recent-employment-e15");
       expect(asked).toEqual([null]);
-    });
-
-    it("cuts the merged feed, so the anniversaries count towards the eight rows", async () => {
-      pages.first = twenty();
-      // Between the first and the second employment, and after the sixteenth.
-      milestones = [
-        milestone("early", "2026-08-19"),
-        milestone("late", "2026-08-04"),
-      ];
-
-      const wrapper = await mountFeed();
-
-      const ids = cardIds(wrapper);
-      expect(ids).toHaveLength(16);
-      expect(ids.slice(0, 3)).toEqual([
-        "recent-employment-e00",
-        "service-milestone-early",
-        "recent-employment-e01",
-      ]);
-      expect(ids.at(-1)).toBe("recent-employment-e14");
-      expect(ids).not.toContain("service-milestone-late");
     });
 
     it("counts a post as the row it takes, so the page is still eight rows", async () => {
@@ -508,27 +423,31 @@ describe("HomeEventFeed", () => {
       expect(asked).toEqual([null, "c1"]);
     });
 
-    it("brings a desktop eight more rows a click, from the cards in hand first", async () => {
+    it("asks for two first pages at once, so that a desktop's first click needs no request", async () => {
       pages.first = twenty();
-      pages.c1 = {
-        employments: [employment("next", "2026-07-01")],
-        nextCursor: "c2",
-      };
-      milestones = Array.from({ length: 17 }, (_, i) =>
-        milestone(`m${i}`, day(20 - i)),
-      );
+
+      await mountFeed();
+
+      expect(limit).toBe("32");
+    });
+
+    it("asks for the next page only when the cards in hand run short", async () => {
+      onAPhone();
+      pages.first = twenty();
+      pages.c1 = twentyMore("c2");
 
       const wrapper = await mountFeed();
-      expect(cardIds(wrapper)).toHaveLength(16);
+      await scrollToEnd(wrapper);
 
-      // 37 cards in hand - the first request and its anniversaries - so the
-      // next sixteen need no request.
+      // Twenty in hand and sixteen shown, so eight more need the next page.
       expect(await scrollToEnd(wrapper)).toBe("ok");
-      expect(cardIds(wrapper)).toHaveLength(32);
-      expect(asked).toEqual([null]);
+      expect(cardIds(wrapper)).toHaveLength(24);
+      expect(asked).toEqual([null, "c1"]);
 
+      // Forty in hand now, enough for this click and the one after.
       expect(await scrollToEnd(wrapper)).toBe("ok");
-      expect(cardIds(wrapper)).toHaveLength(38);
+      expect(await scrollToEnd(wrapper)).toBe("ok");
+      expect(cardIds(wrapper)).toHaveLength(40);
       expect(asked).toEqual([null, "c1"]);
     });
 
@@ -536,10 +455,7 @@ describe("HomeEventFeed", () => {
       // The endpoint has run out, but not the cards: saying "empty" here
       // would have left eight employments fetched and never drawn.
       pages.first = twenty();
-      pages.c1 = { ...twenty(null) };
-      pages.c1.employments = pages.c1.employments.map((row) =>
-        employment(`${row.id}b`, row.start_date.replace("2026-08", "2026-07")),
-      );
+      pages.c1 = twentyMore(null);
 
       const wrapper = await mountFeed();
 
@@ -550,17 +466,6 @@ describe("HomeEventFeed", () => {
       expect(cardIds(wrapper)).toHaveLength(40);
       expect(asked).toEqual([null, "c1"]);
     });
-  });
-
-  it("is still a feed of jobs when the anniversaries cannot be fetched", async () => {
-    // The employments are the spine; the anniversaries are garnish and must
-    // not be able to take the section down with them.
-    milestonesFail = true;
-    pages.first = { employments: [employment("a")], nextCursor: null };
-
-    const wrapper = await mountFeed();
-
-    expect(cardIds(wrapper)).toEqual(["recent-employment-a"]);
   });
 
   it("puts a blog post among the cards by its date, across both columns", async () => {

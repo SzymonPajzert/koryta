@@ -2,10 +2,7 @@ import type {
   RecentEmployment,
   RecentEmployments,
 } from "../../../server/api/edges/recentEmployments.get";
-import type { ServiceMilestones } from "../../../server/api/edges/serviceMilestones.get";
 import type { BlogPostSummary } from "../../../shared/blog";
-import { warsawDate } from "../../../shared/dates";
-import { NOW } from "../clock";
 
 /** A chart for a post's picture, of a link preview's size. Drawn here, and
  * without text, which each machine would set in a font of its own. */
@@ -51,19 +48,6 @@ export const feedPosts: BlogPostSummary[] = [
     readingMinutes: 3,
   },
 ];
-
-/** What /api/edges/serviceMilestones answers over the seed on ../clock.ts's
- * day: no staż card. The server counts from its own today, and the seed's
- * open posts come round every January and April. */
-export const noMilestones: ServiceMilestones = {
-  milestones: [],
-  scope: "recent",
-  total: 0,
-  upcoming: 0,
-  past: 0,
-  nextOffset: null,
-  today: warsawDate(NOW),
-};
 
 const employment = (
   id: string,

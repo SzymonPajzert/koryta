@@ -124,9 +124,9 @@ export function crawlArchivePath(
  * The crawler stamps `datetime.now(warsaw_tz)`; a UTC date would put anything
  * captured after 22:00 (23:00 in winter) in the previous day's partition.
  *
- * Re-exported rather than defined here since /api/edges/anniversaries wanted
- * the same answer: the implementation moved to `shared/dates`, which a request
- * handler can import without dragging in `firebase-admin/storage`. */
+ * Re-exported rather than defined here: the implementation is in
+ * `shared/dates`, which a request handler can import without dragging in
+ * `firebase-admin/storage`. */
 export { warsawDate };
 
 /** A time-ordered id, in the shape `uuid7str()` produces on the Python side.

@@ -469,6 +469,9 @@ export default defineNuxtConfig({
     // somewhere, which is what a reader arriving on "lista" is after.
     "/lista": { redirect: { to: "/", statusCode: 301 } },
 
+    // The round years of service, a page until the decision on 2027-01-01.
+    "/eksploruj/staz": { redirect: { to: "/eksploruj", statusCode: 301 } },
+
     // The visualisations have no front page, so this opens the first of them.
     // `no-store` keeps the 301 out of browsers, which would hold on to it
     // after the target changes.

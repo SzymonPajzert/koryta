@@ -35,8 +35,6 @@ const notYetPhotographed: Record<string, string> = {
   "admin/krawedzie": "admin; the seed has edges to list",
   "admin/notatki/index": "admin; the seed has notes on Jan Kowalski",
   "admin/notatki/kategoryzacja": "admin",
-  "eksploruj/staz":
-    "tenure is counted to today, so the figures move daily unless stubbed",
   "ekstrakcje/index": "signed in; the seed has extractions",
   "ekstrakcje/kategoryzacja": "signed in; the seed has extractions",
   graf: "a force-directed canvas that settles differently every run",

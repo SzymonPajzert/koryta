@@ -1,6 +1,6 @@
 import { test, expect } from "./test";
 import { readyForElementShot } from "./elementShot";
-import { feedEmployments, feedPosts, noMilestones } from "./fixtures/homeFeed";
+import { feedEmployments, feedPosts } from "./fixtures/homeFeed";
 import { openInApp } from "./openInApp";
 import { pageTag } from "./pageTags";
 
@@ -17,9 +17,6 @@ test("home-blog", { tag: pageTag("index") }, async ({ page }) => {
   );
   await page.route("**/api/edges/recentEmployments**", (route) =>
     route.fulfill({ json: feedEmployments }),
-  );
-  await page.route("**/api/edges/serviceMilestones**", (route) =>
-    route.fulfill({ json: noMilestones }),
   );
   // `/` is swr, so a client-side visit takes its data from the page's
   // payload, rendered on the server. Without one the feed fetches here.
