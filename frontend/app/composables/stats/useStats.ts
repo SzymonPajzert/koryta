@@ -14,12 +14,18 @@ import type { ProgressStats } from "~~/server/api/stats/progress.get";
  * zero.
  */
 export const useStats = () => {
-  const { data } = useAsyncData("site-progress", () =>
+  const { data, status, refresh } = useAsyncData("site-progress", () =>
     $fetch<ProgressStats>("/api/stats/progress"),
   );
 
+  // A cached page rendered while the database was out has no figures in its
+  // html, and its payload, rendered on its own, can have them. The browser has
+  // to start from what the html shows, and asks once it has.
   const count = (key: keyof ProgressStats) =>
-    computed(() => data.value?.[key] ?? 0);
+    computed(() => (status.value === "error" ? 0 : (data.value?.[key] ?? 0)));
+  onMounted(() => {
+    if (status.value === "error") void refresh();
+  });
 
   return {
     total: count("total"),
