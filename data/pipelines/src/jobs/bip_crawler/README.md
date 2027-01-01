@@ -148,18 +148,20 @@ koryta_scrape_bip crawl --people-of-interest              # everyone still pendi
 - A link counts for a person when it names them: its label or address first,
   then its table row or list item, then the heading over it, then the page's
   title (`scrapers/bip/people.py` `candidates`); a narrower part that names
-  somebody else ends the search. Names match as stems with Polish endings
-  ("Nowaka" is Nowak, "Nowakowski" is not); when some of a person's links carry
-  the first name too, only those count. Pages are read in the charset they
-  declare. At most `--per-person` (3) files are downloaded per candidacy, into
-  the same bundles and `bip_docs` as the blind crawl's; a file the walk reached
-  through a link it took for a page is not fetched twice.
+  somebody else ends the search, and so does a file called by somebody else's
+  name ("nowak_jan_2025.pdf", "NowakJan.pdf"). Names match as stems with Polish
+  endings ("Nowaka" is Nowak, "Nowakowski" is not); a surname beside another
+  first name, or another initial, is another person's; when some of a person's
+  links carry the first name too, only those count. Pages are read in the
+  charset they declare. At most `--per-person` (3) files are downloaded per
+  candidacy, into the same bundles and `bip_docs` as the blind crawl's; a file
+  the walk reached through a link it took for a page is not fetched twice.
 - A declarations page's files that name nobody (one file for the whole council)
   go to the people nothing named, at most three, when they say "majątkowe" and
-  are not blank forms, nor on a page whose "Imię"/"Nazwisko" fields name
-  somebody nobody seeks (one filer's page: Warsaw's "Pobierz" files), nor a list
-  of the people obliged to file ("Lista osób zobowiązanych do składania
-  oświadczeń majątkowych").
+  are not blank forms (a Word file counts as one), nor on a page whose
+  "Imię"/"Nazwisko" fields name somebody nobody seeks (one filer's page:
+  Warsaw's "Pobierz" files), nor a list of the people obliged to file ("Lista
+  osób zobowiązanych do składania oświadczeń majątkowych").
 - Every candidacy ends the run `found` (a file a link names them in came down),
   `unconfirmed` (only files that name nobody came down: the OCR step has to
   find the person in them), or `not_found` with a reason: `no_seed`,
