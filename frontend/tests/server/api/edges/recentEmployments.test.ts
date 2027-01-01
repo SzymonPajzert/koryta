@@ -180,7 +180,6 @@ describe("api/edges/recentEmployments", () => {
       personName: "Anna Nowak",
       companyId: "orlen",
       companyName: "Orlen",
-      companyIsPublic: true,
       role: "Prezes zarządu",
       start_date: "2024-01-01",
       end_date: "2025-06-30",

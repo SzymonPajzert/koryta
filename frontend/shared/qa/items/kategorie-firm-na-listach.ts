@@ -15,7 +15,7 @@ export default {
     "Wejdź na stronę dowolnej osoby zatrudnionej w spółce z branży (np. kolejowej) i sprawdź „Historia powiązań” - obok nazwy firmy jest znacznik z branżą.",
     "Kliknij ten znacznik - powinien otworzyć tabelę „Eksploruj” przefiltrowaną po tej branży.",
     "Wejdź na stronę spółki matki i sprawdź listy „Spółki zależne” / „Właściciele” - tam też są branże.",
-    "Na stronie głównej sprawdź „Co nowego” - branża jest obok znacznika „Instytucja publiczna”.",
+    "Na stronie głównej sprawdź „Co nowego” - branża jest obok daty.",
     "Sprawdź osobę zatrudnioną w instytucji bez przypisanej branży - nie powinno pojawić się nic dodatkowego ani puste miejsce.",
   ],
   link: "/eksploruj/tabela",

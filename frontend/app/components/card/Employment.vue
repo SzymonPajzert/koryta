@@ -13,8 +13,19 @@
         </v-avatar>
 
         <div class="employment-card__who">
-          <div class="employment-card__name text-subtitle-1 font-weight-bold">
-            {{ employment.personName }}
+          <!-- The party beside the name, as on the person's own page (decision
+               on 2027-01-01). -->
+          <div class="employment-card__person">
+            <div class="employment-card__name text-subtitle-1 font-weight-bold">
+              {{ employment.personName }}
+            </div>
+            <PartyChip
+              v-for="chip in listedChips(employment)"
+              :key="chip.party"
+              :party="chip.party"
+              :tie="chip.tie"
+              class="text-caption"
+            />
           </div>
           <div class="employment-card__role text-body-2">
             {{ employment.role ?? "Zatrudniony/a w" }}
@@ -39,15 +50,9 @@
           <v-icon :icon="mdiCalendarBlankOutline" size="13" />
           {{ period }}
         </span>
-        <ChipPublicCompany :company="company" />
+        <!-- Not that the institution is public: nearly all of them are
+             (decision on 2027-01-01). -->
         <ChipCompanyCategories :company="company" />
-        <PartyChip
-          v-for="chip in listedChips(employment)"
-          :key="chip.party"
-          :party="chip.party"
-          :tie="chip.tie"
-          class="text-caption"
-        />
       </div>
     </div>
   </v-card>
@@ -89,14 +94,12 @@ const initials = computed(() =>
     .join(""),
 );
 
-/** The company chips read the whole company because a caller may be holding
- * something that is not one. Here it always is, so this is only the fields they
- * actually look at, put back into the shape they expect. */
+/** `ChipCompanyCategories` reads the whole company because a caller may be
+ * holding something that is not one. Here it always is, so this is only the
+ * fields it looks at, put back into the shape it expects. */
 const company = computed<Company>(() => ({
   type: "place",
   name: props.employment.companyName,
-  isPublic: props.employment.companyIsPublic,
-  isPublicSource: props.employment.companyIsPublicSource,
   categories: props.employment.companyCategories,
 }));
 
@@ -168,8 +171,19 @@ const period = computed(() => {
   min-width: 0;
 }
 
+/* At least as tall as a party's chip, so a name stands as high without one. */
+.employment-card__person {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  min-height: 1.5rem;
+}
+
 .employment-card__name {
   line-height: 1.3;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 
 .employment-card__role {
