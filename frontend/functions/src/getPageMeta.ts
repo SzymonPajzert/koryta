@@ -1,5 +1,6 @@
 import * as functions from "firebase-functions";
 import axios from "axios";
+import { onOpenWeb } from "./openWeb";
 import { readPage } from "./pageMeta";
 import { isHtml } from "../../shared/pageEncoding";
 
@@ -37,7 +38,11 @@ export const getPageMeta = functions.https.onCall<incomingUrl>(
     }
 
     try {
+      // The browser tests serve their page from this machine.
+      const open = process.env.FUNCTIONS_EMULATOR !== "true";
+      if (open) onOpenWeb.check(url);
       const response = await axios.get<Uint8Array>(url, {
+        ...(open && onOpenWeb.request),
         // Ustawienie User-Agent może pomóc w uniknięciu blokowania przez niektóre serwery
         headers: {
           "User-Agent":
