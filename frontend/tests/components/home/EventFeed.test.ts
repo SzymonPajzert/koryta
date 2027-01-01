@@ -16,6 +16,9 @@ let pages: Record<string, Response> = {};
  * asked twice for the same page. */
 const asked: (string | null)[] = [];
 
+/** Set while the endpoint is down. */
+let down = false;
+
 /** How many jobs the last request asked for. */
 let limit: string | null = null;
 
@@ -33,6 +36,7 @@ registerEndpoint("/api/edges/recentEmployments", (event) => {
   const query = new URL(event.node.req.url ?? "/", "http://test").searchParams;
   const cursor = query.get("cursor");
   limit = query.get("limit");
+  if (down) throw createError({ statusCode: 503 });
   asked.push(cursor);
   return pages[cursor ?? "first"] ?? { employments: [], nextCursor: null };
 });
@@ -77,7 +81,8 @@ async function mountFeed() {
   await vi.waitUntil(
     () =>
       wrapper.find('[data-testid="home-event-feed"]').exists() ||
-      wrapper.find('[data-testid="home-event-feed-empty"]').exists(),
+      wrapper.find('[data-testid="home-event-feed-empty"]').exists() ||
+      wrapper.find('[data-testid="home-event-feed-error"]').exists(),
     { timeout: 2000 },
   );
   return wrapper;
@@ -115,6 +120,7 @@ describe("HomeEventFeed", () => {
   beforeEach(() => {
     asked.length = 0;
     pages = {};
+    down = false;
     posts = [];
     postsFail = false;
     // One Nuxt app serves the whole file, so the first page the previous test
@@ -225,6 +231,66 @@ describe("HomeEventFeed", () => {
     expect(wrapper.find('[data-testid="home-event-feed"]').exists()).toBe(
       false,
     );
+  });
+
+  it("says it could not be read, rather than that there are no jobs", async () => {
+    down = true;
+
+    const wrapper = await mountFeed();
+
+    expect(wrapper.find('[data-testid="home-event-feed-error"]').exists()).toBe(
+      true,
+    );
+    expect(wrapper.find('[data-testid="home-event-feed-empty"]').exists()).toBe(
+      false,
+    );
+  });
+
+  describe("on a page the server rendered while the endpoint was down", () => {
+    const KEY = "home-recent-employments";
+
+    /** Mounts on what the browser finds there: the error, in a payload Nuxt
+     * does not fetch again by itself. */
+    async function hydrate(jobs?: Response) {
+      const nuxtApp = useNuxtApp();
+      nuxtApp.payload.serverRendered = true;
+      nuxtApp.payload._errors[KEY] = createError({ statusCode: 503 });
+      if (jobs) nuxtApp.payload.data[KEY] = jobs;
+      nuxtApp.isHydrating = true;
+      try {
+        const wrapper = await mountSuspended(EventFeed);
+        nuxtApp.isHydrating = false;
+        await vi.waitUntil(() => cardIds(wrapper).length > 0, {
+          timeout: 2000,
+        });
+        return wrapper;
+      } finally {
+        nuxtApp.isHydrating = false;
+        nuxtApp.payload.serverRendered = false;
+      }
+    }
+
+    it("asks for the jobs itself", async () => {
+      pages.first = { employments: [employment("a")], nextCursor: null };
+
+      const wrapper = await hydrate();
+
+      expect(cardIds(wrapper)).toEqual(["recent-employment-a"]);
+      expect(asked).toEqual([null]);
+    });
+
+    it("takes them from the payload where they came with it", async () => {
+      const wrapper = await hydrate({
+        employments: [employment("a")],
+        nextCursor: null,
+      });
+
+      expect(cardIds(wrapper)).toEqual(["recent-employment-a"]);
+      expect(
+        wrapper.find('[data-testid="home-event-feed-error"]').exists(),
+      ).toBe(false);
+      expect(asked).toEqual([]);
+    });
   });
 
   it("labels the end of the feed in Polish, not Vuetify's English", async () => {
@@ -449,6 +515,34 @@ describe("HomeEventFeed", () => {
       expect(await scrollToEnd(wrapper)).toBe("ok");
       expect(cardIds(wrapper)).toHaveLength(40);
       expect(asked).toEqual([null, "c1"]);
+    });
+
+    it("offers to try again after a click that failed, and brings the rows it was for", async () => {
+      pages.first = twenty();
+      pages.c1 = twentyMore("c2");
+      const wrapper = await mountFeed();
+      const button = (label: string) =>
+        wrapper.findAll("button").find((found) => found.text() === label);
+
+      down = true;
+      await button("Pokaż więcej")!.trigger("click");
+      await vi.waitUntil(() => button("Spróbuj ponownie"), { timeout: 2000 });
+
+      // What was in hand stays on the page.
+      expect(wrapper.text()).toContain("Nie udało się pobrać danych.");
+      expect(cardIds(wrapper)).toHaveLength(20);
+
+      down = false;
+      await button("Spróbuj ponownie")!.trigger("click");
+      await vi.waitUntil(() => button("Pokaż więcej"), { timeout: 2000 });
+
+      expect(cardIds(wrapper)).toHaveLength(32);
+      expect(asked).toEqual([null, "c1"]);
+
+      // And the click after it goes on from there.
+      await button("Pokaż więcej")!.trigger("click");
+      await vi.waitUntil(() => cardIds(wrapper).length > 32, { timeout: 2000 });
+      expect(cardIds(wrapper)).toHaveLength(40);
     });
 
     it("keeps what the last page brought past the cut for the next click", async () => {

@@ -4,6 +4,17 @@
     subtitle="Ostatnie stanowiska i wpisy na blogu, od najświeższego."
   />
 
+  <!-- Ahead of the feed: on a page rendered without it the jobs can come with
+       the payload, which is rendered on its own, and the browser has to start
+       from what the html shows. -->
+  <v-alert
+    v-if="status === 'error'"
+    data-testid="home-event-feed-error"
+    text="Nie udało się pobrać danych. Spróbuj odświeżyć stronę."
+    type="error"
+    variant="tonal"
+  />
+
   <!-- Always a button, never an intersect sentinel. An auto-loading feed makes
        the page infinite, and everything under it - the footer, which is where
        the contact address and the source links live - is pushed further away
@@ -11,7 +22,7 @@
        all. Asking from the first page is also the cheaper default: a reader who
        scrolls past the first screen on their way somewhere else costs nothing. -->
   <v-infinite-scroll
-    v-if="items.length > 0"
+    v-else-if="items.length > 0"
     class="event-feed"
     data-testid="home-event-feed"
     empty-text="To już wszystko, co wiemy."
@@ -44,6 +55,16 @@
         />
       </template>
     </div>
+
+    <!-- Without this Vuetify puts nothing where the button was. -->
+    <template #error="{ props: retry }">
+      <div class="text-center">
+        <p class="text-body-2 mb-2" role="alert">
+          Nie udało się pobrać danych.
+        </p>
+        <v-btn v-bind="retry" variant="outlined">Spróbuj ponownie</v-btn>
+      </div>
+    </template>
   </v-infinite-scroll>
 
   <!-- Only ever seen on a client-side navigation into the home page: under SSR
@@ -140,12 +161,21 @@ const query = computed(() => ({ limit: PAGE_SIZE, ...latest.value }));
 // which is what `authFetch` is underneath - before it serialises the page. The
 // difference is on a client-side navigation into the home page, where awaiting
 // would hold the whole route on this one section.
-const { data, status } = authFetch<RecentEmployments>(EMPLOYMENTS_ENDPOINT, {
-  query,
-  // Named rather than left to key on the url: `useFetch` aborts the earlier
-  // call when a second one lands on the same key, so an unnamed one ties this
-  // section's fate to any other caller that happens to want the same page.
-  key: EMPLOYMENTS_KEY,
+const { data, status, refresh } = authFetch<RecentEmployments>(
+  EMPLOYMENTS_ENDPOINT,
+  {
+    query,
+    // Named rather than left to key on the url: `useFetch` aborts the earlier
+    // call when a second one lands on the same key, so an unnamed one ties this
+    // section's fate to any other caller that happens to want the same page.
+    key: EMPLOYMENTS_KEY,
+  },
+);
+
+// `/` is cached for an hour, also when the server could not read the feed for
+// it. The browser asks again then.
+onMounted(() => {
+  if (status.value === "error") void refresh();
 });
 
 // The blog's posts. The employments are the spine and these are garnish: not
@@ -164,11 +194,16 @@ const { data: postData } = useFetch<BlogPostSummary[]>(POSTS_ENDPOINT, {
 const more = ref<RecentEmployment[]>([]);
 const cursor = ref<string | null>(null);
 
+/** Whether the last click's request failed. The next click asks for the same
+ * rows again, not for the ones after them. */
+let failed = false;
+
 watch(
   data,
   () => {
     more.value = [];
     cursor.value = data.value?.nextCursor ?? null;
+    failed = false;
   },
   { immediate: true },
 );
@@ -288,7 +323,8 @@ async function loadMore({ done }: LoadOptions) {
     }
   }
 
-  shown.value += ROWS * (oneColumn ? 1 : 2);
+  if (!failed) shown.value += ROWS * (oneColumn ? 1 : 2);
+  failed = false;
   if (placesInHand() >= shown.value || !cursor.value) {
     done(exhausted() ? "empty" : "ok");
     return;
@@ -315,6 +351,7 @@ async function loadMore({ done }: LoadOptions) {
     // more cards than this click shows, and those are the next click's.
     done(exhausted() ? "empty" : "ok");
   } catch {
+    failed = true;
     done("error");
   }
 }
