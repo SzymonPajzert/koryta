@@ -123,8 +123,9 @@ function idCount(value: unknown): number {
 }
 
 /** A node document as somebody who may not see drafts is to be shown it: its
- * `stats.edges.all` and `stats.searchLine` taken off. Returns a copy; `data` is
- * left as it was, since it can be an entry of `fetchNodes`'s cache.
+ * `stats.edges.all`, `stats.searchLine` and `stats.nodeGroupSize` taken off.
+ * Returns a copy; `data` is left as it was, since it can be an entry of
+ * `fetchNodes`'s cache.
  *
  * `all` is `approved` with the unpublished relations counted in, and its
  * `targetNodeIds` names what they point at - the company of an employment
@@ -132,7 +133,9 @@ function idCount(value: unknown): number {
  * a relation may not see where it leads either, and a published page carries
  * `all` as much as a draft does. The search lines say it in words: one of them
  * is over every relation, reviewed or not. /api/search sends a hit the line
- * its reader may see, and no page reads them off the document.
+ * its reader may see, and no page reads them off the document. The size of a
+ * page's group counts everybody it reaches, people without a public page too:
+ * a powiat's is everybody employed in it.
  *
  * One number survives it, as `hiddenTargets`: how many more there are, which
  * is what the logged-out table says to invite a sign-in ("W tym widoku
@@ -143,7 +146,7 @@ export function dropDraftStats<T extends FirebaseFirestore.DocumentData>(
   data: T,
 ): T {
   if (!data.stats) return data;
-  const { searchLine: _lines, ...stats } = data.stats;
+  const { searchLine: _lines, nodeGroupSize: _size, ...stats } = data.stats;
   const { edges } = stats;
   if (edges && typeof edges === "object" && "all" in edges) {
     const { all, ...rest } = edges;
