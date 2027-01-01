@@ -11,9 +11,8 @@ import { readyForFullPage } from "./fullPage";
 import { pageTag } from "./pageTags";
 import { expectFitsThePhone } from "./phoneWidth";
 
-/** /admin/blog with a saved draft open: the fields beside the post as readers
- * would see it on a desktop, and one of the two at a time on a phone, over the
- * panel with the post's group.
+/** /admin/blog with a saved draft open: the fields, or the post as readers
+ * would see it, over the panel with the post's group.
  *
  * Answered from ./fixtures/blogEditor.ts: /admin/** is drawn in the browser
  * only (`ssr: false`), where a route can answer it. */
@@ -58,14 +57,10 @@ test("admin-blog", BLOG, async ({ page }, testInfo) => {
 });
 
 test("admin-blog-podglad", BLOG, async ({ page }, testInfo) => {
-  test.skip(
-    testInfo.project.name !== "visual-mobile",
-    "a desktop shows the preview beside the fields",
-  );
   test.setTimeout(120_000);
   await openEditor(page);
   await page
-    .locator("[data-blog-panes]")
+    .locator("[data-editor-panes]")
     .getByRole("button", { name: "Podgląd" })
     .click();
   await expect(page.locator("[data-blog-preview]")).toBeVisible();

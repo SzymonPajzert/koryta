@@ -64,26 +64,8 @@
       Pod {{ blogPostPath(form.slug) }} czytelnicy widzą wpis z repozytorium.
     </v-alert>
 
-    <!-- Side by side from md up; on a narrower screen one at a time, with a
-         switch (decision on 2026-12-06). Both stay mounted, so the form and
-         the preview keep their state. -->
-    <v-btn-toggle
-      v-if="!mdAndUp"
-      v-model="pane"
-      mandatory
-      divided
-      variant="outlined"
-      density="comfortable"
-      class="blog-editor__panes mb-4"
-      data-blog-panes
-    >
-      <v-btn value="edycja" class="text-none">Edycja</v-btn>
-      <v-btn value="podglad" class="text-none">Podgląd</v-btn>
-    </v-btn-toggle>
-
-    <v-row :inert="loading">
-      <v-col v-show="mdAndUp || pane === 'edycja'" cols="12" md="6">
-        <AdminSectionHead v-if="mdAndUp" title="Edycja" />
+    <AdminEditorPanes :inert="loading">
+      <template #form>
         <v-text-field
           v-model="form.title"
           label="Tytuł"
@@ -103,7 +85,7 @@
           data-blog-slug
           @update:model-value="typeSlug"
         />
-        <div class="d-flex flex-wrap column-gap-4">
+        <div class="d-flex flex-wrap gc-4">
           <v-text-field
             v-model="form.date"
             label="Data"
@@ -153,89 +135,9 @@
           class="blog-editor__markdown"
           data-blog-content
         />
+      </template>
 
-        <v-alert
-          v-if="problems.length > 0"
-          type="warning"
-          variant="tonal"
-          title="Do poprawienia"
-          class="mt-4"
-          data-blog-problems
-        >
-          <ul class="blog-editor__problems">
-            <li v-for="problem in problems" :key="problem">{{ problem }}</li>
-          </ul>
-        </v-alert>
-        <v-alert
-          v-if="staleMessage"
-          type="error"
-          variant="tonal"
-          class="mt-4"
-          data-blog-stale
-        >
-          {{ staleMessage }}
-          <template #append>
-            <v-btn
-              variant="text"
-              :disabled="held"
-              data-blog-reload
-              @click="reload"
-            >
-              Wczytaj ponownie
-            </v-btn>
-          </template>
-        </v-alert>
-
-        <div class="blog-editor__actions">
-          <v-btn
-            color="ink-sage"
-            variant="flat"
-            :loading="busy === 'save'"
-            :disabled="saveDisabled"
-            data-blog-save
-            @click="save"
-          >
-            Zapisz
-          </v-btn>
-          <v-btn
-            v-if="!published"
-            variant="tonal"
-            :loading="busy === 'publish'"
-            :disabled="publishDisabled"
-            data-blog-publish
-            @click="ask('publish')"
-          >
-            Opublikuj
-          </v-btn>
-          <template v-else>
-            <v-btn
-              variant="tonal"
-              :loading="busy === 'unpublish'"
-              :disabled="held"
-              data-blog-unpublish
-              @click="ask('unpublish')"
-            >
-              Wycofaj publikację
-            </v-btn>
-            <v-btn
-              variant="text"
-              :href="blogPostPath(form.slug)"
-              target="_blank"
-              rel="noopener"
-              :append-icon="mdiOpenInNew"
-              data-blog-open
-            >
-              Otwórz wpis
-            </v-btn>
-          </template>
-          <span v-if="dirty" class="text-caption text-medium-emphasis">
-            Niezapisane zmiany
-          </span>
-        </div>
-      </v-col>
-
-      <v-col v-show="mdAndUp || pane === 'podglad'" cols="12" md="6">
-        <AdminSectionHead v-if="mdAndUp" title="Podgląd" />
+      <template #preview>
         <v-alert
           v-if="previewError"
           type="error"
@@ -255,8 +157,87 @@
         <p v-else class="blog-editor__empty" data-blog-preview-empty>
           Podgląd pojawi się, gdy napiszesz treść.
         </p>
-      </v-col>
-    </v-row>
+      </template>
+
+      <v-alert
+        v-if="problems.length > 0"
+        type="warning"
+        variant="tonal"
+        title="Do poprawienia"
+        class="mt-4"
+        data-blog-problems
+      >
+        <ul class="blog-editor__problems">
+          <li v-for="problem in problems" :key="problem">{{ problem }}</li>
+        </ul>
+      </v-alert>
+      <v-alert
+        v-if="staleMessage"
+        type="error"
+        variant="tonal"
+        class="mt-4"
+        data-blog-stale
+      >
+        {{ staleMessage }}
+        <template #append>
+          <v-btn
+            variant="text"
+            :disabled="held"
+            data-blog-reload
+            @click="reload"
+          >
+            Wczytaj ponownie
+          </v-btn>
+        </template>
+      </v-alert>
+
+      <div class="blog-editor__actions">
+        <v-btn
+          color="ink-sage"
+          variant="flat"
+          :loading="busy === 'save'"
+          :disabled="saveDisabled"
+          data-blog-save
+          @click="save"
+        >
+          Zapisz
+        </v-btn>
+        <v-btn
+          v-if="!published"
+          variant="tonal"
+          :loading="busy === 'publish'"
+          :disabled="publishDisabled"
+          data-blog-publish
+          @click="ask('publish')"
+        >
+          Opublikuj
+        </v-btn>
+        <template v-else>
+          <v-btn
+            variant="tonal"
+            :loading="busy === 'unpublish'"
+            :disabled="held"
+            data-blog-unpublish
+            @click="ask('unpublish')"
+          >
+            Wycofaj publikację
+          </v-btn>
+          <v-btn
+            variant="text"
+            :href="blogPostPath(form.slug)"
+            target="_blank"
+            rel="noopener"
+            :append-icon="mdiOpenInNew"
+            data-blog-open
+          >
+            Otwórz wpis
+          </v-btn>
+        </template>
+        <span v-if="dirty" class="text-caption text-medium-emphasis">
+          Niezapisane zmiany
+        </span>
+      </div>
+    </AdminEditorPanes>
 
     <AdminBlogGroupPanel
       v-model:group="groupAdmin"
@@ -300,7 +281,6 @@
 <script setup lang="ts">
 import { mdiOpenInNew, mdiPlus } from "@mdi/js";
 import { useEventListener, watchDebounced } from "@vueuse/core";
-import { useDisplay } from "vuetify";
 import { authRequest } from "~/composables/auth";
 import {
   blogPostInputSchema,
@@ -397,10 +377,6 @@ function answerOf(error: unknown): {
 
 const route = useRoute();
 const router = useRouter();
-const { mdAndUp } = useDisplay();
-
-/** Which of the two a narrow screen shows. */
-const pane = ref<"edycja" | "podglad">("edycja");
 
 const posts = ref<BlogPostListed[]>([]);
 /** A post is on its way, the first one or another. The form is inert until it
@@ -814,14 +790,6 @@ async function publish(live: boolean) {
   align-items: center;
   gap: 8px 12px;
   margin-top: 24px;
-}
-
-.blog-editor__panes {
-  width: 100%;
-}
-
-.blog-editor__panes .v-btn {
-  flex: 1 1 0;
 }
 
 /* The post as a page of the site: framed, at reading width. */

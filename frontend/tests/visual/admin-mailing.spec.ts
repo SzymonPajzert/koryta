@@ -69,3 +69,26 @@ test("mailing", MAILING, async ({ page }, testInfo) => {
 
   await expectFitsThePhone(page, testInfo);
 });
+
+test("mailing-podglad", MAILING, async ({ page }, testInfo) => {
+  test.setTimeout(120_000);
+  await logIn(page, USERS.admin, "/admin/mailing");
+  await expect(page.locator("[data-campaign-subject] input")).toHaveValue(
+    mailingCampaign.subject,
+    { timeout: 30_000 },
+  );
+  await page
+    .locator("[data-editor-panes]")
+    .getByRole("button", { name: "Podgląd" })
+    .click();
+  await expect(page.locator("[data-campaign-preview]")).toBeVisible();
+  // Off the switch: its hover tint.
+  await page.mouse.move(0, 0);
+
+  await readyForFullPage(page);
+  await expect(page).toHaveScreenshot("mailing-podglad.png", {
+    fullPage: true,
+    mask: [page.locator("[data-campaign-preview]")],
+  });
+  await expectFitsThePhone(page, testInfo);
+});

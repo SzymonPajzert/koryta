@@ -7,7 +7,7 @@ export default {
     "Wpis pisze się i publikuje w /admin/blog, bez wdrożenia. Podgląd pokazuje go tak, jak zobaczą go czytelnicy.",
   steps: [
     "Otwórz /admin/blog i kliknij „Nowy wpis”.",
-    "Wpisz tytuł, opis i treść: podgląd obok odświeża się sam, a błędy treści są nad nim.",
+    "Wpisz tytuł, opis i treść: „Podgląd” pokazuje wpis, a błędy treści są pod polami.",
     "Kliknij „Zapisz”, potem „Opublikuj”: wpis jest na /blog i pod swoim adresem.",
     "„Wycofaj publikację” zdejmuje go z /blog.",
   ],

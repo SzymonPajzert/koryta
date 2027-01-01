@@ -66,10 +66,11 @@ test("an admin writes a post, puts it live and takes it off", async ({
   await expect(page.locator("[data-blog-save]")).toBeDisabled();
 
   await text.fill("## Śródtytuł\n\nTreść wpisu testowego.");
-  await expect(page.locator("[data-blog-preview]")).toContainText(
-    "Treść wpisu testowego.",
-  );
   await expect(page.locator("[data-blog-problems]")).toHaveCount(0);
+  await page.getByRole("button", { name: "Podgląd", exact: true }).click();
+  await expect(
+    page.locator("[data-blog-preview]").getByText("Treść wpisu testowego."),
+  ).toBeVisible();
   await page.locator("[data-blog-save]").click();
   await expect(page.getByText("Zapisano.")).toBeVisible();
   await expect(page).toHaveURL(/\/admin\/blog\?id=/);
