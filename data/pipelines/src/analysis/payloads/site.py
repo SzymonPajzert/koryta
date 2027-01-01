@@ -1325,11 +1325,9 @@ class SiteSnapshot:
     ) -> list[str]:
         """Whether the company's registered seat would be drawn.
 
-        Three ways it would not, each one the ingest's: the TERYT resolves to no
-        region node, a seat in a *different* region is already stored - a
-        disagreement the ingest reports and refuses to act on - or the pair
-        already carries an `owns` edge, which is what a seat written before the
-        `owns`/`seat` split looks like until `split-seat-edges.ts` retypes it.
+        Two ways it would not, both the ingest's: the TERYT resolves to no
+        region node, or a seat in a *different* region is already stored, a
+        disagreement the ingest reports and refuses to act on.
         """
         teryt = payload.get("teryt_code")
         if not teryt:
@@ -1340,8 +1338,6 @@ class SiteSnapshot:
         if self._seat_elsewhere(company_id, region_id):
             return []
         if self._edge_exists(region_id, company_id, "seat"):
-            return []
-        if self._edge_exists(region_id, company_id, "owns"):
             return []
         return [NEW_SEAT]
 

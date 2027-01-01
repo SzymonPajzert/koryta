@@ -338,18 +338,6 @@ async function createEdge(
   if (await findEdge(db, edgeData)) {
     return false;
   }
-  // A seat that predates the `owns`/`seat` split is stored as `owns`, and
-  // `scripts/migrate/split-seat-edges.ts` will retype it. Until that has run
-  // the pair already carries the fact, so writing a `seat` edge beside it would
-  // give 3,939 companies two seats - and the ingest runs nightly, so it would
-  // win the race against the migration. Left alone rather than retyped here:
-  // retyping is the migration's job, and it has the revisions to move too.
-  if (
-    type === "seat" &&
-    (await findEdge(db, { source, target, type: "owns" }))
-  ) {
-    return false;
-  }
   added.add(edgeId);
 
   const edgeRef = db.collection("edges").doc(edgeId);

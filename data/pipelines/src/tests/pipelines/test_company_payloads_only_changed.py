@@ -426,17 +426,14 @@ class TestTheSeat:
         }
         assert changes(payload(teryt_code="2262"), edge_rows=[stored]) == []
 
-    def test_a_seat_still_stored_as_an_owns_edge_counts(self):
-        # Until `split-seat-edges.ts` retypes them, a seat written before the
-        # `owns`/`seat` split is an `owns` edge, and the ingest declines to
-        # write a `seat` beside it.
+    def test_an_owner_from_the_same_region_is_no_seat(self):
         stored = {
             "id": "edge-1",
             "type": "owns",
             "source": "teryt2262",
             "target": COMPANY_ID,
         }
-        assert changes(payload(teryt_code="2262"), edge_rows=[stored]) == []
+        assert changes(payload(teryt_code="2262"), edge_rows=[stored]) == [NEW_SEAT]
 
     def test_a_seat_stored_in_another_region_is_left_alone(self):
         # 13 companies disagree with the register about where they sit. The
