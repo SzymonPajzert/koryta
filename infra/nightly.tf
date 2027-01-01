@@ -144,7 +144,7 @@ resource "google_compute_instance" "nightly" {
 
     initialize_params {
       image = "debian-cloud/debian-13"
-      size  = 30
+      size  = 60
       type  = "pd-balanced"
     }
   }
