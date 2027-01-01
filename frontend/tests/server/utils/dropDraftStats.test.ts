@@ -58,6 +58,13 @@ describe("dropDraftStats", () => {
     expect(dropDraftStats(node)).toEqual({ stats: { isApproved: true } });
     expect(node.stats).toHaveProperty("searchLine");
   });
+
+  it("takes off how many people the page reaches, drafts among them", () => {
+    const powiat = { stats: { people: 40, nodeGroupSize: 139 } };
+
+    expect(dropDraftStats(powiat)).toEqual({ stats: { people: 40 } });
+    expect(powiat.stats.nodeGroupSize).toBe(139);
+  });
 });
 
 describe("publicCopy", () => {
