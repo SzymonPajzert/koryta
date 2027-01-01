@@ -633,6 +633,19 @@ describe("a second copy of a run", () => {
     expect(remaining(await migrate(plan)).copies).toBe(1);
   });
 
+  it("comes off though a person wrote it, where the plan names them", async () => {
+    const wrote = (own: Doc) =>
+      change("revisions/rev-bare", { update_automatic: false, ...own });
+    const named = (written_by: string) =>
+      migrate(page({ folds: [fold({ written_by })] }));
+    wrote({ update_user: "owner" });
+    expect(remaining(await named("owner")).copies).toBe(1);
+    expect(await named("reader")).toContain("a person wrote it (owner)");
+    // Nobody on record is nobody the plan can name.
+    wrote({ update_user: undefined });
+    expect(remaining(await named("owner")).copies).toBe(0);
+  });
+
   it("goes down again with a page the same step hides", async () => {
     await migrate(page({ folds: [fold()], unpublish: true }), "--commit");
     expect(node("anna")).toHaveProperty("published", false);
@@ -795,6 +808,16 @@ describe("a merge", () => {
     expect(again).toContain("Already done: 1. Skipped: 0.");
     await migrate(plan, "--commit");
     expect(state()).toEqual(once);
+  });
+
+  it("takes a copy a person wrote, where the plan names them", async () => {
+    const owner = { update_automatic: false, update_user: "owner" };
+    change("revisions/rev-bare", owner);
+    expect(await migrate(plan)).toContain("bare: a person wrote it (owner)");
+    const named = merge({ folds: [fold({ written_by: "owner" })] });
+    await migrate(named, "--commit");
+    expect(edge("bare")).toHaveProperty("deleted", true);
+    expect(node("anna-maria")).toHaveProperty("merged_into", "anna");
   });
 
   it("follows the page steps, on a dry run too", async () => {

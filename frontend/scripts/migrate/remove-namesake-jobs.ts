@@ -57,6 +57,7 @@ import {
   foldSchema,
   mergeSchema,
   runMerge,
+  writtenBy,
   type Counts,
   type Run,
 } from "./person-merges";
@@ -184,7 +185,8 @@ export { checkEdge } from "./person-merges";
  *     where it takes a description off, one saying anything else now;
  *   - touch a job or a candidacy that has moved, changed company or region,
  *     or carries a revision a person wrote: a reviewer's own edit outranks
- *     this list;
+ *     this list. Where a step on a candidacy names that person (`written_by`),
+ *     the review saw the edit, and the candidacy goes;
  *   - fold a run into one that is not there any more, is another page's, another
  *     year's or in a hidden region, or would go up though a person hid it, nor,
  *     in a merge, into one that says less: the merge fills that one in;
@@ -277,6 +279,7 @@ const runRemoval = z.object({
     .startsWith("Imiennik.", "a reason starting „Imiennik.”"),
   /** The plan's own grade of the evidence, for `--tiers`. */
   tier: z.number().optional(),
+  written_by: writtenBy,
 });
 
 /** What PKW records of a run. */
@@ -824,7 +827,7 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
 
   /** Takes a listed relation off the page, or reports why it stays. */
   async function takeOff(
-    item: { edge: string; target: string; reason: string },
+    item: { edge: string; target: string; reason: string; written_by?: string },
     type: "mentions" | "election",
   ): Promise<boolean> {
     const edgeRef = db.collection("edges").doc(item.edge);
@@ -835,6 +838,7 @@ async function runPage(run: Run, step: PageStep): Promise<void> {
       item.target,
       stored ? await edgeRevisions(db, item.edge) : [],
       type,
+      item.written_by,
     );
     if (!check.act) {
       if (check.done) counts.done++;

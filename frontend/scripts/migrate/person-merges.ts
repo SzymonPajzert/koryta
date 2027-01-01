@@ -42,6 +42,10 @@ const MOST_WRITES = 400;
 
 type Fields = Record<string, unknown>;
 
+/** Whose hand the review saw on a run, where it was a person's or another
+ * script's. Without it the run stays as they left it. */
+export const writtenBy = z.string().min(1).optional();
+
 /** A second copy of a run, and the run it is a copy of. */
 export const foldSchema = z
   .object({
@@ -55,6 +59,7 @@ export const foldSchema = z
       .string()
       .trim()
       .startsWith("Duplikat.", "a reason starting „Duplikat.”"),
+    written_by: writtenBy,
   })
   .refine(({ edge, into }) => edge !== into, "a run is no copy of itself");
 
@@ -138,13 +143,15 @@ export type EdgeVerdict =
 
 /** Whether a listed job (or, with `type`, another relation of the page) can be
  * taken off the page now: it is still there, at the company the review saw,
- * and nobody but a pipeline has written it. */
+ * and nobody has written it but a pipeline and `author`, whom the review
+ * names. */
 export function checkEdge(
   stored: Record<string, unknown> | undefined,
   pageId: string,
   target: string,
   revisions: readonly { update_automatic?: unknown; update_user?: unknown }[],
   type: "employed" | "mentions" | "election" = "employed",
+  author: string = AUTHOR.uid,
 ): EdgeVerdict {
   if (!stored) return { act: false, done: false, why: "no such relation" };
   if (stored.deleted === true) {
@@ -168,8 +175,10 @@ export function checkEdge(
     };
   }
   const human = revisions.find(
-    (revision) =>
-      revision.update_automatic !== true && revision.update_user !== AUTHOR.uid,
+    ({ update_automatic, update_user }) =>
+      update_automatic !== true &&
+      update_user !== AUTHOR.uid &&
+      update_user !== author,
   );
   if (human) {
     return {
@@ -266,6 +275,7 @@ export async function foldCopy(
     item.target,
     copy.data ? await edgeRevisions(db, edge) : [],
     "election",
+    item.written_by,
   );
   if (!check.act) return stays(check);
   const ends = { id: twin, page, holder };

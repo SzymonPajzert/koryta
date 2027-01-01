@@ -277,6 +277,22 @@ describe("the migration", () => {
     expect(report).toContain("Already done: 0. Skipped: 4.");
   });
 
+  it("takes one a person wrote only where the plan names them", async () => {
+    store("run1");
+    stored.set("revisions/edit", {
+      node_id: "run1",
+      update_automatic: false,
+      update_user: "migration:another",
+    });
+    const named = (written_by?: string) =>
+      migrate(plan(listed("run1", { written_by })), "--commit");
+
+    expect(await named()).toContain("Already done: 0. Skipped: 1.");
+    expect(await named("reviewer")).toContain("Skipped: 1.");
+    expect(await named("migration:another")).toContain(" 1 candidacies,");
+    expect(edge("run1")).toHaveProperty("deleted", true);
+  });
+
   it("takes a mention off alike", async () => {
     store("mention1", { type: "mentions", target: "list1" });
     const mention = { edge: "mention1", target: "list1", reason: "Imiennik" };
