@@ -1372,11 +1372,9 @@ describe("api/ingest/company", () => {
         },
       ],
     });
-    // `findEdge` for the seat about to be written, and the pre-split `owns`
-    // lookup behind it: neither exists. `...Once` rather than setting the
-    // default - `beforeEach` clears calls but not implementations, so a default
-    // set here would leak into the next test.
-    mockGet.mockResolvedValueOnce({ empty: true, docs: [] });
+    // `findEdge` for the seat about to be written: there is none. `...Once`
+    // rather than setting the default - `beforeEach` clears calls but not
+    // implementations, so a default set here would leak into the next test.
     mockGet.mockResolvedValueOnce({ empty: true, docs: [] });
 
     const result = await handler({} as any);
@@ -1477,7 +1475,7 @@ describe("api/ingest/company", () => {
       id: "teryt1061",
       get: vi.fn().mockResolvedValue({ exists: true }),
     });
-    // Two lookups: no `seat` edge, and no pre-split `owns` one either.
+    // Two lookups: no seat from another region, and none from this one.
     mockGet.mockResolvedValueOnce({ empty: true, docs: [] });
     mockGet.mockResolvedValueOnce({ empty: true, docs: [] });
     mockDoc.mockReturnValueOnce({ id: "edge-region-id" });
@@ -1558,7 +1556,7 @@ describe("api/ingest/company", () => {
     expect(createRevisionTransaction).toHaveBeenCalledTimes(1);
   });
 
-  it("skips a seat already stored as a pre-split owns edge", async () => {
+  it("writes the seat beside an owner from the same region", async () => {
     mockReadBody.mockResolvedValue({
       krs: "123456",
       name: "Regional Company",
@@ -1571,34 +1569,16 @@ describe("api/ingest/company", () => {
       id: "teryt1061",
       get: vi.fn().mockResolvedValue({ exists: true }),
     });
-    // No `seat` edge yet, but the pair already carries a pre-split `owns` one -
-    // which is how all 3,939 seats are stored until
-    // `scripts/migrate/split-seat-edges.ts` has run. Writing a `seat` edge
-    // beside it would give the company two seats, and the ingest runs nightly,
-    // so it would win the race against the migration.
-    // Three lookups now: is there a seat from another region, is there a `seat`
-    // edge for this pair, is there a pre-split `owns` one.
+    // No seat from another region, and none from this one. The owner's edge is
+    // not asked about: it says who holds the company, not where it sits.
     mockGet.mockResolvedValueOnce({ empty: true, docs: [] });
     mockGet.mockResolvedValueOnce({ empty: true, docs: [] });
-    mockGet.mockResolvedValueOnce({
-      empty: false,
-      docs: [
-        {
-          id: "legacy",
-          data: () => ({
-            source: "teryt1061",
-            target: "company-id",
-            type: "owns",
-          }),
-        },
-      ],
-    });
 
     const result = await handler({} as any);
 
-    expect(result).toMatchObject({ region: "existing" });
-    // Node revision only; no second edge.
-    expect(createRevisionTransaction).toHaveBeenCalledTimes(1);
+    expect(result).toMatchObject({ region: "added" });
+    expect(createRevisionTransaction).toHaveBeenCalledTimes(2);
+    expect(queryMock.where).not.toHaveBeenCalledWith("type", "==", "owns");
   });
 
   it("skips the edge even when the stored one carries stray fields", async () => {
@@ -1616,9 +1596,7 @@ describe("api/ingest/company", () => {
     });
     // A seat is a state edge: the region either seats the company or it does
     // not, so a date somebody once put on the link does not make a second one.
-    // Three lookups now: is there a seat from another region, is there a `seat`
-    // edge for this pair, is there a pre-split `owns` one.
-    mockGet.mockResolvedValueOnce({ empty: true, docs: [] });
+    // Two lookups: is there a seat from another region, is there this one.
     mockGet.mockResolvedValueOnce({ empty: true, docs: [] });
     mockGet.mockResolvedValueOnce({
       empty: false,
@@ -1628,7 +1606,7 @@ describe("api/ingest/company", () => {
           data: () => ({
             source: "teryt1061",
             target: "company-id",
-            type: "owns",
+            type: "seat",
             start_date: "2020-01-01",
           }),
         },
