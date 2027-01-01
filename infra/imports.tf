@@ -104,6 +104,11 @@ import {
   id = "projects/koryta-pl/secrets/rejestr-io-key"
 }
 
+import {
+  to = google_secret_manager_secret.openrouter_api_key
+  id = "projects/koryta-pl/secrets/openrouter-api-key"
+}
+
 # --- Storage ---
 
 import {
@@ -257,4 +262,71 @@ import {
 import {
   to = google_project_iam_member.dev_workflow_run_viewer
   id = "koryta-pl roles/run.viewer serviceAccount:dev-workflow@koryta-pl.iam.gserviceaccount.com"
+}
+
+# --- Capture extractor ---
+
+import {
+  to = google_service_account.extractor
+  id = "projects/koryta-pl/serviceAccounts/capture-extractor@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_service_account_iam_member.extractor_token_creator_self
+  id = "projects/koryta-pl/serviceAccounts/capture-extractor@koryta-pl.iam.gserviceaccount.com roles/iam.serviceAccountTokenCreator serviceAccount:capture-extractor@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_service_account_iam_member.site_acts_as_extractor
+  id = "projects/koryta-pl/serviceAccounts/capture-extractor@koryta-pl.iam.gserviceaccount.com roles/iam.serviceAccountUser serviceAccount:firebase-app-hosting-compute@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_project_iam_member.extractor_datastore_user
+  id = "koryta-pl roles/datastore.user serviceAccount:capture-extractor@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_project_iam_member.site_enqueues_extractions
+  id = "koryta-pl roles/cloudtasks.enqueuer serviceAccount:firebase-app-hosting-compute@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_storage_bucket_iam_member.extractor_crawled_viewer
+  id = "b/koryta-pl-crawled roles/storage.objectViewer serviceAccount:capture-extractor@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_storage_bucket_iam_member.extractor_sharedcache_viewer
+  id = "b/koryta-pl-sharedcache roles/storage.objectViewer serviceAccount:capture-extractor@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_storage_bucket_iam_member.site_crawled_creator
+  id = "b/koryta-pl-crawled roles/storage.objectCreator serviceAccount:firebase-app-hosting-compute@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_secret_manager_secret_iam_member.extractor_openrouter_api_key
+  id = "projects/koryta-pl/secrets/openrouter-api-key roles/secretmanager.secretAccessor serviceAccount:capture-extractor@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_cloud_run_v2_service_iam_member.extractor_invokes_itself
+  id = "projects/koryta-pl/locations/europe-central2/services/capture-extractor roles/run.invoker serviceAccount:capture-extractor@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_cloud_tasks_queue.article_extraction
+  id = "projects/koryta-pl/locations/europe-central2/queues/article-extraction"
+}
+
+import {
+  to = google_artifact_registry_repository.koryta
+  id = "projects/koryta-pl/locations/europe-central2/repositories/koryta"
+}
+
+import {
+  to = google_cloud_run_v2_service.extractor
+  id = "projects/koryta-pl/locations/europe-central2/services/capture-extractor"
 }

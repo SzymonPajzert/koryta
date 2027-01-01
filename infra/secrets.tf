@@ -27,3 +27,11 @@ resource "google_secret_manager_secret" "rejestr_io_key" {
     auto {}
   }
 }
+
+resource "google_secret_manager_secret" "openrouter_api_key" {
+  secret_id = "openrouter-api-key"
+
+  replication {
+    auto {}
+  }
+}
