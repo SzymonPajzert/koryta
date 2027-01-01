@@ -28,6 +28,10 @@ const route = vi.hoisted(() => ({
   meta: {} as Record<string, unknown>,
 }));
 mockNuxtImport("useRoute", () => () => route);
+/** Asked to fetch a page's scripts, which here would load the home page. */
+const preload = vi.hoisted(() => vi.fn());
+mockNuxtImport("preloadRouteComponents", () => preload);
+mockNuxtImport("onNuxtReady", () => (ready: () => void) => ready());
 
 function mountLayout(
   isAdmin = false,
@@ -123,6 +127,28 @@ describe("DefaultLayout", () => {
     const wrapper = mountLayout();
 
     expect(wrapper.exists()).toBe(true);
+  });
+
+  it("has the home page's scripts come ahead, unless the connection saves data", () => {
+    mountLayout();
+    expect(preload.mock.calls).toEqual([["/"]]);
+
+    preload.mockClear();
+    const connection = { saveData: true, effectiveType: "4g" };
+    vi.stubGlobal("navigator", { ...navigator, connection });
+    mountLayout();
+    connection.saveData = false;
+    connection.effectiveType = "slow-2g";
+    mountLayout();
+    vi.unstubAllGlobals();
+    expect(preload).not.toHaveBeenCalled();
+  });
+
+  it("has them come ahead where the browser does not say how fast the connection is", () => {
+    vi.stubGlobal("navigator", { ...navigator, connection: {} });
+    mountLayout();
+    vi.unstubAllGlobals();
+    expect(preload.mock.calls).toEqual([["/"]]);
   });
 
   it("gives every signed-in reader Rewizje, Aktywność and Zespół", async () => {

@@ -1,6 +1,10 @@
 <template>
   <v-app-bar :height="APP_BAR_HEIGHT">
-    <NuxtLink to="/">
+    <!-- Nuxt fetches ahead the page of every link in sight. The links home are
+         in sight on every page, and the home page's data is 120 kB and new
+         every hour: it waits until a pointer or the keyboard reaches them.
+         Its scripts do not (`preloadHome`). -->
+    <NuxtLink to="/" prefetch-on="interaction">
       <NuxtImg
         class="mx-2"
         src="/logo_small.png"
@@ -21,6 +25,7 @@
     <v-app-bar-title class="hidden-sm-and-down">
       <NuxtLink
         to="/"
+        prefetch-on="interaction"
         class="text-decoration-none"
         style="color: inherit; cursor: pointer"
       >
@@ -319,6 +324,17 @@ import { APP_BAR_HEIGHT, useSsrLayoutTop } from "~/composables/appBar";
 import { polishNumber } from "~/composables/polish";
 
 const ssrLayoutTop = useSsrLayoutTop();
+/** The home page's scripts come ahead as those of any link in sight do, and
+ * as there not on a slow or a saving connection: with both the scripts and
+ * the data to wait for, going home took a phone half a second longer. */
+function preloadHome() {
+  const { connection } = navigator as Navigator & {
+    connection?: { saveData?: boolean; effectiveType?: string };
+  };
+  if (connection?.saveData || connection?.effectiveType?.includes("2g")) return;
+  void preloadRouteComponents("/");
+}
+onNuxtReady(preloadHome);
 /** A page whose content arrives after it is drawn holds the footer back
  * until it has (eksploruj/tabela.vue), so the footer appears in place
  * instead of being pushed out of view. */

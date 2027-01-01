@@ -116,3 +116,24 @@ test.describe("Home", () => {
     expect(ratio).toBeGreaterThan(0.5);
   });
 });
+
+// Every page links home from its bar, and Nuxt fetches ahead the page of a
+// link in sight: all of the home page's data, on a first visit to any other.
+test("another page fetches the home page's data only once its link is reached", async ({
+  page,
+}) => {
+  const home: string[] = [];
+  page.on("request", (request) => {
+    const { pathname } = new URL(request.url());
+    if (pathname === "/_payload.json") home.push(request.url());
+  });
+  // Asked for a second after the page is ready, when the links in sight have
+  // had their pages fetched.
+  const settled = page.waitForResponse(/\/_nuxt\/builds\/meta\//);
+  await page.goto("/osoba/jan-kowalski-1");
+  await settled;
+  expect(home).toEqual([]);
+
+  await page.locator('header a[href="/"]').first().hover();
+  await expect.poll(() => home).toHaveLength(1);
+});
