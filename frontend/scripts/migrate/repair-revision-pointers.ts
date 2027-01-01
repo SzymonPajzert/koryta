@@ -63,56 +63,49 @@ async function repair(
   /** Which revision belongs to which document, by revision id. */
   revisionOwner: Map<string, string>,
 ): Promise<number> {
-  const snapshot = await db.collection(collection).get();
+  // The pointers alone: whole, the three collections are some 600 MB.
+  const snapshot = await db.collection(collection).select("revision_id").get();
   console.log(`Scanning ${snapshot.docs.length} ${collection}.`);
+  const wrong = snapshot.docs.filter((doc) => {
+    const pointer = doc.get("revision_id");
+    if (!pointer) return false;
+    const target = pointsAt(pointer);
+    return target === undefined || revisionOwner.get(target) !== doc.id;
+  });
+  const repaired = wrong.length;
 
-  let batch = db.batch();
-  let pending = 0;
-  let repaired = 0;
+  // Two writes a document, and at most 400 a batch.
+  for (let i = 0; commit && i < wrong.length; i += 200) {
+    const batch = db.batch();
+    const docs = await db.getAll(
+      ...wrong.slice(i, i + 200).map((doc) => doc.ref),
+    );
+    for (const doc of docs) {
+      // The document's own fields, minus the bookkeeping a revision does not
+      // carry - the same split `baseNodeFields` makes when a revision is
+      // written from a node.
+      const revisionData: Record<string, unknown> = {};
+      for (const [key, value] of Object.entries(doc.data() ?? {})) {
+        if (!INTERNAL_FIELDS.has(key)) revisionData[key] = value;
+      }
 
-  for (const doc of snapshot.docs) {
-    const data = doc.data();
-    if (!data.revision_id) continue;
-
-    const target = pointsAt(data.revision_id);
-    // Already pointing at one of its own revisions: nothing to do.
-    if (target !== undefined && revisionOwner.get(target) === doc.id) continue;
-
-    repaired++;
-    if (!commit) continue;
-
-    // The document's own fields, minus the bookkeeping a revision does not
-    // carry - the same split `baseNodeFields` makes when a revision is written
-    // from a node.
-    const revisionData: Record<string, unknown> = {};
-    for (const [key, value] of Object.entries(data)) {
-      if (!INTERNAL_FIELDS.has(key)) revisionData[key] = value;
+      const revisionRef = db.collection("revisions").doc();
+      const now = Timestamp.now();
+      batch.set(revisionRef, {
+        node_id: doc.id,
+        collection,
+        data: revisionData,
+        update_time: now,
+        update_user: AUTHOR,
+        update_automatic: true,
+        status: "approved",
+        review_user: AUTHOR,
+        review_time: now,
+      });
+      batch.update(doc.ref, { revision_id: revisionRef });
     }
-
-    const revisionRef = db.collection("revisions").doc();
-    const now = Timestamp.now();
-    batch.set(revisionRef, {
-      node_id: doc.id,
-      collection,
-      data: revisionData,
-      update_time: now,
-      update_user: AUTHOR,
-      update_automatic: true,
-      status: "approved",
-      review_user: AUTHOR,
-      review_time: now,
-    });
-    batch.update(doc.ref, { revision_id: revisionRef });
-    pending += 2;
-
-    if (pending >= 400) {
-      await batch.commit();
-      batch = db.batch();
-      pending = 0;
-    }
+    await batch.commit();
   }
-
-  if (commit && pending > 0) await batch.commit();
 
   console.log(
     `  ${commit ? "Wrote" : "Would write"} a revision for ${repaired} ` +
@@ -131,7 +124,10 @@ async function migrate() {
   // Read the revisions once: the check is "does this revision belong to that
   // document", which is a lookup rather than a query per document.
   const revisionOwner = new Map<string, string>();
-  const revisionsSnap = await db.collection("revisions").get();
+  const revisionsSnap = await db
+    .collection("revisions")
+    .select("node_id")
+    .get();
   for (const doc of revisionsSnap.docs) {
     const owner = pointsAt(doc.data().node_id);
     if (owner) revisionOwner.set(doc.id, owner);
