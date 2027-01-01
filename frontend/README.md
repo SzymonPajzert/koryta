@@ -545,6 +545,17 @@ it for sessions that cannot ask, add to `~/.claude/settings.json`:
 With `FIRESTORE_EMULATOR_HOST` set the server reads that emulator instead.
 Every answer says which database it came from.
 
+### What the papers wrote
+
+- `articles_search` - the press articles the crawl has read, by person or by
+  words, answered with the text round each hit.
+
+It reads one SQLite file on predator, `~/.cache/koryta/press-archive/archive.db`
+(`KORYTA_PRESS_INDEX` names another), which `run.sh` beside it builds again
+from the newest parsed backup of the crawl. The file holds whole articles, so
+it stays on that disk; on another machine the tool says that it searched
+nothing.
+
 ### The owner's task list
 
 The same server keeps the owner's task list, `/admin/zadania`: what is left to
