@@ -116,6 +116,7 @@ from scrapers.bip.people import (
     DECLARATION,
     FULL_NAME,
     SOMEBODY_ELSE,
+    STAFF_FIRST_NAMES,
     Candidate,
     Seeker,
     candidates,
@@ -1878,8 +1879,14 @@ def seekers_of(rows: list[PersonRow]) -> tuple[list[Seeker], re.Pattern[str] | N
 
 
 def first_names_of(people: list[PersonRow]) -> frozenset[str]:
-    """Every candidacy's first name as a stem (`PeopleSearch.first_names`)."""
-    return frozenset(stem(p.first_name, min_a=4) for p in people if p.first_name)
+    """The first names `PeopleSearch` knows, as stems: every candidacy's, its
+    second ones too, and `STAFF_FIRST_NAMES`."""
+    names = list(STAFF_FIRST_NAMES)
+    for p in people:
+        names += re.split(
+            r"[-\s]+", f"{p.first_name} {p.person.get('middle_name') or ''}"
+        )
+    return frozenset(stem(name, min_a=4) for name in names if len(name) >= 3)
 
 
 def _one_hop(url: str, timeout: float, user_agent: str) -> HttpResult:
