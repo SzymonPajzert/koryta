@@ -6,11 +6,20 @@ import handler from "../../../../server/api/nodes/[id]/url.get";
 let sitemap: { loc: string }[] = [];
 let id: string | undefined;
 
-vi.hoisted(() => {
+const { cached } = vi.hoisted(() => {
+  const cached: Record<string, unknown> = {};
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   globalThis.createError = (err: any) => err;
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   globalThis.defineEventHandler = (fn: any) => fn;
+  (globalThis as Record<string, unknown>).defineCachedFunction = (
+    fn: unknown,
+    options: object,
+  ) => {
+    Object.assign(cached, options);
+    return fn;
+  };
+  return { cached };
 });
 
 const pathOfType: Record<string, string> = {
@@ -79,6 +88,11 @@ describe("GET /api/nodes/[id]/url", () => {
       "/api/_sitemap-urls/person",
       "/api/_sitemap-urls/place",
     ]);
+  });
+
+  it("keeps the lists six hours, so that it has none built anew", () => {
+    // Asked for at every lookup, the people's would be built every hour.
+    expect(cached).toMatchObject({ maxAge: 21600, swr: true });
   });
 
   it("refuses an id that is nothing but punctuation", async () => {

@@ -5,15 +5,29 @@ import { SITEMAP_NODE_TYPES } from "../../../shared/lastmod";
 type Event = { context: { params: { source?: string } }; path?: string };
 type Entry = { loc: string; lastmod?: string };
 
-const { mockFetchNodes, cacheOptions, posts } = vi.hoisted(() => {
+const { mockFetchNodes, caches, answeredBy, posts } = vi.hoisted(() => {
   const globals = globalThis as Record<string, unknown>;
-  const cacheOptions: { getKey?: (event: unknown) => string } = {};
-  // The handler is wrapped in nitro's cache; here it runs straight through,
-  // and the options it was cached with are kept to look at.
-  globals.defineCachedEventHandler = (fn: unknown, options: object) => {
-    Object.assign(cacheOptions, options);
-    return fn;
+  type Cache = {
+    name: string;
+    maxAge: number;
+    swr: boolean;
+    getKey: (event: unknown) => string;
   };
+  const caches: Record<string, Cache> = {};
+  const answeredBy: string[] = [];
+  // The lists are behind nitro's caches; here a request runs straight through,
+  // and the cache it came to is kept to look at.
+  globals.defineCachedEventHandler = (
+    fn: (event: unknown) => unknown,
+    options: Cache,
+  ) => {
+    caches[options.name] = options;
+    return (event: unknown) => {
+      answeredBy.push(options.name);
+      return fn(event);
+    };
+  };
+  globals.defineEventHandler = (fn: unknown) => fn;
   globals.getRouterParam = (event: Event, name: "source") =>
     event.context.params[name];
   globals.createError = (error: object) => Object.assign(new Error(), error);
@@ -26,7 +40,7 @@ const { mockFetchNodes, cacheOptions, posts } = vi.hoisted(() => {
     title: string;
     draft?: boolean;
   }[] = [];
-  return { mockFetchNodes, cacheOptions, posts };
+  return { mockFetchNodes, caches, answeredBy, posts };
 });
 
 vi.mock("~~/server/utils/fetch", () => ({ fetchNodes: mockFetchNodes }));
@@ -206,7 +220,9 @@ describe("/api/_sitemap-urls/[source]", () => {
     for (const type of SITEMAP_NODE_TYPES) {
       mockFetchNodes.mockClear();
       await call(type);
-      expect(mockFetchNodes.mock.calls).toEqual([[type, { publicOnly: true }]]);
+      expect(mockFetchNodes.mock.calls).toEqual([
+        [type, expect.objectContaining({ publicOnly: true })],
+      ]);
     }
 
     mockFetchNodes.mockClear();
@@ -252,20 +268,44 @@ describe("/api/_sitemap-urls/[source]", () => {
     expect(mockFetchNodes).not.toHaveBeenCalled();
   });
 
-  it("caches one answer per source, whatever the query string", () => {
+  /** Under what key a request's answer is kept in memory, and how. */
+  const keptInMemory = async (source: string, path?: string) => {
+    const request = event(source, path);
+    answeredBy.length = 0;
+    await (handler as unknown as (event: Event) => Promise<Entry[]>)(request);
+    expect(answeredBy).toHaveLength(1);
+    const { name, getKey, maxAge, swr } = caches[answeredBy[0]!]!;
+    return { key: `${name}:${getKey(request)}`, maxAge, swr };
+  };
+
+  it("caches one answer per source, whatever the query string", async () => {
     // Keyed on the path, a `?x=1` would be a fresh sweep of the type per
     // distinct query.
-    const key = cacheOptions.getKey!;
-    expect(key(event("person", "/api/_sitemap-urls/person?x=1"))).toBe(
-      "person",
-    );
-    expect(key(event("person", "/api/_sitemap-urls/person?x=2"))).toBe(
-      "person",
-    );
-    expect(key(event("place"))).toBe("place");
+    const sources = [...SITEMAP_NODE_TYPES, "blog"];
+    const keys = new Set<string>();
+    for (const source of sources) {
+      const { key } = await keptInMemory(source);
+      const path = `/api/_sitemap-urls/${source}?x=1`;
+      expect((await keptInMemory(source, path)).key).toBe(key);
+      keys.add(key);
+    }
+    expect(keys.size).toBe(sources.length);
   });
 
-  describe("stored once per backend and six-hour window", () => {
+  it("drops an expired list of people before it answers, and only that one", async () => {
+    expect(await keptInMemory("person")).toMatchObject({
+      maxAge: 60,
+      swr: false,
+    });
+    for (const source of ["place", "article", "blog"]) {
+      expect(await keptInMemory(source)).toMatchObject({
+        maxAge: 21600,
+        swr: true,
+      });
+    }
+  });
+
+  describe("stored once per backend and window", () => {
     function onCloudRun(build = "prod-build-001") {
       vi.stubEnv("K_SERVICE", "prod");
       vi.stubEnv("K_REVISION", build);
@@ -307,18 +347,56 @@ describe("/api/_sitemap-urls/[source]", () => {
       ]);
     });
 
-    it("builds the list again in the next window", async () => {
+    it("builds the people's list again in the next hour, past the cache under it", async () => {
       onCloudRun();
       await call("person");
 
-      vi.setSystemTime(new Date("2026-11-23T17:00:00Z"));
+      vi.setSystemTime(new Date("2026-11-23T11:59:59Z"));
       mockFetchNodes.mockClear();
       await call("person");
+      expect(mockFetchNodes).not.toHaveBeenCalled();
 
+      vi.setSystemTime(new Date("2026-11-23T12:00:00Z"));
+      nodesByType({
+        p1: { type: "person", name: "Jan Kowalski", published: true },
+        p2: { type: "person", name: "Anna Nowak", published: true },
+      });
+      expect(await call("person")).toHaveLength(2);
       expect(mockFetchNodes.mock.calls).toEqual([
-        ["person", { publicOnly: true }],
+        ["person", { publicOnly: true, bypassCache: true }],
       ]);
       expect(stats.get("sitemapUrls_person_prod")!.key).toBe(
+        "prod-build-001|2026-11-23T13",
+      );
+    });
+
+    it("gives the last list of people when the next cannot be built", async () => {
+      onCloudRun();
+      const last = await call("person");
+      expect(last).toHaveLength(1);
+
+      vi.setSystemTime(new Date("2026-11-23T12:00:00Z"));
+      mockFetchNodes.mockRejectedValueOnce(new Error("UNAVAILABLE"));
+      expect(await call("person")).toEqual(last);
+
+      // And tries again the next time it is asked.
+      nodesByType({});
+      expect(await call("person")).toEqual([]);
+    });
+
+    it("builds the other lists again in the next six hours", async () => {
+      onCloudRun();
+      await call("place");
+
+      vi.setSystemTime(new Date("2026-11-23T16:59:59Z"));
+      mockFetchNodes.mockClear();
+      await call("place");
+      expect(mockFetchNodes).not.toHaveBeenCalled();
+
+      vi.setSystemTime(new Date("2026-11-23T17:00:00Z"));
+      await call("place");
+      expect(mockFetchNodes).toHaveBeenCalledTimes(1);
+      expect(stats.get("sitemapUrls_place_prod")!.key).toBe(
         "prod-build-001|2026-11-23T18",
       );
     });

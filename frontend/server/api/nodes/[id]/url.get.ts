@@ -1,3 +1,4 @@
+import type { H3Event } from "h3";
 import { mangledIdKey, parseEntityUrlSlug } from "~~/shared/slugs";
 import { SITEMAP_NODE_TYPES } from "~~/shared/lastmod";
 
@@ -22,13 +23,7 @@ export default defineEventHandler(async (event) => {
     throw createError({ statusCode: 400, message: "Missing id" });
   }
 
-  const pages = (
-    await Promise.all(
-      SITEMAP_NODE_TYPES.map((type) =>
-        event.$fetch<{ loc: string }[]>(`/api/_sitemap-urls/${type}`),
-      ),
-    )
-  ).flat();
+  const pages = await publicPages(event);
   const matches = pages.filter(
     ({ loc }) => mangledIdKey(parseEntityUrlSlug(loc).id) === key,
   );
@@ -42,3 +37,17 @@ export default defineEventHandler(async (event) => {
 
   return { url: matches[0]!.loc };
 });
+
+/** Cached here as well, because a lookup needs no list of this hour, and asking
+ * for the people's would have it built again every hour. */
+const publicPages = defineCachedFunction(
+  async (event: H3Event) =>
+    (
+      await Promise.all(
+        SITEMAP_NODE_TYPES.map((type) =>
+          event.$fetch<{ loc: string }[]>(`/api/_sitemap-urls/${type}`),
+        ),
+      )
+    ).flat(),
+  { name: "public-pages", maxAge: 21600, swr: true, getKey: () => "all" },
+);
