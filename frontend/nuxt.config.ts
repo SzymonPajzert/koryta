@@ -406,6 +406,12 @@ export default defineNuxtConfig({
     },
   },
 
+  // Not in server/middleware: Sentry wraps what lies there, and holds each
+  // request it reports, koryta.pl's too, until the report has arrived.
+  serverHandlers: [
+    { middleware: true, handler: "~~/server/handlers/autopush-door.ts" },
+  ],
+
   nitro: {
     preset: "firebase_app_hosting", // or 'firebase-functions'
     experimental: {

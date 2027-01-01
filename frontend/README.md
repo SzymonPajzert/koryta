@@ -536,6 +536,26 @@ koryta.pl, which is opened only to check single pages (decision on 2026-12-23).
 Speed is measured on autopush.koryta.pl, which reads the same paid database, so
 nothing is counted there either.
 
+autopush answers every page with a small one, „Wersja testowa koryta.pl”, until
+its button is clicked, which sets a cookie for a year (decision on 2027-01-02,
+`server/handlers/autopush-door.ts`). A program that does not send the cookie
+reads, and times, the small page:
+
+```bash
+curl -b autopush=1 https://autopush.koryta.pl/osoba/<id>
+```
+
+```ts
+// Playwright, before the first page.goto
+await context.addCookies([
+  { name: "autopush", value: "1", url: "https://autopush.koryta.pl" },
+]);
+```
+
+`/api`, `/robots.txt`, scripts, styles, fonts and pictures need no cookie.
+Everything else does: `_payload.json`, the share cards (`/_og`) and the sitemaps
+too.
+
 Claude sessions in this repo can read production data through an MCP server,
 `scripts/mcp/server.ts`, which `/.mcp.json` registers as `koryta`. It has the
 feedback queue from `/admin/opinie`:
