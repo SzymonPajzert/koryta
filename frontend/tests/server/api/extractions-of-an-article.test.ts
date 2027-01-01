@@ -83,7 +83,8 @@ vi.mock("~~/server/utils/handlers", () => ({
   readerAwareCachedEventHandler: (fn: unknown) => fn,
 }));
 
-type Answer = { facts: { id: string }[]; total: number };
+type Facts = { facts: { id: string }[] };
+type Answer = Facts & { total: number; articles?: Record<string, Facts> };
 
 const ask = (query: Data, hasUser = true) =>
   (handler as unknown as (event: unknown) => Promise<Answer>)({
@@ -155,6 +156,19 @@ describe("GET /api/extractions for one article", () => {
 
     expect(ids(answer)).toEqual(["pipeline"]);
     expect(answer.total).toBe(3);
+  });
+
+  it("makes one group of them, beside those of other articles", async () => {
+    const { articles } = await ask({ groupBy: "article" });
+
+    expect(
+      Object.entries(articles!).map(([url, { facts }]) => [url, facts.length]),
+    ).toEqual([
+      ["example.pl/a", 3],
+      ["example.pl/a-2", 1],
+      ["example.pl/a?id=8", 1],
+      ["example.pl/stary", 1],
+    ]);
   });
 
   it("gives a caller with no user none of them, at any spelling", async () => {

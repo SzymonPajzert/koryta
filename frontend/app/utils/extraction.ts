@@ -6,6 +6,7 @@ import {
 } from "@mdi/js";
 import type { ExtractionFact, ExtractionFactType } from "~~/shared/model";
 import { factEdgeRule, type FactEdgeRule } from "~~/shared/factPromotion";
+import { normalizeUrl } from "~~/shared/url";
 
 /** Exported so a filter can label the *types* rather than a fact: the chip row
  * on a person's page names every kind of fact that person has, and there is no
@@ -241,12 +242,10 @@ export type FactGroup = {
   sources: FactSource[];
 };
 
-/** An article's url in the one form two extractions of it agree on: stored
- * with and without a scheme, and with and without a trailing slash. */
-function articleKey(fact: ExtractionFact): string {
-  return (fact.articleUrl || fact.url || "")
-    .replace(/^[a-z][a-z0-9+.-]*:\/\//i, "")
-    .replace(/\/+$/, "");
+/** The article a fact was read in, as a string two extractions of it share
+ * whichever way each spells the address. */
+export function factArticleKey(fact: ExtractionFact): string {
+  return normalizeUrl(fact.articleUrl || fact.url || "");
 }
 
 /** The facts as the claims they make, each with its sources.
@@ -269,7 +268,7 @@ export function groupFacts(facts: ExtractionFact[]): FactGroup[] {
       articles = new Map();
       claims.set(key, articles);
     }
-    const article = articleKey(fact);
+    const article = factArticleKey(fact);
     const same = articles.get(article);
     if (same) same.push(fact);
     else articles.set(article, [fact]);
