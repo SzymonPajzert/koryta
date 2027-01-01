@@ -11,6 +11,7 @@ import {
   claimAnswers,
   getReader,
   isCountedReader,
+  nextTasks,
   queueFor,
   recordAnswer,
   READER_DAILY_LIMIT,
@@ -872,6 +873,45 @@ describe("queueFor", () => {
         "hers",
         "theirs",
       ]);
+    });
+  });
+
+  describe("a reader who has read the first pages", () => {
+    /** What reading alone leaves at the head of the queue: the reader's crops,
+     * each waiting for a second reader, and behind them another crop of each
+     * of those people. */
+    function readAlone(uid: string, answers: number) {
+      for (let n = 0; n < answers; n++) {
+        const its = { personIds: [`person-${n}`], rand: n / answers };
+        crop(`read-${n}`, { ...its, answerCount: 1 });
+        crop(`next-${n}`, its);
+        stored.set(`declarationAnswers/read-${n}_${uid}`, { uid });
+      }
+    }
+
+    /** How many pages of the queue finding crops for this reader reads. */
+    async function pagesRead(uid: string) {
+      const collection = vi.spyOn(db, "collection");
+      await nextTasks(firestore, uid, 3);
+      const pages = collection.mock.calls.filter(
+        ([name]) => name === "declarationExtracts",
+      );
+      collection.mockRestore();
+      return pages.length;
+    }
+
+    it("is served what is behind them, after a day's answers with nobody else reading", async () => {
+      readAlone("a", READER_DAILY_LIMIT);
+      crop("unread", { personIds: ["nowak"], priority: 3 });
+
+      expect(served(await queueFor(firestore, "a", 3))).toEqual(["unread"]);
+    });
+
+    it("is the only one to read on past the first page, and not without end", async () => {
+      readAlone("a", READER_DAILY_LIMIT + 100);
+
+      expect(await pagesRead("b")).toBe(1);
+      expect(await pagesRead("a")).toBe(16);
     });
   });
 });
