@@ -315,17 +315,18 @@ def owed_candidates(
 def site_order(ctx: Context) -> list[str]:
     """The site's companies the pipeline calls private, most likely public first.
 
-    `CompaniesLikelyPublic` as the last night left it, read and never rebuilt:
-    its tree is the export's and most of the pipelines', far more than this
-    step has minutes for. With no copy on file it is nothing, and the run asks
-    for the public ones alone.
+    `CompaniesLikelyPublic` as the night last built it, which is once a week,
+    read and never rebuilt: its tree is the export's and most of the
+    pipelines', far more than this step has minutes for. With no copy on
+    file, or half of one from a night stopped while it wrote it, it is
+    nothing, and the run asks for the public ones alone.
     """
     try:
         leads = CompaniesLikelyPublic().read(ctx)
-    except FileNotFoundError:
+    except (FileNotFoundError, ValueError):
         leads = None
     if leads is None or leads.empty:
-        print("  [WARN] No CompaniesLikelyPublic on file: no site companies asked.")
+        print("  [WARN] No CompaniesLikelyPublic to read: no site companies asked.")
         return []
     return list(padded_krs(leads["krs"]))
 

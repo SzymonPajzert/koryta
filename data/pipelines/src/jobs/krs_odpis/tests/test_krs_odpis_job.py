@@ -9,6 +9,7 @@ import io
 import json
 import typing
 from dataclasses import asdict
+from types import SimpleNamespace
 
 import pandas as pd
 import pytest
@@ -21,6 +22,7 @@ from jobs.krs_odpis import crawl, plan, search
 from jobs.krs_odpis.log import RUN_LOG, RunLog
 from scrapers.krs import odpis_files
 from scrapers.krs.scrape import QueryType, RejestrIOQuery
+from stores.file import FromPath
 
 A, B, C, D = "0000000029", "0000000031", "0000000041", "0000000043"
 TODAY = "2026-10-02"
@@ -1117,7 +1119,20 @@ def test_with_no_likely_public_list_on_file_the_site_adds_nothing(monkeypatch, c
     monkeypatch.setattr(job, "CompaniesLikelyPublic", Missing)
 
     assert job.site_order(object()) == []
-    assert "No CompaniesLikelyPublic on file" in capsys.readouterr().out
+    assert "No CompaniesLikelyPublic to read" in capsys.readouterr().out
+
+
+def test_half_a_likely_public_list_costs_the_sites_companies_not_the_step(
+    tmp_path, capsys
+):
+    """A night stopped while it wrote the list leaves half of it, which the
+    next nights read until the list is a week old and built again."""
+    half = tmp_path / "companies_likely_public.jsonl"
+    half.write_text(f'{{"krs":"{A}","node":"a"}}\n{{"krs":"0000')
+    ctx = SimpleNamespace(io=SimpleNamespace(read_data=lambda ref: FromPath(half)))
+
+    assert job.site_order(ctx) == []
+    assert "No CompaniesLikelyPublic to read" in capsys.readouterr().out
 
 
 def test_the_queue_is_added_to_a_graph_run_only(capsys):

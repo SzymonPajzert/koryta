@@ -48,7 +48,9 @@ The steps, in order (`STEPS`):
                 fails leaves the copy on disk as it was
     reprocess   every pipeline rebuilt, as the CI nightly does, less the ones
                 whose sources change with a dump or an election rather than
-                overnight (`HELD`); each output backed up to the shared cache
+                overnight (`HELD`), the ones whose copy no step reads
+                (`EXCLUDED`) and, six nights of seven, CompaniesLikelyPublic
+                (`WEEKLY`); each output backed up to the shared cache
                 under USERNAME, which on the VM is `main`
     tests       the pipeline tests over those outputs (src/tests/pipelines)
     outputs     the outputs against their baseline (src/tests/e2e)
@@ -149,11 +151,11 @@ took a person without the job there, and created it then and sent the person
 again: 27 companies on 2026-10-13, 16 on 10-14.
 
 `krs_register` holds nothing back, and nothing holds it. A company it finds
-the public owns is in the crawl's queue after tonight's reprocess
-(`CompaniesPublicByRegister`, the `public_owner` door of `ScrapeRejestrIO`);
-the next night's `krs_free` fetches its odpis aktualny, which puts it in
-`CompaniesKRS`, and the night after, `krs_odpis` asks for its odpis pełny as a
-public company with none on file. The step stops itself `REGISTER_MARGIN`
+the public owns comes into the crawl's queue with the next night's `krs_free`
+(`CompaniesPublicByRegister`, the `public_owner` door of `ScrapeRejestrIO`),
+which fetches its odpis aktualny; that puts it in `CompaniesKRS`, and the
+night after, `krs_odpis` asks for its odpis pełny as a public company with
+none on file. The step stops itself `REGISTER_MARGIN`
 minutes inside its time limit, so a backlog bigger than a night is left to the
 next one rather than cut off mid-read.
 
@@ -232,7 +234,7 @@ import time
 import xml.etree.ElementTree as ET
 from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass, field
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 
 from uuid_extensions import uuid7str  # type: ignore
 
@@ -299,7 +301,33 @@ EXCLUDED = (
     "PeopleScoresPublishable",
     "PeopleScoresSuccession",
     "PeopleScoresTurnover",
+    # No step reads the reprocess's copy of the rest, tonight or tomorrow: a KRS
+    # step builds the ones it reads or finds them as an earlier KRS step left
+    # them, the scores step builds its own, and the last three are never stored,
+    # so whoever needs one builds it. One that a kept pipeline has for a source
+    # is built for it all the same. A step that reads one off the disk as the
+    # reprocess left it has to take it out of here.
+    "CompaniesPublicByRegister",
+    "KRSAlreadyScraped",
+    "KRSCensoredPeople",
+    "KRSNeedsRefresh",
+    "KRSRegisterEntries",
+    "KRSRegisterQueue",
+    "KRSUpdates",
+    "KrsOdpisAttempts",
+    "PersonFeedCoverage",
+    "RejestrIOCoverage",
+    "RejestrIOPersonCounts",
+    "CompanyScores",
+    "CompaniesPayloads",
+    "PeoplePayloads",
+    "Statistics",
 )
+
+#: Rebuilt once a week, by output: `krs_odpis` takes the order of its last
+#: questions from CompaniesLikelyPublic - 0 to 8 companies a night in December
+#: 2026 - and building it took 8 to 11 minutes of every reprocess.
+WEEKLY = {"CompaniesLikelyPublic": "companies_likely_public"}
 
 #: Held at what is on disk, or restored from the shared cache when nothing is:
 #: their sources change with a Wikipedia dump, an election, a GUS release, a
@@ -309,9 +337,12 @@ EXCLUDED = (
 #: a dump file the VM does not hold - or time it gains nothing by: PeopleKMGP
 #: spent 6 to 10 minutes of each reprocess from 2026-10-13 to 15 matching the
 #: same 1,556 people of the 2026-05-17 scrape again, for an output nothing the
-#: night builds or checks reads. (Teryt is not here: it is never stored, so
-#: there is nothing to hold.) The ones in `REBUILT_ON_CHANGE` are rebuilt
-#: before the reprocess when their code changes, and held in it all the same.
+#: night builds or checks reads. CompaniesKMGP is that scrape's companies, held
+#: rather than left out because the output checks read it: held, it is always
+#: there to find. Both are rebuilt by hand, after a new scrape or a change to
+#: their code. (Teryt is not here: it is never stored, so there is nothing to
+#: hold.) The ones in `REBUILT_ON_CHANGE` are rebuilt before the reprocess when
+#: their code changes, and held in it all the same.
 HELD = (
     "ProcessWiki",
     "PeoplePKW",
@@ -322,6 +353,7 @@ HELD = (
     "CruDump",
     "CruUmowy",
     "PeopleKMGP",
+    "CompaniesKMGP",
 )
 
 
@@ -650,9 +682,22 @@ def rejestr_key() -> tuple[str | None, str]:
     return read_secret(secret)
 
 
+def built_this_week(filename: str, today: date) -> bool:
+    """Whether the output on disk was written on `today` or one of the six days
+    before. With none on disk, or one dated ahead of the clock, it is due."""
+    try:
+        written = os.path.getmtime(held_output(filename))
+    except OSError:
+        return False
+    built = datetime.fromtimestamp(written, warsaw_tz).date()
+    return timedelta(0) <= today - built < timedelta(days=7)
+
+
 def reprocess_argv() -> list[str]:
     argv = [bin_path("koryta"), "--all-pipelines"]
-    for name in EXCLUDED:
+    today = warsaw_now().date()
+    not_due = [name for name, file in WEEKLY.items() if built_this_week(file, today)]
+    for name in [*EXCLUDED, *not_due]:
         argv += ["--exclude", name]
     argv += ["--refresh", "all"]
     for name in HELD:

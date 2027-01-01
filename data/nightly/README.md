@@ -35,7 +35,7 @@ order, each with a time limit and its output in the night's log:
 | `krs_odpis`       | `koryta_krs_odpis --graph --changed-since <yesterday> --overdue 20 --queue --missing site --max 300`: odpisy pełne, see below                      |
 | `krs_paid`        | `koryta_scrape_krs_paid --scope fallback --max-calls 50`: rejestr.io for what the free sources could not give                                      |
 | `rebuild_held`    | `koryta <Name> --refresh <Name>` for each held pipeline whose code changed since this VM last built it (below)                                     |
-| `reprocess`       | `koryta --all-pipelines --refresh all`, as the CI nightly, less the articles, BIP documents, scoring models and slow static sources (`HELD`)       |
+| `reprocess`       | `koryta --all-pipelines --refresh all`, less the articles, BIP documents, slow static sources (`HELD`) and what no step reads from it (below)      |
 | `tests`           | `pytest src/tests/pipelines` over the night's outputs                                                                                              |
 | `outputs`         | `pytest -m e2e src/tests/e2e`: the outputs against `baseline.json`                                                                                 |
 | `invariants`      | `pytest -m e2e src/tests/pipelines`: the database invariants, over tonight's export                                                                |
@@ -94,18 +94,18 @@ minutes a night. Every answer goes to the log,
 `gs://koryta-pl-sharedcache/jobs/krs_register_owners/responses/`, as write-once
 parts the VM's account adds under its create-only grant.
 
-Tonight's reprocess folds the log (`KRSRegisterEntries`) and picks out the
-companies the public owns (`CompaniesPublicByRegister`). The crawl's queue takes
-them in through its `public_owner` door, and the next night's `krs_free`
-fetches their odpis aktualny, which puts them in the graph (`CompaniesKRS`). The
-night after, `krs_odpis` asks for their odpis pełny as public companies with
-none on file (below), and their boards go up with that night's people.
+The next night's `krs_free` folds the log (`KRSRegisterEntries`), picks out the
+companies the public owns (`CompaniesPublicByRegister`), takes them into the
+crawl's queue through its `public_owner` door and fetches their odpis
+aktualny, which puts them in the graph (`CompaniesKRS`). The night after,
+`krs_odpis` asks for their odpis pełny as public companies with none on file
+(below), and their boards go up with that night's people.
 
 The rest of the register is the backlog: some 712k numbers the bulletin named
 that nobody has asked about (2026-11-24), read oldest number first, and the
 answers it has moved on from since. predator reads it, not the VM: 20k
 numbers a night from 23:00 (decision on 2026-11-24), about two hours, done by
-01:50, so the night's reprocess folds them the same night. Its timer and
+01:50, so the night's `krs_free` folds them the same night. Its timer and
 script live on predator (`koryta-register-backlog.timer`,
 `~/.local/bin/koryta-register-backlog.sh`), and its runs report under
 `krs_register_owners` on /admin/procesy with the host `szymon@predator`. The
@@ -154,8 +154,8 @@ first. Nothing else asks for them: a struck-off one is never named by the
 bulletin again, so a public owner only its odpis names stays hidden. On
 2026-11-19, 529 of them had no odpis of any kind and about 2,300 no odpis
 pełny parsed: two weeks or so of the room the step had left in November, when
-it asked for 3 to 250 of its 300 a night. The step reads last night's list and
-never rebuilds it.
+it asked for 3 to 250 of its 300 a night. The step reads the list as the
+reprocess last built it, once a week, and never rebuilds it.
 
 An association or a foundation can leave the register of entrepreneurs and
 live on in the register of associations. Its odpis from the first ends every
@@ -172,9 +172,27 @@ gap waits for them. An odpis that does not come is what `krs_paid` buys
 rejestr.io's feeds for, so a gap company the gateway eats can cost two of its
 50 calls.
 
+## What the reprocess leaves out
+
+Nothing reads the reprocess's own copy of some outputs: a step that needs one
+builds it first, or finds it as an earlier step left it. They are left out
+(`EXCLUDED`). In late December 2026 they took 17 of its 71 minutes a night:
+
+- the tables behind the crawl's queue, the register's ledger, the record of the
+  odpis attempts and rejestr.io's counts, which the KRS steps build;
+- the companies' scores, which the `scores` step builds with its models;
+- the payloads and the statistics, which are never stored: the checks and the
+  imports build their own.
+
+`CompaniesLikelyPublic`, another 9 minutes, is rebuilt when the copy on disk is
+seven days old (`WEEKLY`); `krs_odpis` reads it.
+
+A new step that reads one of these off the disk needs it back in the reprocess,
+or it reads the copy of the day it was last built.
+
 ## The held pipelines, when their code changes
 
-The reprocess holds nine pipelines at what is on disk (`HELD`): their sources
+The reprocess holds ten pipelines at what is on disk (`HELD`): their sources
 change with a Wikipedia dump, an election, a GUS release, a hand-made copy of
 the CRU database or a scrape of KMGP's map taken by hand, not overnight. Their
 code changes more often than that, and until 2026-10 nothing noticed:
@@ -184,7 +202,10 @@ PeoplePKW sat at an 08-28 build through eight commits to `scrapers/pkw`, and
 `PeopleKMGP` joined them on 2026-10-15. It spent 6 to 10 minutes of each
 reprocess from 2026-10-13 to 15 matching the same 1,556 people of the
 2026-05-17 scrape again, for an output nothing the night builds or checks
-reads.
+reads. `CompaniesKMGP`, that scrape's companies, is held rather than left out:
+the output checks read it, and a held output is restored when the disk has none.
+Both are rebuilt by hand, after a new scrape or a change to their code:
+`koryta PeopleKMGP --refresh PeopleKMGP --refresh CompaniesKMGP`.
 
 `rebuild_held` rebuilds, before the reprocess, the six the VM can rebuild in
 minutes, when the code they are built from has changed (paths under

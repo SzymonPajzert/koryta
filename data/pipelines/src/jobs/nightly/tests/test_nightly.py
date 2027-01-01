@@ -341,7 +341,14 @@ def test_the_reprocess_rebuilds_all_but_the_slow_sources_and_the_articles(world)
     argv, env = world.command("koryta")
     assert argv[1] == "--all-pipelines"
     assert "--refresh" in argv and argv[argv.index("--refresh") + 1] == "all"
-    for held in ("ProcessWiki", "PeoplePKW", "CruDump", "FirstNameFreq", "PeopleKMGP"):
+    for held in (
+        "ProcessWiki",
+        "PeoplePKW",
+        "CruDump",
+        "FirstNameFreq",
+        "PeopleKMGP",
+        "CompaniesKMGP",
+    ):
         assert f":{held}" in argv
     # KorytaDiffer reads every export ever taken and writes nothing, and
     # PeopleScoreCoverage every export since August for nobody downstream;
@@ -373,8 +380,97 @@ def test_every_excluded_name_is_a_pipeline():
     # reprocess with it.
     from pipelines import PIPELINES  # noqa: PLC0415
 
-    names = {pipeline.__name__ for pipeline in PIPELINES}
-    assert set(night.EXCLUDED) - names == set()
+    written = {pipeline.__name__: pipeline.filename for pipeline in PIPELINES}
+    assert set(night.EXCLUDED) - set(written) == set()
+    assert {name: written[name] for name in night.WEEKLY} == night.WEEKLY
+
+
+def steps_that_build_for_themselves() -> list:
+    """The steps that read what the reprocess leaves out: what each reads, what
+    it refreshes, and what it holds. Not krs_odpis, which reads one of them,
+    KRSAlreadyScraped, as krs_free left it."""
+    from analysis.scores import PeopleScores  # noqa: PLC0415
+    from jobs.krs_common import PINNED, REFRESH_PIPELINES  # noqa: PLC0415
+    from jobs.krs_register_owners import REFRESH  # noqa: PLC0415
+    from scrapers.krs.register import KRSRegisterQueue  # noqa: PLC0415
+    from scrapers.krs.scrape import ScrapeRejestrIO  # noqa: PLC0415
+
+    return [
+        (ScrapeRejestrIO, REFRESH_PIPELINES, PINNED),
+        (KRSRegisterQueue, REFRESH, ()),
+        # The models themselves the step always rebuilds.
+        (PeopleScores, {"PeopleScores", *night.SCORES_REFRESH}, ()),
+    ]
+
+
+def test_what_the_reprocess_leaves_out_the_step_that_reads_it_builds():
+    """With every output on disk and none newer than another, so that only the
+    step's own word builds anything: a table it read off the disk instead would
+    stay as it was on the day the reprocess stopped building it."""
+    from scrapers.stores import ProcessPolicy  # noqa: PLC0415
+
+    on_disk = SimpleNamespace(io=SimpleNamespace(get_mtime=lambda ref: 1.0))
+    read_stale = {}
+    for root, refresh, held in steps_that_build_for_themselves():
+        policy = ProcessPolicy(set(refresh), exclude_refresh=set(held))
+        policy.decide(root(), on_disk)
+        stale = {
+            name for name, (run, _) in policy.execution_decisions.items() if not run
+        }
+        read_stale[root.__name__] = stale & set(night.EXCLUDED)
+
+    assert read_stale == {
+        "ScrapeRejestrIO": set(),
+        "KRSRegisterQueue": set(),
+        "PeopleScores": set(),
+    }
+
+
+def test_every_output_the_checks_read_is_one_the_night_still_writes():
+    # `outputs` skips the checks of a file that is not there, so one that no
+    # step writes any more would go unchecked on a new VM without a word.
+    from analysis.scores import PEOPLE_SCORE_MODELS  # noqa: PLC0415
+    from pipelines import PIPELINES  # noqa: PLC0415
+
+    baseline = Path(__file__).parents[3] / "tests/e2e/baseline.json"
+    checked = json.loads(baseline.read_text(encoding="utf-8"))["outputs"]
+    by_the_scores = {m.__name__ for m in PEOPLE_SCORE_MODELS} | {"CompanyScores"}
+    left_out = {
+        pipeline.__name__ for pipeline in PIPELINES if pipeline.filename in checked
+    } & set(night.EXCLUDED)
+
+    assert left_out - by_the_scores == set()
+
+
+@pytest.mark.parametrize(
+    ("written", "built"),
+    [
+        (None, True),
+        ("2027-01-10T04:41", False),
+        ("2027-01-04T04:41", False),
+        # A week ago by the calendar, an hour short of it by the clock.
+        ("2027-01-03T04:41", True),
+        # A clock that was wrong when it was written says nothing of its age.
+        ("2027-01-11T04:41", True),
+    ],
+)
+def test_the_likely_public_companies_are_rebuilt_once_a_week(
+    world, monkeypatch, written, built
+):
+    now = datetime(2027, 1, 10, 3, 47, tzinfo=warsaw_tz)
+    monkeypatch.setattr(night, "warsaw_now", lambda: now)
+    if written:
+        name = "companies_likely_public"
+        output = world.versioned / name / f"{name}.jsonl"
+        output.parent.mkdir(parents=True)
+        output.write_text("")
+        at = datetime.fromisoformat(written).replace(tzinfo=warsaw_tz).timestamp()
+        os.utime(output, (at, at))
+
+    night.main(["--only", "reprocess"])
+
+    argv, _ = world.command("koryta")
+    assert ("CompaniesLikelyPublic" not in argv) == built
 
 
 def test_the_checks_write_nothing_and_the_invariants_read_tonights_export(world):
@@ -1253,6 +1349,13 @@ def test_every_held_name_is_a_pipeline():
 
     names = {pipeline.__name__ for pipeline in PIPELINES}
     assert set(night.HELD) - names == set()
+
+
+def test_a_held_pipeline_is_rebuilt_when_its_code_changes_or_by_hand():
+    # One in neither keeps its last copy whatever becomes of its code, and
+    # nothing says so.
+    by_hand = {"ProcessWiki", "PeopleKMGP", "CompaniesKMGP", "CruDump"}
+    assert set(night.HELD) - set(night.REBUILT_ON_CHANGE) <= by_hand
 
 
 # ---------------------------------------------------------------------------
