@@ -24,6 +24,15 @@ describe("shared/qa/items", () => {
     expect(QA_ITEMS).toHaveLength(entryIds().length);
   });
 
+  it("leaves nothing of an entry as `npm run qa:new` writes it, empty", () => {
+    for (const { id, title, description, steps } of QA_ITEMS) {
+      expect(steps.length, id).toBeGreaterThan(0);
+      for (const text of [title, description, ...steps]) {
+        expect(text.trim(), id).not.toBe("");
+      }
+    }
+  });
+
   // `historyDates` in server/utils/qaReleases.ts reads koryta.pl's rollouts
   // from before the release record off this order, so none of these entries
   // may go missing or move, and nothing newer may sit among them.
