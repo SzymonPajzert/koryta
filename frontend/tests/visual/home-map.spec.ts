@@ -1,5 +1,6 @@
 import { test, expect } from "./test";
 import { readyForElementShot } from "./elementShot";
+import { mapDrawn } from "./mapDrawn";
 import { openInApp } from "./openInApp";
 import { pageTag } from "./pageTags";
 import { regionStatsFixture } from "./fixtures/regionStats";
@@ -51,6 +52,7 @@ test.describe("home map", () => {
   test("home-map", { tag: pageTag("index") }, async ({ page }) => {
     const map = page.locator(".poland-map-container");
     await expect(map.getByTestId("map-switch")).toBeVisible();
+    await mapDrawn(page);
     await readyForElementShot(page);
     await expect(map).toHaveScreenshot("home-map.png");
   });
@@ -66,13 +68,14 @@ test.describe("home map", () => {
     );
     const map = page.locator(".poland-map-container");
     await map
-      .locator("svg > g:first-child > path", {
+      .locator("svg > g:first-child > use", {
         has: page.locator("title", { hasText: /^Powiat lubiński/ }),
       })
       .click();
     await expect(page.getByTestId("people-list-close")).toBeVisible();
     await expect(page.getByText("Anna Przykładowa")).toBeVisible();
     await expect(map.getByTestId("map-picked")).toHaveCount(1);
+    await mapDrawn(page);
     await readyForElementShot(page);
     await expect(page.getByTestId("home-explorer")).toHaveScreenshot(
       "home-map-picked.png",
@@ -83,12 +86,14 @@ test.describe("home map", () => {
     const map = page.locator(".poland-map-container");
     await map.locator(".map-switch__chip", { hasText: "PiS" }).click();
     await expect(map.getByTestId("map-legend")).toContainText("Udział PiS");
+    await mapDrawn(page);
     await readyForElementShot(page);
     await expect(map).toHaveScreenshot("home-map-party.png");
   });
 
   test("home-map-lista", { tag: pageTag("index") }, async ({ page }) => {
     await expect(page.getByTestId("home-region-row").first()).toBeVisible();
+    await mapDrawn(page);
     await readyForElementShot(page);
     await expect(page.getByTestId("home-explorer")).toHaveScreenshot(
       "home-map-lista.png",
@@ -99,6 +104,7 @@ test.describe("home map", () => {
     await page.locator(".map-switch__chip", { hasText: "PiS" }).click();
     const list = page.getByTestId("home-side-panel");
     await expect(list.getByRole("heading")).toContainText("PiS");
+    await mapDrawn(page);
     await readyForElementShot(page);
     await expect(list).toHaveScreenshot("home-map-lista-partia.png");
   });

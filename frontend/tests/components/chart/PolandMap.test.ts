@@ -59,10 +59,10 @@ const mountMap = async () => {
   return wrapper;
 };
 
-/** The path whose tooltip starts with this name. */
+/** The shape whose tooltip starts with this name. */
 const pathOf = (wrapper: Awaited<ReturnType<typeof mountMap>>, name: string) =>
   wrapper
-    .findAll("path")
+    .findAll("use")
     .find(
       (p) =>
         p.find("title").exists() && p.find("title").text().startsWith(name),
@@ -85,6 +85,28 @@ describe("PolandMap", () => {
     );
   });
 
+  it("asks for its shapes from the head, and for them first", async () => {
+    await mountMap();
+    const outline = await vi.waitFor(() => {
+      const script = document.head.querySelector('script[src*="poland"]');
+      expect(script).not.toBeNull();
+      return script!;
+    });
+    expect(outline.hasAttribute("async")).toBe(true);
+    expect(outline.getAttribute("fetchpriority")).toBe("high");
+    // Or the browser fetches the file again for Nuxt's own modulepreload.
+    expect(outline.getAttribute("type")).toBe("module");
+    expect(outline.hasAttribute("crossorigin")).toBe(true);
+  });
+
+  it("has its shapes fetched with the home page's scripts, before it is drawn", () => {
+    // On any other page, which only fetches those scripts ahead.
+    const ahead = document.head.querySelector(
+      'link[rel="modulepreload"][href*="poland"]',
+    );
+    expect(ahead?.hasAttribute("crossorigin")).toBe(true);
+  });
+
   it("outlines the powiat under the pointer and keeps its fill", async () => {
     const wrapper = await mountMap();
     const path = pathOf(wrapper, "Powiat 0204");
@@ -92,10 +114,11 @@ describe("PolandMap", () => {
 
     await path.trigger("mouseenter");
 
-    const outline = wrapper.findAll('[data-testid="map-hover"] path');
-    expect(outline.map((p) => p.attributes("d"))).toEqual([
-      path.attributes("d"),
-      path.attributes("d"),
+    const outline = wrapper.findAll('[data-testid="map-hover"] use');
+    expect(path.attributes("href")).toBe("#powiat-0204");
+    expect(outline.map((p) => p.attributes("href"))).toEqual([
+      path.attributes("href"),
+      path.attributes("href"),
     ]);
     expect(outline[1]!.attributes("fill")).toBe("none");
     expect(path.attributes("fill")).toBe(fill);
@@ -107,19 +130,17 @@ describe("PolandMap", () => {
   it("outlines the powiat it is told is picked, and only while it is", async () => {
     const wrapper = await mountMap();
     const first = pathOf(wrapper, "Powiat 0204");
-    const picked = () => wrapper.find('[data-testid="map-picked"] path');
+    const picked = () => wrapper.find('[data-testid="map-picked"] use');
 
     // A click only says which powiat it was: the explorer holds the pick.
     await first.trigger("click");
     expect(wrapper.emitted("click")?.[0]?.[0]).toMatchObject({
-      teryt: expect.stringMatching(/^0?204$/),
+      teryt: "0204",
     });
     expect(picked().exists()).toBe(false);
 
-    await wrapper.setProps({
-      picked: { teryt: "204", d: first.attributes("d") },
-    });
-    expect(picked().attributes("d")).toBe(first.attributes("d"));
+    await wrapper.setProps({ picked: { teryt: "0204" } });
+    expect(picked().attributes("href")).toBe(first.attributes("href"));
 
     await wrapper.setProps({ picked: null });
     expect(picked().exists()).toBe(false);
