@@ -217,9 +217,8 @@ export function relationEnds(
 /** The counters a node has to carry before anything can find it, for a node
  * whose counters nothing has computed yet.
  *
- * `/api/stats/computeNodes` is what really works these out, and it writes them
- * for every node - but it is an admin endpoint somebody runs by hand, so
- * between two runs every node created in between carries no `stats` at all.
+ * `/api/stats/computeNodes` is what really works these out, once a night, so a
+ * node created between two runs carries no `stats` at all.
 
  * Only fields that are missing are filled in. A real count computed by
  * `computeNodes`, or one carried across from the stored document, always wins:

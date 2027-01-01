@@ -1,4 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
+import { logger } from "firebase-functions/logger";
 import handler from "../../../../server/api/stats/computeNodes.post";
 import type { NodeRevisions, NodeStats } from "../../../../shared/model";
 
@@ -59,6 +60,7 @@ const mockDb = {
 vi.mock("firebase-admin/firestore", () => ({
   getFirestore: vi.fn(() => mockDb),
 }));
+vi.mock("firebase-functions/logger", () => ({ logger: { info: vi.fn() } }));
 
 // Faked at the token, not at the gate: `getUser` and the check on its claims
 // are the thing under test, so both run for real and only the header and the
@@ -107,7 +109,7 @@ beforeEach(() => {
 
 describe("POST /api/stats/computeNodes", () => {
   it("refuses a signed-in caller who is neither an admin nor in datascience", async () => {
-    // It rewrites `stats` on every node, which is what every listing is
+    // It can rewrite `stats` on every node, which is what every listing is
     // filtered and ordered by, so it is not for anybody who can sign in.
     mockVerifyIdToken.mockResolvedValue({ uid: "reader-1" });
 
@@ -167,9 +169,9 @@ describe("POST /api/stats/computeNodes", () => {
     expect(statsDocSet).toHaveBeenCalled();
   });
 
-  /** Whole documents - mostly a node's search chunks and old stats and a
-   * revision's snapshot, none of which the handler reads - are what took the
-   * recount past the 300 s a request gets, on the 2026-11-18 export. */
+  /** Whole documents - mostly a node's search chunks and a revision's
+   * snapshot, neither of which the handler reads - are what took the recount
+   * past the 300 s a request gets, on the 2026-11-18 export. */
   it("reads every collection through a field mask", async () => {
     await handler({} as never);
 
@@ -181,7 +183,6 @@ describe("POST /api/stats/computeNodes", () => {
       "revisions",
       "votes",
     ]);
-    expect(selected.get("nodes")).not.toContain("stats");
     expect(selected.get("nodes")).not.toContain("nameChunksLower");
     expect(selected.get("revisions")).not.toContain("data");
   });
@@ -267,6 +268,157 @@ describe("POST /api/stats/computeNodes", () => {
     });
   });
 
+  /** Most nights it is most of them, and writing them all the same took the
+   * recount to 191 of the 300 s a request gets. */
+  describe("a page that holds what was counted", () => {
+    type Counters = { stats: NodeStats; revisions: NodeRevisions | null };
+
+    const pages: Record<string, object> = {
+      jan: {
+        type: "person",
+        name: "Jan Kowalski",
+        published: true,
+        revision_id: "revisions/rev-1",
+        parties: ["PiS"],
+      },
+      // Without a revision, so `null` is written for the sum of them.
+      szkic: { type: "person", name: "Anna Nowak" },
+      scalony: { type: "person", name: "Jan Kowalski", deleted: true },
+      szpital: {
+        type: "place",
+        name: "Szpital",
+        categories: ["szpitale"],
+        isPublic: true,
+      },
+      teryt1811: { type: "region", name: "Powiat mielecki", teryt: "1811" },
+    };
+
+    /** A recount over the pages with these counters on them, and the counters
+     * it wrote. */
+    async function recount(held: Record<string, Partial<Counters>> = {}) {
+      writerUpdate.mockClear();
+      statsDocSet.mockClear();
+      collections.nodes = Object.entries(pages).map(([id, page]) => ({
+        id,
+        data: () => ({ ...page, ...held[id] }),
+      }));
+      const answer = await handler({} as never);
+      return { answer, written: writtenBy((data) => data) };
+    }
+
+    /** As Firestore may hand it back: it keeps no order of a map's keys. */
+    function reordered<T>(value: T): T {
+      if (Array.isArray(value)) return value.map(reordered) as T;
+      if (value === null || typeof value !== "object") return value;
+      return Object.fromEntries(
+        Object.entries(value)
+          .reverse()
+          .map(([key, inner]) => [key, reordered(inner)]),
+      ) as T;
+    }
+
+    beforeEach(() => {
+      const doc = (id: string, data: object) => ({ id, data: () => data });
+      collections.edges = [
+        doc("post", {
+          type: "employed",
+          source: "jan",
+          target: "szpital",
+          start_date: "2020-01-01",
+          published: true,
+        }),
+        doc("seat", {
+          type: "seat",
+          source: "teryt1811",
+          target: "szpital",
+          published: true,
+        }),
+      ];
+      collections.revisions = [
+        doc("rev-1", {
+          node_id: "jan",
+          update_time: "2026-01-01T10:00:00.000Z",
+        }),
+      ];
+    });
+
+    it("is not written again, nor asked about", async () => {
+      const first = await recount();
+      expect(Object.keys(first.written)).toEqual(Object.keys(pages));
+
+      const second = await recount(reordered(first.written));
+
+      expect(second.written).toEqual({});
+      expect(readAgain).not.toHaveBeenCalled();
+      expect(selected.get("nodes")).toEqual(
+        expect.arrayContaining(["stats", "revisions"]),
+      );
+    });
+
+    it("counts on the map and in the search box all the same", async () => {
+      const stored = () =>
+        statsDocSet.mock.calls.map(([{ computedAt: _, ...doc }]) => doc);
+      const { written } = await recount();
+      const counted = stored();
+      expect(counted).toMatchObject([
+        { regions: [{ id: "teryt1811", people: 1, parties: { PiS: 1 } }] },
+        { parties: { PiS: 1 }, categories: { szpitale: 1 } },
+      ]);
+
+      await recount(written);
+
+      expect(stored()).toEqual(counted);
+    });
+
+    it.each<[string, string, (held: Partial<Counters>) => unknown]>([
+      ["another count", "jan", ({ stats }) => (stats!.notesCount = 7)],
+      [
+        "a list in another order",
+        "jan",
+        ({ stats }) => stats!.edges.all.targetNodeIds!.reverse(),
+      ],
+      [
+        "a counter that is counted no longer",
+        "jan",
+        ({ stats }) => Object.assign(stats!, { old: 1 }),
+      ],
+      [
+        "another sum of its revisions",
+        "jan",
+        ({ revisions }) => (revisions!.total = 2),
+      ],
+      ["nothing where null belongs", "szkic", (held) => delete held.revisions],
+      [
+        "a place in the lists, and was merged away",
+        "scalony",
+        ({ stats }) => (stats!.isApproved = false),
+      ],
+    ])("is written if it holds %s", async (_, id, change) => {
+      const { written } = await recount();
+      const held = structuredClone(written);
+      change(held[id]!);
+
+      const again = await recount(held);
+
+      expect(again.written).toEqual({ [id]: written[id] });
+    });
+
+    it("is in the answer and the log, beside those that were written", async () => {
+      const { answer, written } = await recount();
+      expect(answer).toMatchObject({ writtenNodes: 5, unchangedNodes: 0 });
+
+      expect((await recount({ ...written, jan: {} })).answer).toMatchObject({
+        computedNodes: 5,
+        writtenNodes: 1,
+        unchangedNodes: 4,
+      });
+      expect(logger.info).toHaveBeenLastCalledWith(
+        "[computeNodes] 1 of 5 pages written, 4 unchanged",
+        { written: 1, unchanged: 4, failed: 0 },
+      );
+    });
+  });
+
   /** Warszawa's node went past Firestore's index entry limit, and failing
    * before these left the home map and the search box stale for everybody
    * (decision on 2026-12-03). */
@@ -288,6 +440,10 @@ describe("POST /api/stats/computeNodes", () => {
     expect(writerClose).toHaveBeenCalled();
     expect(statsDocSet).toHaveBeenCalledTimes(2);
     expect(cacheRemove).toHaveBeenCalled();
+    expect(logger.info).toHaveBeenCalledWith(
+      "[computeNodes] 1 of 2 pages written, 0 unchanged",
+      { written: 1, unchanged: 0, failed: 1 },
+    );
   });
 
   /** `stats` is written as one map, so a pass that did not count the facts
