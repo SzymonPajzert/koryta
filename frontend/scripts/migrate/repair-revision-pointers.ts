@@ -90,12 +90,17 @@ async function repair(
     }
 
     const revisionRef = db.collection("revisions").doc();
+    const now = Timestamp.now();
     batch.set(revisionRef, {
       node_id: doc.id,
+      collection,
       data: revisionData,
-      update_time: Timestamp.now(),
+      update_time: now,
       update_user: AUTHOR,
       update_automatic: true,
+      status: "approved",
+      review_user: AUTHOR,
+      review_time: now,
     });
     batch.update(doc.ref, { revision_id: revisionRef });
     pending += 2;
