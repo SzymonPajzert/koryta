@@ -182,3 +182,32 @@ import {
   to = google_project_service.sts
   id = "koryta-pl/sts.googleapis.com"
 }
+
+# --- Workload Identity ---
+
+import {
+  to = google_iam_workload_identity_pool.github
+  id = "projects/koryta-pl/locations/global/workloadIdentityPools/github"
+}
+
+import {
+  to = google_iam_workload_identity_pool_provider.github_oidc
+  id = "projects/koryta-pl/locations/global/workloadIdentityPools/github/providers/github-oidc"
+}
+
+# --- GitHub Actions ---
+
+import {
+  to = google_service_account.pipelines
+  id = "projects/koryta-pl/serviceAccounts/koryta-pipelines@koryta-pl.iam.gserviceaccount.com"
+}
+
+import {
+  to = google_service_account_iam_member.pipelines_github_workload_identity
+  id = "projects/koryta-pl/serviceAccounts/koryta-pipelines@koryta-pl.iam.gserviceaccount.com roles/iam.workloadIdentityUser principalSet://iam.googleapis.com/projects/735903577811/locations/global/workloadIdentityPools/github/attribute.repository/SzymonPajzert/koryta"
+}
+
+import {
+  to = google_storage_bucket_iam_member.pipelines_crawled_viewer
+  id = "b/koryta-pl-crawled roles/storage.objectViewer serviceAccount:koryta-pipelines@koryta-pl.iam.gserviceaccount.com"
+}
