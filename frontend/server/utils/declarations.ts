@@ -283,6 +283,17 @@ export function taskOf(
   };
 }
 
+/** Crops on a page of the queue, as `nextTasks` reads it. */
+const QUEUE_PAGE = 40;
+
+/** Pages of the queue one ask may read. What a reader answered waits at its
+ * head for a second reader, with the other crops of those people behind it:
+ * one who reads alone is 13 pages from their next crop by the end of a day
+ * (`READER_DAILY_LIMIT`), and the queue of January 2027 ends on the 16th. A
+ * page costs 80 reads and a tenth of a second, and only a reader who has been
+ * through the ones before it asks for it. */
+const QUEUE_PAGES = 16;
+
 /** The crops this reader should read next, most useful first.
  *
  * Drafts the automation could publish first, then the drafts it could not,
@@ -316,14 +327,14 @@ export async function nextTasks(
   /** People the reader has a crop of in hand, or is about to. */
   const inHand = new Set(people);
   let cursor: DocumentSnapshot | undefined;
-  for (let page = 0; page < 6 && picked.length < count; page++) {
+  for (let page = 0; page < QUEUE_PAGES && picked.length < count; page++) {
     let query = db
       .collection(EXTRACTS)
       .where("status", "==", "open")
       .orderBy("priority", "asc")
       .orderBy("answerCount", "desc")
       .orderBy("rand", "asc")
-      .limit(40);
+      .limit(QUEUE_PAGE);
     if (cursor) query = query.startAfter(cursor);
     const snapshot = await query.get();
     if (snapshot.empty) break;
