@@ -74,7 +74,7 @@ function factWhat(fact) {
  * page someone else wrote, by way of a model, and the popup has no business
  * parsing it as markup.
  */
-function renderFacts({ capture, facts }, origin) {
+function renderFacts({ articleUrl, facts }, origin) {
   const section = el("facts-section");
   if (!facts?.length) {
     section.hidden = true;
@@ -104,7 +104,7 @@ function renderFacts({ capture, facts }, origin) {
   }
 
   el("facts-all").href =
-    `${origin}/ekstrakcje?article=${encodeURIComponent(capture.url)}`;
+    `${origin}/ekstrakcje?article=${encodeURIComponent(articleUrl)}`;
   section.hidden = false;
 }
 
@@ -179,7 +179,7 @@ async function init() {
 
 /** Shows what has already been extracted from this page, when anything has.
  *
- * Deliberately silent when it cannot say: an article nobody has captured is the
+ * Deliberately silent when it cannot say: an article nobody has read is the
  * ordinary case, and a signed-out popup already says so above.
  */
 async function showKnownFacts(url) {

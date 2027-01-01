@@ -220,17 +220,17 @@ async function withToken(run) {
  * Opening the popup on an article should answer "have we read this, and what
  * came out of it" without capturing it again — most of the time the answer is
  * that nothing has, which is why this stays quiet rather than reporting an
- * error when there is no capture.
+ * error when there is neither a capture nor a fact.
  *
  * Looked up by url rather than by the job map: jobs live only as long as the
  * service worker, and the interesting case is an article captured last week.
  */
 async function knownFacts(tabId, tabUrl) {
   // Asked about the canonical url, because that is what a capture is filed
-  // under. `normalizeUrl` forgives the scheme, `www.` and a trailing slash, but
-  // it keeps the query string deliberately — for some Polish sites that is the
-  // article id — so an address carrying campaign parameters really is a
-  // different key, and only the page itself can say which url it claims to be.
+  // under. `normalizeUrl` forgives the scheme, `www.`, a trailing slash and the
+  // tracking parameters it knows, but it keeps the rest of the query string -
+  // for some Polish sites that is the article id - so only the page itself can
+  // say which url it claims to be.
   let url = tabUrl;
   try {
     const [injection] = await chrome.scripting.executeScript({
@@ -246,26 +246,21 @@ async function knownFacts(tabId, tabUrl) {
     api(`/api/pages?limit=1&url=${encodeURIComponent(url)}`, { token }),
   );
 
-  // No capture means nothing has been extracted, and the second request would
-  // be asking the server to confirm an empty answer.
-  //
-  // A capture that exists but is not finished still gets the second request,
-  // though. Facts are filed under the article's url and not under a capture, so
-  // once a page has been extracted from a selection, the newest capture of it
-  // is routinely one that is still running — and gating on that one's status
-  // would hide every fact the run before it had already found.
+  // The facts are asked for whatever the captures say. They are filed under the
+  // article's url and not under a capture, and the pipeline reads articles that
+  // nobody has captured. Nor does a capture that is not finished mean there are
+  // none: once a page has been extracted from a selection, the newest capture
+  // of it is routinely one that is still running, and the run before it has
+  // found its facts.
   const capture = pages.captures?.[0] ?? null;
-  if (!capture) return { capture: null, facts: [] };
-
-  // Keyed on the capture's own url, not the tab's: the two differ whenever the
-  // page names a canonical link, and the facts were filed under the former.
+  const articleUrl = capture?.url ?? url;
   const { result } = await withToken((token) =>
     api(
-      `/api/extractions?limit=50&articleUrl=${encodeURIComponent(capture.url)}`,
+      `/api/extractions?limit=50&articleUrl=${encodeURIComponent(articleUrl)}`,
       { token },
     ),
   );
-  return { capture, facts: result.facts ?? [] };
+  return { capture, articleUrl, facts: result.facts ?? [] };
 }
 
 /** Has a tab start reporting what the reader highlights in it.

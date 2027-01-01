@@ -107,7 +107,7 @@ function emptyMessage({ capture, error }) {
     : "Ten artykuł nie jest jeszcze zapisany.";
 }
 
-async function renderFacts({ capture, facts, error }) {
+async function renderFacts({ capture, articleUrl, facts, error }) {
   const section = el("facts-section");
   const empty = el("empty");
 
@@ -131,7 +131,7 @@ async function renderFacts({ capture, facts, error }) {
 
   const origin = await getOrigin();
   el("facts-all").href =
-    `${origin}/ekstrakcje?article=${encodeURIComponent(capture.url)}`;
+    `${origin}/ekstrakcje?article=${encodeURIComponent(articleUrl)}`;
   section.hidden = false;
   el("capture").hidden = false;
 }
@@ -162,8 +162,7 @@ async function panelTab() {
 
 /** Everything the panel shows about one tab, refetched from scratch.
  *
- * Cheap enough to redo whenever the tab navigates — one query by url, and a
- * second only when that page turned out to have facts.
+ * Cheap enough to redo whenever the tab navigates - two queries by url.
  */
 async function load() {
   currentOrigin = await getOrigin();
