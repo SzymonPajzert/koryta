@@ -6,7 +6,6 @@ import {
   parseRobots,
   robotsAllows,
   robotsFromResponse,
-  skippedIds,
   usablePageTitle,
   wantsTitle,
 } from "../../scripts/migrate/retitle-url-named-articles";
@@ -261,13 +260,5 @@ describe("usablePageTitle", () => {
     expect(usablePageTitle("500 zł podwyżki dla radnych", url)).toBe(
       "500 zł podwyżki dla radnych",
     );
-  });
-});
-
-describe("skippedIds", () => {
-  it("takes the ids of every --skip", () => {
-    const argv = ["--prod", "--skip", "a1,a2", "--skip", "a3", "--commit"];
-    expect(skippedIds(argv)).toEqual(["a1", "a2", "a3"]);
-    expect(skippedIds(["--prod"])).toEqual([]);
   });
 });

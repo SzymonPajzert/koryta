@@ -13,6 +13,7 @@ import { pageIsPublic } from "../../shared/model";
 import { withHttpScheme } from "../../shared/url";
 import type { PageElement } from "../../functions/src/pageMeta";
 import { reportRemaining } from "./remaining";
+import { skippedIds } from "./skip";
 
 /**
  * Gives a real title to the article pages that are named after their address.
@@ -524,21 +525,12 @@ function argValue(flag: string): string | undefined {
   return index >= 0 ? process.argv[index + 1] : undefined;
 }
 
-/** The ids every `--skip` names. */
-export function skippedIds(argv: readonly string[]): string[] {
-  return argv
-    .filter((_, i) => argv[i - 1] === "--skip")
-    .flatMap((ids) => ids.split(","))
-    .map((id) => id.trim())
-    .filter(Boolean);
-}
-
 async function main() {
   const isProd = process.argv.includes("--prod");
   const commit = process.argv.includes("--commit");
   const fetchPages = !process.argv.includes("--no-fetch");
   const csvPath = argValue("--csv");
-  const skip = new Set(skippedIds(process.argv));
+  const skip = skippedIds(process.argv);
 
   if (!isProd) {
     process.env.FIRESTORE_EMULATOR_HOST =

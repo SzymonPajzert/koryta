@@ -9,6 +9,7 @@ import { asArray } from "../../shared/model";
 import { placeClashes, type Candidacy } from "../../shared/twoPlaces";
 import { withoutInternalFields } from "../../server/utils/revisions";
 import { reportRemaining } from "./remaining";
+import { skippedIds } from "./skip";
 
 /**
  * Take off the pages, drafts too (decision on 2026-12-23), the party that only
@@ -28,7 +29,9 @@ import { reportRemaining } from "./remaining";
  *
  * Left alone, and listed: a page whose list a person set (`partiesSource`),
  * and one that does not hold the partner its record names yet, which would be
- * left with neither until the night adds it.
+ * left with neither until the night adds it. `--skip <id>[,<id>...]` leaves
+ * out a page whose other partner is named by a run in no region of the site's:
+ * it is not on the page, the night reads it, and would put the party back.
  *
  * Each page gets a revision, as the ingest files the parties it learns: on a
  * live page approved as written, on a draft waiting, as the version that
@@ -219,9 +222,13 @@ async function main() {
     .collection("nodes")
     .where("type", "==", "person")
     .get();
+  const skip = skippedIds(process.argv);
   // A removed or merged page is not a page, whatever its flag says.
   const live = people.docs.filter(
-    (doc) => doc.get("deleted") !== true && !doc.get("merged_into"),
+    (doc) =>
+      doc.get("deleted") !== true &&
+      !doc.get("merged_into") &&
+      !skip.has(doc.id),
   );
   const ids = new Set(live.map((doc) => doc.id));
 

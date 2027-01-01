@@ -12,6 +12,7 @@ import { showsCandidacyAndPaidPost } from "../../shared/partyFloor";
 import { isVerdictRemoval } from "../../server/utils/edges";
 import { withoutInternalFields } from "../../server/utils/revisions";
 import { reportRemaining } from "./remaining";
+import { skippedIds } from "./skip";
 
 /**
  * Brings the party lists of the pages already up in line with the rule the
@@ -34,7 +35,9 @@ import { reportRemaining } from "./remaining";
  * a revision, approved as written, and the node is updated in place; a page
  * whose list changed between the read and the write is skipped.
  *
- * Safe to run again: a second run finds nothing.
+ * Safe to run again: a second run finds nothing. But the night gives back a
+ * party that a run in no region of the site's names: that run is not on the
+ * page, and the night reads it. `--skip <id>[,<id>...]` leaves such pages out.
  *
  * Usage, against the running dev:prod-data emulator:
  *   npx tsx scripts/migrate/approved-candidacy-parties.ts            # dry run
@@ -48,6 +51,7 @@ const AUTHOR = "migration:approved-candidacy-parties";
 
 const isProd = process.argv.includes("--prod");
 const commit = process.argv.includes("--commit");
+const skip = skippedIds(process.argv);
 
 if (!isProd) {
   process.env.FIRESTORE_EMULATOR_HOST =
@@ -81,7 +85,8 @@ async function main() {
     (doc) =>
       pageIsPublic(doc.data()) &&
       !doc.get("merged_into") &&
-      doc.get("partiesSource") !== "manual",
+      doc.get("partiesSource") !== "manual" &&
+      !skip.has(doc.id),
   );
   const ids = new Set(pages.map((doc) => doc.id));
 
