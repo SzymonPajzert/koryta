@@ -1,6 +1,27 @@
 import { test, expect, type Page } from "@playwright/test";
+import { getApps, initializeApp } from "firebase-admin/app";
+import { getAuth } from "firebase-admin/auth";
+import { getFirestore } from "firebase-admin/firestore";
 import { logIn, USERS } from "./helpers/auth";
 import { QA_ITEMS } from "../../shared/qa";
+
+process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+process.env.FIREBASE_AUTH_EMULATOR_HOST = "127.0.0.1:9099";
+
+/** Somebody who has judged nothing yet, for every run of a test: a verdict
+ * stays with its account, so under a seeded one a retry would find the entry
+ * judged already, by the try before it. */
+async function newContributor() {
+  const app = getApps()[0] ?? initializeApp({ projectId: "demo-koryta-pl" });
+  const uid = `qa-${crypto.randomUUID()}`;
+  const user = { email: `${uid}@example.com`, password: "password123" };
+  await getAuth(app).createUser({ uid, ...user });
+  // Answered, so the question about mail does not stand in the way.
+  await getFirestore(app, "koryta-pl")
+    .doc(`users/${uid}`)
+    .set({ newsletter: { callsToAction: false, recentPeople: false } });
+  return user;
+}
 
 /** A filter chip, by the filter it sets rather than by its name. Every row is
  * a button too, named after its entry, so the entry about „Problemy” on /qa
@@ -11,13 +32,13 @@ const filterChip = (page: Page, value: "issue" | "unrated" | "all") =>
 
 /** The newest entry is the one the page opens on, whatever it happens to be. */
 const NEWEST = QA_ITEMS[0]!;
-/** A second entry, for the spec that must not touch the one above. Both specs
- * sign in as the same seeded account and run in parallel, so two verdicts on
- * one entry would overwrite each other's note. */
+/** A second entry, for the spec that reads the report on the admin's side,
+ * and a third, for the one that says it works. */
 const SECOND = QA_ITEMS[1]!;
-/** And a third, for the one that says it works. */
 const THIRD = QA_ITEMS[2]!;
 
+// None of these waits for the bar that says what became of a verdict: it is up
+// for three seconds, and a browser kept waiting for a CPU can miss all of them.
 test.describe("QA changelog", () => {
   test("a contributor checks a change and reports what is wrong", async ({
     page,
@@ -25,7 +46,7 @@ test.describe("QA changelog", () => {
     test.setTimeout(180_000); // Logs in, then writes to firestore
 
     // Lands straight on /qa, so the spec does not race a second navigation.
-    await logIn(page, undefined, "/qa");
+    await logIn(page, await newContributor(), "/qa");
 
     const card = page.locator(`[data-qa-item="${NEWEST.id}"]`);
     await expect(card).toBeVisible({ timeout: 30_000 });
@@ -37,15 +58,10 @@ test.describe("QA changelog", () => {
 
     const feedback = `nie działa ${Date.now()}`;
     await card.getByLabel("Uwagi", { exact: false }).fill(feedback);
-    // Exact: the line is a button too, and it names the verdict already given
-    // - "Coś nie działa", after an earlier run against the same emulator.
+    // Exact: the line is a button too, and it names the verdict given.
     await card
       .getByRole("button", { name: "Coś nie działa", exact: true })
       .click();
-
-    await expect(
-      page.getByText("Zgłoszone - problem trafił do zespołu"),
-    ).toBeVisible({ timeout: 30_000 });
 
     // Reported problems leave the default list and turn up under "Problemy".
     await expect(card).toBeHidden({ timeout: 30_000 });
@@ -80,16 +96,7 @@ test.describe("QA changelog", () => {
   }) => {
     test.setTimeout(180_000);
 
-    await logIn(page, undefined, "/qa");
-
-    // "Wszystkie", because a previous run against the same emulator may have
-    // moved this entry out of "Do sprawdzenia" for this account. Waiting for
-    // the verdicts first: until they land the filter buttons are markup with
-    // no listeners, and the click is dropped.
-    await expect(page.locator('[data-qa-loaded="true"]')).toBeVisible({
-      timeout: 60_000,
-    });
-    await filterChip(page, "all").click();
+    await logIn(page, await newContributor(), "/qa");
 
     const card = page.locator(`[data-qa-item="${SECOND.id}"]`);
     await expect(card).toBeVisible({ timeout: 30_000 });
@@ -100,12 +107,11 @@ test.describe("QA changelog", () => {
 
     const feedback = `zgłoszenie z QA ${Date.now()}`;
     await note.fill(feedback);
+    const sent = page.waitForResponse("**/api/feedback/create");
     await card
       .getByRole("button", { name: "Coś nie działa", exact: true })
       .click();
-    await expect(
-      page.getByText("Zgłoszone - problem trafił do zespołu"),
-    ).toBeVisible({ timeout: 30_000 });
+    expect((await sent).status()).toBe(200);
 
     // The point of the whole thing: a verdict left on a changelog entry is
     // feedback, and turns up where feedback turns up - carrying the entry it
@@ -141,14 +147,14 @@ test.describe("QA changelog", () => {
   }) => {
     test.setTimeout(180_000);
 
-    await logIn(page, undefined, "/qa?widok=wszystkie");
+    await logIn(page, await newContributor(), "/qa?widok=wszystkie");
     await expect(page.locator('[data-qa-loaded="true"]')).toBeVisible({
       timeout: 60_000,
     });
     const card = page.locator(`[data-qa-item="${THIRD.id}"]`);
     await card.locator("[data-row-toggle]").click();
     await card.getByRole("button", { name: "Działa", exact: true }).click();
-    await expect(page.getByText("Zapisane: działa")).toBeVisible({
+    await expect(card).toContainText("Twoja ocena: Działa", {
       timeout: 30_000,
     });
     await filterChip(page, "unrated").click();
