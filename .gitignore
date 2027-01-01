@@ -18,6 +18,15 @@ firebase-debug.log
 firestore-debug.log
 pglite-debug.log
 
+# Terraform: state and local variable values stay out; .terraform.lock.hcl is committed.
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfvars
+*.tfvars.json
+crash.log
+crash.*.log
+
 # local env files
 .env.local
 .env.*.local

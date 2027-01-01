@@ -22,6 +22,10 @@ This project uses the following technologies:
 
 - `data/pipelines`- **has README** - Poetry project containing the infrastructure
 
+### `infra` - Terraform for the Google Cloud project
+
+- `infra` - **has README** - describes the existing `koryta-pl` project: the nightly VM, the pipeline buckets, the service accounts and the capture extractor. It changes nothing by itself; `terraform apply` is run by the project owner
+
 ### UI related (multiple dirs)
 
 - `frontend` - **has README** - NUXT framework definition of the UI
