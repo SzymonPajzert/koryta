@@ -526,6 +526,7 @@ const { data: sourcedResponse, refresh: refreshSourced } = await authFetch<{
 const sourcedEdges = computed(() => sourcedResponse.value?.edges ?? []);
 
 const { data: extractions } = useExtractions({
+  articleNodeId: nodeId,
   articleUrl: computed(() => article.value?.sourceURL),
   // In the browser only. The server render is anonymous, as `latest` above
   // explains, so it was handed the count without the facts, and hydration
@@ -533,7 +534,14 @@ const { data: extractions } = useExtractions({
   // signed in reader is shown them, so the server render loses nothing.
   server: false,
 });
-const facts = computed(() => extractions.value?.facts ?? []);
+/** Each with this page's id, which a fact that came before the page does not
+ * carry: a relation made of it here cites the article. */
+const facts = computed(() =>
+  (extractions.value?.facts ?? []).map((fact) => ({
+    ...fact,
+    articleNodeId: nodeId,
+  })),
+);
 const factsOpen = ref(false);
 
 /** Whether there is anything to draw.

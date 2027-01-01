@@ -20,8 +20,10 @@ type ExtractionsResponse = {
  */
 export function useExtractions(options?: {
   tag?: MaybeRefOrGetter<string | undefined>;
-  /** Everything from one article, by the url the uploader recorded. */
+  /** Everything from one article, by its address, however that is spelled. */
   articleUrl?: MaybeRefOrGetter<string | undefined>;
+  /** The same by the article's page here; either of the two will do. */
+  articleNodeId?: MaybeRefOrGetter<string | undefined>;
   /** Everything matched to one person, by their node id. */
   personNodeId?: MaybeRefOrGetter<string | undefined>;
   /** How many match, without fetching any of them. */
@@ -40,6 +42,7 @@ export function useExtractions(options?: {
     const q: Record<string, string> = {};
     const tag = toValue(options?.tag);
     const articleUrl = toValue(options?.articleUrl);
+    const articleNodeId = toValue(options?.articleNodeId);
     const personNodeId = toValue(options?.personNodeId);
     const countOnly = toValue(options?.countOnly);
     const reviewed = toValue(options?.reviewed);
@@ -47,6 +50,7 @@ export function useExtractions(options?: {
     const page = toValue(options?.page);
     if (tag) q.tag = tag;
     if (articleUrl) q.articleUrl = articleUrl;
+    if (articleNodeId) q.articleNodeId = articleNodeId;
     if (personNodeId) q.personNodeId = personNodeId;
     if (countOnly) q.countOnly = "true";
     if (options?.groupBy) q.groupBy = options.groupBy;

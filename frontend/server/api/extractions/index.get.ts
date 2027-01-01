@@ -1,9 +1,10 @@
 import { z } from "zod";
-import { getFirestore } from "firebase-admin/firestore";
+import { Filter, getFirestore } from "firebase-admin/firestore";
 import { getApp } from "firebase-admin/app";
 import { readerAwareCachedEventHandler } from "~~/server/utils/handlers";
 import { toExtractionFact } from "~~/server/utils/extractions";
 import type { ExtractionFact } from "~~/shared/model";
+import { addressSpellings } from "~~/shared/url";
 
 // The collection grows with every ingest, so a page is always served — no
 // caller needs the whole backlog, and `total` tells them how much they missed.
@@ -19,14 +20,13 @@ const queryValidator = z.object({
     .default(DEFAULT_LIMIT),
   page: z.coerce.number().default(0),
   tag: z.string().optional(),
-  /** Everything extracted from one article.
-   *
-   * Matched against the url exactly as the uploader sent it, which is the same
-   * string a capture stores: `/api/ingest/page` derives both from
-   * `parseCrawlUrl`, and the extractor echoes back the url it was handed. No
-   * normalisation here, so this stays a plain equality the index can serve.
-   */
+  /** Everything extracted from one article, however its facts spell the
+   * address: those of a capture carry a scheme, the pipeline's do not. */
   articleUrl: z.string().optional(),
+  /** The same by the article's page here, which a fact names where the page was
+   * there first. Given with `articleUrl`, either will do: many facts name no
+   * page, and a page's address can be corrected after its facts came. */
+  articleNodeId: z.string().optional(),
   /** Everything the pipeline matched to one person, by their node id.
    *
    * The id rather than the name: `personNodeId` is settled once at ingest,
@@ -56,6 +56,50 @@ const queryValidator = z.object({
   countOnly: z.coerce.boolean().default(false),
 });
 
+type Query = z.infer<typeof queryValidator>;
+
+/** Which facts were read in the article asked for, if one was. */
+function readInArticle({
+  articleNodeId,
+  articleUrl,
+}: Query): Filter | undefined {
+  const either: Filter[] = [];
+  if (articleNodeId) {
+    either.push(Filter.where("articleNodeId", "==", articleNodeId));
+  }
+  if (articleUrl) {
+    either.push(Filter.where("articleUrl", "in", addressSpellings(articleUrl)));
+  }
+  return either.length > 0 ? Filter.or(...either) : undefined;
+}
+
+/** One page of the facts, and how many there are. */
+async function onePage(facts: FirebaseFirestore.Query, query: Query) {
+  // The count is of the filtered query, not the page - it is what tells a
+  // reviewer how much backlog is left behind the slice they were served.
+  const [snapshot, count] = await Promise.all([
+    facts
+      .offset(query.page * query.limit)
+      .limit(query.limit)
+      .get(),
+    facts.count().get(),
+  ]);
+  return [snapshot, count.data().count] as const;
+}
+
+/** The same of one article's facts. All of them are read, and sorted here: the
+ * query would need another index to sort them, and an article has one or two
+ * as a rule, 213 at the most (export of 1 January 2027). */
+async function onePageOfArticle(facts: FirebaseFirestore.Query, query: Query) {
+  const { docs } = await facts.get();
+  const cameAt = (doc: FirebaseFirestore.QueryDocumentSnapshot): number =>
+    doc.get("createdAt")?.toMillis?.() ?? 0;
+  const newestFirst = docs.toSorted((a, b) => cameAt(b) - cameAt(a));
+  const start = query.page * query.limit;
+  const shown = newestFirst.slice(start, start + query.limit);
+  return [{ docs: shown }, docs.length] as const;
+}
+
 export default readerAwareCachedEventHandler(
   async (event) => {
     const query = await getValidatedQuery(event, (q) =>
@@ -78,13 +122,8 @@ export default readerAwareCachedEventHandler(
       firestoreQuery = firestoreQuery.where("tag", "==", query.tag);
     }
 
-    if (query.articleUrl) {
-      firestoreQuery = firestoreQuery.where(
-        "articleUrl",
-        "==",
-        query.articleUrl,
-      );
-    }
+    const article = readInArticle(query);
+    if (article) firestoreQuery = firestoreQuery.where(article);
 
     if (query.personNodeId) {
       firestoreQuery = firestoreQuery.where(
@@ -103,7 +142,7 @@ export default readerAwareCachedEventHandler(
     }
 
     // Newest first, so a freshly ingested batch is what reviewers see.
-    firestoreQuery = firestoreQuery.orderBy("createdAt", "desc");
+    if (!article) firestoreQuery = firestoreQuery.orderBy("createdAt", "desc");
 
     // Count and nothing else. Returned before the page read rather than
     // alongside it, so a caller that only says how many there are never causes
@@ -113,16 +152,9 @@ export default readerAwareCachedEventHandler(
       return { facts: [], total: only.data().count };
     }
 
-    // The count is of the filtered query, not the page — it is what tells a
-    // reviewer how much backlog is left behind the slice they were served.
-    const [snapshot, countSnapshot] = await Promise.all([
-      firestoreQuery
-        .offset(query.page * query.limit)
-        .limit(query.limit)
-        .get(),
-      firestoreQuery.count().get(),
-    ]);
-    const total = countSnapshot.data().count;
+    const [snapshot, total] = article
+      ? await onePageOfArticle(firestoreQuery, query)
+      : await onePage(firestoreQuery, query);
 
     const facts: ExtractionFact[] = snapshot.docs.map(toExtractionFact);
 

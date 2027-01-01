@@ -12,10 +12,11 @@ const app =
 const db = getFirestore(app, "koryta-pl");
 
 /** "Artykuł bez krawędzi" (node 8) in scripts/nodes.json, which the seed gives
- * no facts. */
+ * no facts. Its address the way the pipeline spells it: the page keeps
+ * `http://lone-article.com`. */
 const ARTICLE = {
   path: "/artykul/artykul-bez-krawedzi-8",
-  url: "http://lone-article.com",
+  url: "lone-article.com",
 };
 
 /** Seeded with `humanVoted: true`, so the queue never deals it: on screen, it
