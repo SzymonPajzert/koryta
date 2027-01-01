@@ -213,6 +213,7 @@ export { default as partia_glowna_formularz } from "./items/partia-glowna-formul
 export { default as partia_imiennika_w_oknie_publikacji } from "./items/partia-imiennika-w-oknie-publikacji";
 export { default as partia_inne } from "./items/partia-inne";
 export { default as partia_osoby_w_historii_powiazan } from "./items/partia-osoby-w-historii-powiazan";
+export { default as partia_przy_nazwisku_w_co_nowego } from "./items/partia-przy-nazwisku-w-co-nowego";
 export { default as partie_nowoczesna_i_bezpartyjni_samorzadowcy } from "./items/partie-nowoczesna-i-bezpartyjni-samorzadowcy";
 export { default as partie_w_czasie } from "./items/partie-w-czasie";
 export { default as partie_w_czasie_karta } from "./items/partie-w-czasie-karta";

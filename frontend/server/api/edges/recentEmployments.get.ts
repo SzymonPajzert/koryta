@@ -27,10 +27,6 @@ export type RecentEmployment = {
   connectedParties?: string[];
   companyId: string;
   companyName: string;
-  /** Enough of the company for `ChipPublicCompany` to decide what to say. Both
-   * flags mean nothing on their own - see `publicSectorKnown`. */
-  companyIsPublic?: boolean;
-  companyIsPublicSource?: "manual";
   /** The categories the company is filed under (its sectors, then its owner),
    * for `ChipCompanyCategories`.
    * Already unwrapped from the sanitized-array form, and omitted rather than
@@ -173,8 +169,6 @@ async function recentEmployments(event: H3Event): Promise<RecentEmployments> {
         ...partyFieldsOf(person as Person),
         companyId: edge.target,
         companyName: company.name,
-        companyIsPublic: (company as Company).isPublic,
-        companyIsPublicSource: (company as Company).isPublicSource,
         ...(categories.length ? { companyCategories: categories } : {}),
         role:
           typeof edge.name === "string"

@@ -67,22 +67,20 @@ describe("CardEmployment", () => {
     expect(text).not.toContain("2024-01-01 - ");
   });
 
-  it("says so when the institution is publicly owned", async () => {
-    expect((await mount({ companyIsPublic: true })).text()).toContain(
-      "Instytucja publiczna",
-    );
+  it("carries the parties the person is filed under, beside the name", async () => {
+    const wrapper = await mount({ parties: ["PO", "PiS"] });
+    const person = wrapper.find(".employment-card__person").text();
+
+    expect(person).toContain("Anna Nowak");
+    expect(person).toContain("PO");
+    expect(person).toContain("PiS");
+    expect(wrapper.findAllComponents({ name: "PartyChip" })).toHaveLength(2);
   });
 
-  it("stays quiet about an owner nobody has established", async () => {
-    // Most rows of a feed would carry the chip, which is noise rather than
-    // something the reader can act on.
-    expect((await mount()).text()).not.toContain("Właściciel nieustalony");
-  });
+  it("names the institution's sector, and not that it is public", async () => {
+    const text = (await mount({ companyCategories: ["koleje"] })).text();
 
-  it("carries the parties the person is filed under", async () => {
-    const text = (await mount({ parties: ["PO", "PiS"] })).text();
-
-    expect(text).toContain("PO");
-    expect(text).toContain("PiS");
+    expect(text).toContain("Koleje");
+    expect(text).not.toContain("Instytucja publiczna");
   });
 });

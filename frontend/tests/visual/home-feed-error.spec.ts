@@ -22,7 +22,6 @@ const employment = (
   parties: [],
   companyId: "wodociagi",
   companyName: "Wodociągi Przykładowe",
-  companyIsPublic: true,
   role: "Członek zarządu",
   start_date,
   end_date: null,
