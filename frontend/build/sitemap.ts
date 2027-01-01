@@ -56,13 +56,21 @@ export function sitemapSourceUrl(source: SitemapSource): string {
  * submitted in Search Console (developers.google.com/search/docs/
  * crawling-indexing/sitemaps/build-sitemap), and a child named only by the
  * index, or found through robots.txt by another engine, is not obviously
- * that. At the root there is nothing to argue about. */
+ * that. At the root there is nothing to argue about.
+ *
+ * `cacheMaxAgeSeconds: false` because the module would answer with the copy of a
+ * file it has, however old, and only then make the next: asked every few hours,
+ * it gave each reader the list of the one before. The sources keep the lists,
+ * so making a file each time reads no page again. It goes out `no-store`, and
+ * the CDN keeps no copy either. */
 export function sitemapOptions(): {
   sitemapsPathPrefix: string;
+  cacheMaxAgeSeconds: false;
   sitemaps: Record<string, ChildSitemap>;
 } {
   return {
     sitemapsPathPrefix: "/",
+    cacheMaxAgeSeconds: false,
     sitemaps: Object.fromEntries(
       Object.entries(SITEMAP_FILES).map(
         ([name, source]): [string, ChildSitemap] => [

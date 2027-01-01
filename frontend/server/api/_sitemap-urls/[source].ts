@@ -10,8 +10,10 @@ import { listedPosts } from "~~/shared/blog";
 import { blogPosts } from "~~/server/utils/blog";
 import {
   storedAggregate,
+  warsawHourWindow,
   warsawSixHourWindow,
 } from "~~/server/utils/storedAggregate";
+import { logger } from "firebase-functions/logger";
 
 export type SitemapEntry = { loc: string; lastmod?: string };
 
@@ -25,13 +27,20 @@ export type SitemapEntry = { loc: string; lastmod?: string };
  * child reads each type once per cache miss, as the single source did, and one
  * that fetches only the people's file no longer pays for 10,000 companies. The
  * failure mode is the reason that matters. A source whose read fails yields an
- * *empty* sitemap, served 200 and cached for the module's ten minutes. A slow
- * one is only slow: the module's 5 s abort does not reach an internal source,
- * which it calls through Nitro's local fetch (measured on a build with no
- * Firestore: 91 s, then an empty urlset). One source for everything failed
- * every file at once; now a failed read empties only its own child.
+ * *empty* sitemap, served 200. A slow one is only slow: the module's 5 s abort
+ * does not reach an internal source, which it calls through Nitro's local fetch
+ * (measured on a build with no Firestore: 91 s, then an empty urlset). One
+ * source for everything failed every file at once; now a failed read empties
+ * only its own child.
  *
- * Six hours because this reads every public page of a type - 4,600 people and
+ * The people's list is built anew every hour, before it is served: Google reads
+ * their file about once a day, so a person missing from it waits for the next
+ * read. No cache on the way may hold an older one, so this instance keeps the
+ * list for a minute, a build goes past `fetchNodes`' cache, and the module
+ * keeps no file (build/sitemap.ts). Only where a build fails does the last list
+ * stand. The requests of December 2026 make 12 builds a day, 5,000 reads each.
+ *
+ * Six hours for the others because this reads every public page of a type -
  * 15,500 companies on 2026-12-31 - and it is crawlers that ask for it. Uncached
  * it was 118,055 Firestore reads in 28 hours across 24 requests, 6% of
  * everything the site read, to answer a question whose answer changes when
@@ -40,7 +49,7 @@ export type SitemapEntry = { loc: string; lastmod?: string };
  *
  * `fetchNodes` has an hour-long cache of its own, but only per Cloud Run
  * instance, and a sitemap fetch is exactly the request most likely to land on
- * a cold one. So a type's list is built once per six-hour Warsaw window for
+ * a cold one. So a type's list is built once per window of the Warsaw clock for
  * each backend and stored in `stats`, which every instance reads (see
  * `server/utils/storedAggregate.ts`). /api/nodes/[id]/url asks for every list,
  * and on a cold instance that was a read of every person, article and company.
@@ -57,29 +66,59 @@ export type SitemapEntry = { loc: string; lastmod?: string };
  * slowest thing here is the one that empties a sitemap. So the date is written
  * where the change happens, by whoever makes it, and this handler only reads a
  * field off a document it was already reading. See shared/lastmod.ts. */
-export default defineCachedEventHandler(
+export default defineEventHandler((event) =>
+  getRouterParam(event, "source") === "person"
+    ? people(event)
+    : sixHourLists(event),
+);
+
+/** The people's list as this instance last had it, for a build that fails: the
+ * module would make an empty file of the error. */
+let lastPeople: SitemapEntry[] | undefined;
+
+/** In memory only so that readers who come together share one build. */
+const people = defineCachedEventHandler(
   async (event): Promise<SitemapEntry[]> => {
-    const source = getRouterParam(event, "source");
-    if (source === "blog") return blogUrls(event);
-    if (isSitemapNodeType(source)) {
-      return storedAggregate({
-        name: `sitemapUrls_${source}`,
-        period: warsawSixHourWindow(),
-        compute: () => nodeUrls(source),
+    try {
+      lastPeople = await sourceUrls(event);
+    } catch (error) {
+      if (!lastPeople) throw error;
+      logger.error("[sitemap] the people's list could not be built", {
+        error: error instanceof Error ? error.message : String(error),
       });
     }
-    throw createError({
-      statusCode: 404,
-      message: `No sitemap source ${String(source)}`,
-    });
+    return lastPeople;
   },
   {
-    name: "sitemap-urls",
-    maxAge: 21600,
-    swr: true,
-    getKey: (event) => getRouterParam(event, "source") ?? "",
+    name: "sitemap-urls-person",
+    maxAge: 60,
+    swr: false,
+    getKey: () => "person",
   },
 );
+
+const sixHourLists = defineCachedEventHandler(sourceUrls, {
+  name: "sitemap-urls",
+  maxAge: 21600,
+  swr: true,
+  getKey: (event) => getRouterParam(event, "source") ?? "",
+});
+
+async function sourceUrls(event: H3Event): Promise<SitemapEntry[]> {
+  const source = getRouterParam(event, "source");
+  if (source === "blog") return blogUrls(event);
+  if (isSitemapNodeType(source)) {
+    return storedAggregate({
+      name: `sitemapUrls_${source}`,
+      period: source === "person" ? warsawHourWindow() : warsawSixHourWindow(),
+      compute: () => nodeUrls(source),
+    });
+  }
+  throw createError({
+    statusCode: 404,
+    message: `No sitemap source ${String(source)}`,
+  });
+}
 
 function isSitemapNodeType(source: string | undefined): source is NodeType {
   return (SITEMAP_NODE_TYPES as readonly (string | undefined)[]).includes(
@@ -88,7 +127,9 @@ function isSitemapNodeType(source: string | undefined): source is NodeType {
 }
 
 async function nodeUrls(type: NodeType): Promise<SitemapEntry[]> {
-  const nodes = await fetchNodes(type, { publicOnly: true });
+  // Its cache answers with what this instance last read, however old.
+  const bypassCache = type === "person";
+  const nodes = await fetchNodes(type, { publicOnly: true, bypassCache });
   const urls: SitemapEntry[] = [];
   for (const [id, data] of Object.entries(nodes)) {
     if (!inSitemap(data)) continue;

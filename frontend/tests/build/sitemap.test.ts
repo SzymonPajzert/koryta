@@ -46,6 +46,12 @@ describe("the child sitemaps", () => {
     expect(sitemapOptions().sitemapsPathPrefix).toBe("/");
   });
 
+  it("are kept by nobody, so none is older than its source's list", () => {
+    // Anything else, and the module answers with an old copy and sends a
+    // header that lets the CDN do the same.
+    expect(sitemapOptions().cacheMaxAgeSeconds).toBe(false);
+  });
+
   it("have names the module will not read as a chunk", () => {
     for (const name of Object.keys(SITEMAP_FILES)) {
       expect(name).toMatch(/^sitemap-[a-z]+$/);
