@@ -1,6 +1,7 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 import { mountSuspended } from "@nuxt/test-utils/runtime";
 import { flushPromises } from "@vue/test-utils";
+import { useRoute } from "#app";
 import ZadaniaPage from "../../../app/pages/admin/zadania.vue";
 import {
   searchWords,
@@ -387,5 +388,8 @@ describe("/admin/zadania", () => {
     await beside("leak").get("[data-task-dependents] .v-chip").trigger("click");
     await flushPromises();
     expect(beside("deploy").text()).toContain("Po zamknięciu wycieku.");
+    // The pick goes into the address, and a navigation still on its way when
+    // the file ends fails the whole run.
+    await vi.waitFor(() => expect(useRoute().hash).toBe("#t-deploy"));
   });
 });
