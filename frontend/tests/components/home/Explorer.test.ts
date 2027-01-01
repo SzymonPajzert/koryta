@@ -1,4 +1,4 @@
-import { nextTick } from "vue";
+import { defineComponent, h, nextTick } from "vue";
 import { describe, it, expect, vi, beforeEach } from "vitest";
 import { flushPromises } from "@vue/test-utils";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
@@ -10,6 +10,7 @@ import {
   HOME_DEFAULT_EXPERIMENT,
 } from "../../../shared/experiments";
 import type { DeclarationPeople } from "../../../shared/declarations";
+import { ALL_PARTIES } from "../../../app/utils/regionMap";
 
 /** Mocked at the composable rather than at the tracker, so the assertions are
  * about which goal the explorer decided to fire. Whether the plausible plugin
@@ -29,6 +30,18 @@ registerEndpoint("/api/stats/progress", () => ({
   toCheck: 30,
 }));
 
+/** The list beside the map, with the one thing the explorer asks of it. */
+const focusRow = vi.fn();
+const RegionsTopStub = defineComponent({
+  name: "HomeRegionsTop",
+  props: { mode: { type: String, default: "" }, ask: Boolean },
+  emits: ["pick"],
+  setup(_, { expose }) {
+    expose({ focusRow });
+    return () => h("div");
+  },
+});
+
 /** `route` is where the page is: mountSuspended navigates there first, so a
  * query set on the router beforehand would be gone by the time it mounts. */
 const mount = (people: DeclarationPeople | null = null, route = "/") =>
@@ -41,6 +54,7 @@ const mount = (people: DeclarationPeople | null = null, route = "/") =>
         // side cards need firestore. None of them is what is under test here.
         ChartPolandMap: true,
         CardPeopleList: true,
+        HomeRegionsTop: RegionsTopStub,
         HomeTimeline: true,
         HomeTimelineControls: true,
         OswiadczeniaPeoplePanel: true,
@@ -304,11 +318,55 @@ describe("HomeExplorer", () => {
     expect(wrapper.text()).toContain("Zmiany na stanowiskach");
   });
 
+  it("counts in the list beside the map what the map shows", async () => {
+    const wrapper = await mount();
+    const list = wrapper.findComponent({ name: "HomeRegionsTop" });
+    expect(list.props("mode")).toBe(ALL_PARTIES);
+
+    wrapper
+      .findComponent({ name: "ChartPolandMap" })
+      .vm.$emit("update:mode", "PiS");
+    await nextTick();
+    expect(list.props("mode")).toBe("PiS");
+  });
+
   describe("the picked powiat", () => {
     const powiat = { teryt: "211", d: "M 0 0", name: "Powiat lubiński" };
     const picked = (wrapper: Awaited<ReturnType<typeof mount>>) => ({
       map: wrapper.findComponent({ name: "ChartPolandMap" }).props("picked"),
       card: wrapper.findComponent({ name: "CardPeopleList" }).props("region"),
+    });
+    /** Which of the two the side column shows. */
+    const shown = (wrapper: Awaited<ReturnType<typeof mount>>) =>
+      ["HomeRegionsTop", "CardPeopleList"].filter(
+        (name) =>
+          (wrapper.findComponent({ name }).element as HTMLElement).style
+            .display !== "none",
+      );
+
+    it("takes the place of the list it can be picked from", async () => {
+      const wrapper = await mount();
+      const list = wrapper.findComponent({ name: "HomeRegionsTop" });
+      expect(shown(wrapper)).toEqual(["HomeRegionsTop"]);
+
+      list.vm.$emit("pick", powiat);
+      await nextTick();
+      expect(picked(wrapper)).toEqual({ map: powiat, card: powiat });
+      expect(shown(wrapper)).toEqual(["CardPeopleList"]);
+      // The same goal as a click on the map, told apart from it.
+      expect(trackGoal.mock.calls).toContainEqual([
+        "home-explorer:pick",
+        { panel: "map-list", value: powiat.teryt },
+      ]);
+
+      wrapper.findComponent({ name: "CardPeopleList" }).vm.$emit("close");
+      await flushPromises();
+      expect(shown(wrapper)).toEqual(["HomeRegionsTop"]);
+      expect(focusRow).toHaveBeenCalledWith(powiat.teryt);
+      // The same list, so nothing is asked for again.
+      expect(wrapper.findComponent({ name: "HomeRegionsTop" }).vm).toBe(
+        list.vm,
+      );
     });
 
     it("is unpicked by a second click on it", async () => {

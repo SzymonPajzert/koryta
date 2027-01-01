@@ -101,6 +101,14 @@ export function partiesByPeople(rows: MapRow[]): string[] {
     .map(([party]) => party);
 }
 
+/** How many people the list beside the map counts in a powiat: all of them, or
+ * those of the party whose chip is picked. Not that party's share, as the map
+ * paints it: a list by share opens on places where five people of eight have
+ * the party. */
+export function peopleIn(row: MapRow, mode: string): number {
+  return mode === ALL_PARTIES ? row.people : (row.parties?.[mode] ?? 0);
+}
+
 export function partyLabel(party: string): string {
   return partyMergedLabels[party] ?? party;
 }

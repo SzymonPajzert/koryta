@@ -42,6 +42,22 @@ defineProps<{
   font-size: 2em;
 }
 
+/* Below 960 px the page's headline is smaller than that, and a section's
+   title stays under it. */
+@media (max-width: 959.98px) {
+  .heading__title {
+    font-size: 1.5rem;
+    line-height: 2rem;
+  }
+}
+
+@media (max-width: 599.98px) {
+  .heading__title {
+    font-size: 1.25rem;
+    line-height: 1.75rem;
+  }
+}
+
 .heading__subtitle--center {
   text-wrap: balance;
 }

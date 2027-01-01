@@ -88,7 +88,9 @@ export type Experiment<Id extends string = string> = {
  * Live since round oswiadczenia-osoby-r2 (2026-11-15), a third each for the
  * map, the chart and the declarations. Half the map and half the declarations
  * since the decision on 2026-11-20: the chart is the third tab and no arm opens
- * on it, so read the split from that rollout on. `gry` still off.
+ * on it, so read the split from that rollout on. The map's arm has the list of
+ * powiaty beside it since January 2027, ten more ways to a powiat: read it from
+ * that rollout on. `gry` still off.
  * `HomeExplorer` hides its panels until the arm is set, for every arm alike,
  * so no arm paints another's panel first (the flash the note at the top
  * describes).

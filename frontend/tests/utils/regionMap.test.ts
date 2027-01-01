@@ -12,6 +12,7 @@ import {
   leadStep,
   partiesByPeople,
   peopleFill,
+  peopleIn,
   regionTitle,
   shareFill,
   shareOf,
@@ -119,6 +120,17 @@ describe("partiesByPeople", () => {
     expect(
       partiesByPeople([{ people: 3, parties: { "Kukiz'15": 3 } }]),
     ).toEqual([]);
+  });
+});
+
+describe("peopleIn", () => {
+  const row = { people: 12, parties: { PiS: 5, "Nowa Lewica": 2 } };
+
+  it("counts everybody, or one party's people", () => {
+    expect(peopleIn(row, ALL_PARTIES)).toBe(12);
+    expect(peopleIn(row, "PiS")).toBe(5);
+    expect(peopleIn(row, "PO")).toBe(0);
+    expect(peopleIn({ people: 3 }, "PiS")).toBe(0);
   });
 });
 

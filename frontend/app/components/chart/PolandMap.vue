@@ -35,7 +35,7 @@ const { data: regionStats } = authFetch("/api/stats/regions", {
 });
 
 /** What the map is coloured by: every party, or one party's share. */
-const mode = ref(ALL_PARTIES);
+const mode = defineModel<string>("mode", { default: ALL_PARTIES });
 watch(mode, (value) =>
   trackGoal("home-map:party", {
     value: value === ALL_PARTIES ? "all" : value,

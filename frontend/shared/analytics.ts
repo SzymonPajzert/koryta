@@ -84,7 +84,7 @@ export const GOALS = {
   },
   "home-explorer:pick": {
     description:
-      "Reader clicked through from the home explorer into the data: a powiat on the map (`panel` map, `value` its teryt), or a way on from the declarations panel (`panel` oswiadczenia, `value` czytaj, postep or blog). One goal for both, so the panels compare directly.",
+      "Reader clicked through from the home explorer into the data: a powiat, off the map (`panel` map) or off the list beside it (`panel` map-list), `value` its teryt, or a way on from the declarations panel (`panel` oswiadczenia, `value` czytaj, postep or blog). One goal for both panels: add map and map-list, and they compare directly.",
     props: ["panel", "value"],
   },
   // The chart panel's two controls, counted apart from `home-explorer:tab` and

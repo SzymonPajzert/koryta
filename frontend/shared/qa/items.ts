@@ -104,6 +104,7 @@ export { default as informacja_rodo_i_wnioski_osob } from "./items/informacja-ro
 export { default as ingest_bez_pustych_rewizji } from "./items/ingest-bez-pustych-rewizji";
 export { default as inne_dla_kandydatow_z_posada } from "./items/inne-dla-kandydatow-z-posada";
 export { default as instytucja_ma_wlasna_strone } from "./items/instytucja-ma-wlasna-strone";
+export { default as jeden_naglowek_i_powiaty_obok_mapy } from "./items/jeden-naglowek-i-powiaty-obok-mapy";
 export { default as jeden_start_do_sejmu } from "./items/jeden-start-do-sejmu";
 export { default as jeden_start_w_samorzadzie } from "./items/jeden-start-w-samorzadzie";
 export { default as jedna_nazwa_w_tytule_obrazek_podgladu } from "./items/jedna-nazwa-w-tytule-obrazek-podgladu";

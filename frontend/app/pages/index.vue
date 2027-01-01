@@ -1,100 +1,71 @@
 <template>
   <HomeSection color data-testid="home-hero">
-    <!-- Desktop only. On a phone the logo and the headline are most of the
-         first screen, and neither of them is something a reader can act on -
-         the search below is, so it starts the page instead. -->
-    <v-container
-      fluid
-      class="d-none d-md-flex align-center justify-center overflow-hidden w-100"
-    >
-      <v-row justify="center" align="center" class="w-100 h-100">
-        <v-col cols="12" md="3" class="d-flex align-center justify-center">
-          <!-- To /pomoc, not to the zrzutka. This used to open a particular
-               reward on the fundraiser - a limited pin - which is spent, so
-               the first thing on the page sent a reader to a finished appeal.
-               /pomoc is where the current ask lives and stays right as it
-               changes. The "Działaj z nami" button below goes to
-               /oswiadczenia instead, which links back here at its foot. -->
-          <NuxtLink
-            to="/pomoc"
-            class="d-inline-block mb-8 mx-auto"
-            style="width: 200px"
-            @click="trackGoal('cta:pomoc', { from: 'home-logo' })"
-          >
-            <NuxtImg
-              width="200"
-              height="200"
-              src="/logo.png"
-              class="d-block"
-              fetchpriority="high"
-              preload
-              alt="Koryta.pl logo"
-            />
-          </NuxtLink>
-        </v-col>
-        <v-col cols="12" md="9">
-          <h1 class="text-h5 text-sm-h3 text-md-h2 font-weight-bold lh-title">
-            <span class="text-high-emphasis"
-              >Jesteśmy największym, ogólnopolskim i niezależnym agregatorem
-              koryciarstwa</span
-            >
-          </h1>
-        </v-col>
-      </v-row>
-    </v-container>
-    <!-- Phone only, and the counterpart to the headline hidden above: taking
-         the logo and the h1 off the first screen also took away the one line
-         that said what the site is for, and a search box on its own does not
-         say it. One sentence, above the field it explains, so the first screen
-         reads as a sentence, a search, „Działaj z nami” and then the map. -->
-    <v-container fluid class="d-md-none px-4 pt-4 pb-0">
-      <!-- Full emphasis, not medium: this sits on the green band, where
-           rgba(0,0,0,.6) is the wrong side of readable. -->
-      <p class="text-body-2 text-high-emphasis mb-0">
-        Sprawdzamy, którymi stanowiskami w publicznych spółkach podzielili się
-        politycy.
-      </p>
-    </v-container>
-    <!-- Search and button in one wrapping flex line rather than an 8/4 grid.
-         The grid put them in columns with different padding, so on a phone,
-         where the columns stack, the button sat 20px to the left of the search
-         bar above it, and on a desktop it started at the 8/12 mark - a gap
-         wide enough to read as a stray control rather than as the search's
-         companion. Wrapping puts it under the search on a phone, at the same
-         left edge, and beside it everywhere else. -->
-    <v-row class="align-center">
-      <v-col
-        cols="12"
-        class="home-actions d-flex flex-wrap align-center ga-4 pa-4 pa-md-8"
-      >
-        <omni-search />
-        <!-- On a phone too, under the search and as wide as it - see
-             `.home-cta` below. It was taken off phones on 2026-08-25 for
-             reading as a stray control wrapped under the search ("dziwnie po
-             lewej"). It came back once it led to a task a reader can start on
-             the spot.
+    <!-- One headline at every width, the sentence that says what the site
+         does, with the search that answers it under it, on the same left edge
+         (decision on 2026-10-15). -->
+    <div class="home-hero">
+      <!-- Desktop only: on a phone the logo would be most of the first screen,
+           and the app bar has it.
 
-             To /oswiadczenia rather than /pomoc: reading a date off a crop is
-             a task a reader can start this minute, without an account, and the
-             page ends with the way on to /pomoc. So `cta:task`, not
-             `cta:pomoc`. -->
-        <v-btn
-          :append-icon="mdiChevronRight"
-          color="secondary"
-          border
-          class="home-cta text-none"
-          flat
-          rounded="lg"
-          slim
-          text="Działaj z nami"
-          to="/oswiadczenia"
-          data-testid="home-cta"
-          @click="
-            trackGoal('cta:task', { task: 'oswiadczenia', from: 'home-hero' })
-          "
+           To /pomoc, not to the zrzutka. This used to open a particular reward
+           on the fundraiser - a limited pin - which is spent, so the first
+           thing on the page sent a reader to a finished appeal. /pomoc is
+           where the current ask lives and stays right as it changes. The
+           "Działaj z nami" button below goes to /oswiadczenia instead, which
+           links back here at its foot. -->
+      <NuxtLink
+        to="/pomoc"
+        class="d-none d-md-block"
+        @click="trackGoal('cta:pomoc', { from: 'home-logo' })"
+      >
+        <NuxtImg
+          width="136"
+          height="136"
+          src="/logo.png"
+          class="d-block"
+          fetchpriority="high"
+          preload
+          alt="Koryta.pl logo"
         />
-      </v-col>
-    </v-row>
+      </NuxtLink>
+      <div>
+        <h1 class="home-hero__title text-high-emphasis">
+          Sprawdzamy, którymi&nbsp;stanowiskami w&nbsp;publicznych spółkach
+          podzielili się politycy
+        </h1>
+        <!-- Search and button in one wrapping flex line: the button goes under
+             the search on a phone, at the same left edge, and beside it
+             everywhere else. -->
+        <div class="home-actions d-flex flex-wrap align-center">
+          <omni-search />
+          <!-- On a phone too, under the search and as wide as it - see
+               `.home-cta` below. It was taken off phones on 2026-08-25 for
+               reading as a stray control wrapped under the search ("dziwnie po
+               lewej"). It came back once it led to a task a reader can start
+               on the spot.
+
+               To /oswiadczenia rather than /pomoc: reading a date off a crop
+               is a task a reader can start this minute, without an account,
+               and the page ends with the way on to /pomoc. So `cta:task`, not
+               `cta:pomoc`. -->
+          <v-btn
+            :append-icon="mdiChevronRight"
+            color="secondary"
+            border
+            class="home-cta text-none"
+            flat
+            rounded="lg"
+            slim
+            text="Działaj z nami"
+            to="/oswiadczenia"
+            data-testid="home-cta"
+            @click="
+              trackGoal('cta:task', { task: 'oswiadczenia', from: 'home-hero' })
+            "
+          />
+        </div>
+      </div>
+    </div>
   </HomeSection>
   <!-- With the night's people count, the panel on how far the declarations
        got; with the 2025 pay summary, the pay panel. Which panel opens
@@ -179,33 +150,81 @@ definePageMeta({
 </script>
 
 <style scoped>
+/* The section around it is padded too: 16px on a phone, 28px from 960 up. On
+   a phone that is all there is over the headline: every line above the search
+   is a line less for its results over the keyboard. */
+.home-hero {
+  padding: 0 16px;
+}
+
+/* Three steps, each breaking where the sentence does: four lines on a phone,
+   two above it. Lines of whole pixels on a phone and from 1280 up, so that
+   what is under the band is drawn on whole pixels too. */
+.home-hero__title {
+  font-size: clamp(1.375rem, 6.2vw, 1.5rem);
+  font-weight: 700;
+  letter-spacing: -0.012em;
+  line-height: 1.625rem;
+  text-wrap: balance;
+}
+
+.home-actions {
+  gap: 12px 16px;
+  margin-top: 12px;
+}
+
 /* OmniSearch's root is `display: contents`, so the field itself is the flex
    item on this line - which is why the `width: 400px` this page used to pass
    never took, `.v-input` being `flex: 1 1 auto` and free to grow past it.
    Sizing it as the flex item is what holds: it fills the line on a phone and
    stops at the width the search was always meant to have. The basis is below
-   the narrowest phone, so the button wraps under it rather than squeezing it. */
+   the narrowest phone, so the button wraps under it rather than squeezing it.
+   Without the margin it carries for the app bar, it starts at the headline's
+   edge. */
 .home-actions :deep(.v-input) {
-  flex: 1 1 280px;
+  flex: 1 1 240px;
   max-width: 400px;
+  margin: 0 !important;
 }
 
-/* Two thirds of the line on a desktop, which is where the 8/12 column this
-   row replaced used to end. Capped at 400px the search stopped a third of the
-   way across, and "Działaj z nami" - which is meant to read as its companion -
-   started near the middle of an otherwise empty line, looking like a control
-   that had come loose. The proportion is what matters here rather than a pixel
-   width: the section around it is capped at 1200px and centred. */
+@media (min-width: 600px) {
+  .home-hero__title {
+    font-size: clamp(1.625rem, 4.4vw, 2rem);
+    line-height: 1.2;
+  }
+}
+
 @media (min-width: 960px) {
+  /* The logo in a column of its own, beside both. */
+  .home-hero {
+    display: grid;
+    grid-template-columns: 136px minmax(0, 1fr);
+    align-items: center;
+    column-gap: 48px;
+    padding: 28px 0 20px;
+  }
+
+  .home-hero__title {
+    font-size: clamp(2.25rem, 3.8vw, 3rem);
+    letter-spacing: -0.03em;
+    line-height: clamp(2.5rem, 4.12vw, 3.25rem);
+  }
+
+  .home-actions {
+    margin-top: 28px;
+  }
+
+  /* Two thirds of the line. Capped at 400px the search stopped a third of the
+     way across, and "Działaj z nami" - which is meant to read as its companion -
+     started near the middle of an otherwise empty line, looking like a control
+     that had come loose. */
   .home-actions :deep(.v-input) {
     max-width: 66%;
   }
 }
 
-/* Below `sm` the search fills its line and the button wraps under it, sized
-   the way the search is: the whole line up to the search's 400px, inset by the
-   8px OmniSearch carries on either side (`ma-2`, for the app bar). Without the
-   inset the button stood 8px left of the search, which is what read as
+/* Below `sm` the search fills its line and the button wraps under it, as wide
+   as the search and from the same edge: standing 8px off it is what read as
    „dziwnie po lewej” and took it off phones in August. The 100% basis is what
    makes it wrap, at any width up to `sm`, rather than squeeze in beside the
    search. 44px, a thumb's height, where it is the only thing on its line.
@@ -218,7 +237,6 @@ definePageMeta({
     flex: 1 1 100%;
     max-width: 400px;
     height: 44px;
-    margin-inline: 8px;
   }
 }
 </style>

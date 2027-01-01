@@ -301,9 +301,10 @@ function pick(row: PayRow) {
 }
 
 /* The title inline, so the (i) follows its last word rather than taking
-   a line of its own on a phone. */
+   a line of its own on a phone. In the steps of the other panels' titles
+   (home/Heading.vue), under the page's headline. */
 .payc__head {
-  font-size: 26px;
+  font-size: 20px;
   line-height: 1.15;
   text-wrap: balance;
 }
@@ -556,14 +557,13 @@ function pick(row: PayRow) {
   margin-top: 16px;
 }
 
-/* „Ile zarobili w 2025 roku” and its (i) on one line of a 320 screen. */
-@media (max-width: 359px) {
+@media (min-width: 600px) {
   .payc__head {
-    font-size: 22px;
+    font-size: 24px;
   }
 }
 
-@media (min-width: 600px) {
+@media (min-width: 960px) {
   .payc__head {
     font-size: 32px;
   }
