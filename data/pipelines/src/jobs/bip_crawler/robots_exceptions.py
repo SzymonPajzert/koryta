@@ -264,6 +264,12 @@ SITES: dict[str, str] = {
     "ugkobylagora.bip.e-zeto.eu": "Kobyla Góra: search engines only, 2 candidacies",
     "bip.ranizow.pl": "Raniżów: Disallow: / to all, 2 candidacies",
     "bip.iwierzyce.pl": "Iwierzyce: Disallow: / to all, 2 candidacies",
+    # Found on 11-18, let in by the decision on 2026-12-23; no walk past them
+    # has found anybody yet.
+    "bip.zbaszyn.pl": "Zbąszyń: search engines only, 14 candidacies",
+    "bip.powiatsredzki.pl": "powiat średzki: Disallow: / to all, 10 candidacies",
+    "bip.olszanica.pl": "Olszanica: search engines only, 6 candidacies",
+    "bip.jastrowie.pl": "Jastrowie: Disallow: / to all, 4 candidacies",
 }
 
 
