@@ -509,6 +509,8 @@ class StepResult:
     started: str = ""
     finished: str = ""
     minutes: float = 0.0
+    #: The most memory one process of the step held (`peak_gb`).
+    peak_gb: float | None = None
     exit_code: int | None = None
 
 
@@ -948,6 +950,20 @@ def stream(
     return proc.returncode, timed_out
 
 
+def peak_gb(pid: int) -> float | None:
+    """The most memory the process has held so far, in GB: the mark the kernel
+    keeps of it, so nothing between two looks is missed. None once it is over,
+    when the mark goes with it."""
+    try:
+        with open(f"/proc/{pid}/status", encoding="utf-8", errors="replace") as f:
+            for line in f:
+                if line.startswith("VmHWM:"):
+                    return int(line.split()[1]) / (1 << 20)
+    except OSError:
+        pass
+    return None
+
+
 def stop(proc: subprocess.Popen, grace: float = 60) -> None:
     """SIGTERM to the process and its children, then SIGKILL after `grace`."""
     for sig in (signal.SIGTERM, signal.SIGKILL):
@@ -1166,6 +1182,8 @@ class Night:
         self.selected_names: set[str] = set()
         self.signalled = False
         self.child: subprocess.Popen | None = None
+        #: The most memory one process of each step has held, by step.
+        self.peaks: dict[str, float] = {}
         self._client: Client | None = None
         logs = os.environ.get("KORYTA_NIGHTLY_LOGS") or os.path.join(
             PROJECT_ROOT, "nightly-logs"
@@ -1251,10 +1269,11 @@ class Night:
         result.state, result.reason, result.exit_code = state, reason, code
         result.finished = finished.isoformat(timespec="seconds")
         result.minutes = round((finished - started).total_seconds() / 60, 1)
-        self.log(
-            f"{state} in {result.minutes} min" + (f": {reason}" if reason else ""),
-            step.name,
-        )
+        took = f"{state} in {result.minutes} min"
+        if step.name in self.peaks:
+            result.peak_gb = round(self.peaks[step.name], 1)
+            took += f", {result.peak_gb} GB at most"
+        self.log(took + (f": {reason}" if reason else ""), step.name)
         return result
 
     def why_not(self, step: Step) -> str:
@@ -1348,6 +1367,10 @@ class Night:
 
         def started(proc):
             self.child = proc
+            follow = threading.Thread(
+                target=self.follow_memory, args=(step.name, proc.pid), daemon=True
+            )
+            follow.start()
 
         try:
             return stream(
@@ -1359,6 +1382,13 @@ class Night:
             )
         finally:
             self.child = None
+
+    def follow_memory(self, name: str, pid: int) -> None:
+        """Keep the peak of step `name` while its process runs: a look a
+        second, so only what it took in its last one can be missed."""
+        while (held := peak_gb(pid)) is not None:
+            self.peaks[name] = max(held, self.peaks.get(name, 0.0))
+            time.sleep(1)
 
     @staticmethod
     def judge_job(code: int | None, timed_out: bool) -> tuple[str, str, int | None]:

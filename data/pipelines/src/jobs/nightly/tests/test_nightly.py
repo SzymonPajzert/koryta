@@ -6,6 +6,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import time
 from datetime import datetime, timedelta
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,6 +19,8 @@ from stores.storage import SHARED_BUCKET, warsaw_tz
 #: The real one: the `world` fixture stands in for it with `World.last`, and a
 #: test that wants the gate to read what the world's runs wrote puts it back.
 LAST_FAILURES = night.last_failures
+#: The real ones, for a test that runs a process of its own.
+STREAM, SLEEP = night.stream, time.sleep
 
 #: `test_budget_warnings_reads_what_the_invariants_budgets_record` and
 #: `test_budget_slack_reads_what_the_invariants_budgets_record` run the
@@ -2225,6 +2228,32 @@ def test_stream_logs_every_line_and_stops_a_command_out_of_time():
     )
     assert timed_out is True
     assert code is not None and code < 0  # killed by a signal
+
+
+@pytest.mark.skipif(not os.path.exists("/proc/self/status"), reason="Linux's")
+def test_a_step_says_the_most_memory_one_of_its_processes_held(
+    world, monkeypatch, tmp_path
+):
+    compressor = tmp_path / "compressor"
+    # Let go of long before the night looks again: the kernel's mark stays.
+    held_and_dropped = "held = b'x' * (300 << 20); del held; time.sleep(1.5)"
+    compressor.write_text(
+        f"#!{sys.executable}\n"
+        "import sys, time\n"
+        "if 'rejestr.io' in sys.argv:  # The first of the step's two.\n"
+        f"    {held_and_dropped}\n"
+    )
+    compressor.chmod(0o755)
+    monkeypatch.setenv("KORYTA_COMPRESSOR", str(compressor))
+    monkeypatch.setattr(night, "stream", STREAM)
+    monkeypatch.setattr(night.time, "sleep", SLEEP)
+
+    assert night.main(["--only", "compress"]) == 0
+
+    [step] = world.summary()["steps"]
+    assert step["peak_gb"] == 0.3
+    [log] = [n for n in world.objects if n.startswith(night.LOGS_PREFIX)]
+    assert b"min, 0.3 GB at most" in world.objects[log]
 
 
 def test_a_dry_run_names_the_priority_groups_and_the_fill(world, capsys):

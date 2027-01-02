@@ -668,6 +668,8 @@ afterwards, without it. Then remove the copy:
   or `0`. What a night bought is in
   `gs://koryta-pl-sharedcache/jobs/krs_scrape_paid/runs/`; what it would buy,
   without buying, `koryta_scrape_krs_paid --scope fallback --max-calls 50 --dry-run`.
+- **How much memory a step takes.** `peak_gb` in the summary, and the end of
+  the step's last line in the log: the most one of its processes held.
 - **A changed unit or timer.** Run `setup-vm.sh` again: systemd reads its own
   copies, not the checkout's.
 - **Something broken in `versioned/`.** Delete the output; the next night
