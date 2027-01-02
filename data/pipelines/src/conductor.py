@@ -389,6 +389,10 @@ def setup_context(
         llm=llm,
     )
 
+    # How many rows of a pandas table DuckDB reads to tell its columns' types, and
+    # those of the fields inside them. By its own 1,000 a field few rows have can
+    # look empty, and the query stops at the first row that has it.
+    ctx.con.execute("SET pandas_analyze_sample = 100000")
     ctx.con.create_function("parse_hostname", parse_hostname, [VARCHAR], VARCHAR)  # type: ignore
     ctx.con.create_function("uuid7str", uuid7, [], VARCHAR)  # type: ignore
 
