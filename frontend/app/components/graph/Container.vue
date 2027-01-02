@@ -184,6 +184,7 @@ import { useGraph } from "~/composables/graph";
 import { entityGlyph } from "~/utils/entityIcon";
 import { graphNodeDestination, readableInk } from "~/utils/graphNode";
 import { edgeLegend } from "~~/shared/graph/edges";
+import type { GraphLayout } from "~~/shared/graph/util";
 import { NODE_COLORS } from "~~/shared/graph/nodes";
 import { parties, partyColors } from "~~/shared/misc";
 import { paintedPartyOf } from "~~/shared/mainParty";
@@ -194,12 +195,14 @@ const props = withDefaults(
     focusNodeId: string;
     maxDepth?: number;
     source?: string;
+    /** See `GraphOptions.layout`. */
+    layout?: GraphLayout;
     /** How tall the canvas itself is drawn - a number of pixels, or any css
      * length. The bar and the footer sit outside it, so a caller that used to
      * put a height on a wrapper is asking for less than it thinks. */
     height?: number | string;
   }>(),
-  { maxDepth: 1, source: undefined, height: 520 },
+  { maxDepth: 1, source: undefined, layout: undefined, height: 520 },
 );
 
 /** How far out to draw, as the reader has it. Starts at whatever the page asked
@@ -235,6 +238,7 @@ const { nodesFiltered, edgesFiltered, ready, settled, omitted } = useGraph({
   get source() {
     return props.source;
   },
+  layout: () => props.layout,
   maxDepth: depth,
   expandedNodes,
 });

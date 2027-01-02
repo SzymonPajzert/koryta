@@ -16,26 +16,50 @@ export type GraphOptions = {
    * `GraphLayout` and needs no focus node: the relations it returns are already
    * the whole answer, so there is nothing to centre on or expand from. */
   source?: string;
+  /** The one-step graph around the focus node, where the page already has it
+   * (`useEdges`). Nothing is asked for until the reader wants more than that. */
+  layout?: MaybeRefOrGetter<GraphLayout | undefined>;
 };
 
 export function useGraph(opts: GraphOptions) {
+  const depth = computed(() => toValue(opts.maxDepth) ?? 1);
+  /** The nodes the reader asked to see more of. */
+  const expand = computed(() =>
+    Array.from(opts.expandedNodes?.value ?? [])
+      .filter((id) => id !== opts.focusNodeId)
+      .join(","),
+  );
   const url = computed(() => {
     if (opts.source) return opts.source;
-    let u = `/api/graph/local/${opts.focusNodeId}?distance=${toValue(opts.maxDepth) ?? 1}`;
-    if (opts.expandedNodes?.value && opts.expandedNodes.value.size > 0) {
-      const expand = Array.from(opts.expandedNodes.value)
-        .filter((id) => id !== opts.focusNodeId)
-        .join(",");
-      if (expand) {
-        u += `&expand=${expand}`;
-      }
-    }
-    return u;
+    const u = `/api/graph/local/${opts.focusNodeId}?distance=${depth.value}`;
+    return expand.value ? `${u}&expand=${expand.value}` : u;
   });
 
-  const { data: graph, status } = authFetch<GraphLayout>(url, {
-    lazy: true,
+  /** The page's own answer stands for the request while it is the same one.
+   * Not one without the page's own node: that is what the server had for a
+   * draft, and a signed in reader's copy is still on its way. */
+  const atHand = computed(() => {
+    if (opts.source || depth.value !== 1 || expand.value) return undefined;
+    const held = toValue(opts.layout);
+    return held?.nodes[opts.focusNodeId] ? held : undefined;
   });
+  const { data: answer, status } = authFetch<GraphLayout>(url, {
+    lazy: true,
+    enabled: () => !atHand.value,
+    // Not under the url while nothing is asked for: /graf, opened from here
+    // with the same one, would share this request and never get an answer.
+    key: () => (atHand.value ? `graph-at-hand-${opts.focusNodeId}` : ""),
+  });
+  // Nuxt starts a request with the answer before it. Back at the page's own
+  // graph, that is a larger one the reader has closed.
+  watch(atHand, (now) => {
+    if (now) answer.value = undefined;
+  });
+  // Last, the page's answer again: the first larger graph the reader asks for
+  // takes a moment, and the one they are looking at stays until it is here.
+  const graph = computed(
+    () => atHand.value ?? answer.value ?? toValue(opts.layout),
+  );
 
   const nodeGroupsMap = computed(() => {
     const groups = graph.value?.nodeGroups;
@@ -54,7 +78,8 @@ export function useGraph(opts: GraphOptions) {
   /** The request has answered, either way: a panel held back until its data
    * is in must not wait for ever on a graph that failed. */
   const settled = computed(
-    () => status.value === "success" || status.value === "error",
+    () =>
+      !!atHand.value || status.value === "success" || status.value === "error",
   );
   const edgesRaw = computed(() => graph.value?.edges);
   const edges = useEntitiesFiltering(edgesRaw);

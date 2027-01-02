@@ -15,7 +15,7 @@ vi.mock("vuetify", async (importOriginal) => ({
 vi.mock("./Container.vue", () => ({
   default: {
     name: "GraphContainer",
-    props: ["focusNodeId", "maxDepth", "source", "height"],
+    props: ["focusNodeId", "maxDepth", "source", "layout", "height"],
     emits: ["settled"],
     template: "<div class='graph-panel' />",
   },
@@ -36,11 +36,16 @@ async function mount(props: Record<string, unknown>, phone = false) {
 
 describe("GraphSection", () => {
   it("draws the graph on a computer, and holds its place until it answers", async () => {
-    const { wrapper, panel, button, classes } = await mount({ maxDepth: 2 });
+    const layout = { nodes: {}, edges: [], nodeGroups: [] };
+    const { wrapper, panel, button, classes } = await mount({
+      maxDepth: 2,
+      layout,
+    });
     await vi.waitFor(() => expect(panel().exists()).toBe(true));
     expect(panel().props()).toMatchObject({
       focusNodeId: "p1",
       maxDepth: 2,
+      layout,
       height: 520,
     });
     expect(classes()).toContain("graph-section--waiting");

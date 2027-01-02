@@ -229,5 +229,13 @@ export async function useEdges(nodeID: MaybeRefOrGetter<string | undefined>) {
     await refreshLocal();
   }
 
-  return { sources, targets, referencedIn, refresh };
+  return {
+    sources,
+    targets,
+    referencedIn,
+    refresh,
+    /** The answer itself, which is the one-step graph around the node too:
+     * `GraphSection` draws it from here rather than ask for it again. */
+    layout: localData,
+  };
 }

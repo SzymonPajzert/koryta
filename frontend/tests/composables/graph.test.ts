@@ -1,5 +1,5 @@
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { defineComponent, h, ref, watchEffect } from "vue";
+import { describe, it, expect, vi, afterEach, beforeEach } from "vitest";
+import { defineComponent, h, nextTick, ref, watchEffect } from "vue";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import { useGraph } from "~/composables/graph";
 import { clearNuxtData } from "#imports";
@@ -144,5 +144,127 @@ describe("useGraph with an explicit source", () => {
 
     expect(seen.nodes).not.toContain("F");
     expect(seen.edges).toBe(3);
+  });
+});
+
+describe("useGraph on a page that has the one-step graph already", () => {
+  const person = { type: "circle", stats: { people: 1 } };
+  const layout = {
+    nodes: { firma: { type: "rect", stats: { people: 1 } }, osoba: person },
+    edges: [{ source: "osoba", target: "firma", type: "employed" }],
+    nodeGroups: [],
+  };
+  const larger = {
+    nodes: { ...layout.nodes, dalsza: person },
+    edges: [
+      ...layout.edges,
+      { source: "dalsza", target: "firma", type: "employed" },
+    ],
+    nodeGroups: [],
+  };
+  /** The graphs asked for, in order, and the answer the next one waits for. */
+  const asked: string[] = [];
+  let answered = Promise.resolve();
+  registerEndpoint("/api/graph/local/firma", async (event) => {
+    asked.push(event.node.req.url!.split("?")[1]!);
+    await answered;
+    return larger;
+  });
+
+  /** Left mounted, one would share its requests with the next test's. */
+  const mounted: { unmount: () => void }[] = [];
+
+  beforeEach(() => {
+    asked.length = 0;
+    clearNuxtData();
+  });
+  afterEach(() => {
+    for (const graph of mounted.splice(0)) graph.unmount();
+  });
+
+  async function drawn(atHand: unknown) {
+    const maxDepth = ref(1);
+    const expandedNodes = ref(new Set(["firma"]));
+    const held = ref(atHand);
+    let graph!: ReturnType<typeof useGraph>;
+    mounted.push(
+      await mountSuspended(
+        defineComponent({
+          setup() {
+            graph = useGraph({
+              focusNodeId: "firma",
+              maxDepth,
+              expandedNodes,
+              layout: () => held.value as never,
+            });
+            return () => h("div");
+          },
+        }),
+      ),
+    );
+    const names = () => Object.keys(graph.nodesFiltered.value).sort();
+    return { graph, names, maxDepth, expandedNodes, held };
+  }
+
+  it("draws that one and asks for nothing", async () => {
+    const { graph, names, held } = await drawn(layout);
+    expect(graph.settled.value).toBe(true);
+    expect(names()).toEqual(["firma", "osoba"]);
+
+    // A relation added on the page, or a signed in reader's own copy of it.
+    held.value = larger;
+    expect(names()).toEqual(["dalsza", "firma", "osoba"]);
+    expect(asked).toEqual([]);
+  });
+
+  it("asks once the reader wants more, and keeps the graph until it comes", async () => {
+    const { names, maxDepth, expandedNodes } = await drawn(layout);
+    let arrive!: () => void;
+    answered = new Promise((resolve) => (arrive = resolve));
+
+    maxDepth.value = 2;
+    await vi.waitFor(() => expect(asked).toEqual(["distance=2"]));
+    expect(names()).toEqual(["firma", "osoba"]);
+    arrive();
+    await vi.waitFor(() =>
+      expect(names()).toEqual(["dalsza", "firma", "osoba"]),
+    );
+
+    maxDepth.value = 1;
+    await nextTick();
+    expect(names()).toEqual(["firma", "osoba"]);
+
+    // Not the larger one again, which they have closed.
+    answered = new Promise((resolve) => (arrive = resolve));
+    expandedNodes.value = new Set(["firma", "osoba"]);
+    await vi.waitFor(() =>
+      expect(asked).toEqual(["distance=2", "distance=1&expand=osoba"]),
+    );
+    expect(names()).toEqual(["firma", "osoba"]);
+    arrive();
+    await vi.waitFor(() =>
+      expect(names()).toEqual(["dalsza", "firma", "osoba"]),
+    );
+  });
+
+  it("does not take a draft's empty answer for its graph", async () => {
+    // The server asked as nobody; the reader turns out to be signed in.
+    const { graph, held } = await drawn({
+      nodes: {},
+      edges: [],
+      nodeGroups: [],
+    });
+    expect(graph.settled.value).toBe(false);
+
+    held.value = layout;
+    expect(graph.settled.value).toBe(true);
+  });
+
+  it("leaves /graf, opened from that page, its own request", async () => {
+    // The page it was opened from is still on screen while it loads.
+    await drawn(layout);
+    const { names } = await drawn(undefined);
+    await vi.waitFor(() => expect(asked).toEqual(["distance=1"]));
+    await vi.waitFor(() => expect(names()).toHaveLength(3));
   });
 });

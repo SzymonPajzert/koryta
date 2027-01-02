@@ -143,7 +143,12 @@
              relations are already a board's worth of names, and the second ring
              is every other seat each of them holds. It is a click away in the
              bar above the canvas for a reader who wants it. -->
-        <GraphSection class="mt-6" :focus-node-id="nodeId" :max-depth="1" />
+        <GraphSection
+          class="mt-6"
+          :focus-node-id="nodeId"
+          :max-depth="1"
+          :layout="layout"
+        />
 
         <!-- The press on this company: the same section a person's page
              carries, off the same endpoint. `mentions` is declared for both. -->
@@ -311,7 +316,12 @@ function onEditApplied() {
  * relations may be - see the same computed on `EntityDetailView`. */
 const subjectPublished = computed(() => company.value?.published === true);
 
-const { sources, targets, refresh: refreshEdges } = await useEdges(nodeId);
+const {
+  sources,
+  targets,
+  layout,
+  refresh: refreshEdges,
+} = await useEdges(nodeId);
 const edges = computed(() => [...sources.value, ...targets.value]);
 /** Shareholders and founders. Not the seat: it says where the company is
  * registered, and the header prints it as „Lokalizacja". */

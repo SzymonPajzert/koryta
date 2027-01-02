@@ -8,6 +8,7 @@ import EmploymentHistory from "../../../app/components/card/EmploymentHistory.vu
 import AddRelationDialog from "../../../app/components/form/AddRelationDialog.vue";
 import { authFetch, useAuthState } from "~/composables/auth";
 import { useEdges, type EdgeNode } from "~/composables/edges";
+import GraphSection from "../../../app/components/graph/Section.vue";
 import type { EdgeType, Node } from "../../../shared/model";
 
 vi.mock("~/composables/auth", () => ({
@@ -34,6 +35,7 @@ vi.mock("@plausible-analytics/tracker", () => ({
 }));
 
 const COMPANY = "skm";
+const LAYOUT = { nodes: {}, edges: [], nodeGroups: [] };
 
 /** An edge into the company from a region or a company, the shape `useEdges`
  * hands the page. */
@@ -81,6 +83,7 @@ async function mountWith(
     sources: ref(sources),
     targets: ref([]),
     referencedIn: ref([]),
+    layout: ref(LAYOUT),
     refresh: vi.fn(),
   } as never);
   return mountSuspended(PlaceDetailView, {
@@ -122,6 +125,15 @@ describe("place/DetailView", () => {
     // The header says where the company sits, so the seat is no row of the
     // history underneath either.
     expect(page.findComponent(EmploymentHistory).props("edges")).toEqual([]);
+  });
+
+  it("gives the graph the relations it has, rather than let it ask again", async () => {
+    const page = await mountWith([]);
+    expect(page.findComponent(GraphSection).props()).toMatchObject({
+      focusNodeId: COMPANY,
+      maxDepth: 1,
+      layout: LAYOUT,
+    });
   });
 
   it("tells the add dialog that the company's page is live", async () => {
