@@ -148,12 +148,38 @@ describe("CardPeopleList", () => {
     expect(await rows(3)).toBe(3);
     expect(await rows(0)).toBe(1);
 
-    // A signed-in reader's list has the drafts, which `people` leaves out.
+    // Signed in, the list is the same one.
     reader.user = { uid: "u1" };
-    expect(await rows(3)).toBe(9);
+    expect(await rows(3)).toBe(3);
     reader.user = null;
     listResult.pending.value = false;
   });
+
+  // The map counts published people for everybody, so the list beside it has
+  // no drafts for a signed-in reader (decision on 2027-01-02). The table does,
+  // and the row promises its count.
+  it.each([
+    ["nobody is signed in", null, undefined],
+    ["somebody is", { uid: "u1" }, "public"],
+  ])(
+    "lists the public's people, and opens the table on them, when %s",
+    async (_, user, visibility) => {
+      reader.user = user;
+      const wrapper = mountCard();
+      await flushPromises();
+
+      const asked = vi.mocked(useListWithStats).mock.lastCall!;
+      expect(asked[2]).toMatchObject({ publicOnly: true });
+      const row = wrapper
+        .findAllComponents(components.VListItem)
+        .find((item) => item.props("title") === "Zobacz cały region")!;
+      expect(row.props("to")).toMatchObject({
+        path: "/eksploruj/tabela",
+        query: { teryt: "1411", visibility },
+      });
+      reader.user = null;
+    },
+  );
 
   it("says nothing of the rows that are coming to a screen reader", async () => {
     listResult.pending.value = true;

@@ -1,6 +1,44 @@
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+import { initializeApp, getApps, getApp } from "firebase-admin/app";
+import { getFirestore } from "firebase-admin/firestore";
 import { regionStatsFixture } from "../visual/fixtures/regionStats";
 import { openInApp } from "../visual/openInApp";
+import { logIn } from "./helpers/auth";
+
+process.env.FIRESTORE_EMULATOR_HOST = "127.0.0.1:8080";
+process.env.GCLOUD_PROJECT = "demo-koryta-pl";
+
+const people = () =>
+  getFirestore(
+    getApps().length === 0
+      ? initializeApp({ projectId: "demo-koryta-pl" })
+      : getApp(),
+    "koryta-pl",
+  ).collection("nodes");
+
+const inOpole = { targetNodeIds: ["opole-powiat"], experienceMonths: 4 };
+const nowhere = { targetNodeIds: [], experienceMonths: 0 };
+
+/** Three people in Opole, where the seed has none, with the stats a recount
+ * gives them: published, published with her relation to Opole in draft, and a
+ * draft. The map counts the first alone. */
+const OPOLE = {
+  mapaopublikowana: {
+    name: "Maria Opublikowana",
+    published: true,
+    stats: { isApproved: true, edges: { approved: inOpole, all: inOpole } },
+  },
+  mapaniepotwierdzona: {
+    name: "Ewa Niepotwierdzona",
+    published: true,
+    stats: { isApproved: true, edges: { approved: nowhere, all: inOpole } },
+  },
+  mapaszkic: {
+    name: "Jan Szkicowy",
+    published: false,
+    stats: { isApproved: false, edges: { approved: inOpole, all: inOpole } },
+  },
+};
 
 test.describe("Map Stats", () => {
   test("displays matching people count in map tooltip, sidepanel, and API for unlogged users", async ({
@@ -125,5 +163,54 @@ test.describe("Map Stats", () => {
     await page.locator(".map-switch__chip", { hasText: "PiS" }).click();
     await expect(list.getByRole("heading")).toContainText("z partią PiS");
     await expect(rows.first()).not.toContainText(String(first!.people));
+  });
+
+  test.describe("signed in", () => {
+    test.beforeAll(async () => {
+      for (const [id, person] of Object.entries(OPOLE))
+        await people()
+          .doc(id)
+          .set({ type: "person", parties: [], ...person });
+    });
+    test.afterAll(async () => {
+      for (const id of Object.keys(OPOLE)) await people().doc(id).delete();
+    });
+
+    const lastRow = (page: Page) =>
+      page.locator(".v-list-item", { hasText: "Zobacz cały region" });
+
+    /** Picks Opole on the map and reads the card beside it. */
+    async function readOpole(page: Page) {
+      await openInApp(page, "/?widok=mapa");
+      await page
+        .locator(".poland-map-container path", {
+          has: page.locator("title", { hasText: /^Opole \(/ }),
+        })
+        .click();
+      await expect(lastRow(page)).toContainText("powiąza");
+      return page
+        .locator(".v-card", { has: page.getByTestId("people-list-close") })
+        .locator(".v-list-item")
+        .allInnerTexts();
+    }
+
+    test("lists the same people as signed out, those the map counts", async ({
+      page,
+    }) => {
+      const signedOut = await readOpole(page);
+      expect(signedOut).toEqual([
+        expect.stringContaining("Maria Opublikowana"),
+        expect.stringContaining("(1 powiązanie)"),
+      ]);
+
+      await logIn(page);
+      expect(await readOpole(page)).toEqual(signedOut);
+
+      // The table has drafts for them, so it opens without.
+      await lastRow(page).click();
+      await expect(page).toHaveURL(/teryt=1661&(.+&)?visibility=public\b/);
+      await expect(page.getByText("Maria Opublikowana")).toBeVisible();
+      await expect(page.getByText("Jan Szkicowy")).toHaveCount(0);
+    });
   });
 });

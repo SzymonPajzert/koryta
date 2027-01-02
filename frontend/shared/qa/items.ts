@@ -143,6 +143,7 @@ export { default as link_do_zakladki_na_glownej } from "./items/link-do-zakladki
 export { default as link_z_malymi_literami_prowadzi_do_strony } from "./items/link-z-malymi-literami-prowadzi-do-strony";
 export { default as linki_do_statystyk } from "./items/linki-do-statystyk";
 export { default as linki_relacji_bez_przekierowania } from "./items/linki-relacji-bez-przekierowania";
+export { default as lista_obok_mapy_bez_szkicow } from "./items/lista-obok-mapy-bez-szkicow";
 export { default as lista_wszystkich_osob_zdejmuje_filtry } from "./items/lista-wszystkich-osob-zdejmuje-filtry";
 export { default as logo_prowadzi_do_pomocy } from "./items/logo-prowadzi-do-pomocy";
 export { default as logowanie_cli_czeka_na_potwierdzenie } from "./items/logowanie-cli-czeka-na-potwierdzenie";

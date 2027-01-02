@@ -88,12 +88,20 @@
       <v-divider />
     </template>
 
+    <!-- Signed in, the table has drafts too, so it opens on published people.
+         It has a few more than the card: a relation in draft counts there. -->
     <v-list-item
       height="64"
       link
       title="Zobacz cały region"
       :subtitle="totalLabel"
-      :to="`/eksploruj/tabela?teryt=${String(props.region.teryt).padStart(4, '0')}`"
+      :to="{
+        path: '/eksploruj/tabela',
+        query: {
+          teryt: String(props.region.teryt).padStart(4, '0'),
+          visibility: user ? 'public' : undefined,
+        },
+      }"
     >
       <template #append>
         <v-icon
@@ -139,23 +147,15 @@ watch(
   },
 );
 
-const SHOWN = 9;
-/** `people` leaves out the drafts a signed-in reader's list has too. */
 const user = useCurrentUser();
+
+const SHOWN = 9;
 const expected = computed(() =>
-  user.value
-    ? SHOWN
-    : Math.min(SHOWN, Math.max(1, props.region?.people ?? SHOWN)),
+  Math.min(SHOWN, Math.max(1, props.region?.people ?? SHOWN)),
 );
 
 function subtitle(person: Partial<PersonRich>) {
-  if (person.experience) {
-    return yearsOfWork(person.experience);
-  }
-  if (person.stats?.nodeGroupSize) {
-    return `${person.stats.nodeGroupSize} powiązanych osób`;
-  }
-  return "";
+  return person.experience ? yearsOfWork(person.experience) : "";
 }
 
 const apiQuery = computed(() => {
@@ -169,18 +169,18 @@ const apiQuery = computed(() => {
   } as Query;
 });
 
+/** The people the map counts, whoever is reading (decision on 2027-01-02). */
 const {
   tableItems: people,
   totalItems,
   pending: loading,
 } = await useListWithStats(apiQuery, "people-list-data", {
   enabled: () => !!props.region,
+  publicOnly: true,
 });
 
 /** Counted from the same query that fills the list above, not from the map's
- * `region.people`. That stat is precomputed over approved people and approved
- * edges only, so for a signed-in user - who sees unapproved ones too - it
- * promised fewer rows than both this card and the table it links to. */
+ * `region.people`, which is as old as the night's recount. */
 const totalLabel = computed(() =>
   loading.value
     ? ""

@@ -29,6 +29,10 @@ export type UseListWithStatsOptions = {
   /** Set true where the page should open before its rows arrive. Otherwise
    * a client-side navigation waits for both requests on the old page. */
   lazy?: boolean;
+  /** Set true where a signed-in reader gets a signed-out one's list: published
+   * people, found by their published relations. `visibility: "public"` is not
+   * the same: with a token, a relation still in draft finds them too. */
+  publicOnly?: boolean;
 };
 
 export async function useListWithStats(
@@ -36,8 +40,9 @@ export async function useListWithStats(
   cacheKey: string,
   options: UseListWithStatsOptions = {},
 ) {
-  const user = useCurrentUser();
-  const isAuthReady = useIsCurrentUserLoaded();
+  // A public list is asked for as nobody, so there is no reader to wait for.
+  const user = options.publicOnly ? ref(null) : useCurrentUser();
+  const isAuthReady = options.publicOnly ? ref(true) : useIsCurrentUserLoaded();
 
   const {
     data: pageData,
