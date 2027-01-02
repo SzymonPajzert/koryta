@@ -423,7 +423,8 @@ they cover everything it sent. It asks autopush, never koryta.pl (decision on
 4000 MiB, while koryta.pl runs older code on 1 GiB, whose recount writes
 `stats` without the search line and so takes it off every person. The robot
 signs in as it does for its uploads: the site lets the datascience group
-recount, as well as an admin.
+recount, as well as an admin. Only the pages whose stats changed are written;
+the site's answer, in the step's log, says how many.
 
 ## Runs asked for on the site
 
