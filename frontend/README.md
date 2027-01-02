@@ -609,12 +609,18 @@ indexes once this merges" - adds it there instead of only to its notes:
   its priority, or add a line to its history. A dependency that would close a
   loop is refused.
 
-The answers come from a copy of the list up to a minute old, one per server,
-so that a session's calls do not each read every task (`KORYTA_TASKS_TTL_MS`
-shortens it; 0 reads every time). A change is judged on what its transaction
-reads afresh: a new task against the whole list, any other change against the
-task's own document, everything a new dependency leads to and the decisions it
-may close.
+The answers may be a minute old, so that a session's calls do not each read the
+list (`KORYTA_TASKS_TTL_MS` shortens it; 0 reads every time). The sessions of one
+machine share a copy of the list, `~/.cache/koryta/agent-tasks.json`, and a read
+takes it with the tasks changed since: those with a later `updatedAt`, or a later
+`mergeCheck.checkedAt` where the check of main wrote to them. The list is read
+whole once a day, and whenever the file is damaged or has another number of tasks
+than the database. So a task edited by hand in the console, or brought back from
+a backup, can take a day to show; delete the file to see it at once.
+
+A change is judged on what its transaction reads: a new task against the copy
+with what changed since, any other change against the task's own document,
+everything a new dependency leads to and the decisions it may close.
 
 A task of kind `goal` groups others: it depends on the tasks that lead to it,
 so a task is put under a goal by adding it to the goal's `dependsOn`. The page

@@ -100,6 +100,7 @@ function memoryStore(initial: Task[] = []) {
         return work(all(), writes);
       }, true);
     },
+    transactionToAdd: (work) => store.transaction(work),
     transactionByIds(work) {
       transactions.byIds++;
       return transact(async (seen, writes) => {
@@ -1035,7 +1036,7 @@ describe("restTaskStore", () => {
     await tasks.list();
     expect(calls).toHaveLength(2);
 
-    const every = fakeFetch(() => ({ body: [] }));
+    const every = fakeFetch(() => ({ body: [{ readTime: T0 }] }));
     const uncached = store(every.fetch, { ttl: 0, clock: () => clock });
     await uncached.list();
     await uncached.list();
@@ -1052,16 +1053,6 @@ describe("restTaskStore", () => {
     expect(first).toEqual([task("a")]);
     expect(second).toEqual(first);
     expect(second).not.toBe(first);
-  });
-
-  it("keeps the list a transaction read, with what it wrote", async () => {
-    const { fetch, calls } = transactionFetch(() => ({ body: {} }));
-    const tasks = store(fetch);
-    await tasks.transaction((listed, writes) => {
-      writes.replace({ ...listed[0]!, title: "New" });
-    });
-    expect(await tasks.list()).toEqual([{ ...task("a"), title: "New" }]);
-    expect(kinds(calls)).toEqual(["beginTransaction", "runQuery", "commit"]);
   });
 
   it("reads tasks by id in a transaction and puts its writes in the copy", async () => {

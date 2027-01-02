@@ -371,7 +371,7 @@ export async function taskAdd(
   // In one transaction with the read, so two agents adding the same title at
   // once do not both take one id: the second is aborted, reads the list with
   // the first one's task on it and takes the next number.
-  return store.transaction((tasks, writes) => {
+  return store.transactionToAdd((tasks, writes) => {
     if (!force) {
       const similar = similarTasks(tasks, args);
       if (similar.length > 0) {

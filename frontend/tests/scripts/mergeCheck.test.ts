@@ -200,6 +200,9 @@ function memoryStore(initial: Task[]) {
       for (const task of queued) docs.set(task.id, task);
       return result;
     },
+    transactionToAdd: async () => {
+      throw new Error("the check adds no task");
+    },
     transactionByIds: async () => {
       throw new Error("the check writes in one transaction");
     },
