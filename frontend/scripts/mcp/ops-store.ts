@@ -8,13 +8,12 @@
  * gcloud impersonates it and no key file exists. The one-time setup is in
  * frontend/README.md, "Agent tools".
  *
- * REST, for the reason firestore-reader.ts gives. A change that could close a
- * loop or take an id is made in a transaction that reads the whole list, so
- * what it checks - that a new dependency closes no loop, that an id is free -
- * still holds when it is written. Two agents joining two tasks in opposite
- * directions at once cannot both succeed: the second transaction is aborted,
- * reads again and is refused. Any other change reads, in its transaction, only
- * the tasks it is judged by (`transactionByIds`).
+ * REST, for the reason firestore-reader.ts gives. A change is made in a
+ * transaction that reads the tasks it is judged by, so what it checks - that a
+ * new dependency closes no loop, say - still holds when it is written. Two
+ * agents joining two tasks in opposite directions at once cannot both succeed:
+ * the second transaction is aborted, reads again and is refused. A new task is
+ * judged by the whole list, as any task on it may be the same one.
  *
  * Answers are read from a copy of the list up to a minute old (`listTtl`):
  * every task is a document with its body and history, and every call used to
@@ -54,6 +53,9 @@ export type TaskWrites = {
   replace(task: Task): void;
 };
 
+/** Tasks looked up by ids, in no particular order. */
+export type ReadTasks = (ids: readonly string[]) => Promise<Task[]>;
+
 export type TaskStore = {
   /** Where the tasks are, for the answers to say. */
   source: string;
@@ -70,11 +72,13 @@ export type TaskStore = {
     work: (tasks: Task[], writes: TaskWrites) => T | Promise<T>,
   ): Promise<T>;
   /** The same for a change judged on a few tasks: `work` reads the ones it
-   * names with `read`, which leaves out ids naming no task. */
+   * names with `read`, which leaves out ids naming no task, and with
+   * `waitingOn` those that wait on any of them. */
   transactionByIds<T>(
     work: (
-      read: (ids: readonly string[]) => Promise<Task[]>,
+      read: ReadTasks,
       writes: TaskWrites,
+      waitingOn: ReadTasks,
     ) => T | Promise<T>,
   ): Promise<T>;
 };
@@ -198,6 +202,11 @@ class LostRace extends Error {}
  * segment, and not one Firestore reserves. */
 const isDocumentId = (id: string) => /^(?!\.\.?$)(?!__.*__$)[^/]+$/.test(id);
 
+/** A query's condition on one field. */
+const condition = (fieldPath: string, op: string, value: RestValue) => ({
+  fieldFilter: { field: { fieldPath }, op, value },
+});
+
 /** Where the ops database is and how to reach it. */
 export type OpsConnection = {
   /** `https://firestore.googleapis.com`, or the emulator's `http://host:port`. */
@@ -258,10 +267,15 @@ export function restTaskStore(options: TaskStoreOptions): TaskStore {
     return response;
   }
 
-  async function listAll(transaction?: string): Promise<Task[]> {
+  /** Every task, or those a `condition` picks. */
+  async function listAll(
+    transaction?: string,
+    where?: object,
+  ): Promise<Task[]> {
+    const from = [{ collectionId: TASKS_COLLECTION }];
     const response = await read(
       ":runQuery",
-      { structuredQuery: { from: [{ collectionId: TASKS_COLLECTION }] } },
+      { structuredQuery: { from, where } },
       transaction,
     );
     const rows = (await response.json()) as { document?: RestDocument }[];
@@ -282,6 +296,22 @@ export function restTaskStore(options: TaskStoreOptions): TaskStore {
     const response = await read(":batchGet", { documents }, transaction);
     const rows = (await response.json()) as { found?: RestDocument }[];
     return rows.flatMap((row) => (row.found ? [decodeTask(row.found)] : []));
+  }
+
+  /** The tasks that wait on any of `ids`. */
+  async function getWaitingOn(
+    ids: readonly string[],
+    transaction: string,
+  ): Promise<Task[]> {
+    const found = await Promise.all(
+      ids.map((id) =>
+        listAll(
+          transaction,
+          condition("dependsOn", "ARRAY_CONTAINS", { stringValue: id }),
+        ),
+      ),
+    );
+    return found.flat();
   }
 
   // The copy `list()` answers from, read at `at`. `changes` counts its
@@ -394,7 +424,11 @@ export function restTaskStore(options: TaskStoreOptions): TaskStore {
 
     transactionByIds: (work) =>
       transact(async (transaction, writes) =>
-        work((ids) => getAll(ids, transaction), writes),
+        work(
+          (ids) => getAll(ids, transaction),
+          writes,
+          (ids) => getWaitingOn(ids, transaction),
+        ),
       ),
   };
 }
