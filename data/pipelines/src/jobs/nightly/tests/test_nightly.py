@@ -6,6 +6,7 @@ import shutil
 import signal
 import subprocess
 import sys
+import threading
 import time
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -141,6 +142,8 @@ class World:
         self.unreadable = ""
         self.state = tmp_path / "state"
         self.versioned = tmp_path / "versioned"
+        #: GB free on the machine: none to spare, so one check at a time.
+        self.free_gb = 0.0
         #: Minutes each rebuild takes on the night's clock, when it has one.
         self.rebuild_minutes = 0.0
         self.clock: datetime | None = None
@@ -297,6 +300,8 @@ def world(monkeypatch, tmp_path) -> World:
     monkeypatch.setattr(sys, "argv", ["koryta_nightly"])
     monkeypatch.setattr(night, "source_trees", w.source_trees)
     monkeypatch.setattr(night, "VERSIONED_DIR", str(w.versioned))
+    monkeypatch.setattr(night.room, "available_gb", lambda: w.free_gb)
+    monkeypatch.setattr(night.room, "LOOK_S", 0.01)
     monkeypatch.setenv("STATE_DIRECTORY", str(w.state))
     # Every held pipeline built here from its code as it is: nothing to
     # rebuild, unless a test says otherwise.
@@ -1370,6 +1375,191 @@ def test_a_held_pipeline_is_rebuilt_when_its_code_changes_or_by_hand():
     # nothing says so.
     by_hand = {"ProcessWiki", "PeopleKMGP", "CompaniesKMGP", "CruDump"}
     assert set(night.HELD) - set(night.REBUILT_ON_CHANGE) <= by_hand
+
+
+# ---------------------------------------------------------------------------
+# The checks beside each other
+
+
+class Running:
+    """A check's process as the night sees it: alive until somebody stops it."""
+
+    def __init__(self, pid: int):
+        #: Past any real one, whose memory the night would otherwise read.
+        self.pid = (1 << 22) + pid
+        self.stopped = threading.Event()
+
+    def poll(self):
+        return -signal.SIGTERM if self.stopped.is_set() else None
+
+
+def checks_of(world) -> list[str]:
+    return [name for name in world.ran() if name.startswith("pytest")]
+
+
+def test_the_other_checks_run_beside_the_tests(world, monkeypatch):
+    world.free_gb = 30.0
+    world.failures["invariants"] = ["test_invariants::test_known"]
+    world.last = {"invariants": ["test_invariants::test_known"]}
+    the_others_ran = threading.Event()
+    stream = night.stream
+
+    def tests_last_longest(argv, env, timeout, log, on_start=lambda proc: None):
+        check = check_of(argv) if "pytest" in argv else ""
+        if check == "tests":
+            assert the_others_ran.wait(10), "the tests ran alone"
+            SLEEP(0.3)  # And go on for a while once the others are over.
+        answer = stream(argv, env, timeout, log, on_start)
+        if check == "invariants":
+            the_others_ran.set()
+        return answer
+
+    monkeypatch.setattr(night, "stream", tests_last_longest)
+
+    assert night.main([]) == 0
+
+    assert checks_of(world) == ["pytest outputs", "pytest invariants", "pytest tests"]
+    # Nothing goes up before all three are in, and the summary keeps their order.
+    assert world.ran().index("pytest tests") < world.ran().index("koryta_people_import")
+    assert [step["name"] for step in world.summary()["steps"]] == list(night.STEP_NAMES)
+    assert world.steps()["invariants"] == ("partial", "1 nie przechodzi")
+
+
+@pytest.mark.filterwarnings("ignore::pytest.PytestUnhandledThreadExceptionWarning")
+def test_tests_that_end_without_a_result_hold_the_people(world, monkeypatch):
+    """Nobody is there to catch what ends their thread, and a check that never
+    reported must not read as one with nothing failing."""
+    world.free_gb = 30.0
+    log = night.Night.log
+
+    def no_disk_left(self, line, step="nightly"):
+        if step == "tests":
+            raise OSError(28, "No space left on device")
+        log(self, line, step)
+
+    monkeypatch.setattr(night.Night, "log", no_disk_left)
+
+    assert night.main([]) == night.EXIT_FAILED
+
+    held = ("held", "wstrzymane: sprawdzenie tests nie dało wyniku")
+    assert world.steps()["tests"] == ("failed", "przerwany")
+    assert world.steps()["people"] == world.steps()["scores"] == held
+
+
+def test_without_the_memory_for_two_the_checks_run_one_after_another(world):
+    world.free_gb = 24.0
+
+    assert night.main([]) == 0
+
+    assert checks_of(world) == ["pytest tests", "pytest outputs", "pytest invariants"]
+    [log] = [n for n in world.objects if n.startswith(night.LOGS_PREFIX)]
+    assert b"one check at a time: 24 GB free, two need 25" in world.objects[log]
+
+
+def test_a_check_the_memory_runs_short_beside_runs_again_after_the_tests(
+    world, monkeypatch
+):
+    world.free_gb = 30.0
+    tests, outputs = Running(1), Running(2)
+    too_early = threading.Event()
+    stream = night.stream
+
+    def short_of_memory(argv, env, timeout, log, on_start=lambda proc: None):
+        check = check_of(argv) if "pytest" in argv else ""
+        if check == "outputs" and not outputs.stopped.is_set():
+            on_start(outputs)
+            world.free_gb = 3.0
+            assert outputs.stopped.wait(10), "nothing stopped it"
+            return -signal.SIGTERM, False
+        if check == "tests":
+            on_start(tests)
+            # Long enough after that for another check to start beside it.
+            assert outputs.stopped.wait(10)
+            too_early.wait(0.3)
+        elif check and "pytest tests" not in world.ran():
+            too_early.set()
+        return stream(argv, env, timeout, log, on_start)
+
+    monkeypatch.setattr(night, "stream", short_of_memory)
+    monkeypatch.setattr(night, "stop", lambda proc: proc.stopped.set())
+
+    assert night.main([]) == 0
+
+    # The tests go on. The one that was stopped counts for nothing, and neither
+    # of the two starts again before they are over.
+    assert not tests.stopped.is_set()
+    assert not too_early.is_set()
+    assert checks_of(world) == ["pytest tests", "pytest outputs", "pytest invariants"]
+    assert world.steps()["outputs"] == ("succeeded", "")
+    assert world.steps()["people"] == ("succeeded", "")
+
+
+def test_sigterm_stops_both_checks(world, monkeypatch):
+    world.free_gb = 30.0
+    running = {"tests": Running(1), "outputs": Running(2)}
+    started = threading.Barrier(2)
+    stream = night.stream
+
+    def both_running(argv, env, timeout, log, on_start=lambda proc: None):
+        check = check_of(argv) if "pytest" in argv else ""
+        if check not in running:
+            return stream(argv, env, timeout, log, on_start)
+        on_start(running[check])
+        started.wait(10)
+        if check == "outputs":
+            signal.raise_signal(signal.SIGTERM)
+        assert running[check].stopped.wait(10), f"{check} still runs"
+        return -signal.SIGTERM, False
+
+    def killpg(pid, sig):
+        [proc] = [proc for proc in running.values() if proc.pid == pid]
+        proc.stopped.set()
+
+    monkeypatch.setattr(night, "stream", both_running)
+    monkeypatch.setattr(night.os, "killpg", killpg)
+
+    night.main([])
+
+    assert all(proc.stopped.is_set() for proc in running.values())
+    assert world.steps()["invariants"] == ("skipped", "SIGTERM")
+    assert world.steps()["people"] == ("skipped", "SIGTERM")
+
+
+def test_no_check_finds_the_record_of_times_of_another(world, monkeypatch):
+    """Half of one, which another check is just writing, would end it."""
+    world.free_gb = 30.0
+    records: list[Path] = []
+    stream = night.stream
+
+    def with_the_plugin(argv, env, timeout, log, on_start=lambda proc: None):
+        for option in argv:
+            if option.startswith("--ff-filepath="):
+                records.append(Path(option.partition("=")[2]))
+                assert not records[-1].exists()
+                records[-1].write_text("{")
+        return stream(argv, env, timeout, log, on_start)
+
+    monkeypatch.setattr(night, "stream", with_the_plugin)
+
+    assert night.main([]) == 0
+
+    assert len(records) == len(set(records)) == len(night.CHECKS)
+    # Nor does the same check, started again, find what it left when stopped.
+    assert not any(record.exists() for record in records)
+
+
+def test_every_check_has_its_share_of_the_memory_written_down():
+    assert set(night.room.CHECK_GB) == set(night.CHECKS)
+
+
+def test_the_free_memory_is_the_kernels_word_and_none_without_it(tmp_path):
+    from jobs.nightly.room import available_gb  # noqa: PLC0415
+
+    meminfo = tmp_path / "meminfo"
+    meminfo.write_text("MemTotal: 32874500 kB\nMemAvailable: 31457280 kB\n")
+
+    assert available_gb(str(meminfo)) == 30.0
+    assert available_gb(str(tmp_path / "missing")) == 0.0
 
 
 # ---------------------------------------------------------------------------

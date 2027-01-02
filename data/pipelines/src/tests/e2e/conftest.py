@@ -128,6 +128,9 @@ def read_output():
                 pytest.fail(message)
             pytest.skip(message)
 
+        # One table at a time: kept to the end they came to 15 GB, and the night
+        # runs these checks beside another (jobs/nightly/room.py).
+        cache.clear()
         if fmt == "jsonl":
             df = pd.read_json(path, lines=True, dtype=dtype or True)
         elif fmt == "csv":

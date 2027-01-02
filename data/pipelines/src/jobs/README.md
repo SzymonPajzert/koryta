@@ -112,6 +112,7 @@ rejestr.io's for every company where the odpis is the newer of the two, on the w
 1. The held pipelines are the ones whose sources change with a dump or an election (`HELD`). Each night the six of them it can rebuild in minutes are compared, by the git hashes of the paths they are built from, with what their last build on the VM recorded in its state dir, and each that differs - or has no record - is rebuilt alone with `koryta <Name> --refresh <Name>` before the reprocess, which still holds it. One that fails keeps the copy on disk and is tried again the next night, without failing the night or holding the people
 1. The rebuild leaves out the outputs no step reads from it, as the steps that need them build them (`EXCLUDED`), and, six nights of seven, `CompaniesLikelyPublic` (`WEEKLY`)
 1. A step that fails holds only the steps that depend on it; the people wait for tonight's export, a reprocess that succeeded and checks with nothing newly failing, the scores for the same but the invariants. The companies step and the company updates after the people run only when the people may - skipped, not held, when they may not - and hold nothing back
+1. The output checks and the invariants run beside the pipeline tests, one at a time, while the memory has room for two checks (`jobs/nightly/room.py`)
 1. Writes its summary to the shared cache (`jobs/nightly/runs/`) and its log beside it (`jobs/nightly/logs/`)
 
 Started by a systemd timer on the VM at 02:30, after the export - see [data/nightly/README.md](../../../nightly/README.md).

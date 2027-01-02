@@ -24,7 +24,8 @@ night's people). In October the hour repeats and the export may run twice.
 `night.sh` brings the checkout up to `KORYTA_REF` (`origin/main` by default),
 syncs the venv, builds the compressor, reads the secrets, and hands over to
 `koryta_nightly` (`data/pipelines/src/jobs/nightly`), which runs the steps in
-order, each with a time limit and its output in the night's log:
+order - but two checks at once, below - each with a time limit and its output in
+the night's log:
 
 | Step              | What                                                                                                                                               |
 | ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -264,6 +265,15 @@ rebuilding anything:
 sudo -u koryta /home/koryta/koryta/data/pipelines/.venv/bin/koryta_nightly \
   --only rebuild_held --dry-run
 ```
+
+## Two checks at once
+
+Each check is one process on one core, and the `tests` take longer than `outputs`
+and `invariants` together, so those two run beside them, one at a time. Two
+start only where the machine has the memory both may come to hold, as
+`jobs/nightly/room.py` has it written down, and 4 GB more. With less, or once
+less than 4 GB is left while two run, they go one after another: the one beside
+the tests is stopped and runs again when they are over. The log says so.
 
 ## What the night uploads, and what holds it back
 

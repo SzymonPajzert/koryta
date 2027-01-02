@@ -53,7 +53,9 @@ The steps, in order (`STEPS`):
                 (`EXCLUDED`) and, six nights of seven, CompaniesLikelyPublic
                 (`WEEKLY`); each output backed up to the shared cache
                 under USERNAME, which on the VM is `main`
-    tests       the pipeline tests over those outputs (src/tests/pipelines)
+    tests       the pipeline tests over those outputs (src/tests/pipelines);
+                the next two run beside them, one at a time, where the memory
+                has room for two (`jobs.nightly.room`)
     outputs     the outputs against their baseline (src/tests/e2e)
     invariants  the database invariants over tonight's export
     companies   koryta_people_import as the people step runs it, with
@@ -240,6 +242,7 @@ from datetime import UTC, date, datetime, timedelta
 from uuid_extensions import uuid7str  # type: ignore
 
 from entities.priority_groups import parse_group, repeated
+from jobs.nightly import room
 from stores.config import (
     DOWNLOADED_DIR,
     HAND_EXPORT_PREFIX,
@@ -1181,7 +1184,11 @@ class Night:
         self.results: dict[str, StepResult] = {}
         self.selected_names: set[str] = set()
         self.signalled = False
-        self.child: subprocess.Popen | None = None
+        #: The processes running now, by the step they are of: two while a
+        #: check runs beside the tests.
+        self.children: dict[str, subprocess.Popen] = {}
+        #: Set once the memory ran short with two checks running.
+        self.short_of_memory = threading.Event()
         #: The most memory one process of each step has held, by step.
         self.peaks: dict[str, float] = {}
         self._client: Client | None = None
@@ -1199,11 +1206,16 @@ class Night:
 
     # -- the log ----------------------------------------------------------
 
+    #: A line at a time, as two checks write at once. Reentrant: SIGTERM's
+    #: handler logs too, perhaps in the middle of a line.
+    _logging = threading.RLock()
+
     def log(self, line: str, step: str = "nightly") -> None:
         stamped = f"{warsaw_now():%H:%M:%S} [{step}] {line}"
-        print(stamped, flush=True)
-        self._log.write(stamped + "\n")
-        self._log.flush()
+        with self._logging:
+            print(stamped, flush=True)
+            self._log.write(stamped + "\n")
+            self._log.flush()
 
     def client(self) -> Client:
         if self._client is None:
@@ -1229,10 +1241,15 @@ class Night:
         previous = signal.signal(signal.SIGTERM, self.on_sigterm)
         try:
             for done, step in enumerate(steps):
+                if step.name in self.results:
+                    continue  # A check, run with the tests.
                 self.status.progress(
                     done, total=len(steps), phase=step.phase, force=True
                 )
-                self.results[step.name] = self.run_step(step)
+                if step.name == CHECKS[0]:
+                    self.run_checks([s for s in steps if s.name in CHECKS])
+                else:
+                    self.results[step.name] = self.run_step(step)
         finally:
             signal.signal(signal.SIGTERM, previous)
             code = self.end()
@@ -1242,11 +1259,63 @@ class Night:
     def on_sigterm(self, signum, frame):
         self.signalled = True
         self.log("SIGTERM: stopping the step in hand, then the night")
-        if self.child is not None and self.child.poll() is None:
-            try:
-                os.killpg(self.child.pid, signal.SIGTERM)
-            except ProcessLookupError:
-                pass
+        for child in list(self.children.values()):
+            if child.poll() is None:
+                try:
+                    os.killpg(child.pid, signal.SIGTERM)
+                except ProcessLookupError:
+                    pass
+
+    def run_checks(self, steps: Sequence[Step]) -> None:
+        """Run the checks: the first with the others beside it, one at a time,
+        or one after another where the memory has no room for two
+        (`jobs.nightly.room`)."""
+        first, *others = steps
+        names = [step.name for step in others]
+        if others and (short := room.why_not_two(first.name, names)):
+            self.log(f"one check at a time: {short}")
+        if not others or short:
+            for step in steps:
+                self.results[step.name] = self.run_step(step)
+            return
+        # Daemons: a run stopped by hand does not wait for the tests to end.
+        ran: list[StepResult] = []
+        alongside = threading.Thread(
+            target=lambda: ran.append(self.run_step(first)), daemon=True
+        )
+        over = threading.Event()
+        keeper = threading.Thread(
+            target=self.keep_room, args=(names, over), daemon=True
+        )
+        alongside.start()
+        keeper.start()
+        beside = {}
+        for step in others:
+            if not self.short_of_memory.is_set():
+                result = self.run_step(step)
+                if not self.short_of_memory.is_set():
+                    beside[step.name] = result
+        over.set()
+        keeper.join()
+        alongside.join()
+        self.results[first.name] = (
+            ran[0] if ran else StepResult(first.name, FAILED, "przerwany")
+        )
+        for step in others:
+            self.results[step.name] = beside.get(step.name) or self.run_step(step)
+
+    def keep_room(self, beside: Sequence[str], over: threading.Event) -> None:
+        """Look every second, until the checks `beside` are `over`, whether the
+        memory runs short; once it has, stop whichever of them runs."""
+        while not over.wait(room.LOOK_S):
+            free = room.available_gb()
+            if free < room.SPARE_GB and not self.short_of_memory.is_set():
+                self.short_of_memory.set()
+                self.log(f"{free:.1f} GB free: the other checks wait for the tests")
+            if self.short_of_memory.is_set():
+                for name in beside:
+                    if (child := self.children.get(name)) is not None:
+                        stop(child)
 
     def run_step(self, step: Step) -> StepResult:
         started = warsaw_now()
@@ -1366,7 +1435,7 @@ class Night:
         self.log("$ " + " ".join(argv), step.name)
 
         def started(proc):
-            self.child = proc
+            self.children[step.name] = proc
             follow = threading.Thread(
                 target=self.follow_memory, args=(step.name, proc.pid), daemon=True
             )
@@ -1381,7 +1450,7 @@ class Night:
                 started,
             )
         finally:
-            self.child = None
+            self.children.pop(step.name, None)
 
     def follow_memory(self, name: str, pid: int) -> None:
         """Keep the peak of step `name` while its process runs: a look a
@@ -1613,12 +1682,18 @@ class Night:
         self, step: Step, args: Sequence[str], env: dict[str, str]
     ) -> tuple[str, str, int | None]:
         report = f"{self.reports}-{step.name}.xml"
+        # Where pytest-fast-first notes how long each test took. It writes the
+        # file in place and ends the run on half of one, so each check has its
+        # own, and leaves none to the same check started again.
+        times = f"{report}.times"
         code, timed_out = self.process(
             step,
-            pytest_argv(*args, report=report),
+            pytest_argv(*args, f"--ff-filepath={times}", report=report),
             # Tests never write to the shared cache, whatever they rebuild.
             {"DISABLE_BACKUP": "1", "KORYTA_JOB_STATUS": "0", **env},
         )
+        if os.path.exists(times):
+            os.remove(times)
         failed = failed_tests(report)
         if timed_out or failed is None or code not in (0, 1):
             # pytest 2-5: interrupted, an internal or usage error, nothing
