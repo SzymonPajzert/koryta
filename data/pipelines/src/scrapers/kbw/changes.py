@@ -1,6 +1,6 @@
 """KbwMandateChanges: whose council seat ended early, and who took it over.
 
-    koryta KbwMandateChanges [--kbw-ocr-max 200]
+    koryta KbwMandateChanges [--kbw-ocr-max 60]
 
 One row per PeoplePKW candidacy whose seat changed hands during the terms
 read (`scrapers.kbw.delegatury.TERMS`), from every delegatura that publishes

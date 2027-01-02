@@ -8,9 +8,11 @@ text, so that is what `downloaded/` keeps: a page's headings, tables and
 links, a document's text, read by OCR where the PDF has no text layer. Each
 host is asked once every `PAUSE` seconds whatever thread asks.
 
-OCR is the slow part: a scan takes a few seconds a page. A run reads at most
-`ocr_budget()` scans and keeps the rest of them raw beside the cache, so the
-next run neither downloads them again nor waits for them all.
+OCR is the slow part: 7 seconds a scan on a desktop, about twice that on the
+night's machine, whose uploads have to begin by 06:30. A run reads at most
+`ocr_budget()` scans, a quarter of an hour there, and keeps the rest of them raw
+beside the cache, so the next run neither downloads them again nor waits for
+them all.
 """
 
 import argparse
@@ -55,9 +57,9 @@ def ocr_budget() -> int:
     parser.add_argument(
         "--kbw-ocr-max",
         type=int,
-        default=200,
+        default=60,
         help="KbwMandateChanges: at most this many scanned decisions read by "
-        "OCR in one run (default 200); the rest wait for the next run.",
+        "OCR in one run (default 60); the rest wait for the next run.",
     )
     return parser.parse_known_args()[0].kbw_ocr_max
 
