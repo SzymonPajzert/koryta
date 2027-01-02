@@ -18,9 +18,12 @@ vi.mock("firebase-admin/firestore", () => ({ getFirestore: () => db }));
 /** The request being answered, which Nitro's `useEvent` reads the same way. */
 const request = new AsyncLocalStorage<string>();
 vi.stubGlobal("useEvent", () => {
-  const path = request.getStore();
-  if (!path) throw new Error("no request");
-  return { path, context: { matchedRoute: { path: path.split("?")[0] } } };
+  const originalUrl = request.getStore();
+  if (!originalUrl) throw new Error("no request");
+  // h3 decodes the path, and a question mark in it then starts the query.
+  const path = originalUrl.replace(/^[^?]*/, decodeURIComponent);
+  const matchedRoute = { path: path.split("?")[0] };
+  return { path, node: { req: { originalUrl } }, context: { matchedRoute } };
 });
 
 const at = { seconds: 0, nanos: 0 };
@@ -320,6 +323,23 @@ describe("firestoreLogging", () => {
     const line = JSON.stringify(info.mock.calls);
     expect(line).toContain("/api/search?q=[Filtered]&limit=5");
     expect(line).not.toContain("kowalski");
+  });
+
+  it.each([
+    ["/api/search%3Fq=jan%20kowalski", "/api/search%3Fq=[Filtered]"],
+    [
+      "/api/revisions/queue?author=kowalski&excludeAuthor=kowalski&limit=5",
+      "/api/revisions/queue?author=[Filtered]&excludeAuthor=[Filtered]&limit=5",
+    ],
+    [
+      "/api/mail/unsubscribe?u=kowalski&t=kowalski&k=callsToAction",
+      "/api/mail/unsubscribe?u=[Filtered]&t=[Filtered]&k=callsToAction",
+    ],
+  ])("logs %s as %s", async (address, path) => {
+    await request.run(address, () => people().get());
+
+    expect(await logged()).toEqual([expect.objectContaining({ path })]);
+    expect(JSON.stringify(info.mock.calls)).not.toContain("kowalski");
   });
 
   it("labels the metric with the route alone, and keeps its query beside", async () => {

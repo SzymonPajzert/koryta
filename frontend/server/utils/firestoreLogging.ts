@@ -125,13 +125,23 @@ function billedReads(size: number, offset = 0) {
   return Math.max(1, size + offset);
 }
 
+/** Whose a request is, in its query: the author a list is filtered by, the
+ * reader an unsubscribe link is for, and the token in that link. */
+const WHOSE = /([?&](?:author|excludeAuthor|u|t)=)[^&]+/g;
+
 function getEventSafe() {
   try {
     const event = useEvent();
     const route = event.context.matchedRoute?.path;
+    // As it came in: h3 decodes `event.path`, where a space that was typed looks
+    // like the end of it.
+    const address = event.node.req.originalUrl || event.path;
     const result = {
-      // What a reader searched for is not the log's to keep.
-      path: withoutTypedText("path", event.path) as string,
+      // What a reader searched for is not the log's to keep, nor who they are.
+      path: (withoutTypedText("path", address) as string).replace(
+        WHOSE,
+        "$1[Filtered]",
+      ),
       route,
       // The label of FirestoreReadSize, a metric made of these lines in the
       // console. Each value is a series of its own, paid for past 150 MiB a
