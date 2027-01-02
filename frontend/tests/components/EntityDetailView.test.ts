@@ -6,7 +6,7 @@ import {
 } from "@nuxt/test-utils/runtime";
 import { createError } from "h3";
 import { flushPromises } from "@vue/test-utils";
-import { ref } from "vue";
+import { ref, toValue } from "vue";
 import EntityDetailView from "../../app/components/EntityDetailView.vue";
 import NoteEditor from "../../app/components/note/Editor.vue";
 import PersonChanges from "../../app/components/succession/PersonChanges.vue";
@@ -14,7 +14,13 @@ import PersonTeaser from "../../app/components/card/PersonTeaser.vue";
 import PersonReadingAsk from "../../app/components/person/ReadingAsk.vue";
 import EntityDetailsCard from "../../app/components/EntityDetailsCard.vue";
 import AddRelationDialog from "../../app/components/form/AddRelationDialog.vue";
-import { authFetch, authRequest } from "~/composables/auth";
+import {
+  anonymousRequest,
+  authFetch,
+  authRequest,
+  useAuthState,
+} from "~/composables/auth";
+import { useEdges } from "~/composables/edges";
 
 /** Who is reading. Signed in unless a test says otherwise, so the notes on a
  * person are on the page at all - logged out, a reader does not get them.
@@ -257,6 +263,52 @@ describe("EntityDetailView, logged out on a page nobody has published", () => {
 
     expect(view.findComponent(PersonTeaser).exists()).toBe(false);
     expect(view.text()).toContain(WALL);
+  });
+});
+
+/** What the page asks for besides itself: its declarations, and whose relations
+ * it has asked for, nobody's while that is undefined. */
+function askedFor() {
+  return {
+    declarations: vi
+      .mocked(anonymousRequest)
+      .mock.calls.some(([url]) => url.endsWith("/declarations")),
+    relationsOf: toValue(vi.mocked(useEdges).mock.calls.at(-1)![0]),
+  };
+}
+
+describe("EntityDetailView, what a page the reader may not open asks for", () => {
+  beforeEach(() => {
+    reader.user = null;
+    vi.mocked(anonymousRequest).mockClear();
+  });
+  afterEach(() => {
+    reader.user = { uid: "test-user" };
+  });
+
+  it("is nothing it does not show", async () => {
+    await mountFor("person", "error", "z1");
+    expect(askedFor()).toEqual({ declarations: false, relationsOf: undefined });
+  });
+
+  it("is everything on a page they may", async () => {
+    await mountFor("person", "success", "z2");
+    expect(askedFor()).toEqual({ declarations: true, relationsOf: "z2" });
+  });
+
+  it("is the relations once the reader turns out to be signed in", async () => {
+    // The server's render is anonymous, and Firebase restores the account in
+    // the browser after it: the draft and its relations are on their way then.
+    const user = ref<{ uid: string } | null>(null);
+    vi.mocked(useAuthState).mockReturnValueOnce({
+      user,
+      isAdmin: ref(false),
+    } as never);
+    await mountFor("person", "error", "z3");
+    expect(askedFor().relationsOf).toBeUndefined();
+
+    user.value = { uid: "test-user" };
+    expect(askedFor().relationsOf).toBe("z3");
   });
 });
 
