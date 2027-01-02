@@ -447,8 +447,10 @@ export default defineNuxtConfig({
     "/qa": { robots: false },
     "/rozszerzenie": { robots: false },
     // Draws nothing without the `?miejsce=` it is opened with (decision on
-    // 2026-12-23).
-    "/graf": { robots: false },
+    // 2026-12-23). In the browser only: readers come to it by a link on the
+    // site, and crawlers opened it 4,500 times a day, each time at the price
+    // of the whole graph. Not in robots.txt, which would hide the noindex.
+    "/graf": { ssr: false, robots: false },
     // The social cards, which robots.txt leaves open for the link-preview bots.
     "/_og/**": { robots: false },
 

@@ -11,7 +11,7 @@ vi.hoisted(() => {
 
 const { robots, routeRules } = nuxtConfig as unknown as {
   robots: { disallow: string[] };
-  routeRules: Record<string, { robots?: unknown }>;
+  routeRules: Record<string, { robots?: unknown; ssr?: unknown }>;
 };
 
 const pagesDir = fileURLToPath(new URL("../../app/pages/", import.meta.url));
@@ -50,6 +50,14 @@ describe("a page behind the login", () => {
 describe("an open page", () => {
   it("/graf stays out of search engines: it draws nothing on its own", () => {
     expect(routeRules["/graf"]?.robots).toBe(false);
+  });
+
+  it("/graf costs a crawler's visit no graph, and still tells it noindex", () => {
+    expect(routeRules["/graf"]?.ssr).toBe(false);
+    // A page nobody may fetch cannot say it.
+    expect(
+      robots.disallow.filter((prefix) => "/graf?miejsce=".startsWith(prefix)),
+    ).toEqual([]);
   });
 
   it("/oswiadczenia stays in them", () => {
