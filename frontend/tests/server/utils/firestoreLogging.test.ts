@@ -107,6 +107,20 @@ describe("firestoreLogging", () => {
     expect(line).not.toContain("kowalski");
   });
 
+  it("labels the metric with the route alone, and keeps its query beside", async () => {
+    await request.run("/api/nodes?type=person&place=abc", async () => {
+      for await (const doc of people().stream()) void doc;
+    });
+
+    expect(await logged()).toEqual([
+      expect.objectContaining({
+        path: "/api/nodes?type=person&place=abc",
+        route: "/api/nodes?type=person&place=id",
+        eventPath: "/api/nodes",
+      }),
+    ]);
+  });
+
   it("leaves the documents nobody has read yet on the server", async () => {
     let sent = 0;
     answer = function* () {

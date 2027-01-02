@@ -111,10 +111,15 @@ function describeQuery(query: unknown) {
 function getEventSafe() {
   try {
     const event = useEvent();
+    const route = event.context.matchedRoute?.path;
     const result = {
       // What a reader searched for is not the log's to keep.
       path: withoutTypedText("path", event.path) as string,
-      route: event.context.matchedRoute?.path,
+      route,
+      // The label of FirestoreReadSize, a metric made of these lines in the
+      // console. Each value is a series of its own, paid for past 150 MiB a
+      // month: the route alone, never a query or the address of a page.
+      eventPath: route,
     };
     if (result.path && result.route) {
       const queryStr = result.path.split("?", 2)[1];
@@ -143,7 +148,7 @@ function emit(entry: OpLog) {
       : entry.collection;
     logger.info(
       `[${label}][${entry.func}(${where})] ${entry.size} docs, triggered by: ${event?.path ?? "unknown path"}`,
-      { ...entry, ...event, eventPath: event?.route },
+      { ...entry, ...event },
     );
   } catch {
     // Never let accounting break the request it is accounting for.
