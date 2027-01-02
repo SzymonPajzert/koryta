@@ -23,6 +23,7 @@ const patched = instrumentFirestore(db);
 interface Entry {
   func: string;
   kind: string;
+  database?: string;
   collection: string;
   size: number;
   billed: number;
@@ -118,6 +119,10 @@ async function main() {
   const missing = expected
     .filter(([, matches]) => !ours.some(matches))
     .map(([what]) => what);
+  const nameless = ours.filter((e) => e.database !== "koryta-pl");
+  for (const func of new Set(nameless.map((e) => e.func))) {
+    missing.push(`the database of ${func}`);
+  }
 
   console.log(`\npatched: ${patched.join(", ")}`);
   console.log(`logged ${ours.length} operations`);

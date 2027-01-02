@@ -1,6 +1,7 @@
-import { AsyncResource } from "node:async_hooks";
+import { AsyncLocalStorage, AsyncResource } from "node:async_hooks";
 import type { Readable } from "node:stream";
 import { logger } from "firebase-functions/logger";
+import type { App, H3Event } from "h3";
 import { withoutTypedText } from "../../shared/sentry";
 
 // Firestore access used to be logged by hand, from the two helpers in
@@ -43,6 +44,8 @@ interface OpLog {
   /** Which SDK entry point ran - "query.get", "doc.get", "batch.commit", ... */
   func: string;
   kind: Kind;
+  /** "koryta-pl", or "agent-tasks" (`OPS_DATABASE`). */
+  database?: string;
   collection: string;
   /** Documents the operation handed back (read) or wrote. */
   size: number;
@@ -95,12 +98,19 @@ function filterFields(
   return out;
 }
 
+/** The database a query, a document reference or a batch belongs to. */
+function databaseOf(owner: unknown) {
+  return (owner as { _firestore?: { databaseId?: string } } | undefined)
+    ?._firestore?.databaseId;
+}
+
 /** Field names and bounds, so a route's queries can be told apart. No values. */
 function describeQuery(query: unknown) {
   const options = ((query as { _queryOptions?: QueryOptions } | undefined)
     ?._queryOptions ?? {}) as QueryOptions;
   const fields = Array.from(new Set(filterFields(options.filters)));
   return {
+    database: databaseOf(query),
     collection: options.collectionId ?? "unknown",
     collectionGroup: options.allDescendants || undefined,
     args: fields.join(",") || undefined,
@@ -145,6 +155,42 @@ function getEventSafe() {
   }
 }
 
+/** The request that came in, where `useEvent` has the innermost one: a page
+ * being drawn asks /api in process, and its reads would name only that. */
+interface OuterRequest {
+  /** Its address without the query: of the page, or of the route where the
+   * browser asked the API itself. With the time it finds the request in App
+   * Hosting's log. */
+  page: string;
+  /** Whether it brought a sign-in token, good or not. Never whose. Browsers
+   * send it to the API alone, so no page is drawn with one. */
+  signedIn: boolean;
+}
+
+const outerRequest = new AsyncLocalStorage<OuterRequest>();
+
+/** Has every line name the request that came in. Call it once, on the app that
+ * answers them. */
+export function keepOuterRequest(h3App: App) {
+  const { handler, options } = h3App;
+  const { onError } = options;
+  const within = <T>({ node: { req }, path }: H3Event, answer: () => T) => {
+    if (outerRequest.getStore()) return answer();
+    return outerRequest.run(
+      {
+        // h3 takes an encoded question mark for one.
+        page: (req.originalUrl || path).split(/\?|%3F/i, 1)[0]!,
+        signedIn: !!req.headers.authorization?.startsWith("Bearer "),
+      },
+      answer,
+    );
+  };
+  h3App.handler = (event) => within(event, () => handler(event));
+  // Called once the handler is done, and the error page is drawn from there.
+  options.onError = (error, event) =>
+    within(event, () => onError?.(error, event));
+}
+
 function emit(entry: OpLog) {
   try {
     const event = getEventSafe();
@@ -154,7 +200,7 @@ function emit(entry: OpLog) {
       : entry.collection;
     logger.info(
       `[${label}][${entry.func}(${where})] ${entry.size} docs, triggered by: ${event?.path ?? "unknown path"}`,
-      { ...entry, ...event },
+      { ...entry, ...event, ...outerRequest.getStore() },
     );
   } catch {
     // Never let accounting break the request it is accounting for.
@@ -201,8 +247,9 @@ function countByCollection(refs: DocRefLike[]): Map<string, number> {
 
 /**
  * Patches the Firestore SDK so every read and write is logged with the route
- * that caused it. Safe to call more than once. Returns the names of the
- * methods it took over, so the caller can see the patch land - or not.
+ * that caused it, and after `keepOuterRequest` with the page. Safe to call more
+ * than once. Returns the names of the methods it took over, so the caller can
+ * see the patch land - or not.
  */
 export function instrumentFirestore(db: FirebaseFirestore.Firestore): string[] {
   const globals = globalThis as { [INSTRUMENTED]?: boolean };
@@ -347,6 +394,7 @@ export function instrumentFirestore(db: FirebaseFirestore.Firestore): string[] {
                 {
                   func: refs.length === 1 ? "doc.get" : "getAll",
                   kind: "read",
+                  database: databaseOf(refs[0]),
                   durationMs: elapsed(),
                 },
                 countByCollection(refs),
@@ -406,7 +454,12 @@ export function instrumentFirestore(db: FirebaseFirestore.Firestore): string[] {
           return (original.apply(this, args) as Promise<unknown>).then(
             (result) => {
               emitByCollection(
-                { func: "batch.commit", kind: "write", durationMs: elapsed() },
+                {
+                  func: "batch.commit",
+                  kind: "write",
+                  database: databaseOf(this),
+                  durationMs: elapsed(),
+                },
                 counts,
               );
               return result;
@@ -445,7 +498,7 @@ function instrumentTransaction(
             billed: billedReads(size),
             durationMs: elapsed(),
             ...(doc
-              ? { collection: doc.parent.id }
+              ? { database: databaseOf(doc), collection: doc.parent.id }
               : describeQuery(
                   (refOrQuery as { query?: unknown }).query ?? refOrQuery,
                 )),
@@ -465,7 +518,12 @@ function instrumentTransaction(
         return (original.apply(this, args) as Promise<unknown>).then(
           (snapshots) => {
             emitByCollection(
-              { func: "tx.getAll", kind: "read", durationMs: elapsed() },
+              {
+                func: "tx.getAll",
+                kind: "read",
+                database: databaseOf(refs[0]),
+                durationMs: elapsed(),
+              },
               countByCollection(refs),
             );
             return snapshots;
