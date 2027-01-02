@@ -6,7 +6,8 @@ and their decisions are PDFs, a third of them scans; Bielsko-Biała and Kraków
 post Word files and RTF too. What `scrapers.kbw` reads from all of them is
 text, so that is what `downloaded/` keeps: a page's headings, tables and
 links, a document's text, read by OCR where the PDF has no text layer. Each
-host is asked once every `PAUSE` seconds whatever thread asks.
+host is asked once every `PAUSE` seconds whatever thread asks, and for nothing
+more in the run once it has stopped answering.
 
 OCR is the slow part: 7 seconds a scan on a desktop, about twice that on the
 night's machine, whose uploads have to begin by 06:30. A run reads at most
@@ -38,10 +39,16 @@ OCR_PAGES = 3
 _TRIES = 3
 #: Seconds to connect, and to wait for an answer once connected.
 _TIMEOUT = (10, 60)
+#: How many urls in a row a host may leave unanswered. Each costs half a minute
+#: or more, and one Dziennik Urzędowy has 165 decisions: a host the night's
+#: machine cannot reach would hold the whole night up.
+SILENT_AFTER = 3
 
 _guard = threading.Lock()
 _host_locks: dict[str, threading.Lock] = defaultdict(threading.Lock)
 _last_asked: dict[str, float] = {}
+#: The urls in a row left unanswered, by scheme and host.
+_silent: dict[str, int] = defaultdict(int)
 _ocr_lock = threading.Lock()
 _ocr_done = 0
 _engine = None
@@ -49,6 +56,10 @@ _engine = None
 
 class Deferred(Exception):
     """A scan left for a later run's OCR; its bytes are kept raw meanwhile."""
+
+
+class Silent(requests.ConnectionError):
+    """A host that has stopped answering; what it has waits for a later run."""
 
 
 @cache
@@ -83,6 +94,21 @@ def _get(url: str) -> bytes:
     return b""
 
 
+def _ask(url: str) -> bytes:
+    """`_get`, for as long as the host answers over the url's scheme."""
+    scheme, host, *_ = urllib.parse.urlparse(url)
+    door = f"{scheme}://{host}"
+    if _silent[door] >= SILENT_AFTER:
+        raise Silent(f"{door} has stopped answering")
+    try:
+        body = _get(url)
+    except (requests.ConnectionError, requests.Timeout):
+        _silent[door] += 1
+        raise
+    _silent[door] = 0
+    return body
+
+
 def fetch(url: str) -> bytes:
     """The body at `url`, `PAUSE` after the last request to its host; b"" for
     a page the host says is gone.
@@ -100,12 +126,12 @@ def fetch(url: str) -> bytes:
         try:
             if url.startswith("http://"):
                 try:
-                    secure = _get("https://" + url[len("http://") :])
+                    secure = _ask("https://" + url[len("http://") :])
                     if secure:
                         return secure
                 except requests.RequestException:
                     pass
-            return _get(url)
+            return _ask(url)
         finally:
             _last_asked[host] = time.monotonic()
 
