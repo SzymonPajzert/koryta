@@ -5,6 +5,7 @@ import pytest
 import regex as re
 
 from analysis.people import PeopleEnriched
+from analysis.people_wiki_merged import PeopleWikiMerged
 from conductor import setup_context
 from entities.company import KRS
 from koryta import Pipeline
@@ -24,6 +25,14 @@ def df_matched(df_all):
 def df_all(ctx):
     p: PeopleEnriched = Pipeline.create(PeopleEnriched)
     return p.read_or_process(ctx)
+
+
+@pytest.fixture(scope="module")
+def born_by_article(ctx):
+    """The day of birth each Wikipedia article gives, by its address."""
+    articles = Pipeline.create(PeopleWikiMerged).read_or_process(ctx)
+    dated = articles[articles["birth_date"].notna()]
+    return dict(zip(dated["source"], dated["birth_date"].astype(str)))
 
 
 @pytest.fixture(scope="module")
@@ -81,13 +90,7 @@ IGNORE_FAILURES: list[str] = [
     "Agnieszka Pieńkowska-Opora",
     "Agnieszka Winnik-Kalemba",
     "Aleksander Michał Tarkowski",
-    # Andrzej Jancenty Grabowski to KRS, born the day his article gives.
-    "Andrzej Jacenty Grabowski",
     "Andrzej Radziwinowicz",
-    # Andrzej Piotr Szaciłło to KRS, Andrzej Ryszard to his article - his all the
-    # same: born 1955-01-30 by both, on Mazowiecka Wspólnota Samorządowa's board
-    # in 2005-2013, which the article says he led in Otwock.
-    "Andrzej Ryszard Szaciłło",
     "Andrzej Styn",
     "Aneta Maria Ćwiklińska",
     "Anna Halicka",
@@ -101,12 +104,6 @@ IGNORE_FAILURES: list[str] = [
     "Borys borówka",
     "Cezary Cieślukowski",
     "Cezary Jurkiewicz",
-    # Cezary Piotr Siess to KRS, Cezary Tadeusz to his article - his all the
-    # same: born the same day, on Gdańska Szkoła Floretu's supervisory board in
-    # 2014-2020, and his article is a sportsman's, with medals.
-    "Cezary Tadeusz Siess",
-    # Czesław Apoliniary Hurynowicz to KRS, born the day his article gives.
-    "Czesław Apolinary Hurynowicz",
     "Dorota Arciszewska-Mielewczyk",
     "Dorota Płotka",
     "Emil Rojek",
@@ -119,16 +116,10 @@ IGNORE_FAILURES: list[str] = [
     "Grzegorz Michał Pastuszko",
     "Hubert Cichocki",
     "Izabela Kucińska-Świgost",
-    # Jacek Janusz Strojny to KRS and PKW, Jacek Artur to his article - his all
-    # the same: born the same day, on Ciepłownia Łańcut's supervisory board in
-    # 2010-2020 by both KRS and the article.
-    "Jacek Artur Strojny",
     "Jacek Krawiec",
     "Jacek Skórski",
     "Jakub Szurski",
     "Jan Szewczak",
-    # Jerzy Marian Nowak to KRS, born the day his article gives.
-    "Jerzy Maria Nowak",
     # Józef Jan Malec (rejestr.io 2246272), as the register misspells him. Since
     # 2026-10-24 his rows come from odpisy, which drop his middle name.
     "Józedf Jan Malec",
@@ -141,8 +132,6 @@ IGNORE_FAILURES: list[str] = [
     "Krzysztof Janicki",
     "Krzysztof Lodziński",
     "Krzysztof Pałka",
-    # Krzysztof Karol Toeplitz to KRS, born the day his article gives.
-    "Krzysztof Teodor Toeplitz",
     "Maciej Żołtkiewicz",
     "Magdalena Derlatka-Miodowska",
     "Marcin Zamaro",
@@ -153,8 +142,6 @@ IGNORE_FAILURES: list[str] = [
     "Małgorzata Zarychta-Surówka",
     "Michał Szymczyk",
     "Mirosław Glaz",
-    # Nikolai Iwanow to KRS, born the day his article gives.
-    "Nikołaj Iwanow (historyk)",
     "Oliwier Kubicki",
     "Piotr Breś",
     "Piotr Niewiadomski",
@@ -171,8 +158,6 @@ IGNORE_FAILURES: list[str] = [
     "Stafan Wilkanowicz",
     "Waldemar Hudomięcki",
     "Waldemar Miśko",
-    # Włodzimierz Pawlik in KRS, born the day his article gives.
-    "Włodek Pawlik",
     "Wojciech Grochowski",
     "Wojciech Ćwikliński",
     "Łukasz Porażyński",
@@ -277,7 +262,16 @@ def no_diff_sets(a, b):
     return " ".join(disjoint_words)
 
 
-def test_second_names_match(df_all):
+def article_words(row, krs_words, born_by_article):
+    """The words of the article's name, or none where it is matched to the day
+    of birth: such an article may write another middle name than the register
+    (`wiki_candidates` in analysis/people.py)."""
+    words = get_words(row["wiki_name"])
+    same_day = born_by_article.get(row["wiki_url"]) == row["birth_date"]
+    return set() if same_day and no_diff_sets(krs_words, words) else words
+
+
+def test_second_names_match(df_all, born_by_article):
     # Split each row and each _name column into single words.
     # Make sure that each lowercase word matches the words
     # in other columns, e.g. second names match
@@ -301,7 +295,7 @@ def test_second_names_match(df_all):
 
             krs_words = get_words(row["krs_name"])
             pkw_words = get_words(row["pkw_name"])
-            wiki_words = get_words(row["wiki_name"])
+            wiki_words = article_words(row, krs_words, born_by_article)
 
             if no_diff_sets(krs_words, pkw_words) != "":
                 failures.append(f"KRS/PKW diff: {row['krs_name']} {row['pkw_name']}")
