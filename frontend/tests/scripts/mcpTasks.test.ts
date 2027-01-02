@@ -955,6 +955,26 @@ describe("restTaskStore", () => {
     });
   });
 
+  it("reads the tasks of one kind alone when that is all it is asked", async () => {
+    const { fetch, calls } = transactionFetch(() => ({ body: {} }));
+    const tasks = store(fetch);
+    await tasks.transaction(() => {}, "merge");
+    await tasks.transaction(() => {});
+    const queries = calls.filter((c) => c.url.endsWith(":runQuery"));
+    const where = {
+      fieldFilter: {
+        field: { fieldPath: "kind" },
+        op: "EQUAL",
+        value: { stringValue: "merge" },
+      },
+    };
+    const from = [{ collectionId: "tasks" }];
+    expect(queries.map((c) => c.body)).toEqual([
+      { structuredQuery: { from, where }, transaction: "tx1" },
+      { structuredQuery: { from }, transaction: "tx1" },
+    ]);
+  });
+
   it("runs the work again when the commit loses to another writer", async () => {
     let commits = 0;
     const { fetch } = transactionFetch(() =>

@@ -36,6 +36,7 @@ import {
   TASKS_COLLECTION,
   taskFromData,
   type Task,
+  type TaskKind,
 } from "../../shared/tasks";
 import {
   decodeFields,
@@ -71,12 +72,13 @@ export type TaskStore = {
   list(): Promise<Task[]>;
   /** Writes a new task on its own; false when the id is taken. */
   create(task: Task): Promise<boolean>;
-  /** Runs `work` on the whole list and makes the writes it queues, all or
-   * none. When another writer got in first the transaction is aborted and
-   * `work` runs again on a fresh read - so it may run more than once, and
-   * must not do anything but read and queue. */
+  /** Runs `work` on the whole list, or the tasks of one `kind`, and makes the
+   * writes it queues, all or none. When another writer got in first the
+   * transaction is aborted and `work` runs again on a fresh read - so it may
+   * run more than once, and must not do anything but read and queue. */
   transaction<T>(
     work: (tasks: Task[], writes: TaskWrites) => T | Promise<T>,
+    kind?: TaskKind,
   ): Promise<T>;
   /** The same for a new task: the list is a copy with what changed since,
    * read in the transaction. `work` may only create, as a task of the copy may
@@ -512,10 +514,11 @@ export function restTaskStore(options: TaskStoreOptions): TaskStore {
       return true;
     },
 
-    transaction: (work) =>
-      transact(async (transaction, writes) =>
-        work(await listAll(transaction), writes),
-      ),
+    transaction: (work, kind) =>
+      transact(async (transaction, writes) => {
+        const where = kind && condition("kind", "EQUAL", { stringValue: kind });
+        return work(await listAll(transaction, where), writes);
+      }),
 
     async transactionToAdd(work) {
       const { readTime, tasks } = await latest();
