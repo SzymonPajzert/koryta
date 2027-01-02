@@ -23,7 +23,8 @@ import { withoutTypedText } from "../../shared/sentry";
 //                             and reach none of the above
 //   WriteBatch._commit        every write there is: batch.commit(), the
 //                             doc.set/update/delete/create helpers (each
-//                             builds a one-op batch) and Transaction.commit()
+//                             builds a one-op batch), Transaction.commit() and
+//                             each batch a BulkWriter sends
 //
 // Every prototype is reached through a live Firestore instance rather than
 // through the classes firebase-admin exports. The exports are re-exported
@@ -31,8 +32,8 @@ import { withoutTypedText } from "../../shared/sentry";
 // ESM shim hands back undefined for each one - which would leave the patch
 // silently doing nothing, the exact failure this code exists to end.
 //
-// Not covered: BulkWriter, which /api/stats/computeNodes writes with, and
-// listDocuments/listCollections, which nothing on the server uses.
+// Not covered: onSnapshot, listDocuments and listCollections, which nothing on
+// the server uses.
 //
 // scripts/check-firestore-logging.ts exercises all of it against the emulator.
 

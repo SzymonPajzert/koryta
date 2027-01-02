@@ -61,6 +61,7 @@ const database = (databaseId: string) =>
     ) => Object.assign(Readable.from(sends(method, asked)), { end() {} }),
     request: async (_method: string, { writes }: { writes: object[] }) => ({
       writeResults: writes.map(() => ({ updateTime: at })),
+      status: writes.map(() => ({ code: 0 })),
       commitTime: at,
     }),
   });
@@ -178,6 +179,22 @@ describe("firestoreLogging", () => {
 
     expect(await logged()).toEqual([
       expect.objectContaining({ size: 3, billed: 13 }),
+    ]);
+  });
+
+  it("logs what a BulkWriter wrote", async () => {
+    const writer = db.bulkWriter();
+    void writer.set(db.collection("nodes").doc("a"), { type: "person" });
+    void writer.delete(db.collection("nodes").doc("b"));
+    await writer.close();
+
+    expect(await logged()).toEqual([
+      expect.objectContaining({
+        func: "batch.commit",
+        kind: "write",
+        collection: "nodes",
+        size: 2,
+      }),
     ]);
   });
 

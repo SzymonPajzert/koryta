@@ -78,6 +78,10 @@ async function exercise() {
   });
 
   await doc("d").delete();
+
+  const writer = db.bulkWriter();
+  for (const id of ["e", "f"]) void writer.set(doc(id), { type: "region" });
+  await writer.close();
 }
 
 /** What each call above should have produced. */
@@ -110,6 +114,7 @@ const expected: [string, (e: Entry) => boolean][] = [
   ["a transactional doc read", (e) => e.func === "tx.doc.get"],
   ["a transactional getAll", (e) => e.func === "tx.getAll" && e.size === 2],
   ["a transactional query", (e) => e.func === "tx.query.get"],
+  ["a BulkWriter's batch", (e) => e.func === "batch.commit" && e.size === 2],
 ];
 
 async function main() {
