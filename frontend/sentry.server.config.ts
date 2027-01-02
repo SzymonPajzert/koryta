@@ -98,11 +98,22 @@ const client = Sentry.init({
 
   tracesSampleRate,
 
-  // The SDK would send up to 10 kB of every request's body: reports, searches,
-  // crops of named people's birth dates in their own hand.
   integrations: [
-    Sentry.httpIntegration({ maxIncomingRequestBodySize: "none" }),
+    Sentry.httpIntegration({
+      // The SDK would send up to 10 kB of every request's body: reports,
+      // searches, crops of named people's birth dates in their own hand.
+      maxIncomingRequestBodySize: "none",
+      // Off together with `sendClientReports`, see there.
+      trackIncomingRequestsAsSessions: false,
+    }),
   ],
+
+  // On Cloud Run the SDK flushes after every request, and with either of these
+  // on each flush opens a connection to report that there was a request: most
+  // of what the servers sent out in December 2026. Errors, logs and sampled
+  // traces go as before. What is lost is the server's crash-free rate, which
+  // counted robots, and the SDK's count of what it could not send.
+  sendClientReports: false,
 
   // Enable logs to be sent to Sentry
   enableLogs: true,

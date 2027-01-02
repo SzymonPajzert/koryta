@@ -30,7 +30,7 @@ import {
 import { feedbackGet, feedbackQueue } from "./feedback";
 import { connect } from "./firestore-reader";
 import { jobsStatus } from "./jobs";
-import { opsConnection, restJobReports, restTaskStore } from "./ops-store";
+import { connectTasks, opsConnection, restJobReports } from "./ops-store";
 import { articlesSearch } from "./press";
 import {
   agentActor,
@@ -43,7 +43,7 @@ import {
 
 const db = connect();
 const ops = opsConnection();
-const tasks = restTaskStore(ops);
+const tasks = connectTasks(process.env, ops);
 const jobReports = restJobReports(ops);
 const actor = agentActor();
 const server = new McpServer({ name: "koryta", version: "1.3.0" });

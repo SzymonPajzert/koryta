@@ -1,8 +1,12 @@
 <script setup lang="ts">
 import { computed, ref, watch } from "vue";
-import powiatyPaths from "@/assets/poland_powiaty.json";
-import wojewodztwaPaths from "@/assets/poland_voivodeships.json";
 import type { Powiat } from "@/composables/entity/regions";
+import {
+  OUTLINE_SCRIPT,
+  POWIAT_CODES,
+  powiatOutline,
+  WOJEWODZTWA_OUTLINE,
+} from "~/utils/polandOutline";
 import { authFetch } from "@/composables/auth";
 import { trackGoal } from "~/composables/analytics";
 import { choropleth } from "~/utils/chartTheme";
@@ -25,6 +29,8 @@ const props = defineProps<{
    * click and the card's close button both unpick it. */
   picked?: Powiat | null;
 }>();
+
+useHead({ script: [OUTLINE_SCRIPT] });
 
 const hovered = ref<Powiat | null>(null);
 
@@ -62,17 +68,13 @@ const groupData = computed(() => {
 });
 
 const powiaty = computed(() =>
-  powiatyPaths.map((p) => {
-    const paddedTeryt = p.teryt.padStart(4, "0");
-    const group =
-      groupData.value["teryt" + paddedTeryt] ||
-      groupData.value[p.teryt] ||
-      groupData.value[paddedTeryt];
+  POWIAT_CODES.map((teryt) => {
+    const group = groupData.value["teryt" + teryt] || groupData.value[teryt];
     return {
-      ...p,
-      id: p.teryt,
+      teryt,
+      id: teryt,
       people: group?.people || 0,
-      name: group?.name || `Powiat ${paddedTeryt}`,
+      name: group?.name || `Powiat ${teryt}`,
       row: { people: group?.people || 0, parties: group?.parties },
     };
   }),
@@ -99,9 +101,9 @@ const leaders = computed(() => {
 const outlines = computed(() => {
   const drawn = [];
   if (props.picked)
-    drawn.push({ key: "map-picked", d: props.picked.d, width: 2.5 });
+    drawn.push({ key: "map-picked", teryt: props.picked.teryt, width: 2.5 });
   if (hovered.value && hovered.value.teryt !== props.picked?.teryt)
-    drawn.push({ key: "map-hover", d: hovered.value.d, width: 1.5 });
+    drawn.push({ key: "map-hover", teryt: hovered.value.teryt, width: 1.5 });
   return drawn;
 });
 
@@ -195,34 +197,26 @@ const click = (region: Powiat) => {
       class="w-full h-auto max-w-[800px] mx-auto"
       @mouseleave="hover(null)"
     >
-      <g>
-        <path
+      <g :stroke="choropleth.district" stroke-width="0.75">
+        <use
           v-for="item in powiaty"
           :key="item.teryt"
-          :d="item.d"
+          :href="powiatOutline(item.teryt)"
           :fill="fill(item)"
-          :stroke="choropleth.district"
-          stroke-width="0.75"
-          vector-effect="non-scaling-stroke"
           class="cursor-pointer"
           @mouseenter="hover(item)"
           @click="click(item)"
         >
           <title>{{ title(item) }}</title>
-        </path>
+        </use>
       </g>
-      <!-- Województwa Outlines -->
-      <g class="pointer-events-none">
-        <path
-          v-for="(item, index) in wojewodztwaPaths"
-          :key="'woj-' + (item.teryt || index)"
-          :d="item.d"
-          fill="none"
-          :stroke="choropleth.voivodeship"
-          stroke-width="1.25"
-          vector-effect="non-scaling-stroke"
-        />
-      </g>
+      <use
+        :href="WOJEWODZTWA_OUTLINE"
+        fill="none"
+        :stroke="choropleth.voivodeship"
+        stroke-width="1.25"
+        class="pointer-events-none"
+      />
       <!-- The picked powiat and the one under the pointer, outlined on top
            of their neighbours: dark ink on a white halo, which reads on PiS's
            navy as on the palest step. The fill stays: a grey fill would hide
@@ -233,21 +227,19 @@ const click = (region: Powiat) => {
         class="pointer-events-none"
         :data-testid="outline.key"
       >
-        <path
-          :d="outline.d"
+        <use
+          :href="powiatOutline(outline.teryt)"
           fill="none"
           :stroke="choropleth.district"
           :stroke-width="outline.width + 2"
           stroke-linejoin="round"
-          vector-effect="non-scaling-stroke"
         />
-        <path
-          :d="outline.d"
+        <use
+          :href="powiatOutline(outline.teryt)"
           fill="none"
           :stroke="choropleth.hover"
           :stroke-width="outline.width"
           stroke-linejoin="round"
-          vector-effect="non-scaling-stroke"
         />
       </g>
     </svg>

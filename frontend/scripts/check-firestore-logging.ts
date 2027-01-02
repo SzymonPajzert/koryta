@@ -23,6 +23,7 @@ const patched = instrumentFirestore(db);
 interface Entry {
   func: string;
   kind: string;
+  database?: string;
   collection: string;
   size: number;
   billed: number;
@@ -61,6 +62,7 @@ async function exercise() {
   await db.collection(collection).add({ type: "person" });
 
   await db.collection(collection).where("type", "==", "person").get();
+  await db.collection(collection).where("type", "==", "nobody").get();
   await db.collection(collection).orderBy("type").offset(2).limit(1).get();
   for await (const read of db.collection(collection).stream()) void read;
   await doc("a").get();
@@ -76,6 +78,10 @@ async function exercise() {
   });
 
   await doc("d").delete();
+
+  const writer = db.bulkWriter();
+  for (const id of ["e", "f"]) void writer.set(doc(id), { type: "region" });
+  await writer.close();
 }
 
 /** What each call above should have produced. */
@@ -86,6 +92,10 @@ const expected: [string, (e: Entry) => boolean][] = [
     (e) => e.func === "batch.commit" && e.size === 1,
   ],
   ["a filtered query", (e) => e.func === "query.get" && e.size === 4],
+  [
+    "a query that found nothing, billed for one read",
+    (e) => e.func === "query.get" && e.size === 0 && e.billed === 1,
+  ],
   [
     "an offset query billed for the documents it skipped",
     (e) => e.func === "query.get" && e.size === 1 && e.billed === 3,
@@ -104,6 +114,7 @@ const expected: [string, (e: Entry) => boolean][] = [
   ["a transactional doc read", (e) => e.func === "tx.doc.get"],
   ["a transactional getAll", (e) => e.func === "tx.getAll" && e.size === 2],
   ["a transactional query", (e) => e.func === "tx.query.get"],
+  ["a BulkWriter's batch", (e) => e.func === "batch.commit" && e.size === 2],
 ];
 
 async function main() {
@@ -113,6 +124,10 @@ async function main() {
   const missing = expected
     .filter(([, matches]) => !ours.some(matches))
     .map(([what]) => what);
+  const nameless = ours.filter((e) => e.database !== "koryta-pl");
+  for (const func of new Set(nameless.map((e) => e.func))) {
+    missing.push(`the database of ${func}`);
+  }
 
   console.log(`\npatched: ${patched.join(", ")}`);
   console.log(`logged ${ours.length} operations`);

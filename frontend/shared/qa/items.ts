@@ -42,6 +42,7 @@ export { default as brak_polaczenia_w_panelu_admina } from "./items/brak-polacze
 export { default as brak_powiazan_bez_naglowka } from "./items/brak-powiazan-bez-naglowka";
 export { default as brakujaca_strona_zwraca_404 } from "./items/brakujaca-strona-zwraca-404";
 export { default as cite_existing_relation } from "./items/cite-existing-relation";
+export { default as co_nowego_bez_nieplatnych_stanowisk } from "./items/co-nowego-bez-nieplatnych-stanowisk";
 export { default as co_nowego_sprobuj_ponownie } from "./items/co-nowego-sprobuj-ponownie";
 export { default as czekaja_na_odpowiedz } from "./items/czekaja-na-odpowiedz";
 export { default as drawer_admin_revisions_link } from "./items/drawer-admin-revisions-link";

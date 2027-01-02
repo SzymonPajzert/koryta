@@ -866,6 +866,17 @@ def test_a_recount_reads_nothing_from_stdin(monkeypatch, runs):
     assert runs == []
 
 
+def test_a_recount_prints_what_the_site_answers(runs, capsys):
+    # How many pages it wrote, for whoever reads the night's log.
+    answer = Response(200, {"writtenNodes": 5063, "unchangedNodes": 48762})
+    session = Session()
+    session.by_path[f"{ENDPOINT}/api/stats/computeNodes"] = [answer]
+
+    submit("computeNodes", [{}], session)
+
+    assert f"OK {answer.text}" in capsys.readouterr().err
+
+
 def run_main(monkeypatch, argv: list[str], rows: list[dict]) -> None:
     monkeypatch.setattr(sys, "argv", ["koryta_uploader", *argv])
     lines = "".join(json.dumps(row) + "\n" for row in rows)

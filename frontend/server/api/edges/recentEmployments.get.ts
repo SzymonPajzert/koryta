@@ -3,7 +3,7 @@ import { getApp } from "firebase-admin/app";
 import { editorFreshCachedEventHandler } from "~~/server/utils/handlers";
 import { fetchEdgeEndpointNodes } from "~~/server/utils/edgeNodes";
 import { asArray, pageIsPublic } from "~~/shared/model";
-import { displayRole } from "~~/shared/companyBodies";
+import { displayRole, postIsPaid, unpaidSeats } from "~~/shared/companyBodies";
 import type { Company, Edge, Person } from "~~/shared/model";
 import type { H3Event } from "h3";
 import { z } from "zod";
@@ -159,6 +159,9 @@ async function recentEmployments(event: H3Event): Promise<RecentEmployments> {
       // mislabelled, and the card has nowhere to send a click.
       if (person?.type !== "person" || company?.type !== "place") continue;
       if (!pageIsPublic(person) || !pageIsPublic(company)) continue;
+      // Only a paid post is a job taken up (decision on 2027-01-02), as in the
+      // years of service the site counts.
+      if (!postIsPaid(edge.name, unpaidSeats(company as Company))) continue;
 
       const categories = asArray<string>((company as Company).categories);
 

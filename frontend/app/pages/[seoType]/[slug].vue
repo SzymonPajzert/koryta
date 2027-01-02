@@ -10,7 +10,13 @@
        over from - is about a place, and none of them means anything on a
        person's page. -->
   <PlaceDetailView v-else-if="type === 'place'" :key="id" :node-id="id" />
-  <EntityDetailView v-else :key="id" :node="id" :type="type" />
+  <EntityDetailView
+    v-else
+    :key="id"
+    :node="id"
+    :type="type"
+    :asked="answered"
+  />
 </template>
 
 <script setup lang="ts">
@@ -25,7 +31,7 @@ import {
 } from "~~/shared/slugs";
 import { nodeUrlLocation, redirectToNodeUrl } from "~/composables/slugRedirect";
 import type { NodeType, Node } from "~~/shared/model";
-import { authFetch } from "@/composables/auth";
+import { usePageNode } from "~/composables/pageNode";
 
 definePageMeta({
   validate: (route) => {
@@ -41,7 +47,9 @@ const type = slugPrefixToNodeType(route.params.seoType as SeoType) as NodeType;
 let tableUrl: string | undefined;
 
 // Self-healing check
-const { data, status } = await authFetch<{ node: Node }>(`/api/nodes/${id}`);
+const { data, status, error } = await usePageNode<Node>(id);
+/** Found, or not there. A look-up that failed is the view's to try again. */
+const answered = status.value === "success" || error.value?.statusCode === 404;
 
 if (status.value === "success" && data.value?.node?.name) {
   const expectedUrl = generateNodeUrl(data.value.node);

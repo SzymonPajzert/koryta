@@ -219,7 +219,8 @@ export function withCheck(
   ).task;
 }
 
-/** Runs the check over the list as it is when written, in one transaction. */
+/** Runs the check over the merges as they are when written, in one
+ * transaction. */
 export async function runMergeCheck(
   store: TaskStore,
   checkOne: (branch: string) => BranchCheck,
@@ -235,7 +236,7 @@ export async function runMergeCheck(
       writes.replace(withCheck(byId.get(outcome.id)!, outcome, now));
     }
     return outcomes;
-  });
+  }, "merge");
 }
 
 async function main() {

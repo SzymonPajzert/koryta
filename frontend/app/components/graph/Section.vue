@@ -23,6 +23,7 @@
       :focus-node-id="focusNodeId"
       :max-depth="maxDepth"
       :source="source"
+      :layout="layout"
       :height="height"
       @settled="onSettled"
     />
@@ -49,11 +50,13 @@
 <script setup lang="ts">
 import { mdiGraphOutline } from "@mdi/js";
 import { useDisplay } from "vuetify";
+import type { GraphLayout } from "~~/shared/graph/util";
 
 const {
   focusNodeId,
   maxDepth = 1,
   source = undefined,
+  layout = undefined,
   height = 520,
   onRequest = false,
 } = defineProps<{
@@ -61,6 +64,8 @@ const {
   focusNodeId: string;
   maxDepth?: number;
   source?: string;
+  /** See `GraphOptions.layout`. */
+  layout?: GraphLayout;
   height?: number;
   /** The graph waits for the button on every screen, for one too large to draw
    * for a reader who may not look at it. */

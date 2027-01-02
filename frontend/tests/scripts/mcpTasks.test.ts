@@ -100,21 +100,24 @@ function memoryStore(initial: Task[] = []) {
         return work(all(), writes);
       }, true);
     },
+    transactionToAdd: (work) => store.transaction(work),
     transactionByIds(work) {
       transactions.byIds++;
-      return transact(
-        async (seen, writes) =>
-          work(
-            async (ids) =>
-              ids.flatMap((id) => {
-                const d = docs.get(id);
-                seen.set(id, d?.version);
-                return d ? [structuredClone(d.task)] : [];
-              }),
-            writes,
-          ),
-        false,
-      );
+      return transact(async (seen, writes) => {
+        const read = async (ids: readonly string[]) =>
+          ids.flatMap((id) => {
+            const d = docs.get(id);
+            seen.set(id, d?.version);
+            return d ? [structuredClone(d.task)] : [];
+          });
+        const waitingOn = (ids: readonly string[]) =>
+          read(
+            all()
+              .filter((t) => t.dependsOn.some((dep) => ids.includes(dep)))
+              .map((t) => t.id),
+          );
+        return work(read, writes, waitingOn);
+      }, false);
     },
   };
   return {
@@ -336,7 +339,44 @@ describe("taskUpdate", () => {
         now,
       ),
     ).rejects.toThrow(/a → b → a/);
-    expect(transactions).toEqual({ wholeList: 1, byIds: 0 });
+    expect(transactions).toEqual({ wholeList: 0, byIds: 1 });
+  });
+
+  it("finds the loop through a dependency newer than the list", async () => {
+    const { store, docs, bump } = memoryStore([
+      task("a"),
+      task("b", { dependsOn: ["a"] }),
+      task("c"),
+      task("d"),
+    ]);
+    const listed = await store.list();
+    store.list = async () => listed;
+    bump("a", { dependsOn: ["d"] });
+    bump("d", { dependsOn: ["c"] });
+    await expect(
+      taskUpdate(
+        store,
+        { id: "c", patch: { addDependsOn: ["b"] } },
+        "agent",
+        now,
+      ),
+    ).rejects.toThrow(/c → b → a → d → c/);
+    expect(docs.get("c")!.task.dependsOn).toEqual([]);
+  });
+
+  it("waits on a task filed since the list was read", async () => {
+    const { store, docs, put } = memoryStore([task("a")]);
+    const listed = await store.list();
+    store.list = async () => listed;
+    put(task("new"));
+    const text = await taskUpdate(
+      store,
+      { id: "a", patch: { addDependsOn: ["new"] } },
+      "agent",
+      now,
+    );
+    expect(docs.get("a")!.task.dependsOn).toEqual(["new"]);
+    expect(text).toContain("- a · action/owner · Task a - waits on: new");
   });
 
   it("redoes the change on top of an edit that landed first", async () => {
@@ -669,6 +709,65 @@ describe("decisions and merges", () => {
     expect(docs.get("decide")!.task.status).toBe("done");
   });
 
+  const picked = {
+    kind: "decision",
+    status: "doing",
+    options,
+    picked: { key: "A", at: T0, by: "owner" },
+  } as const;
+  const closing = (store: TaskStore, id: string) =>
+    taskUpdate(store, { id, patch: { status: "done" } }, "agent", now);
+
+  it("closes a decision whose last two follow-ups close at once", async () => {
+    const { store, docs, interfereOnce, bump } = memoryStore([
+      task("decide", picked),
+      task("one", { dependsOn: ["decide"] }),
+      task("two", { dependsOn: ["decide"] }),
+    ]);
+    interfereOnce(() => bump("two", { status: "done" }));
+    expect(await closing(store, "one")).toContain("Closed with it");
+    expect(docs.get("decide")!.task.status).toBe("done");
+  });
+
+  it("keeps a decision open for a follow-up filed since the list was read", async () => {
+    const { store, docs, put } = memoryStore([
+      task("decide", picked),
+      task("one", { dependsOn: ["decide"] }),
+    ]);
+    const listed = await store.list();
+    store.list = async () => listed;
+    put(task("two", { dependsOn: ["decide"] }));
+    expect(await closing(store, "one")).not.toContain("Closed with it");
+    expect(docs.get("decide")!.task.status).toBe("doing");
+  });
+
+  it("closes no decision without reading all that waits on it", async () => {
+    const { store, docs } = memoryStore([
+      task("decide", picked),
+      task("one", { dependsOn: ["decide"] }),
+      // Waits on the first decision, and is what "three" waits on.
+      task("decide-next", { ...picked, dependsOn: ["decide"] }),
+      task("two", { dependsOn: ["decide", "decide-next"], status: "done" }),
+      task("three", { dependsOn: ["decide-next"] }),
+    ]);
+    expect(await closing(store, "one")).not.toContain("Closed with it");
+    expect(docs.get("decide-next")!.task.status).toBe("doing");
+  });
+
+  it("closes every decision that nothing open follows from, and no other", async () => {
+    const decisions = ["one", "two", "three"];
+    const { store, docs } = memoryStore([
+      ...decisions.map((id) => task(id, picked)),
+      task("all", { dependsOn: decisions }),
+      task("more", { dependsOn: ["two"] }),
+    ]);
+    await closing(store, "all");
+    const closed = decisions.filter(
+      (id) => docs.get(id)!.task.status === "done",
+    );
+    expect(closed).toEqual(["one", "three"]);
+  });
+
   it("closes a decision another writer finished with the next update", async () => {
     const { store, docs } = memoryStore([
       task("decide", {
@@ -856,6 +955,26 @@ describe("restTaskStore", () => {
     });
   });
 
+  it("reads the tasks of one kind alone when that is all it is asked", async () => {
+    const { fetch, calls } = transactionFetch(() => ({ body: {} }));
+    const tasks = store(fetch);
+    await tasks.transaction(() => {}, "merge");
+    await tasks.transaction(() => {});
+    const queries = calls.filter((c) => c.url.endsWith(":runQuery"));
+    const where = {
+      fieldFilter: {
+        field: { fieldPath: "kind" },
+        op: "EQUAL",
+        value: { stringValue: "merge" },
+      },
+    };
+    const from = [{ collectionId: "tasks" }];
+    expect(queries.map((c) => c.body)).toEqual([
+      { structuredQuery: { from, where }, transaction: "tx1" },
+      { structuredQuery: { from }, transaction: "tx1" },
+    ]);
+  });
+
   it("runs the work again when the commit loses to another writer", async () => {
     let commits = 0;
     const { fetch } = transactionFetch(() =>
@@ -937,7 +1056,7 @@ describe("restTaskStore", () => {
     await tasks.list();
     expect(calls).toHaveLength(2);
 
-    const every = fakeFetch(() => ({ body: [] }));
+    const every = fakeFetch(() => ({ body: [{ readTime: T0 }] }));
     const uncached = store(every.fetch, { ttl: 0, clock: () => clock });
     await uncached.list();
     await uncached.list();
@@ -954,16 +1073,6 @@ describe("restTaskStore", () => {
     expect(first).toEqual([task("a")]);
     expect(second).toEqual(first);
     expect(second).not.toBe(first);
-  });
-
-  it("keeps the list a transaction read, with what it wrote", async () => {
-    const { fetch, calls } = transactionFetch(() => ({ body: {} }));
-    const tasks = store(fetch);
-    await tasks.transaction((listed, writes) => {
-      writes.replace({ ...listed[0]!, title: "New" });
-    });
-    expect(await tasks.list()).toEqual([{ ...task("a"), title: "New" }]);
-    expect(kinds(calls)).toEqual(["beginTransaction", "runQuery", "commit"]);
   });
 
   it("reads tasks by id in a transaction and puts its writes in the copy", async () => {
@@ -1043,6 +1152,42 @@ describe("restTaskStore", () => {
       "beginTransaction",
       "batchGet",
       "commit",
+    ]);
+  });
+
+  it("reads what waits on any of a few tasks in the transaction", async () => {
+    const waiting = [
+      task("b", { dependsOn: ["a"] }),
+      task("d", { dependsOn: ["c"] }),
+    ];
+    const { fetch, calls } = fakeFetch((url) => ({
+      body: url.endsWith(":runQuery")
+        ? [{ document: stored(waiting.shift()!) }, {}]
+        : { transaction: "tx1" },
+    }));
+    const found = await store(fetch).transactionByIds(
+      async (_read, _writes, waitingOn) => {
+        expect(await waitingOn([])).toEqual([]);
+        return waitingOn(["a", "c"]);
+      },
+    );
+    expect(found.map((t) => t.id)).toEqual(["b", "d"]);
+    const query = (id: string) => ({
+      structuredQuery: {
+        from: [{ collectionId: "tasks" }],
+        where: {
+          fieldFilter: {
+            field: { fieldPath: "dependsOn" },
+            op: "ARRAY_CONTAINS",
+            value: { stringValue: id },
+          },
+        },
+      },
+      transaction: "tx1",
+    });
+    expect(calls.slice(1, 3).map((c) => c.body)).toEqual([
+      query("a"),
+      query("c"),
     ]);
   });
 

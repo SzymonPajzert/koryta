@@ -187,24 +187,31 @@ function stored(id: string, extra: Partial<Task> = {}): Task {
 
 function memoryStore(initial: Task[]) {
   const docs = new Map(initial.map((task) => [task.id, task]));
+  /** The tasks each transaction read. */
+  const reads: string[][] = [];
   const store: TaskStore = {
     source: "memory",
     list: async () => [...docs.values()],
     create: async () => false,
-    async transaction(work) {
+    async transaction(work, kind) {
       const queued: Task[] = [];
-      const result = await work([...docs.values()], {
+      const read = [...docs.values()].filter((t) => !kind || t.kind === kind);
+      reads.push(read.map((task) => task.id));
+      const result = await work(read, {
         create: (task) => queued.push(task),
         replace: (task) => queued.push(task),
       });
       for (const task of queued) docs.set(task.id, task);
       return result;
     },
+    transactionToAdd: async () => {
+      throw new Error("the check adds no task");
+    },
     transactionByIds: async () => {
       throw new Error("the check writes in one transaction");
     },
   };
-  return { store, docs };
+  return { store, docs, reads };
 }
 
 describe("runMergeCheck", () => {
@@ -251,8 +258,10 @@ describe("runMergeCheck", () => {
   });
 
   it("leaves closed tasks and other kinds alone", async () => {
-    const { store, docs } = memoryStore(tasks());
+    const { store, docs, reads } = memoryStore(tasks());
     await runMergeCheck(store, check, main, NOW);
+    expect(reads).toHaveLength(1);
+    expect(reads[0]).not.toContain("not-a-merge");
     expect(docs.get("closed-earlier")).toEqual(tasks()[4]);
     expect(docs.get("not-a-merge")).toEqual(tasks()[5]);
   });

@@ -35,7 +35,7 @@ import {
   type TaskSection,
   type TaskState,
 } from "../../shared/tasks";
-import { withWritten, type TaskStore } from "./ops-store";
+import { withWritten, type ReadTasks, type TaskStore } from "./ops-store";
 
 /** Who the history says made a change: an agent, and which session's
  * workspace it ran in - the workspace directory is named after the session,
@@ -371,7 +371,7 @@ export async function taskAdd(
   // In one transaction with the read, so two agents adding the same title at
   // once do not both take one id: the second is aborted, reads the list with
   // the first one's task on it and takes the next number.
-  return store.transaction((tasks, writes) => {
+  return store.transactionToAdd((tasks, writes) => {
     if (!force) {
       const similar = similarTasks(tasks, args);
       if (similar.length > 0) {
@@ -457,19 +457,79 @@ type Patch = z.output<typeof taskPatchSchema>;
 /** A task before and after a change, and the lines it added to the history. */
 type Change = { current: Task; task: Task; logged: TaskLogEntry[] };
 
-/** Changes a task, and says what that did to it and to what waits on it. */
+/** Changes a task, and says what that did to it and to what waits on it.
+ *
+ * Judged on what its transaction reads: the task, everything a new dependency
+ * leads to, and the decisions that may close with it. An edit to any of those
+ * that lands first aborts it, and it is judged again on what that edit left.
+ * The list is for the answer, and for knowing where to look. */
 export async function taskUpdate(
   store: TaskStore,
   input: z.input<typeof taskUpdateArgs>,
   by: TaskActor,
   now = () => new Date().toISOString(),
 ): Promise<string> {
-  const args = taskUpdateArgs.parse(input);
-  const id = taskIdFrom(args.id);
-  return (
-    (await updateAlone(store, id, args.patch, by, now)) ??
-    updateOnTheList(store, id, args.patch, by, now)
+  const { id: ref, patch } = taskUpdateArgs.parse(input);
+  const id = taskIdFrom(ref);
+  const listed = await store.list();
+  const { change, finished, seen } = await store.transactionByIds(
+    async (read, writes, waitingOn) => {
+      const [current] = await read([id]);
+      if (!current) throw new Error(`There is no task ${id}.`);
+
+      const dependsOn = patchedDependsOn(current.dependsOn, patch);
+      const added = dependsOn.filter((dep) => !current.dependsOn.includes(dep));
+      const ahead = await withAncestors(added, listed, read);
+      const problem = dependencyProblem(
+        [...ahead, current],
+        id,
+        dependsOn,
+        current.dependsOn,
+      );
+      if (problem) throw new Error(problem);
+
+      const at = now();
+      const change = patched(current, patch, by, at);
+      writes.replace(change.task);
+
+      // An answered decision closes once the last task that follows from it
+      // does, in the same write.
+      const decisions = await read(mayBeFinished(change, listed, by, at));
+      const open = [change.task, ...decisions].filter(answered);
+      const waiting = await waitingOn(open.map((decision) => decision.id));
+      const judged = withWritten(open, [...waiting, change.task]);
+      // None of those among `waiting`: what waits on them was not read.
+      const finished = finishedDecisions(judged, by, at).filter((decision) =>
+        open.some(({ id }) => id === decision.id),
+      );
+      for (const decision of finished) writes.replace(decision);
+
+      const seen = [...ahead, ...decisions, ...waiting, current];
+      return { change, finished, seen };
+    },
   );
+  const before = withWritten(listed, seen);
+  const after = withWritten(before, [change.task, ...finished]);
+  return answer(change, finished, before, after);
+}
+
+/** The tasks `ids` name and everything those wait on, all as `read` gives
+ * them. `listed` only says what to ask for at once. */
+async function withAncestors(
+  ids: readonly string[],
+  listed: readonly Task[],
+  read: ReadTasks,
+): Promise<Task[]> {
+  const found: Task[] = [];
+  const asked = new Set<string>();
+  let next = ids.flatMap((id) => [id, ...taskAncestors(listed, id)]);
+  while (next.length > 0) {
+    for (const id of next) asked.add(id);
+    const tasks = await read(next);
+    found.push(...tasks);
+    next = tasks.flatMap((t) => t.dependsOn).filter((dep) => !asked.has(dep));
+  }
+  return found;
 }
 
 /** The patch made to `current`, unless the owner's priority or a merge's
@@ -500,83 +560,23 @@ function patched(
 const answered = (task: Task) =>
   task.kind === "decision" && !!task.picked && !isClosed(task);
 
-/** The change judged and written on the task's own document, or null when it
- * needs the whole list: a new dependency may close a loop, and a decision may
- * close with it. The rest of the answer comes from `store.list()`. */
-async function updateAlone(
-  store: TaskStore,
-  id: string,
-  patch: Patch,
+/** The tasks besides the changed one that, where they are answered decisions,
+ * may be finished now: those it no longer holds up, and those the list shows
+ * finished by a writer that closes none, as the check of main is. */
+function mayBeFinished(
+  { current, task }: Change,
+  listed: readonly Task[],
   by: TaskActor,
-  now: () => string,
-): Promise<string | null> {
-  if (patch.dependsOn !== undefined || patch.addDependsOn?.length) return null;
-  const listed = await store.list();
-  const change = await store.transactionByIds(async (read, writes) => {
-    const [current] = await read([id]);
-    if (!current) throw new Error(`There is no task ${id}.`);
-    const at = now();
-    const change = patched(current, patch, by, at);
-    // A decision this may finish is judged on the whole list: the task
-    // itself, or one it waited on and no longer does, read afresh.
-    const letGo = isClosed(current)
-      ? []
-      : current.dependsOn.filter(
-          (dep) =>
-            isClosed(change.task) || !change.task.dependsOn.includes(dep),
-        );
-    if (answered(change.task) || (await read(letGo)).some(answered)) {
-      return null;
-    }
-    // As is one the list shows finished by an earlier change.
-    const after = withWritten(listed, [change.task]);
-    if (finishedDecisions(after, by, at).length > 0) return null;
-    writes.replace(change.task);
-    return change;
-  });
-  if (!change) return null;
-  return answer(
-    change,
-    [],
-    withWritten(listed, [change.current]),
-    withWritten(listed, [change.task]),
+  at: string,
+): string[] {
+  const held = isClosed(task) ? [] : task.dependsOn;
+  const letGo = [...current.dependsOn, ...task.dependsOn].filter(
+    (dep) => !held.includes(dep),
   );
-}
-
-function updateOnTheList(
-  store: TaskStore,
-  id: string,
-  patch: Patch,
-  by: TaskActor,
-  now: () => string,
-): Promise<string> {
-  // Judged and written in one transaction: an edit that lands first - to this
-  // task, or a dependency elsewhere that would now close a loop - aborts this
-  // one, which is then judged again on what that edit left.
-  return store.transaction((tasks, writes) => {
-    const current = tasks.find((task) => task.id === id);
-    if (!current) throw new Error(`There is no task ${id}.`);
-
-    const problem = dependencyProblem(
-      tasks,
-      id,
-      patchedDependsOn(current.dependsOn, patch),
-      current.dependsOn,
-    );
-    if (problem) throw new Error(problem);
-
-    const at = now();
-    const change = patched(current, patch, by, at);
-    writes.replace(change.task);
-
-    // An answered decision closes once the last task that follows from it
-    // does, in the same write.
-    const changed = tasks.map((t) => (t.id === id ? change.task : t));
-    const finished = finishedDecisions(changed, by, at);
-    for (const decision of finished) writes.replace(decision);
-    const after = changed.map((t) => finished.find((d) => d.id === t.id) ?? t);
-    return answer(change, finished, tasks, after);
-  });
+  const shown = finishedDecisions(withWritten(listed, [task]), by, at);
+  return [...letGo, ...shown.map((decision) => decision.id)].filter(
+    (id) => id !== task.id,
+  );
 }
 
 /** What an update says: the task now, its new history lines, what its closing

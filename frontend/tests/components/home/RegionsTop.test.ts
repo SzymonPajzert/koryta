@@ -3,7 +3,7 @@ import { flushPromises } from "@vue/test-utils";
 import { mountSuspended, registerEndpoint } from "@nuxt/test-utils/runtime";
 import { clearNuxtData } from "#app";
 import RegionsTop from "../../../app/components/home/RegionsTop.vue";
-import powiatyPaths from "../../../app/assets/poland_powiaty.json";
+import { POWIAT_CODES } from "../../../app/utils/polandOutline";
 import { ALL_PARTIES } from "../../../app/utils/regionMap";
 import { OTHER_PARTY } from "../../../shared/misc";
 import type { RegionStat } from "../../../server/utils/regionStats";
@@ -130,9 +130,9 @@ describe("HomeRegionsTop", () => {
 
   it("has ten rows, and five of them under 960 px", async () => {
     answer = () =>
-      powiatyPaths
-        .slice(0, 12)
-        .map((patch, i) => powiat(patch.teryt, `Powiat ${i + 1}`, 100 - i));
+      POWIAT_CODES.slice(0, 12).map((teryt, i) =>
+        powiat(teryt, `Powiat ${i + 1}`, 100 - i),
+      );
     const wrapper = await mountList();
 
     expect(rowsOf(wrapper)).toHaveLength(10);
@@ -158,20 +158,18 @@ describe("HomeRegionsTop", () => {
     ).toEqual(["100%", "50%", "1%"]);
   });
 
-  it("hands over what a click on the patch does, outline and all", async () => {
+  it("hands over what a click on the patch does", async () => {
     const wrapper = await mountList();
     const row = rowsOf(wrapper)[3]!;
     expect(row.attributes("role")).toBe("button");
     expect(row.attributes("aria-label")).toBe("Powiat lubiński: 61 osób");
     await row.trigger("click");
 
-    const patch = powiatyPaths.find(({ teryt }) => teryt === "0211")!;
     expect(wrapper.emitted("pick")).toEqual([
       [
         {
           teryt: "0211",
           id: "0211",
-          d: patch.d,
           name: "Powiat lubiński",
           people: 61,
         },

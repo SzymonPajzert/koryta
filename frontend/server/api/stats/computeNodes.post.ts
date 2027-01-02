@@ -6,6 +6,7 @@ import type {
   QueryDocumentSnapshot,
   Timestamp,
 } from "firebase-admin/firestore";
+import { logger } from "firebase-functions/logger";
 import { getUser } from "~~/server/utils/auth";
 import type {
   Edge,
@@ -43,6 +44,7 @@ import {
 } from "~~/server/utils/searchEntryStats";
 import { dropCachedResponses } from "~~/server/utils/cachedResponses";
 import { writtenByImportOrReviewed } from "~~/server/utils/provenance";
+import { sameStoredValue } from "~~/server/utils/revisions";
 import {
   storedSearchLines,
   type LineTarget,
@@ -50,10 +52,10 @@ import {
 } from "~~/shared/searchLine";
 
 /** What this handler and the helpers it calls read of each collection, and
- * nothing else. A node's search chunks and old stats, and the snapshot each
- * revision carries, are most of the bytes and nothing here reads them. A field
- * left off reads as absent and changes the output without an error, so a
- * helper that starts reading another field needs it added here. */
+ * nothing else. A node's search chunks, and the snapshot each revision
+ * carries, are most of the bytes and nothing here reads them. A field left off
+ * reads as absent and changes the output without an error, so a helper that
+ * starts reading another field needs it added here. */
 const FIELDS = {
   nodes: [
     "type",
@@ -78,6 +80,9 @@ const FIELDS = {
     "connectedParties",
     // getNodeGroups leaves a hidden node out of a group.
     "hide",
+    // What is stored now, so that only a page whose counters moved is written.
+    "stats",
+    "revisions",
   ],
   edges: [
     "type",
@@ -213,6 +218,19 @@ function unlisted(stats: NodeStats) {
   return counters;
 }
 
+/** Whether the page, as it was read, holds all of `update` already. A field
+ * that `FIELDS` leaves out reads as absent, so it is written.
+ *
+ * One that has changed since it was read is left alone too. Its counters were
+ * right then, so the change is like one made after the recount, and whoever
+ * made it sets the counters it moves. */
+function holds(page: Node, update: Record<string, unknown>): boolean {
+  const stored = page as Record<string, unknown>;
+  return Object.entries(update).every(([field, value]) =>
+    sameStoredValue(stored[field], value),
+  );
+}
+
 /** Firestore's status for a write whose document has changed since. */
 const FAILED_PRECONDITION = 9;
 
@@ -246,7 +264,7 @@ async function writeOverChange(
 }
 
 export default defineEventHandler(async (event) => {
-  // Reads every node, edge, note, vote and revision and writes back to every
+  // Reads every node, edge, note, vote and revision and can write to every
   // node, so an open one is both a way to run up the bill and a way to
   // overwrite the counters the whole site is filtered and ordered by. An admin,
   // or the datascience group: a recount writes no more than its imports
@@ -518,6 +536,7 @@ export default defineEventHandler(async (event) => {
   const writer = db.bulkWriter();
   const failedIds: string[] = [];
   let firstFailure: unknown;
+  let unchanged = 0;
   let writes: Promise<void>[] = [];
   // The rows /api/stats/regions serves, taken from the same stats being
   // written to the region nodes rather than recomputed, so the two cannot
@@ -567,19 +586,23 @@ export default defineEventHandler(async (event) => {
       searchEntries.add(node.data as Person, updateData.stats);
     }
 
-    const ref = db.collection("nodes").doc(node.id);
     const { stats } = updateData;
+    const update = {
+      ...updateData,
+      stats: node.data.deleted === true ? unlisted(stats) : stats,
+    };
+    // Firestore bills a write that changes nothing, and the writer's throttle
+    // makes the request wait for it.
+    if (holds(node.data, update)) {
+      unchanged++;
+      continue;
+    }
+
+    const ref = db.collection("nodes").doc(node.id);
     writes.push(
       writer
-        .update(
-          ref,
-          {
-            ...updateData,
-            stats: node.data.deleted === true ? unlisted(stats) : stats,
-          },
-          // A page put up since it was read would drop out of every list.
-          { lastUpdateTime: node.readAt },
-        )
+        // A page put up since it was read would drop out of every list.
+        .update(ref, update, { lastUpdateTime: node.readAt })
         .catch((error: { code?: unknown }) => {
           if (error.code !== FAILED_PRECONDITION) throw error;
           return writeOverChange(db, ref, stats);
@@ -599,6 +622,11 @@ export default defineEventHandler(async (event) => {
   }
 
   await Promise.all([writer.close(), ...writes]);
+  const written = nodes.length - unchanged - failedIds.length;
+  logger.info(
+    `[computeNodes] ${written} of ${nodes.length} pages written, ${unchanged} unchanged`,
+    { written, unchanged, failed: failedIds.length },
+  );
   // Written even when a node failed, as they come from the stats computed
   // above: one node past a Firestore limit left the home map and the search
   // box stale for everybody (decision on 2026-12-03).
@@ -617,6 +645,8 @@ export default defineEventHandler(async (event) => {
   return {
     status: "success",
     computedNodes: nodes.length,
+    writtenNodes: written,
+    unchangedNodes: unchanged,
     computedRegions: regionRows.length,
   };
 });

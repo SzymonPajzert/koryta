@@ -486,7 +486,8 @@ import {
   entityOgType,
   SOCIAL_CARD,
 } from "~/composables/entitySeo";
-import { useAuthState, authFetch, authRequest } from "@/composables/auth";
+import { useAuthState, authRequest } from "@/composables/auth";
+import { usePageNode } from "~/composables/pageNode";
 import { nodeUrlLocation } from "~/composables/slugRedirect";
 import { generateNodeUrl } from "~~/shared/slugs";
 import type {
@@ -514,6 +515,9 @@ definePageMeta({
 const props = defineProps<{
   node: string;
   type: NodeType;
+  /** The route has just looked the page up, and found it or not; see
+   * `usePageNode`. */
+  asked?: boolean;
 }>();
 
 /** For the review queue on /eksploruj/nowe, which draws this page under its
@@ -541,20 +545,13 @@ const handleLoginRedirect = () => {
 };
 
 const sourcePath = computed(() => `/api/nodes/${node}`);
-// Asked for here, beside the node, and awaited after the edges, so it runs
-// alongside both and the line under the facts and the documents beside the
-// articles are in the page's first render - after a client-side navigation
-// too - rather than pushed in under the header a moment later. The line and
-// the section read the same answer (usePersonDeclarations).
-const declarationsLoad =
-  type === "person" ? usePersonDeclarations(node) : undefined;
 const {
   data: response,
   status,
   refresh: refreshNode,
-} = await authFetch<{
-  node: Person | Company | Article | Region;
-}>(sourcePath);
+} = await usePageNode<Person | Company | Article | Region>(node, {
+  asked: props.asked,
+});
 
 // The server renders the page as nobody, who is refused a draft and not told who
 // marked a page as two people, or why.
@@ -672,13 +669,28 @@ const regionTeryt = computed(() => {
   return undefined;
 });
 
+// Nothing below is drawn on a page the reader may not open, so nothing of it is
+// asked for there: crawlers open 10,000 such pages a day. A signed in reader
+// may open a draft, and their own copy of it is still on its way here.
+const opens = computed(() => !!response.value?.node || !!user.value);
+
+// Asked for here, beside the edges, and awaited after them, so the line under
+// the facts and the documents beside the articles are in the page's first
+// render - after a client-side navigation too - rather than pushed in under
+// the header a moment later. The line and the section read the same answer
+// (usePersonDeclarations).
+const declarationsLoad =
+  type === "person" && response.value?.node
+    ? usePersonDeclarations(node)
+    : undefined;
+
 // Calculate edges and relationships
 const {
   sources,
   targets,
   referencedIn,
   refresh: refreshEdges,
-} = await useEdges(node);
+} = await useEdges(() => (opens.value ? node : undefined));
 await declarationsLoad;
 const edges = computed(() => [...sources.value, ...targets.value]);
 

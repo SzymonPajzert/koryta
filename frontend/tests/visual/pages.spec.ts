@@ -3,6 +3,7 @@ import type { Page } from "@playwright/test";
 import { WITH_CHROME } from "./chrome";
 import { freezeClock } from "./clock";
 import { feedPosts, homeLinks } from "./fixtures/homeFeed";
+import { mapDrawn } from "./mapDrawn";
 import { openInApp } from "./openInApp";
 import { expectFitsThePhone } from "./phoneWidth";
 import { pageTag } from "./pageTags";
@@ -52,6 +53,7 @@ const pages: {
     // Fetched once the page is open: the feed, and the call to action's
     // figures.
     settled: ["Osoba Testowa", feedPosts[0]!.title, "Sprawdziliśmy już"],
+    act: mapDrawn,
   },
   { name: "login", path: "/login", file: "login" },
   { name: "zrodla", path: "/zrodla", file: "zrodla" },

@@ -139,7 +139,7 @@ function instant(value: unknown): number | undefined {
  * sitemap spec asks for where the date is not known.
  *
  * Deliberately *not* moved by: a vote, `stats.factsCount`, `stats.edges`, a
- * `nameChunksLower` rewrite, a `/api/stats/computeNodes` pass that rewrites all
+ * `nameChunksLower` rewrite, a `/api/stats/computeNodes` pass that recounts all
  * 17,686 nodes, a draft relation nobody has published, or a nightly re-ingest
  * that restated a company it learned nothing new about - `revisionChangesNothing`
  * skips that write, so no revision is filed and this date does not move.

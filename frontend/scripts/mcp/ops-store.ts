@@ -8,17 +8,19 @@
  * gcloud impersonates it and no key file exists. The one-time setup is in
  * frontend/README.md, "Agent tools".
  *
- * REST, for the reason firestore-reader.ts gives. A change that could close a
- * loop or take an id is made in a transaction that reads the whole list, so
- * what it checks - that a new dependency closes no loop, that an id is free -
- * still holds when it is written. Two agents joining two tasks in opposite
- * directions at once cannot both succeed: the second transaction is aborted,
- * reads again and is refused. Any other change reads, in its transaction, only
- * the tasks it is judged by (`transactionByIds`).
+ * REST, for the reason firestore-reader.ts gives. A change is made in a
+ * transaction that reads the tasks it is judged by, so what it checks - that a
+ * new dependency closes no loop, say - still holds when it is written. Two
+ * agents joining two tasks in opposite directions at once cannot both succeed:
+ * the second transaction is aborted, reads again and is refused.
  *
- * Answers are read from a copy of the list up to a minute old (`listTtl`):
- * every task is a document with its body and history, and every call used to
- * read all of them.
+ * Answers need the whole list, and so does the check that a new task is not on
+ * it already: every task, with its body and history. It is read as a copy and
+ * the tasks changed since. The copy is a file that this machine's sessions
+ * share (`list-copy.ts`). A change shows by the task's `updatedAt`, which every
+ * writer moves, the site and sessions on older code included, except the check
+ * of main, which has a time of its own. Answers may be a minute old
+ * (`listTtl`).
  *
  * The jobs report their runs to the same database (`jobRuns`, `jobs`; see
  * shared/jobs.ts), so the same account reads those for `jobs_status` - and
@@ -26,12 +28,15 @@
  *
  * With FIRESTORE_EMULATOR_HOST set it uses that emulator instead.
  */
+import { homedir } from "node:os";
+import { join } from "node:path";
 import { JOBS_COLLECTION, JOB_RUNS_COLLECTION } from "../../shared/jobs";
 import {
   OPS_DATABASE,
   TASKS_COLLECTION,
   taskFromData,
   type Task,
+  type TaskKind,
 } from "../../shared/tasks";
 import {
   decodeFields,
@@ -39,6 +44,7 @@ import {
   type Doc,
   type RestValue,
 } from "./firestore-reader";
+import { loadCopy, saveCopy, type ListCopy } from "./list-copy";
 
 const PROJECT = "koryta-pl";
 const DOCUMENTS = `projects/${PROJECT}/databases/${OPS_DATABASE}/documents`;
@@ -54,27 +60,40 @@ export type TaskWrites = {
   replace(task: Task): void;
 };
 
+/** Tasks looked up by ids, in no particular order. */
+export type ReadTasks = (ids: readonly string[]) => Promise<Task[]>;
+
 export type TaskStore = {
   /** Where the tasks are, for the answers to say. */
   source: string;
-  /** Every task, as read at most `listTtl()` ago: for answers, never for
-   * judging a write, which reads afresh in its transaction. */
+  /** Every task, as read at most `listTtl()` ago: for answers. A change reads
+   * afresh what it is judged by; a new task is judged by this list and what
+   * changed since. */
   list(): Promise<Task[]>;
   /** Writes a new task on its own; false when the id is taken. */
   create(task: Task): Promise<boolean>;
-  /** Runs `work` on the whole list and makes the writes it queues, all or
-   * none. When another writer got in first the transaction is aborted and
-   * `work` runs again on a fresh read - so it may run more than once, and
-   * must not do anything but read and queue. */
+  /** Runs `work` on the whole list, or the tasks of one `kind`, and makes the
+   * writes it queues, all or none. When another writer got in first the
+   * transaction is aborted and `work` runs again on a fresh read - so it may
+   * run more than once, and must not do anything but read and queue. */
   transaction<T>(
     work: (tasks: Task[], writes: TaskWrites) => T | Promise<T>,
+    kind?: TaskKind,
+  ): Promise<T>;
+  /** The same for a new task: the list is a copy with what changed since,
+   * read in the transaction. `work` may only create, as a task of the copy may
+   * be older than the one stored. */
+  transactionToAdd<T>(
+    work: (tasks: Task[], writes: Pick<TaskWrites, "create">) => T | Promise<T>,
   ): Promise<T>;
   /** The same for a change judged on a few tasks: `work` reads the ones it
-   * names with `read`, which leaves out ids naming no task. */
+   * names with `read`, which leaves out ids naming no task, and with
+   * `waitingOn` those that wait on any of them. */
   transactionByIds<T>(
     work: (
-      read: (ids: readonly string[]) => Promise<Task[]>,
+      read: ReadTasks,
       writes: TaskWrites,
+      waitingOn: ReadTasks,
     ) => T | Promise<T>,
   ): Promise<T>;
 };
@@ -154,14 +173,17 @@ export function encodeTask(task: Task): Record<string, RestValue> {
   );
 }
 
+const toDoc = (doc: RestDocument): Doc => ({
+  id: doc.name.slice(doc.name.lastIndexOf("/") + 1),
+  data: decodeFields(doc.fields),
+});
+
+const toTask = (doc: Doc): Task => taskFromData(doc.id, doc.data);
+
 /** A stored document as a task. Timestamps come back as ISO strings, to the
  * microsecond; `taskFromData` evens them out to the millisecond the rest of
  * the code writes. */
-export const decodeTask = (doc: RestDocument): Task =>
-  taskFromData(
-    doc.name.slice(doc.name.lastIndexOf("/") + 1),
-    decodeFields(doc.fields),
-  );
+export const decodeTask = (doc: RestDocument): Task => toTask(toDoc(doc));
 
 /** Firestore's own message for a failed call, with what to do about the ones
  * that mean the setup is missing. */
@@ -198,6 +220,24 @@ class LostRace extends Error {}
  * segment, and not one Firestore reserves. */
 const isDocumentId = (id: string) => /^(?!\.\.?$)(?!__.*__$)[^/]+$/.test(id);
 
+/** A query's condition on one field. */
+const condition = (fieldPath: string, op: string, value: RestValue) => ({
+  fieldFilter: { field: { fieldPath }, op, value },
+});
+
+/** What changed since a read is looked for from this long before it. A change
+ * bears the time its writer judged it at, and is stored later: by a
+ * transaction's length, or by a whole run of the check of main, a quarter of an
+ * hour at most. The rest is for a clock that is off. */
+const OVERLAP = 30 * 60_000;
+
+const lookFrom = (readTime: string) =>
+  new Date(Date.parse(readTime) - OVERLAP).toISOString();
+
+/** The list as read at `at` by this machine's clock, and at `readTime` by the
+ * database's. */
+type ListRead = { at: number; readTime: string; tasks: Task[] };
+
 /** Where the ops database is and how to reach it. */
 export type OpsConnection = {
   /** `https://firestore.googleapis.com`, or the emulator's `http://host:port`. */
@@ -224,6 +264,9 @@ function poster(options: OpsConnection) {
 export type TaskStoreOptions = OpsConnection & {
   /** How long `list()` answers from its last read; `listTtl()` when unset. */
   ttl?: number;
+  /** The file with this machine's copy of the list; without one the list is
+   * read whole. */
+  copyFile?: string;
   /** Now, in milliseconds. */
   clock?: () => number;
 };
@@ -258,16 +301,85 @@ export function restTaskStore(options: TaskStoreOptions): TaskStore {
     return response;
   }
 
-  async function listAll(transaction?: string): Promise<Task[]> {
+  const from = [{ collectionId: TASKS_COLLECTION }];
+
+  /** Every task, or those a `condition` picks, as stored at the `readTime` it
+   * answers with: in a transaction, at the moment asked for, or now. */
+  async function query(
+    where?: object,
+    at: { transaction?: string; readTime?: string } = {},
+  ): Promise<{ docs: Doc[]; readTime: string }> {
+    const { transaction, readTime } = at;
     const response = await read(
       ":runQuery",
-      { structuredQuery: { from: [{ collectionId: TASKS_COLLECTION }] } },
+      { structuredQuery: { from, where }, readTime },
       transaction,
     );
-    const rows = (await response.json()) as { document?: RestDocument }[];
-    return rows.flatMap((row) =>
-      row.document ? [decodeTask(row.document)] : [],
+    const rows = (await response.json()) as {
+      document?: RestDocument;
+      readTime?: string;
+    }[];
+    return {
+      docs: rows.flatMap((row) => (row.document ? [toDoc(row.document)] : [])),
+      // An answer without a document has a row with the time all the same.
+      readTime: rows.flatMap((row) => row.readTime ?? []).at(-1)!,
+    };
+  }
+
+  /** The same in a transaction, as tasks. */
+  const listAll = async (transaction: string, where?: object) =>
+    (await query(where, { transaction })).docs.map(toTask);
+
+  /** The tasks changed since a read at `since`, or just before it. */
+  const changedSince = (since: string, transaction?: string) =>
+    query(
+      condition("updatedAt", "GREATER_THAN_OR_EQUAL", {
+        timestampValue: lookFrom(since),
+      }),
+      { transaction },
     );
+
+  /** The merges the check of main wrote to since then, as stored at
+   * `readTime`: a check is not an edit, and leaves `updatedAt` alone. */
+  const checkedSince = (since: string, readTime: string) =>
+    query(
+      condition("mergeCheck.checkedAt", "GREATER_THAN_OR_EQUAL", {
+        stringValue: lookFrom(since),
+      }),
+      { readTime },
+    );
+
+  /** How many tasks there were at `readTime`. */
+  async function countAt(readTime: string): Promise<number> {
+    const response = await read(":runAggregationQuery", {
+      structuredAggregationQuery: {
+        structuredQuery: { from },
+        aggregations: [{ alias: "tasks", count: {} }],
+      },
+      readTime,
+    });
+    const rows = (await response.json()) as {
+      result?: { aggregateFields: { tasks: RestValue } };
+    }[];
+    return Number(rows[0]?.result?.aggregateFields.tasks.integerValue);
+  }
+
+  /** `old` with what changed since, or nothing when that does not add up: a
+   * task was deleted, or added under a date long past, or the copy claims to be
+   * from after now. */
+  async function broughtUp(old: ListCopy): Promise<ListCopy | undefined> {
+    const changed = await changedSince(old.readTime);
+    const { readTime } = changed;
+    const [checked, total] = await Promise.all([
+      checkedSince(old.readTime, readTime),
+      countAt(readTime),
+    ]);
+    const docs = new Map(
+      [...old.docs, ...checked.docs, ...changed.docs].map((d) => [d.id, d]),
+    );
+    const sound =
+      docs.size === total && Date.parse(readTime) >= Date.parse(old.readTime);
+    return sound ? { ...old, readTime, docs: [...docs.values()] } : undefined;
   }
 
   const name = (id: string) => `${DOCUMENTS}/${TASKS_COLLECTION}/${id}`;
@@ -284,38 +396,58 @@ export function restTaskStore(options: TaskStoreOptions): TaskStore {
     return rows.flatMap((row) => (row.found ? [decodeTask(row.found)] : []));
   }
 
-  // The copy `list()` answers from, read at `at`. `changes` counts its
-  // changes, so that a read begun before one is not kept over it.
-  let copy: { at: number; tasks: Task[] } | undefined;
+  /** The tasks that wait on any of `ids`. */
+  async function getWaitingOn(
+    ids: readonly string[],
+    transaction: string,
+  ): Promise<Task[]> {
+    const found = await Promise.all(
+      ids.map((id) =>
+        listAll(
+          transaction,
+          condition("dependsOn", "ARRAY_CONTAINS", { stringValue: id }),
+        ),
+      ),
+    );
+    return found.flat();
+  }
+
+  /** The list as it is now: the machine's copy brought up to date, or read
+   * whole where there is none or that fails. It is the next copy. */
+  async function readList(): Promise<ListRead> {
+    const at = clock();
+    const { copyFile } = options;
+    const old = copyFile && loadCopy(copyFile, at);
+    const list = (old && (await broughtUp(old).catch(() => undefined))) || {
+      wholeAt: at,
+      ...(await query()),
+    };
+    if (copyFile) saveCopy(copyFile, list);
+    return { at, readTime: list.readTime, tasks: list.docs.map(toTask) };
+  }
+
+  // What `list()` answers from, with what was written since. `changes` counts
+  // its changes, so that a read begun before one is not kept over it.
+  let kept: ListRead | undefined;
   let changes = 0;
-  let pending: Promise<Task[]> | undefined;
+  let pending: Promise<ListRead> | undefined;
 
-  function keep(tasks: Task[], at: number, since: number) {
-    if (changes !== since) return;
-    copy = { at, tasks };
-    changes++;
-    pending = undefined;
-  }
-
-  /** What a commit wrote, into the copy. */
+  /** What a commit wrote, into what is kept. */
   function wrote(tasks: readonly Task[]) {
-    if (copy) copy = { at: copy.at, tasks: withWritten(copy.tasks, tasks) };
+    if (kept) kept = { ...kept, tasks: withWritten(kept.tasks, tasks) };
     changes++;
     pending = undefined;
   }
 
-  /** The copy while it is fresh, or a read that every caller until it lands
-   * shares. */
-  function list(): Promise<Task[]> {
-    if (copy && clock() - copy.at < ttl) {
-      return Promise.resolve([...copy.tasks]);
-    }
+  /** What is kept while it is fresh, or a read that every caller until it
+   * lands shares. */
+  function latest(): Promise<ListRead> {
+    if (kept && clock() - kept.at < ttl) return Promise.resolve(kept);
     if (!pending) {
-      const at = clock();
       const since = changes;
-      const reading = listAll().then((tasks) => {
-        keep(tasks, at, since);
-        return tasks;
+      const reading = readList().then((list) => {
+        if (changes === since) kept = list;
+        return list;
       });
       const done = () => {
         if (pending === reading) pending = undefined;
@@ -323,7 +455,7 @@ export function restTaskStore(options: TaskStoreOptions): TaskStore {
       reading.then(done, done);
       pending = reading;
     }
-    return pending.then((tasks) => [...tasks]);
+    return pending;
   }
 
   const write = (task: Task, exists: boolean) => ({
@@ -372,7 +504,7 @@ export function restTaskStore(options: TaskStoreOptions): TaskStore {
   return {
     source: options.source,
 
-    list,
+    list: async () => [...(await latest()).tasks],
 
     async create(task) {
       if (!(await attempt(":commit", { writes: [write(task, false)] }))) {
@@ -382,19 +514,31 @@ export function restTaskStore(options: TaskStoreOptions): TaskStore {
       return true;
     },
 
-    transaction: (work) =>
+    transaction: (work, kind) =>
       transact(async (transaction, writes) => {
-        const at = clock();
-        const since = changes;
-        const tasks = await listAll(transaction);
-        // A copy for `list()` too: the list as it was at `at`.
-        keep(tasks, at, since);
-        return work([...tasks], writes);
+        const where = kind && condition("kind", "EQUAL", { stringValue: kind });
+        return work(await listAll(transaction, where), writes);
       }),
+
+    async transactionToAdd(work) {
+      const { readTime, tasks } = await latest();
+      let tries = 0;
+      return transact(async (transaction, writes) => {
+        // Twice by the copy, then by everything: the copy may be what misled
+        // it.
+        if (++tries > 2) return work(await listAll(transaction), writes);
+        const changed = await changedSince(readTime, transaction);
+        return work(withWritten(tasks, changed.docs.map(toTask)), writes);
+      });
+    },
 
     transactionByIds: (work) =>
       transact(async (transaction, writes) =>
-        work((ids) => getAll(ids, transaction), writes),
+        work(
+          (ids) => getAll(ids, transaction),
+          writes,
+          (ids) => getWaitingOn(ids, transaction),
+        ),
       ),
   };
 }
@@ -415,11 +559,6 @@ export type JobReports = {
   /** Every job's `jobs/{id}` record. */
   records(): Promise<Doc[]>;
 };
-
-const toDoc = (doc: RestDocument): Doc => ({
-  id: doc.name.slice(doc.name.lastIndexOf("/") + 1),
-  data: decodeFields(doc.fields),
-});
 
 export function restJobReports(options: OpsConnection): JobReports {
   const post = poster(options);
@@ -495,5 +634,16 @@ export function opsConnection(
   };
 }
 
-export const connectTasks = (env: NodeJS.ProcessEnv = process.env): TaskStore =>
-  restTaskStore({ ...opsConnection(env), ttl: listTtl(env) });
+/** The owner's tasks over `connection`, with the copy of the list that this
+ * machine's sessions share; the emulator's list has none. */
+export const connectTasks = (
+  env: NodeJS.ProcessEnv = process.env,
+  connection = opsConnection(env),
+): TaskStore =>
+  restTaskStore({
+    ...connection,
+    ttl: listTtl(env),
+    copyFile: env.FIRESTORE_EMULATOR_HOST
+      ? undefined
+      : join(homedir(), ".cache/koryta/agent-tasks.json"),
+  });

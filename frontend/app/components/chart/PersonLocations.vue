@@ -107,12 +107,10 @@ const { locations } = defineProps<{
   locations: PersonLocation[];
 }>();
 
-/** The map is drawn in powiaty; a województwo colours all of its own. The
- * asset stores the codes unpadded, as `ChartPolandMap` also has to allow for -
- * `204` is dolnośląskie's fourth powiat, not the two hundred and fourth. */
+/** The map is drawn in powiaty; a województwo colours all of its own. */
 const powiaty = computed(() =>
   powiatyPaths.map((powiat) => {
-    const teryt = powiat.teryt.padStart(4, "0");
+    const { teryt } = powiat;
     const covering = locationsCovering(locations, teryt);
     const kinds = locationKinds(covering);
     return {

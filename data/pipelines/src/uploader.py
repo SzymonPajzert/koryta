@@ -1231,7 +1231,8 @@ class ComputeNodesUploader(Uploader):
         # Unbounded, as it always was: the recount is minutes of work.
         resp = self.post(url, timeout=None)
         if resp.status_code in [200, 201]:
-            print("  OK", file=sys.stderr)
+            # The answer says how many pages it wrote and how many it left.
+            print(f"  OK {resp.text}", file=sys.stderr)
         else:
             print(f"FAILED ({resp.status_code}): {resp.text}", file=sys.stderr)
             raise Exception(f"API error: {resp.status_code} - {resp.text}")

@@ -62,7 +62,7 @@ function mountCard() {
   );
 }
 
-const TARNOW = { teryt: "1263", id: "1263", d: "M 0 0", name: "Tarnów" };
+const TARNOW = { teryt: "1263", id: "1263", name: "Tarnów" };
 
 /** The card with the powiat picked and let go in the page around it. */
 const mountPicking = (region?: typeof TARNOW & { people?: number }) =>

@@ -107,10 +107,10 @@
 <script lang="ts" setup>
 import { mdiChevronRight } from "@mdi/js";
 import { computed, useTemplateRef } from "vue";
-import powiatyPaths from "@/assets/poland_powiaty.json";
 import type { Powiat } from "@/composables/entity/regions";
 import { authFetch } from "@/composables/auth";
 import { polishCounting, polishNumber } from "~/composables/polish";
+import { POWIAT_CODES } from "~/utils/polandOutline";
 import { ALL_PARTIES, partyLabel, peopleIn } from "~/utils/regionMap";
 import { OTHER_PARTY, partyChipPaint } from "~~/shared/misc";
 
@@ -151,19 +151,20 @@ const chip = computed(() => {
   };
 });
 
-const patches = new Map(powiatyPaths.map((patch) => [patch.teryt, patch]));
+/** The powiaty the map draws: a region without a patch has no row. */
+const drawn = new Set(POWIAT_CODES);
 
 const rows = computed(() => {
   const top = (counts.value ?? [])
     .flatMap((stat) => {
-      const patch = patches.get(stat.teryt ?? "");
+      const teryt = stat.teryt ?? "";
       const people = peopleIn(stat, props.mode);
-      if (!patch || !people) return [];
-      const name = stat.name ?? `Powiat ${stat.teryt}`;
+      if (!drawn.has(teryt) || !people) return [];
+      const name = stat.name ?? `Powiat ${teryt}`;
       return [
         {
           // What a click on the patch hands over.
-          region: { ...patch, id: patch.teryt, name, people: stat.people },
+          region: { teryt, id: teryt, name, people: stat.people },
           // Of the 66 cities only Warszawa is named with the word „Miasto”.
           label: name.replace(/^Miasto /, ""),
           people,

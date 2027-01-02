@@ -1,6 +1,8 @@
-import { AsyncResource } from "node:async_hooks";
+import { AsyncLocalStorage, AsyncResource } from "node:async_hooks";
 import type { Readable } from "node:stream";
 import { logger } from "firebase-functions/logger";
+import type { App, H3Event } from "h3";
+import { withoutTypedText } from "../../shared/sentry";
 
 // Firestore access used to be logged by hand, from the two helpers in
 // server/utils/fetch.ts. Every endpoint written since then talks to the SDK
@@ -21,7 +23,8 @@ import { logger } from "firebase-functions/logger";
 //                             and reach none of the above
 //   WriteBatch._commit        every write there is: batch.commit(), the
 //                             doc.set/update/delete/create helpers (each
-//                             builds a one-op batch) and Transaction.commit()
+//                             builds a one-op batch), Transaction.commit() and
+//                             each batch a BulkWriter sends
 //
 // Every prototype is reached through a live Firestore instance rather than
 // through the classes firebase-admin exports. The exports are re-exported
@@ -29,8 +32,8 @@ import { logger } from "firebase-functions/logger";
 // ESM shim hands back undefined for each one - which would leave the patch
 // silently doing nothing, the exact failure this code exists to end.
 //
-// Not covered: BulkWriter, which /api/stats/computeNodes writes with, and
-// listDocuments/listCollections, which nothing on the server uses.
+// Not covered: onSnapshot, listDocuments and listCollections, which nothing on
+// the server uses.
 //
 // scripts/check-firestore-logging.ts exercises all of it against the emulator.
 
@@ -42,13 +45,16 @@ interface OpLog {
   /** Which SDK entry point ran - "query.get", "doc.get", "batch.commit", ... */
   func: string;
   kind: Kind;
+  /** "koryta-pl", or "agent-tasks" (`OPS_DATABASE`). */
+  database?: string;
   collection: string;
   /** Documents the operation handed back (read) or wrote. */
   size: number;
   /**
    * Reads Firestore charges for, where that differs from `size`: a query with
    * an offset is billed for the documents it skips as well as the ones it
-   * returns, and an aggregation is billed per 1000 index entries scanned.
+   * returns, a query that finds nothing for one read, and an aggregation per
+   * 1000 index entries scanned.
    */
   billed: number;
   args?: string;
@@ -93,12 +99,19 @@ function filterFields(
   return out;
 }
 
+/** The database a query, a document reference or a batch belongs to. */
+function databaseOf(owner: unknown) {
+  return (owner as { _firestore?: { databaseId?: string } } | undefined)
+    ?._firestore?.databaseId;
+}
+
 /** Field names and bounds, so a route's queries can be told apart. No values. */
 function describeQuery(query: unknown) {
   const options = ((query as { _queryOptions?: QueryOptions } | undefined)
     ?._queryOptions ?? {}) as QueryOptions;
   const fields = Array.from(new Set(filterFields(options.filters)));
   return {
+    database: databaseOf(query),
     collection: options.collectionId ?? "unknown",
     collectionGroup: options.allDescendants || undefined,
     args: fields.join(",") || undefined,
@@ -107,15 +120,36 @@ function describeQuery(query: unknown) {
   };
 }
 
+/** `billed` of a query that handed back `size` documents. */
+function billedReads(size: number, offset = 0) {
+  return Math.max(1, size + offset);
+}
+
+/** Whose a request is, in its query: the author a list is filtered by, the
+ * reader an unsubscribe link is for, and the token in that link. */
+const WHOSE = /([?&](?:author|excludeAuthor|u|t)=)[^&]+/g;
+
 function getEventSafe() {
   try {
     const event = useEvent();
+    const route = event.context.matchedRoute?.path;
+    // As it came in: h3 decodes `event.path`, where a space that was typed looks
+    // like the end of it.
+    const address = event.node.req.originalUrl || event.path;
     const result = {
-      path: event.path,
-      route: event.context.matchedRoute?.path,
+      // What a reader searched for is not the log's to keep, nor who they are.
+      path: (withoutTypedText("path", address) as string).replace(
+        WHOSE,
+        "$1[Filtered]",
+      ),
+      route,
+      // The label of FirestoreReadSize, a metric made of these lines in the
+      // console. Each value is a series of its own, paid for past 150 MiB a
+      // month: the route alone, never a query or the address of a page.
+      eventPath: route,
     };
     if (result.path && result.route) {
-      const queryStr = event.path.split("?", 2)[1];
+      const queryStr = result.path.split("?", 2)[1];
       if (queryStr) {
         let safeQueryStr = queryStr;
         const paramsToSanitize = ["place", "center", "nodeId", "teryt", "id"];
@@ -132,6 +166,42 @@ function getEventSafe() {
   }
 }
 
+/** The request that came in, where `useEvent` has the innermost one: a page
+ * being drawn asks /api in process, and its reads would name only that. */
+interface OuterRequest {
+  /** Its address without the query: of the page, or of the route where the
+   * browser asked the API itself. With the time it finds the request in App
+   * Hosting's log. */
+  page: string;
+  /** Whether it brought a sign-in token, good or not. Never whose. Browsers
+   * send it to the API alone, so no page is drawn with one. */
+  signedIn: boolean;
+}
+
+const outerRequest = new AsyncLocalStorage<OuterRequest>();
+
+/** Has every line name the request that came in. Call it once, on the app that
+ * answers them. */
+export function keepOuterRequest(h3App: App) {
+  const { handler, options } = h3App;
+  const { onError } = options;
+  const within = <T>({ node: { req }, path }: H3Event, answer: () => T) => {
+    if (outerRequest.getStore()) return answer();
+    return outerRequest.run(
+      {
+        // h3 takes an encoded question mark for one.
+        page: (req.originalUrl || path).split(/\?|%3F/i, 1)[0]!,
+        signedIn: !!req.headers.authorization?.startsWith("Bearer "),
+      },
+      answer,
+    );
+  };
+  h3App.handler = (event) => within(event, () => handler(event));
+  // Called once the handler is done, and the error page is drawn from there.
+  options.onError = (error, event) =>
+    within(event, () => onError?.(error, event));
+}
+
 function emit(entry: OpLog) {
   try {
     const event = getEventSafe();
@@ -141,7 +211,7 @@ function emit(entry: OpLog) {
       : entry.collection;
     logger.info(
       `[${label}][${entry.func}(${where})] ${entry.size} docs, triggered by: ${event?.path ?? "unknown path"}`,
-      { ...entry, ...event, eventPath: event?.route },
+      { ...entry, ...event, ...outerRequest.getStore() },
     );
   } catch {
     // Never let accounting break the request it is accounting for.
@@ -188,8 +258,9 @@ function countByCollection(refs: DocRefLike[]): Map<string, number> {
 
 /**
  * Patches the Firestore SDK so every read and write is logged with the route
- * that caused it. Safe to call more than once. Returns the names of the
- * methods it took over, so the caller can see the patch land - or not.
+ * that caused it, and after `keepOuterRequest` with the page. Safe to call more
+ * than once. Returns the names of the methods it took over, so the caller can
+ * see the patch land - or not.
  */
 export function instrumentFirestore(db: FirebaseFirestore.Firestore): string[] {
   const globals = globalThis as { [INSTRUMENTED]?: boolean };
@@ -232,9 +303,7 @@ export function instrumentFirestore(db: FirebaseFirestore.Firestore): string[] {
                 func: "query.get",
                 kind: "read",
                 size: snapshot.size,
-                // An offset does not save a read: the skipped documents are
-                // billed, and they are not in `size`.
-                billed: snapshot.size + (described.offset ?? 0),
+                billed: billedReads(snapshot.size, described.offset),
                 durationMs: elapsed(),
                 ...described,
               });
@@ -273,7 +342,7 @@ export function instrumentFirestore(db: FirebaseFirestore.Firestore): string[] {
                 func: "query.stream",
                 kind: "read",
                 size,
-                billed: size + (described.offset ?? 0),
+                billed: billedReads(size, described.offset),
                 durationMs: elapsed(),
                 ...described,
               });
@@ -336,6 +405,7 @@ export function instrumentFirestore(db: FirebaseFirestore.Firestore): string[] {
                 {
                   func: refs.length === 1 ? "doc.get" : "getAll",
                   kind: "read",
+                  database: databaseOf(refs[0]),
                   durationMs: elapsed(),
                 },
                 countByCollection(refs),
@@ -395,7 +465,12 @@ export function instrumentFirestore(db: FirebaseFirestore.Firestore): string[] {
           return (original.apply(this, args) as Promise<unknown>).then(
             (result) => {
               emitByCollection(
-                { func: "batch.commit", kind: "write", durationMs: elapsed() },
+                {
+                  func: "batch.commit",
+                  kind: "write",
+                  database: databaseOf(this),
+                  durationMs: elapsed(),
+                },
                 counts,
               );
               return result;
@@ -431,10 +506,10 @@ function instrumentTransaction(
             func: doc ? "tx.doc.get" : "tx.query.get",
             kind: "read",
             size,
-            billed: size,
+            billed: billedReads(size),
             durationMs: elapsed(),
             ...(doc
-              ? { collection: doc.parent.id }
+              ? { database: databaseOf(doc), collection: doc.parent.id }
               : describeQuery(
                   (refOrQuery as { query?: unknown }).query ?? refOrQuery,
                 )),
@@ -454,7 +529,12 @@ function instrumentTransaction(
         return (original.apply(this, args) as Promise<unknown>).then(
           (snapshots) => {
             emitByCollection(
-              { func: "tx.getAll", kind: "read", durationMs: elapsed() },
+              {
+                func: "tx.getAll",
+                kind: "read",
+                database: databaseOf(refs[0]),
+                durationMs: elapsed(),
+              },
               countByCollection(refs),
             );
             return snapshots;

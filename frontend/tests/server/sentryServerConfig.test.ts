@@ -199,13 +199,22 @@ describe("sentry.server.config", () => {
   });
 
   it("sends no body of a request", async () => {
-    expect(sentry.httpIntegration).toHaveBeenCalledWith({
-      maxIncomingRequestBodySize: "none",
-    });
+    expect(sentry.httpIntegration).toHaveBeenCalledWith(
+      expect.objectContaining({ maxIncomingRequestBodySize: "none" }),
+    );
     const event = await sent({
       request: { method: "POST", data: '{"message":"Proszę usunąć mnie"}' },
     });
     expect(event.request).toEqual({ method: "POST", headers: {} });
+  });
+
+  it("does not report every request that had nothing to report", () => {
+    // Both, or the flush after a request still opens a connection. The second
+    // works only here, as an option of the integration.
+    expect(sentry.client!.getOptions().sendClientReports).toBe(false);
+    expect(sentry.httpIntegration).toHaveBeenCalledWith(
+      expect.objectContaining({ trackIncomingRequestsAsSessions: false }),
+    );
   });
 
   it("leaves an event with no request alone", async () => {

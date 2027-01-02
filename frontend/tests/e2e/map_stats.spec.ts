@@ -19,8 +19,8 @@ test.describe("Map Stats", () => {
     const mapSvg = page.locator(".poland-map-container svg");
     await expect(mapSvg).toBeVisible({ timeout: 15000 });
 
-    // Get the first path element
-    const firstRegion = page.locator(".poland-map-container svg path").first();
+    // Get the first region's shape
+    const firstRegion = page.locator(".poland-map-container svg use").first();
     await expect(firstRegion).toBeVisible();
 
     // Read the title text to extract the number of people from the map tooltip
