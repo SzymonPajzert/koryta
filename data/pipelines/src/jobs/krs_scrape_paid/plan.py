@@ -10,6 +10,7 @@ import typing
 from collections.abc import Collection, Iterable, Mapping
 from dataclasses import replace
 
+from jobs.krs_common import answer_name
 from scrapers.krs.person_counts import PersonCount
 from scrapers.krs.scrape import (
     REASON_HARDCODED,
@@ -18,6 +19,7 @@ from scrapers.krs.scrape import (
     QueryType,
     RejestrIOQuery,
 )
+from scrapers.stores.file import split_crawl_date
 
 #: Everything the queue owes rejestr.io, as a hand run has always bought it.
 SCOPE_ALL = "all"
@@ -212,6 +214,35 @@ def within(
         if taken > allowance:
             return list(queries[:index]), list(queries[index:])
     return list(queries), []
+
+
+def not_answered_since(
+    queries: Iterable[RejestrIOQuery], names: Iterable[str], since: str
+) -> list[RejestrIOQuery]:
+    """The queries less the calls the crawl bucket holds an answer to from the
+    day `since` or later.
+
+    A queue read off the disk still lists what was bought after it was built,
+    and would have it bought again. A queue just rebuilt loses nothing here: it
+    asks for no feed twice within five days (`RETRY_BACKOFF_DAYS`,
+    `SKIP_WORK_DAYS`).
+    """
+    answered = set()
+    for name in names:
+        feed, day = split_crawl_date(name)
+        if day >= since:
+            answered.add(feed)
+
+    def owed(query: RejestrIOQuery, call: QueryType) -> bool:
+        [url] = replace(query, queries=[call]).urls()
+        return split_crawl_date(answer_name(url, since))[0] not in answered
+
+    left = []
+    for query in queries:
+        calls_left = [call for call in query.queries if owed(query, call)]
+        if calls_left:
+            left.append(replace(query, queries=calls_left))
+    return left
 
 
 def bought_today(names: Iterable[str], day: str) -> int:

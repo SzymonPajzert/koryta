@@ -39,7 +39,8 @@ The steps, in order (`STEPS`):
                 free sources cannot give - the people somebody marked
                 interesting, by rejestr.io's own count of their connections,
                 and the companies whose odpis did not come - at most
-                --paid-max-calls a day; before the reprocess, so what it buys
+                --paid-max-calls a day, out of the queue krs_free built;
+                before the reprocess, so what it buys
                 reaches tonight's people, who send those pages first
     rebuild_held
                 `koryta <Name> --refresh <Name>`, one at a time, for each
@@ -1460,6 +1461,7 @@ class Night:
             bin_path("koryta_scrape_krs_paid"),
             "--scope",
             "fallback",
+            "--stored-queue",
             "--max-calls",
             str(self.args.paid_max_calls),
         ]
@@ -1828,7 +1830,8 @@ class Night:
                     f"--max {self.args.odpis_max}",
                 ]
             ),
-            "krs_paid": "koryta_scrape_krs_paid --scope fallback --max-calls "
+            "krs_paid": "koryta_scrape_krs_paid --scope fallback "
+            "--stored-queue --max-calls "
             f"{self.args.paid_max_calls} (the key from {REJESTR_SECRET})",
             "reprocess": "koryta " + " ".join(reprocess_argv()[1:]),
             "tests": "pytest src/tests/pipelines",

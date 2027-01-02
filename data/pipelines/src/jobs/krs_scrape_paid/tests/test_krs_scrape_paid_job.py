@@ -8,6 +8,7 @@ import json
 import os
 import signal
 from collections.abc import Callable
+from datetime import datetime
 from types import SimpleNamespace
 
 import pandas as pd
@@ -16,11 +17,19 @@ import pytest
 import jobs.krs_scrape_paid as job
 from entities.company import KRS
 from entities.person import RejestrIOKey
+from jobs.krs_common import REFRESH_PIPELINES, answer_name
 from scrapers.krs.odpis_attempts import FETCHED, GATEWAY
 from scrapers.krs.person_counts import COLUMNS
-from scrapers.krs.scrape import PEOPLE_QUERIES, PLN_PER_CALL, QueryType, RejestrIOQuery
+from scrapers.krs.scrape import (
+    PEOPLE_QUERIES,
+    PLN_PER_CALL,
+    QueryType,
+    RejestrIOQuery,
+    ScrapeRejestrIO,
+)
 from stores.job_runs import JobRun
 from stores.rejestr import RejestrRefused, RejestrUnavailable
+from stores.storage import warsaw_tz
 
 TODAY = "2026-10-06"
 
@@ -132,6 +141,8 @@ class Paid:
         self.uploaded: list[str] = []
         self.asked: list[str] = []
         self.stored_names: list[str] = []
+        #: When the queue on disk was written, if there is one.
+        self.queue_built: datetime | None = None
         self.policies: list = []
         self.answers: Callable[[str], object] = lambda url: '{"id": 1}'
         self.uploads: Callable[[str], bool] = lambda url: True
@@ -182,6 +193,7 @@ class Paid:
             lambda: SimpleNamespace(read_or_process=lambda ctx: self.counts),
         )
         monkeypatch.setattr(job, "rejestr_names", lambda ctx: self.stored_names)
+        monkeypatch.setattr(job, "queue_built", lambda: self.queue_built)
         monkeypatch.setattr(job, "today", lambda: TODAY)
         monkeypatch.setattr(job, "upload_result", upload)
         monkeypatch.setattr(job, "Rejestr", Client)
@@ -307,6 +319,102 @@ def test_the_night_buys_the_people_and_the_companies_the_free_odpis_failed_for(
     assert "KrsOdpisAttempts" in policy.refresh_pipelines
     assert "RejestrIOPersonCounts" in policy.refresh_pipelines
     assert policy.exclude_refresh == {"PeopleMerged"}
+
+
+NIGHT = ("--scope", "fallback", "--max-calls", "50", "--stored-queue")
+
+
+def warsaw(moment: str) -> datetime:
+    return datetime.fromisoformat(moment).replace(tzinfo=warsaw_tz)
+
+
+def test_the_night_buys_out_of_the_queue_the_free_step_built(paid):
+    paid.queue_built = warsaw(f"{TODAY}T02:47")
+
+    assert paid(*NIGHT) == 0
+
+    assert paid.asked == [*person_feed(PERSON), *company_feed(FAILED_ODPIS)]
+    # The odpis job's record and rejestr.io's counts are still read afresh.
+    policy = paid.policies[0]
+    assert policy.refresh_pipelines == {"KrsOdpisAttempts", "RejestrIOPersonCounts"}
+    assert policy.exclude_refresh == {"PeopleMerged", *job.STORED}
+
+
+@pytest.mark.parametrize("built", [None, "2026-10-05T23:59"])
+def test_a_queue_from_another_day_is_rebuilt_as_without_the_flag(paid, built):
+    assert paid(*NIGHT[:-1]) == 0
+    paid.objects.clear()
+    paid.queue_built = built and warsaw(built)
+
+    assert paid(*NIGHT) == 0
+
+    without, with_the_flag = paid.policies
+    assert "ScrapeRejestrIO" in without.refresh_pipelines
+    assert with_the_flag == without
+
+
+def test_a_run_by_hand_rebuilds_the_queue_though_todays_is_on_disk(paid):
+    paid.queue_built = warsaw(f"{TODAY}T02:47")
+
+    assert paid("--dry-run") == 0
+
+    [policy] = paid.policies
+    assert REFRESH_PIPELINES <= policy.refresh_pipelines
+    assert policy.exclude_refresh == set()
+
+
+def test_what_was_bought_since_the_queue_was_built_is_not_bought_again(paid):
+    """Since by hand, between the free step and this one; or last night, where
+    the queue is last night's, restored from the shared cache this morning."""
+    paid.queue_built = warsaw(f"{TODAY}T02:47")
+    current, past = person_feed(PERSON)
+    paid.stored_names = [
+        answer_name(current, TODAY),
+        answer_name(company_feed(FAILED_ODPIS)[1], "2026-10-05"),
+        # Older than the queue, which asks for it again all the same.
+        answer_name(past, "2026-08-20"),
+    ]
+
+    assert paid(*NIGHT) == 0
+
+    assert paid.asked == [past, company_feed(FAILED_ODPIS)[0]]
+    assert paid.summary["bought_before"] == 1
+
+
+def test_the_stored_queue_is_read_whatever_has_changed_under_it(paid):
+    """After the register step and the odpis step several of its sources are
+    newer than the queue and the tables of public companies, each of which
+    would be rebuilt for it were it not held."""
+    paid.queue_built = warsaw(f"{TODAY}T02:47")
+    paid(*NIGHT)
+    policy = paid.policies[0]
+    outputs = {
+        "ScrapeRejestrIO": "scrape_rejestr_io",
+        "CompaniesKRS": "company_krs",
+        "CompaniesPublicByRegister": "companies_public_by_register",
+    }
+    older = {f"{name}/{name}.jsonl" for name in outputs.values()}
+    on_disk = SimpleNamespace(
+        io=SimpleNamespace(get_mtime=lambda ref: 1.0 if ref.filename in older else 2.0)
+    )
+
+    policy.decide(ScrapeRejestrIO(), on_disk)
+
+    rebuilt = {name for name in outputs if policy.execution_decisions[name][0]}
+    assert rebuilt == set()
+
+
+def test_the_queue_on_disk_is_as_old_as_its_file(tmp_path, monkeypatch):
+    monkeypatch.setattr(job, "VERSIONED_DIR", str(tmp_path))
+    assert job.queue_built() is None
+
+    output = tmp_path / "scrape_rejestr_io/scrape_rejestr_io.jsonl"
+    output.parent.mkdir()
+    output.write_text("")
+    at = warsaw(f"{TODAY}T00:05")
+    os.utime(output, (at.timestamp(), at.timestamp()))
+
+    assert job.queue_built() == at
 
 
 def test_the_night_buys_people_by_rejestr_ios_own_count_of_them(

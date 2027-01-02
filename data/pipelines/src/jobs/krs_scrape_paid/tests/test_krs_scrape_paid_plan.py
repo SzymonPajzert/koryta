@@ -69,6 +69,30 @@ def test_people_first_then_public_companies_and_the_queues_order_within_each():
     assert subjects(ordered) == ["9", "8", "0000000001", "0000000002", "0000000003"]
 
 
+def test_only_the_calls_answered_since_are_left_out():
+    queue = [
+        person("7"),
+        person("8"),
+        company("0000000001"),
+        company("0000000002", QueryType.API_KRS_ODPIS_AKTUALNY_P),
+    ]
+    feed = "hostname=rejestr.io/api/v2"
+    names = [
+        f"{feed}/osoby/7/krs-powiazania/aktualnosc_aktualne/date=2026-10-06",
+        f"{feed}/osoby/7/krs-powiazania/aktualnosc_historyczne/date=2026-10-05",
+        f"{feed}/osoby/8/krs-powiazania/aktualnosc_historyczne/date=2026-10-04",
+        f"{feed}/org/0000000001/krs-powiazania/aktualnosc_aktualne/date=2026-10-05",
+    ]
+
+    left = plan.not_answered_since(queue, names, since="2026-10-05")
+
+    assert [(query.subject_id, query.queries) for query in left] == [
+        ("8", [CURRENT, PAST]),
+        ("0000000001", [FEEDS[1]]),
+        ("0000000002", [QueryType.API_KRS_ODPIS_AKTUALNY_P]),
+    ]
+
+
 def test_only_whole_queries_fit_and_the_first_that_does_not_ends_the_day():
     queue = [
         person("7"),

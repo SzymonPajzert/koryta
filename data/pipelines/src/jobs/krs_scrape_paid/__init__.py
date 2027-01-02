@@ -5,8 +5,14 @@ bill is made of and what it comes to, and buys. By hand it waits for Enter
 first, and asks again before each call; with a cap it asks nothing:
 
     koryta_scrape_krs_paid                                   # by hand, the whole queue
-    koryta_scrape_krs_paid --scope fallback --max-calls 50   # the night
+    koryta_scrape_krs_paid --scope fallback --max-calls 50 --stored-queue
+                                                             # the night
     koryta_scrape_krs_paid --scope fallback --dry-run        # what the night would buy
+
+`--stored-queue` reads the queue as today's free half built it. Built again it
+took 12 to 14 minutes of a night, and asked for the same calls on each of the 24
+nights from 2026-12-01 to 2027-01-01. What the free half fetched after it built
+the queue counts from the next night. A queue from another day is built again.
 
 `--scope fallback` is what the free sources cannot give (`plan.fallback`): the
 person feeds of the people somebody marked interesting, and the connections of
@@ -51,7 +57,7 @@ import sys
 import typing
 from collections.abc import Callable, Iterable, Mapping, Sequence
 from dataclasses import asdict, dataclass, field
-from datetime import datetime
+from datetime import date, datetime, timedelta
 from time import sleep
 
 from uuid_extensions import uuid7str  # type: ignore
@@ -69,6 +75,7 @@ from scrapers.krs.scrape import (
     public_krs_ids,
 )
 from scrapers.stores import CloudStorage, Context, ProcessPolicy
+from stores.config import VERSIONED_DIR
 from stores.job_runs import ERRORS_KEPT, FinalState, JobRun
 from stores.rejestr import Rejestr, RejestrRefused, UnattendedRejestr
 from stores.storage import CRAWLED_BUCKET, SHARED_BUCKET, Client, warsaw_tz
@@ -90,6 +97,10 @@ MAX_CONSECUTIVE_FAILURES = 5
 #: How that stop reads, as `koryta_scrape_krs_free` words its own.
 REFUSING = "calls in a row failed"
 
+#: What `--stored-queue` reads as the free half left it: the queue, and the two
+#: tables that say which of its companies the public owns.
+STORED = frozenset({"ScrapeRejestrIO", "CompaniesKRS", "CompaniesPublicByRegister"})
+
 
 def now() -> str:
     return datetime.now(warsaw_tz).isoformat(timespec="seconds")
@@ -98,6 +109,10 @@ def now() -> str:
 def today() -> str:
     """The Warsaw day the crawl bucket files an answer under."""
     return datetime.now(warsaw_tz).date().isoformat()
+
+
+def day_before(day: str) -> str:
+    return (date.fromisoformat(day) - timedelta(days=1)).isoformat()
 
 
 @dataclass
@@ -190,6 +205,12 @@ def parser() -> argparse.ArgumentParser:
         "cap, and a question before the bill and before each call.",
     )
     parser.add_argument(
+        "--stored-queue",
+        action="store_true",
+        help="Read the queue as the last KRS job left it on disk, when that was "
+        "today; otherwise, as without this, rebuild it.",
+    )
+    parser.add_argument(
         "--interval",
         type=float,
         default=0.2,
@@ -198,7 +219,7 @@ def parser() -> argparse.ArgumentParser:
     parser.add_argument(
         "--dry-run",
         action="store_true",
-        help="Rebuild the queue and print the bill; buy nothing.",
+        help="Print the bill; buy nothing.",
     )
     parser.add_argument(
         "--no-backup",
@@ -210,14 +231,24 @@ def parser() -> argparse.ArgumentParser:
     return parser
 
 
+def queue_built() -> datetime | None:
+    """When the queue on disk was written; None without one."""
+    path = os.path.join(VERSIONED_DIR, ScrapeRejestrIO().output_path())
+    try:
+        return datetime.fromtimestamp(os.path.getmtime(path), warsaw_tz)
+    except FileNotFoundError:
+        return None
+
+
 def build_queue(
-    scope: str, unattended: bool
+    scope: str, unattended: bool, stored: bool = False
 ) -> tuple[Context, list[RejestrIOQuery], set[str], dict[str, PersonCount]]:
-    """The queue rebuilt, cut to `scope`, the companies the public owns, and
-    rejestr.io's own count of each person's connections."""
+    """The queue cut to `scope`, the companies the public owns, and
+    rejestr.io's own count of each person's connections. The queue is rebuilt,
+    unless `stored` and the one on disk is from today."""
     # Folded again from every company feed the bucket holds: one bought by
     # hand since the night's reprocess counts too.
-    refresh = set(REFRESH_PIPELINES) | {"RejestrIOPersonCounts"}
+    refresh = {"RejestrIOPersonCounts"}
     if scope == plan.SCOPE_FALLBACK:
         # The fold of the odpis job's record: nothing it depends on changes
         # when tonight's attempts are added to it.
@@ -226,6 +257,14 @@ def build_queue(
     # The copy on disk names the people somebody marked interesting as well,
     # without the ~10 GB a rebuild costs.
     pinned = set(PINNED) if unattended else set()
+    built = queue_built() if stored else None
+    if built is not None and built.date().isoformat() == today():
+        print(f"Queue: as it was built today at {built:%H:%M}")
+        pinned |= STORED
+    else:
+        if stored:
+            print("Queue: none on disk from today; rebuilding it")
+        refresh |= REFRESH_PIPELINES
     ctx, _ = setup_context(policy=ProcessPolicy(refresh, exclude_refresh=pinned))
     pipeline = ScrapeRejestrIO()
     queries = list(pipeline.read_or_process_list(ctx))
@@ -263,8 +302,8 @@ def held_back(
 
 
 def rejestr_names(ctx: Context) -> Iterable[str]:
-    """The names of every rejestr.io answer in the crawl bucket. The queue's
-    tree has just listed them, and the client keeps the listing."""
+    """The names of every rejestr.io answer in the crawl bucket. The counts
+    have just listed them, and the client keeps the listing."""
     for ref in ctx.io.list_files(CloudStorage(prefix=REJESTR_IO)):
         yield getattr(ref, "url", "").removeprefix(f"gs://{CRAWLED_BUCKET}/")
 
@@ -439,7 +478,13 @@ def main(argv: Sequence[str] | None = None) -> int:
             print(missing)
             return EXIT_FAILED
 
-    ctx, queries, public, counts = build_queue(args.scope, unattended)
+    ctx, queries, public, counts = build_queue(
+        args.scope, unattended, args.stored_queue
+    )
+    names = list(rejestr_names(ctx))
+    # Yesterday's too: a queue restored from the shared cache today is last
+    # night's, built before that night bought from it.
+    queries = plan.not_answered_since(queries, names, day_before(today()))
     # What the bill is made of, not just what it comes to. Every query carries
     # the reason it exists, and the reasons are not worth the same money: a
     # refresh re-buys a company we already hold, a person feed is one name, and
@@ -458,7 +503,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         counted_empty=plan.calls(empty),
     )
     if unattended:
-        summary.bought_before = plan.bought_today(rejestr_names(ctx), today())
+        summary.bought_before = plan.bought_today(names, today())
         allowance = max(0, args.max_calls - summary.bought_before)
         chosen, left = plan.within(ordered, allowance)
         print(

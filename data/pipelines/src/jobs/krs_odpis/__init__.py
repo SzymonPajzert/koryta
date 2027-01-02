@@ -393,7 +393,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     if args.queue:
         # The bulletin refreshed would rebuild the queue too: REFRESH_PIPELINES'
         # tree, ~6 min of the paid step's 7 on 2026-10-06. The night's krs_free
-        # has built it minutes before, and the paid step builds it again after.
+        # has built it minutes before, and the paid step reads it after.
         pinned.add("ScrapeRejestrIO")
     ctx, _ = setup_context(policy=ProcessPolicy(refresh, exclude_refresh=pinned))
     sources = Sources()

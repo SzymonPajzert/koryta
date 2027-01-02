@@ -33,7 +33,7 @@ order, each with a time limit and its output in the night's log:
 | `krs_free`        | `koryta_scrape_krs_free --max-minutes 60`: the bulletin, then api-krs                                                                              |
 | `krs_register`    | `koryta_krs_register_owners --new-registrations --reads 0 --max-minutes 25`: who owns each newly registered company                                |
 | `krs_odpis`       | `koryta_krs_odpis --graph --changed-since <yesterday> --overdue 20 --queue --missing site --max 300`: odpisy pełne, see below                      |
-| `krs_paid`        | `koryta_scrape_krs_paid --scope fallback --max-calls 50`: rejestr.io for what the free sources could not give                                      |
+| `krs_paid`        | `koryta_scrape_krs_paid --scope fallback --stored-queue --max-calls 50`: rejestr.io for what the free sources could not give                       |
 | `rebuild_held`    | `koryta <Name> --refresh <Name>` for each held pipeline whose code changed since this VM last built it (below)                                     |
 | `reprocess`       | `koryta --all-pipelines --refresh all`, less the articles, BIP documents, slow static sources (`HELD`) and what no step reads from it (below)      |
 | `tests`           | `pytest src/tests/pipelines` over the night's outputs                                                                                              |
@@ -71,6 +71,11 @@ the new hires:
   with something the job could not take (`KrsOdpisAttempts`, the fold of the
   odpis job's run record). A company it has not asked about yet waits for it;
   `krs_odpis` asks for the queue's right after the bulletin's (below).
+
+The queue is the one `krs_free` built an hour before (`--stored-queue`), less
+what has been bought since. Built again it took 12 to 14 minutes, and on each
+of the 24 nights from 2026-12-01 to 2027-01-01 it asked for the same calls. One
+that is not from today is built again all the same.
 
 At most 50 calls a day (`--paid-max-calls`): what the crawl bucket already
 holds from rejestr.io that day counts against it, so a night run twice buys no

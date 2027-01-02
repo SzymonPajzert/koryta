@@ -773,6 +773,17 @@ def test_rejestr_io_is_bought_for_what_the_free_sources_failed_under_a_daily_cap
     assert argv[argv.index("--max-calls") + 1] == "120"
 
 
+def test_the_paid_step_buys_out_of_the_queue_the_free_step_built(world):
+    from jobs.krs_scrape_paid import parser  # noqa: PLC0415
+
+    night.main(["--only", "krs_paid"])
+
+    # As the job itself reads the command: a flag it did not know would end it.
+    argv, _ = world.command("koryta_scrape_krs_paid")
+    args = parser().parse_args(argv[1:])
+    assert (args.stored_queue, args.scope, args.max_calls) == (True, "fallback", 50)
+
+
 def test_without_the_rejestr_io_key_the_paid_step_is_skipped_and_holds_nothing(
     world,
 ):
@@ -1892,7 +1903,9 @@ def test_a_dry_run_runs_nothing_and_prints_the_plan(world, capsys):
         "compute_nodes at most 10 min: koryta_uploader --type computeNodes "
         "--endpoint https://autopush.koryta.pl --submit" in out
     )
-    assert "koryta_scrape_krs_paid --scope fallback --max-calls 50" in out
+    assert (
+        "koryta_scrape_krs_paid --scope fallback --stored-queue --max-calls 50" in out
+    )
     assert (
         "koryta_krs_register_owners --new-registrations --reads 0 --max-minutes 25"
         in out
