@@ -49,7 +49,8 @@ interface OpLog {
   /**
    * Reads Firestore charges for, where that differs from `size`: a query with
    * an offset is billed for the documents it skips as well as the ones it
-   * returns, and an aggregation is billed per 1000 index entries scanned.
+   * returns, a query that finds nothing for one read, and an aggregation per
+   * 1000 index entries scanned.
    */
   billed: number;
   args?: string;
@@ -106,6 +107,11 @@ function describeQuery(query: unknown) {
     limit: options.limit,
     offset: options.offset,
   };
+}
+
+/** `billed` of a query that handed back `size` documents. */
+function billedReads(size: number, offset = 0) {
+  return Math.max(1, size + offset);
 }
 
 function getEventSafe() {
@@ -239,9 +245,7 @@ export function instrumentFirestore(db: FirebaseFirestore.Firestore): string[] {
                 func: "query.get",
                 kind: "read",
                 size: snapshot.size,
-                // An offset does not save a read: the skipped documents are
-                // billed, and they are not in `size`.
-                billed: snapshot.size + (described.offset ?? 0),
+                billed: billedReads(snapshot.size, described.offset),
                 durationMs: elapsed(),
                 ...described,
               });
@@ -280,7 +284,7 @@ export function instrumentFirestore(db: FirebaseFirestore.Firestore): string[] {
                 func: "query.stream",
                 kind: "read",
                 size,
-                billed: size + (described.offset ?? 0),
+                billed: billedReads(size, described.offset),
                 durationMs: elapsed(),
                 ...described,
               });
@@ -438,7 +442,7 @@ function instrumentTransaction(
             func: doc ? "tx.doc.get" : "tx.query.get",
             kind: "read",
             size,
-            billed: size,
+            billed: billedReads(size),
             durationMs: elapsed(),
             ...(doc
               ? { collection: doc.parent.id }

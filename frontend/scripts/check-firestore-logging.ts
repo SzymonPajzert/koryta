@@ -61,6 +61,7 @@ async function exercise() {
   await db.collection(collection).add({ type: "person" });
 
   await db.collection(collection).where("type", "==", "person").get();
+  await db.collection(collection).where("type", "==", "nobody").get();
   await db.collection(collection).orderBy("type").offset(2).limit(1).get();
   for await (const read of db.collection(collection).stream()) void read;
   await doc("a").get();
@@ -86,6 +87,10 @@ const expected: [string, (e: Entry) => boolean][] = [
     (e) => e.func === "batch.commit" && e.size === 1,
   ],
   ["a filtered query", (e) => e.func === "query.get" && e.size === 4],
+  [
+    "a query that found nothing, billed for one read",
+    (e) => e.func === "query.get" && e.size === 0 && e.billed === 1,
+  ],
   [
     "an offset query billed for the documents it skipped",
     (e) => e.func === "query.get" && e.size === 1 && e.billed === 3,

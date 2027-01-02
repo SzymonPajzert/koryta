@@ -18,14 +18,19 @@ vi.stubGlobal("useEvent", () => {
 const at = { seconds: 0, nanos: 0 };
 
 /** The SDK itself, with `answer` in place of the server: what it sends, a
- * document at a time. */
+ * document at a time, and a last message with none. */
 let answer: () => Iterable<string>;
 const db = new Firestore({ projectId: "demo" });
 Object.assign(db, {
   initializeIfNeeded: async () => {},
-  requestStream: async () =>
+  requestStream: async (
+    _method: string,
+    _bidirectional: boolean,
+    { newTransaction }: { newTransaction?: object },
+  ) =>
     Readable.from(
       (function* () {
+        if (newTransaction) yield { transaction: Buffer.from("t") };
         for (const id of answer()) {
           const name = `projects/demo/databases/(default)/documents/nodes/${id}`;
           yield {
@@ -33,6 +38,7 @@ Object.assign(db, {
             readTime: at,
           };
         }
+        yield { readTime: at };
       })(),
     ),
 });
@@ -81,6 +87,36 @@ describe("firestoreLogging", () => {
       for await (const doc of people().stream()) void doc;
     }).rejects.toThrow("denied");
     expect(await logged()).toEqual([expect.objectContaining({ size: 1 })]);
+  });
+
+  it.each([
+    ["query.get", () => people().get()],
+    [
+      "query.stream",
+      async () => {
+        for await (const doc of people().stream()) void doc;
+      },
+    ],
+    [
+      "tx.query.get",
+      () => db.runTransaction((tx) => tx.get(people()), { readOnly: true }),
+    ],
+  ])("bills a %s that finds nothing for one read", async (func, ask) => {
+    answer = () => [];
+
+    await ask();
+
+    expect(await logged()).toEqual([
+      expect.objectContaining({ func, size: 0, billed: 1 }),
+    ]);
+  });
+
+  it("bills an offset for the documents it skipped", async () => {
+    await people().offset(10).limit(5).get();
+
+    expect(await logged()).toEqual([
+      expect.objectContaining({ size: 3, billed: 13 }),
+    ]);
   });
 
   it("names the request that asked, not the one running at the end", async () => {
